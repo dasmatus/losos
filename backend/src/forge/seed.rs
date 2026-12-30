@@ -106,7 +106,7 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
             &default_branch(state, dest),
             None,
         )?;
-        let _ = super::server::clear_hooks(dest);
+        let _ = super::gitcmd::Git::clear_hooks(dest);
         let _ = state.git().configure(dest);
         repo
     };

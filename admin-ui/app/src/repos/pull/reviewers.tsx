@@ -11,6 +11,7 @@ import { git, type Pull, type Repo, type Reviewer } from "../api";
 import { short } from "../format";
 import { failed, Person } from "../parts";
 import { ask, asksReviewers } from "../questions";
+import { useFaces } from "../store";
 import { useReadCard } from "../use-read";
 import { useBotProgress } from "./bot";
 
@@ -22,10 +23,11 @@ export function Reviewers({ repo, pr, reload }: { repo: Repo; pr: Pull; reload: 
   const writer = asksReviewers(pr);
   const collaborators = useReadCard(ask.reviewers(o, repo.name, writer));
   const ai = useReadCard(ask.aiReviewer(o, repo.name));
+  const faces = useFaces();
   const taken = new Set([pr.user.login, ...pr.reviewers.filter((r) => r.requested).map((r) => r.login)]);
   const candidates: { login: string; label: string }[] = [
-    { login: o, label: o },
-    ...(collaborators ?? []).map((c) => ({ login: c.login, label: c.full_name || c.login })),
+    { login: o, label: faces(o).displayName },
+    ...(collaborators ?? []).map((c) => ({ login: c.login, label: c.full_name || faces(c.login).displayName })),
     ...(ai?.enabled === true && ai.available ? [{ login: ai.reviewer.login, label: ai.reviewer.full_name || ai.reviewer.login }] : []),
   ].filter((c, i, all) => !taken.has(c.login) && all.findIndex((x) => x.login === c.login) === i);
   const open = pr.state === "open";

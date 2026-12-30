@@ -56,6 +56,14 @@ impl Verdicts {
         }
     }
 
+    /// Whether someone's latest verdict asks for changes, even when they were
+    /// asked to look again since.
+    #[must_use]
+    pub fn want_changes(&self) -> bool {
+        let wants = |verdict: &Verdict| verdict.state == ReviewState::ChangesRequested;
+        self.0.iter().any(wants)
+    }
+
     /// The reviewers as the pages list them: those who answered, then those
     /// `requested` who have not. `is_bot` says whether a login is a program.
     ///

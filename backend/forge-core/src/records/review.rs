@@ -93,7 +93,8 @@ pub struct Review {
         body,
         resolved,
         resolved_by,
-        created
+        created,
+        edited
     ),
     copy(side),
     set(poster),
@@ -114,6 +115,8 @@ pub struct LineComment {
     resolved: bool,
     resolved_by: Option<String>,
     created: String,
+    /// When its words were last changed, if they were.
+    edited: Option<String>,
 }
 
 /// A line comment as a review sends it.

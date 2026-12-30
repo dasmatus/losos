@@ -1,7 +1,21 @@
+/* Git Markdown HTML (from losos-mdx renderMdx, "md" flavour) to React.
+ *
+ * The HTML comes from the crate's allowlist; it is read with DOMParser,
+ * which runs nothing, and turned into React elements through an explicit
+ * element/attribute allowlist. No markup reaches the page as markup.
+ *
+ * Interceptions preserve Git behaviour: suggestion fences, issue refs,
+ * @mentions, in-app links, table alignment as classes (CSP), and
+ * javascript: links unwrapped. */
+
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { gp } from "./paths";
 import { isRecording } from "./tracker/files";
+import type { Ctx } from "./markdown-ctx";
+import { MarkdownPicture, type PictureProps } from "./markdown-picture";
+import { refs } from "./markdown-refs";
+import { drawnTags } from "./markdown-tags";
 import { MentionChip } from "@/components/mention-chip";
 import { isMentionHref, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
@@ -14,98 +28,6 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
-
-/* Git Markdown HTML (from losos-mdx renderMdx, "md" flavour) to React.
- *
- * The HTML comes from the crate's allowlist; it is read with DOMParser,
- * which runs nothing, and turned into React elements through an explicit
- * element/attribute allowlist. No markup reaches the page as markup.
- *
- * Interceptions preserve Git behaviour: suggestion fences, issue refs,
- * @mentions, in-app links, table alignment as classes (CSP), and
- * javascript: links unwrapped. */
-
-export interface Ctx {
-  issueKeys: ReadonlySet<string> | null;
-  t: (key: string) => string;
-}
-
-const TAGS = new Set([
-  "a",
-  "abbr",
-  "aside",
-  "blockquote",
-  "br",
-  "caption",
-  "code",
-  "del",
-  "details",
-  "div",
-  "em",
-  "figcaption",
-  "figure",
-  "footer",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "header",
-  "hr",
-  "img",
-  "input",
-  "kbd",
-  "li",
-  "mark",
-  "math",
-  "mrow",
-  "mi",
-  "mn",
-  "mo",
-  "ms",
-  "mtext",
-  "mspace",
-  "msup",
-  "msub",
-  "msubsup",
-  "mfrac",
-  "msqrt",
-  "mroot",
-  "mtable",
-  "mtr",
-  "mtd",
-  "munderover",
-  "munder",
-  "mover",
-  "mpadded",
-  "mphantom",
-  "mstyle",
-  "merror",
-  "semantics",
-  "annotation",
-  "nav",
-  "ol",
-  "p",
-  "pre",
-  "s",
-  "section",
-  "small",
-  "span",
-  "strong",
-  "sub",
-  "summary",
-  "sup",
-  "table",
-  "tbody",
-  "td",
-  "th",
-  "thead",
-  "time",
-  "tr",
-  "u",
-  "ul",
-]);
 
 const VOID = new Set(["br", "hr", "img", "input"]);
 
@@ -163,58 +85,6 @@ function safeHref(url: string): string | null {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
   if (url.startsWith("#") && url.length > 1) return url;
   return null;
-}
-
-const REFS =
-  /\b([A-Z][A-Z0-9]{1,5})-(\d+)\b|(^|[^\w.@])@([A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9]|[A-Za-z0-9])/gu;
-
-export function refs(text: string, key: string, ctx: Ctx): React.ReactNode[] {
-  if (ctx.issueKeys === null) return [text];
-  const keys = ctx.issueKeys;
-  const out: React.ReactNode[] = [];
-  let last = 0;
-  let n = 0;
-  for (const m of text.matchAll(REFS)) {
-    const k = `${key}-r${n++}`;
-    if (m[1] !== undefined && m[2] !== undefined) {
-      if (!keys.has(m[1])) continue;
-      if (m.index > last) out.push(text.slice(last, m.index));
-      out.push(
-        <Link key={k} to={gp(`/issues/${m[1]}-${m[2]}`)} className="font-medium text-accent hover:underline" data-issue-ref>
-          {m[0]}
-        </Link>,
-      );
-      last = m.index + m[0].length;
-    } else if (m[4] !== undefined) {
-      const at = m.index + (m[3]?.length ?? 0);
-      if (at > last) out.push(text.slice(last, at));
-      out.push(
-        <MentionChip
-          key={k}
-          mention={{
-            kind: "person",
-            id: `person:${m[4]}`,
-            label: m[4]!,
-            detail: `@${m[4]}`,
-            person: {
-              name: m[4]!,
-              displayName: m[4]!,
-              pronouns: "",
-              about: "",
-              accent: "teal",
-              accentChosen: false,
-              picture: null,
-              banner: null,
-            },
-          }}
-          interactive={false}
-        />,
-      );
-      last = at + 1 + m[4].length;
-    }
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
 }
 
 export function parse(html: string): ChildNode[] {
@@ -278,7 +148,8 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent ?? "";
       if (top && text.trim() === "") return;
-      out.push(...refs(text, `t${key}`, ctx));
+      const names = node.parentElement?.closest("a, code") == null;
+      out.push(...(names ? refs(text, `t${key}`, ctx) : [text]));
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -297,7 +168,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
 
     const children = (): React.ReactNode[] => draw([...el.childNodes], ctx, false);
-    if (!TAGS.has(tag)) {
+    if (!drawnTags.has(tag)) {
       out.push(<React.Fragment key={key}>{children()}</React.Fragment>);
       return;
     }
@@ -389,8 +260,9 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
 
     if (tag === "img") {
-      props.loading = "lazy";
-      props.className = cn("inline-block max-w-full rounded-control align-middle", props.className as string | undefined);
+      const { src = "", alt = "", title, className } = props as Partial<PictureProps>;
+      out.push(<MarkdownPicture key={key} src={src} alt={alt} title={title} className={className} page={ctx.pictures} linked={el.closest("a") !== null} />);
+      return;
     }
 
     out.push(VOID.has(tag) ? React.createElement(tag, props) : React.createElement(tag, props, ...children()));

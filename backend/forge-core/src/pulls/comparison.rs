@@ -20,6 +20,8 @@ pub struct Comparison {
     /// Oldest first.
     commits: Vec<Commit>,
     files: Vec<FileDiff>,
+    /// What the base branch wants a description to start as.
+    template: Option<String>,
 }
 
 impl Comparison {
@@ -34,6 +36,7 @@ impl Comparison {
             "mergeable": self.mergeable,
             "commits": Views::commits(&self.commits),
             "files": Views::files(&self.files),
+            "template": self.template,
         })
     }
 }

@@ -992,7 +992,7 @@
     },
     "backend/src/forge/server.rs": {
       "constant": 4,
-      "free-function": 9
+      "free-function": 8
     },
     "backend/src/forge/statuses.rs": {
       "constant": 1,

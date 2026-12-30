@@ -37,7 +37,7 @@ impl PullIssue<'_> {
         }
         let number = self.pull.number();
         let state_id = self.review_state(project.id())?;
-        let new = NewTicket::for_pull(number, self.pull.title(), state_id, self.repo.id());
+        let new = NewTicket::for_pull(number, self.pull.title(), state_id);
         let store = self.state.store();
         let ticket = store.create_ticket(project.id(), &new, self.actor)?;
         store.add_link(

@@ -5,7 +5,9 @@ import { git, type LineComment, type NewLine, type Pull, type Repo } from "../ap
 import { threads, type ReviewHooks } from "../diff";
 import { ErrorAlert, failed, NotFound, RepoHeader, WithRepo } from "../parts";
 import { ask } from "../questions";
+import { PullRefs } from "../refs-context";
 import { notFound, useMe } from "../store";
+import { talk } from "../talk-api";
 import { reread, useRead, useReadCard } from "../use-read";
 import { Conversation } from "./conversation";
 import { FilesTab, PullCommits } from "./files";
@@ -36,7 +38,11 @@ function OnePull({ repo, number, tab }: { repo: Repo; number: number; tab: PullT
   if (pull.data === null) return <ErrorAlert error={pull.error} />;
   // A review, a comment and a push move more than the pull request itself.
   const reload = () => reread(ask.pull(...at), ask.comments(...at), ask.reviews(...at), ask.pullCommits(...at), ask.pullFiles(...at));
-  return <PullBody repo={repo} pr={pull.data} reload={reload} lines={lines.data ?? []} reloadLines={lines.reload} tab={tab} />;
+  return (
+    <PullRefs repo={`${repo.owner.login}/${repo.name}`} number={number}>
+      <PullBody repo={repo} pr={pull.data} reload={reload} lines={lines.data ?? []} reloadLines={lines.reload} tab={tab} />
+    </PullRefs>
+  );
 }
 
 type BodyProps = { repo: Repo; pr: Pull; reload: () => void; lines: readonly LineComment[]; reloadLines: () => void; tab: PullTab };
@@ -49,7 +55,7 @@ function PullBody({ repo, pr, reload, lines, reloadLines, tab }: BodyProps) {
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
       <div className="flex flex-col gap-4" data-pull-page>
-        <PullHeader pr={pr} base={`/${o}/${repo.name}/pulls/${pr.number}`} tab={tab} />
+        <PullHeader repo={repo} pr={pr} reload={reload} base={`/${o}/${repo.name}/pulls/${pr.number}`} tab={tab} />
         {tab === "conversation" && <Conversation repo={repo} pr={pr} reload={reload} lines={lines} hooks={hooks} />}
         {tab === "commits" && <PullCommits repo={repo} pr={pr} />}
         {tab === "files" && (
@@ -106,6 +112,10 @@ function useReviewHooks({ repo, pr, reload, lines, reloadLines, pending, setPend
         await git.resolve(o, repo.name, id, resolved);
         reloadLines();
       }),
+    words: (c) => ({
+      ...(c.user.login === me?.login ? { edit: (body: string) => talk.editLine(o, repo.name, c.id, body).then(reloadLines) } : {}),
+      ...(c.user.login === me?.login || pr.permission === "admin" ? { remove: () => talk.deleteLine(o, repo.name, c.id).then(reloadLines) } : {}),
+    }),
     canComment: me !== null && pr.permission !== "none",
   };
 }

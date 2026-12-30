@@ -68,7 +68,8 @@ await check('a row says number, author, age, stack, checks, review and what hang
   assert.equal((await one.locator('[data-mark="comments"]').innerText()).trim(), '11');
   assert.equal((await one.locator('[data-mark="linked"]').innerText()).trim(), '2');
   assert.equal(await row(page, 12).locator('[data-mark]').count(), 0, 'nothing known, nothing shown');
-  assert.equal(await page.getByText('notshared', { exact: true }).locator('visible=true').count(), 1, 'only the address of the repository');
+  assert.equal(await row(page, 12).getByText('Draft', { exact: true }).count(), 1);
+  assert.equal(await page.getByText('notshared', { exact: true }).locator('visible=true').count(), 0, 'the owner goes by their username');
   assert.equal(await page.locator('[data-pulls] .text-muted:not([data-slot="badge"])').count(), 0, 'no gray text in the list');
   await shot(page, 'list-light');
   await one.locator('[data-mark="checks"]').hover();

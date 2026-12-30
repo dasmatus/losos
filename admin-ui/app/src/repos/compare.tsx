@@ -1,17 +1,14 @@
-import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
-import { git, type Commit, type Repo } from "./api";
+import type { Repo } from "./api";
 import { DiffFiles } from "./diff";
 import { CommitTable } from "./history";
-import { BranchPicker, ErrorAlert, explain, RepoHeader, WithRepo } from "./parts";
+import { NewPullForm } from "./new-pull";
+import { BranchPicker, ErrorAlert, RepoHeader, WithRepo } from "./parts";
 import { ask } from "./questions";
 import { useRead } from "./use-read";
 import { gp } from "./paths";
@@ -80,7 +77,7 @@ function Compared({ repo, base, head }: { repo: Repo; base: string; head: string
           {t(compare.data.mergeable ? "git.compare.clean" : "git.compare.conflicts")} {t("git.compare.ahead", { count: compare.data.ahead_by })}
         </AlertDescription>
       </Alert>
-      {repo.permissions.push && <NewPull repo={repo} base={base} head={head} commits={compare.data.commits} />}
+      {repo.permissions.push && <NewPullForm repo={repo} head={head} base={base} compare={compare.data} />}
       <h3 className="text-[14px] font-semibold">{t("git.compare.commits", { count: compare.data.commits.length })}</h3>
       <CommitTable commits={compare.data.commits} />
       <DiffFiles
@@ -88,54 +85,5 @@ function Compared({ repo, base, head }: { repo: Repo; base: string; head: string
         ends={{ owner: repo.owner.login, repo: repo.name, base: compare.data.merge_base ?? compare.data.base.sha, head: compare.data.head.sha }}
       />
     </>
-  );
-}
-
-function NewPull({ repo, base, head, commits }: { repo: Repo; base: string; head: string; commits: readonly Commit[] }) {
-  const t = useT();
-  const id = React.useId();
-  const navigate = useNavigate();
-  const o = repo.owner.login;
-  // The title starts as the only commit's subject, or the branch's name,
-  // and is the person's own from the first letter they change.
-  const about = `${base}...${head}`;
-  const [typed, setTyped] = React.useState({ about, title: null as string | null });
-  const suggested = commits.length === 1 ? (commits[0]?.subject ?? head) : head.replace(/[-_/]+/gu, " ");
-  const title = (typed.about === about ? typed.title : null) ?? suggested;
-  const [body, setBody] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  return (
-    <form
-      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
-      data-new-pull
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (title.trim() === "" || busy) return;
-        setBusy(true);
-        git.createPull(o, repo.name, { title: title.trim(), body, head, base }).then(
-          (pr) => navigate(gp(`/${o}/${repo.name}/pulls/${pr.number}`)),
-          (err: unknown) => {
-            setBusy(false);
-            setError(explain(err));
-          },
-        );
-      }}
-    >
-      <Field invalid={error !== null}>
-        <FieldLabel htmlFor={`${id}-title`}>{t("git.compare.prTitle")}</FieldLabel>
-        <Input id={`${id}-title`} value={title} onChange={(e) => setTyped({ about, title: e.target.value })} />
-        {error !== null && <FieldError>{error}</FieldError>}
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${id}-body`}>{t("git.compare.prBody")}</FieldLabel>
-        <Textarea id={`${id}-body`} rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("git.compare.prBodyHint")} />
-      </Field>
-      <div className="flex justify-end">
-        <Button type="submit" disabled={title.trim() === "" || busy}>
-          {t("git.compare.open")}
-        </Button>
-      </div>
-    </form>
   );
 }

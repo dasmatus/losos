@@ -384,7 +384,7 @@ pub fn pushed(
     if let Some(pusher) = pusher {
         super::worktrees::record_push(state, repo, pusher, preamble);
     }
-    super::pulls::after_push(state, repo, &changes);
+    super::pulls::after_push(state, repo, &changes, pusher);
     tracing::info!(
         repo = format!("{}/{}", repo.owner(), repo.name()),
         refs = changes.len(),

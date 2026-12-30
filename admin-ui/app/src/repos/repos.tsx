@@ -15,8 +15,9 @@ import { useT } from "@/lib/i18n-react";
 import { git, type Visibility } from "./api";
 import { when, whenFull } from "./format";
 import { ErrorAlert, explain, VisibilityBadge, VisibilityField } from "./parts";
+import { ImportButton } from "./import-dialog";
 import { ask } from "./questions";
-import { useMe, useVisitor } from "./store";
+import { useFaces, useMe, useVisitor } from "./store";
 import { useRead } from "./use-read";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
@@ -28,6 +29,7 @@ export function RepoList() {
   const t = useT();
   const me = useMe();
   const visitor = useVisitor();
+  const faces = useFaces();
   const repos = useRead(visitor ? ask.open() : ask.mine());
   const [creating, setCreating] = React.useState(false);
   const list = [...(repos.data ?? [])].sort((a, b) => b.updated.localeCompare(a.updated));
@@ -36,10 +38,13 @@ export function RepoList() {
     <div className="flex flex-col gap-4">
       <PageHeader title={t(visitor ? "git.visitor.title" : "git.repos.title")} hint={t(visitor ? "git.visitor.summary" : "git.repos.summary")}>
         {!visitor && (
-          <Button size="sm" onClick={() => setCreating(true)} data-task="new-repository">
-            <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("git.repos.new")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ImportButton />
+            <Button size="sm" onClick={() => setCreating(true)} data-task="new-repository">
+              <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              {t("git.repos.new")}
+            </Button>
+          </div>
         )}
       </PageHeader>
       {repos.data === null ? (
@@ -67,7 +72,7 @@ export function RepoList() {
                     <Explained text={r.description} focusable={false}>
                       <span className="min-w-0 truncate">
                         <Link to={gp(`/${r.owner.login}/${r.name}`)} className="font-medium text-ink hover:underline">
-                          {me !== null && r.owner.login === me.login ? r.name : r.full_name}
+                          {me !== null && r.owner.login === me.login ? r.name : `${faces(r.owner.login).name}/${r.name}`}
                         </Link>
                       </span>
                     </Explained>

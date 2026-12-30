@@ -2,40 +2,14 @@ import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useLocale, useT } from "@/lib/i18n-react";
+import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
-import { cn } from "@/lib/utils";
 import { CircleCheck } from "@keyline-icons/react";
-import type { LineComment } from "../api";
-import { when, whenFull } from "../format";
-import { Markdown } from "../markdown";
-import { Person } from "../parts";
-import { commentHash, threadAt, type ReviewHooks, type Thread } from "./threads";
+import { LineWords } from "../pull/line-words";
+import { threadAt, type ReviewHooks, type Thread } from "./threads";
 
 /* A thread under its line: the comments, a reply, and Resolve, which folds
  * it to one row. */
-
-/* One comment. Its date is its address: opening it scrolls here. */
-function CommentBody({ comment, tone }: { comment: LineComment; tone?: "reply" }) {
-  useLocale(); // the dates are written in it
-  const place = React.useRef<HTMLDivElement>(null);
-  const id = commentHash(comment.id);
-  const wanted = useLocation().hash === `#${id}`;
-  React.useEffect(() => {
-    if (wanted) place.current?.scrollIntoView({ block: "center" });
-  }, [wanted]);
-  return (
-    <div ref={place} id={id} className={cn("flex flex-col gap-1.5", tone === "reply" && "border-t border-line pt-3")}>
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink">
-        <Person login={comment.user.login} {...(comment.user.full_name != null ? { name: comment.user.full_name } : {})} bot={comment.user.is_bot === true} />
-        <a href={`#${id}`} title={whenFull(comment.created_at)} className={cn("hover:underline", wanted && "font-medium text-accent")}>
-          {when(comment.created_at)}
-        </a>
-      </div>
-      <Markdown source={comment.body} className="text-[13.5px]" />
-    </div>
-  );
-}
 
 export function ThreadView({ thread, review }: { thread: Thread; review: ReviewHooks }) {
   const t = useT();
@@ -58,9 +32,9 @@ export function ThreadView({ thread, review }: { thread: Thread; review: ReviewH
   }
   return (
     <div className="flex flex-col gap-3 rounded-control border border-line bg-surface px-3 py-3" data-thread={root.id}>
-      <CommentBody comment={root} />
+      <LineWords comment={root} review={review} />
       {thread.replies.map((r) => (
-        <CommentBody key={r.id} comment={r} tone="reply" />
+        <LineWords key={r.id} comment={r} review={review} tone="reply" />
       ))}
       {replying ? (
         <form

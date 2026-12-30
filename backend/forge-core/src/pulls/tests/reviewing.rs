@@ -120,6 +120,7 @@ fn who_may_ask_drop_and_resolve() {
         .resolved(false)
         .resolved_by(None)
         .created(String::new())
+        .edited(None)
         .done();
     assert!(jan.resolve(&pull, &comment).is_ok());
     comment.set_poster("zoe".into());

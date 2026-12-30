@@ -816,7 +816,7 @@ function Timeline({ issue, keys, onChanged }: { issue: IssueDetail; keys: Readon
                   </Button>
                 )}
               </div>
-              <Markdown source={e.comment.body} issueKeys={keys} className="text-[13.5px]" />
+              <Markdown source={e.comment.body} issueKeys={keys} pictures={`tracker/issues/${issue.key}`} className="text-[13.5px]" />
             </li>
           ) : (
             <li key={e.id} className="flex items-center gap-2 px-1 text-[12.5px] text-ink" data-activity={e.activity.kind}>

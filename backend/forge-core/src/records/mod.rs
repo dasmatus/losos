@@ -7,7 +7,7 @@ mod repo;
 mod review;
 
 pub use account::{Token, User};
-pub use issue::{Attachment, Comment, Exists, Issue, IssueFilter, Label, ProjectFile};
+pub use issue::{Attachment, Comment, Exists, Issue, IssueFilter, Label, ProjectFile, Stage};
 pub use losos_visibility::Visibility;
 pub use repo::{Permission, Repo, Worktree};
 pub use review::{LineComment, NewLineComment, Review, ReviewState, Side};

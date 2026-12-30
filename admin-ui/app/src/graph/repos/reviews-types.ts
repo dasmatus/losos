@@ -26,6 +26,8 @@ export interface LineComment {
   resolved: boolean;
   resolved_by: Login | null;
   created_at: string;
+  /** When its words were last changed. */
+  edited_at: string | null;
 }
 
 export interface Reviewer {

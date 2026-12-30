@@ -14,7 +14,7 @@ mod asked;
 use super::super::db::{NewLineComment, ReviewState, Store};
 use super::super::events::Event;
 use super::super::server::State;
-use super::super::statuses::{self, NewStatus};
+use super::super::statuses::NewStatus;
 use super::model::Ollama;
 use crate::cloud::convert::Signed;
 pub use asked::Asked;
@@ -188,13 +188,7 @@ fn work(state: &State, job: &Job) -> Option<Duration> {
             .description(step.description())
             .target_url(target_url.clone())
             .done();
-        if let Err(e) = statuses::set(
-            state.store(),
-            job.repo_id(),
-            job.head(),
-            &status,
-            Bot::login(),
-        ) {
+        if let Err(e) = state.report_status(job.repo_id(), job.head(), &status, Bot::login()) {
             tracing::debug!(error = ?e, "the reviewer could not write its status");
         }
     };

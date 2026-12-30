@@ -122,6 +122,7 @@ impl Tour {
         }
         let off = json!({ "input": { "enabled": false } });
         self.notes("aiReviewSet", off).await;
+        self.talk(&number, &lines[0]["id"], sha).await;
         let merge = with(json!({ "style": "merge", "head_commit_id": sha }));
         let merged = self.notes("pullMerge", merge).await;
         assert_eq!(merged["merged"], true);
@@ -166,5 +167,7 @@ async fn nothing_the_schema_promises_is_missing() {
     every.extend(tour.documents().roots("Mutation"));
     // The model is not here to be asked.
     tour.asked_mut().insert("issueAi".to_string());
+    // `import_tests` has a GitHub to ask.
+    tour.asked_mut().insert("repoImport".to_string());
     assert_eq!(*tour.asked(), every);
 }

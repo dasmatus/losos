@@ -71,6 +71,7 @@ impl Contents {
     ) -> anyhow::Result<Comparison> {
         let pulls = Pulls::new(state, repo);
         let (git, dir) = (state.git(), pulls.dir());
+        let template = pulls.template(&base.1)?;
         let merge_base = git.merge_base(&dir, &base.1, &head.1)?;
         let (ahead, behind) = git.ahead_behind(&dir, &base.1, &head.1)?;
         let commits = pulls.commits_between(Some(&base.1), &head.1)?;
@@ -89,6 +90,7 @@ impl Contents {
             .mergeable(Standing::merges(tried.as_ref()))
             .commits(commits)
             .files(files)
+            .template(template)
             .done())
     }
 }

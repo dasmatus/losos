@@ -62,6 +62,9 @@ export class Answer<T> {
     return () => this.#listeners.delete(listener);
   };
 
+  /** Whether a page is showing it. */
+  readonly shown = (): boolean => this.#listeners.size > 0;
+
   /** Ask again. The newest question wins, and so does a `put` after it. */
   async ask(): Promise<void> {
     const turn = ++this.#turn;

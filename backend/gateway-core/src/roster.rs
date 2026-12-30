@@ -53,8 +53,8 @@ impl Roster {
         self.by = by.to_string();
     }
 
-    /// Add a person to every box, or take over the account of that name on a
-    /// box that has one. `sections` are the parts of the boxes to hand out.
+    /// Add a person to every box; an account a box has by that name becomes
+    /// this one. `sections` are the parts of a box that can be handed out.
     ///
     /// # Errors
     /// The name is taken or not one, or the access is not one to give.

@@ -1,5 +1,6 @@
 //! A repository as the API shows it.
 
+use crate::github::Progress;
 use crate::records::{Permission, Repo};
 use alloc::format;
 use alloc::string::String;
@@ -45,6 +46,8 @@ pub struct RepoView<'a> {
     ai_review: bool,
     /// The server its chat room is joined over.
     chat_via: Option<String>,
+    /// An import that has not finished.
+    importing: Option<Progress>,
     origin: Origin<'a>,
 }
 
@@ -58,6 +61,7 @@ impl<'a> RepoView<'a> {
             empty: false,
             ai_review: false,
             chat_via: None,
+            importing: None,
             origin,
         }
     }
@@ -81,6 +85,12 @@ impl<'a> RepoView<'a> {
     }
 
     #[must_use]
+    pub fn with_importing(mut self, importing: Option<Progress>) -> Self {
+        self.importing = importing;
+        self
+    }
+
+    #[must_use]
     pub fn json(&self) -> Value {
         let repo = self.repo;
         json!({
@@ -95,6 +105,7 @@ impl<'a> RepoView<'a> {
             "ai_review": self.ai_review,
             "chat_room": repo.chat_room(),
             "chat_via": self.chat_via,
+            "importing": self.importing,
             "empty": self.empty,
             "fork": repo.fork_of().is_some(),
             "parent_id": repo.fork_of(),

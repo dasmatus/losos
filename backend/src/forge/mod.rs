@@ -39,8 +39,10 @@ pub mod events;
 pub mod fail;
 pub mod gitcmd;
 mod graph;
+mod importing;
 pub mod internal;
 pub mod matrix;
+mod outside;
 #[cfg(test)]
 mod path_tests;
 mod pictures;
@@ -57,6 +59,7 @@ pub mod transport;
 pub mod wiki;
 pub mod worktrees;
 
+pub use outside::{Outside, Programs};
 use std::path::{Path, PathBuf};
 
 /// How one `losos-repos` process is set up, from its command line.
@@ -84,6 +87,8 @@ pub struct Config {
     base_path: String,
     /// How people from other boxes are vouched for.
     matrix: matrix::MatrixConfig,
+    /// What reads other sites for this server.
+    outside: Outside,
 }
 
 impl Config {

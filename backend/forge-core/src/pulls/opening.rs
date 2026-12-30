@@ -9,13 +9,16 @@ use serde::Deserialize;
 
 /// What the page that opens one sends.
 #[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
-#[fields(get(body, head, base), build)]
+#[fields(get(body, head, base, draft), build)]
 pub struct NewPull {
     title: String,
     #[serde(default)]
     body: String,
     head: String,
     base: String,
+    /// Not ready to be reviewed or merged yet.
+    #[serde(default)]
+    draft: bool,
 }
 
 impl NewPull {

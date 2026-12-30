@@ -5,6 +5,8 @@ use super::db::Store;
 use super::fail::Challenge;
 pub use super::fail::Fail;
 use super::gitcmd::Git;
+use super::importing::Importing;
+use super::pictures::linked::LinkedPictures;
 use super::Config;
 use actix_web::middleware::from_fn;
 use actix_web::{web, App, HttpRequest, HttpServer};
@@ -22,7 +24,11 @@ pub const HEADER_AS: &str = "x-losos-as";
 
 /// What every handler shares.
 #[derive(losos_fields::Fields)]
-#[fields(get(config, store, git, reviewer), edit(config, store), build)]
+#[fields(
+    get(config, store, git, reviewer, linked_pictures, importing),
+    edit(config, store),
+    build
+)]
 pub struct State {
     config: Config,
     store: Store,
@@ -31,6 +37,8 @@ pub struct State {
     admin_hash: String,
     /// LosOS Reviewer's model and its worker's bell.
     reviewer: super::reviewer::worker::Handle,
+    linked_pictures: LinkedPictures,
+    importing: Importing,
 }
 
 /// Which listener a request came in on.
@@ -169,7 +177,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
             // needs old hooks out before anyone pushes to it.
             if Names::wiki_of(name).is_some() {
                 if repo_dir.path().join("HEAD").exists() {
-                    if let Err(e) = clear_hooks(&repo_dir.path()) {
+                    if let Err(e) = Git::clear_hooks(&repo_dir.path()) {
                         tracing::warn!(wiki = %repo_dir.path().display(), error = ?e, "could not clear hooks");
                     }
                 }
@@ -194,7 +202,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
                 &branch,
                 None,
             )?;
-            if let Err(e) = clear_hooks(&repo_dir.path()) {
+            if let Err(e) = Git::clear_hooks(&repo_dir.path()) {
                 tracing::warn!(repo = %repo_dir.path().display(), error = ?e, "could not clear hooks");
             }
             if let Err(e) = state.git.configure(&repo_dir.path()) {
@@ -209,26 +217,6 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
         }
     }
     Ok(adopted)
-}
-
-/// Take out every hook a repository came with but git's own `*.sample`
-/// files. Hooks that call a binary that is not here would refuse every push.
-pub(crate) fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
-    let Ok(entries) = std::fs::read_dir(repo.join("hooks")) else {
-        return Ok(());
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().is_some_and(|e| e == "sample") {
-            continue;
-        }
-        if entry.file_type()?.is_dir() {
-            std::fs::remove_dir_all(&path)?;
-        } else {
-            std::fs::remove_file(&path)?;
-        }
-    }
-    Ok(())
 }
 
 /// Every route, for one listener.
@@ -251,6 +239,8 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         store,
         git,
         reviewer: super::reviewer::worker::Handle::from_env(),
+        linked_pictures: LinkedPictures::default(),
+        importing: Importing::default(),
     });
     super::reviewer::worker::start(state.clone())?;
     if state.config.speedrun.is_some() {
@@ -272,18 +262,18 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         tracing::info!(adopted, "repositories taken in from disk");
     }
     if super::seed::configured() {
-        // A clone of the upstream can be large and the network slow: the
-        // listeners come up without waiting for it, and the record says
-        // whether it has landed.
+        // It can take long: the listeners come up without waiting for it,
+        // and the record says whether it has landed.
         let seeding = state.clone();
         std::thread::spawn(move || super::seed::ensure(&seeding));
     }
-    // Repository issues from before the tracker.
+    state.store.stop_imports()?;
     super::tracker::adopt::adopt_repo_issues(&state.store)?;
     super::tracker::hooks::start(state.clone())?;
 
     actix_web::rt::System::new().block_on(async move {
         let mut servers = Vec::new();
+        let patience = std::time::Duration::from_secs(60); // for a busy box
         if let Some(path) = listen.socket {
             let _ = std::fs::remove_file(&path);
             let data = state.clone();
@@ -294,9 +284,9 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .configure(routes)
                     .wrap(from_fn(Challenge::for_programs))
             })
+            .client_request_timeout(patience)
             .bind_uds(&path)?;
-            // nginx is in this service's group (modules/repos.nix); nobody
-            // else may open the socket that believes the person header.
+            // Only nginx, in this service's group, may name a person.
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o660))?;
             tracing::info!(socket = %path.display(), "listening for nginx");
             servers.push(server.run());
@@ -310,6 +300,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .configure(routes)
                     .wrap(from_fn(Challenge::for_programs))
             })
+            .client_request_timeout(patience)
             .bind(&addr)?;
             tracing::info!(address = addr.as_str(), "listening for tokens");
             servers.push(server.run());
@@ -323,9 +314,9 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .app_data(web::JsonConfig::default().limit(64 * 1024))
                     .configure(super::internal::routes)
             })
+            .client_request_timeout(patience)
             .bind_uds(&path)?;
-            // Anyone who can enter the directory may connect: modules/repos.nix
-            // makes it 0750 for losos-repos and the losos-repos-peers group.
+            // modules/repos.nix lets only losos-repos-peers into the directory.
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o666))?;
             tracing::info!(socket = %path.display(), "listening for services on the box");
             servers.push(server.run());

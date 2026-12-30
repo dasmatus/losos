@@ -1,4 +1,5 @@
 use super::*;
+use crate::records::Stage;
 use crate::repos::sample::Sample;
 use alloc::string::String;
 
@@ -24,6 +25,7 @@ fn a_pull_request_is_an_issue_with_its_branches() {
         .base_sha(None)
         .merged_by(None)
         .merged_at(None)
+        .stage(Stage::Ready)
         .labels(Vec::new())
         .assignees(["eva".into()].to_vec())
         .done();

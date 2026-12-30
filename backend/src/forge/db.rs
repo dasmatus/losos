@@ -14,8 +14,15 @@ use std::sync::{Mutex, PoisonError};
 
 mod accounts;
 mod attachments;
+mod auto_merges;
+mod comments;
+mod drafts;
+mod imports;
 mod issue_files;
 mod issue_lists;
+mod labelling;
+mod line_words;
+mod mentions;
 mod pull_lists;
 mod replacements;
 mod replies;
@@ -240,17 +247,21 @@ const MIGRATIONS: &[&str] = &[
         created    TEXT NOT NULL
     );
     ",
-    // 11: which pull requests one says it replaces (`replacements`).
     include_str!("db/replacements.sql"),
+    include_str!("db/talk.sql"),
+    include_str!("db/imports.sql"),
 ];
 
 pub use losos_forge_core::records::{
-    Attachment, Comment, Exists, Issue, IssueFilter, Label, LineComment, NewLineComment,
-    Permission, Repo, Review, ReviewState, Side, Token, User, Visibility, Worktree,
+    Attachment, Exists, Issue, IssueFilter, Label, LineComment, NewLineComment, Permission, Repo,
+    Review, ReviewState, Side, Stage, Token, User, Visibility, Worktree,
 };
+pub(crate) use {auto_merges::AutoMerge, imports::Rows};
 
 pub struct Store {
     conn: Mutex<Connection>,
+    /// Held while a pull request merges, so that none merges twice.
+    merging: Mutex<()>,
 }
 
 const USER_COLS: &str = "id, login, full_name, email, is_admin, created, is_bot, matrix_id";
@@ -293,7 +304,7 @@ fn repo_row(row: &losos_db::Row<'_>) -> losos_db::Result<Repo> {
 const ISSUE_COLS: &str = "i.id, i.repo_id, i.number, COALESCE(u.login, i.poster_name), i.title, \
      i.body, i.closed, i.is_pull, i.head_branch, i.base_branch, i.merged, i.merge_commit, \
      i.created, i.updated, i.closed_at, i.head_sha, i.base_sha, \
-     (SELECT m.login FROM users m WHERE m.id = i.merged_by), i.merged_at";
+     (SELECT m.login FROM users m WHERE m.id = i.merged_by), i.merged_at, i.draft";
 
 fn issue_row(row: &losos_db::Row<'_>) -> losos_db::Result<Issue> {
     Ok(Issue::build()
@@ -316,6 +327,7 @@ fn issue_row(row: &losos_db::Row<'_>) -> losos_db::Result<Issue> {
         .base_sha(row.get(16)?)
         .merged_by(row.get(17)?)
         .merged_at(row.get(18)?)
+        .stage(Stage::of(row.get(19)?))
         .labels(Vec::new())
         .assignees(Vec::new())
         .done())
@@ -360,6 +372,7 @@ impl Store {
         }
         Ok(Store {
             conn: Mutex::new(conn),
+            merging: Mutex::new(()),
         })
     }
 
@@ -767,25 +780,6 @@ impl Store {
         issue.map(|i| Store::fill_issue(&conn, i)).transpose()
     }
 
-    pub(crate) fn comments(&self, issue_id: i64) -> anyhow::Result<Vec<Comment>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT c.id, COALESCE(u.login, c.poster_name), c.body, c.created, c.updated
-             FROM issue_comments c LEFT JOIN users u ON u.id = c.poster_id
-             WHERE c.issue_id = ?1 ORDER BY c.created, c.id",
-        )?;
-        let rows = stmt.query_map([issue_id], |r| {
-            Ok(Comment::build()
-                .id(r.get(0)?)
-                .poster(r.get(1)?)
-                .body(r.get(2)?)
-                .created(r.get(3)?)
-                .updated(r.get(4)?)
-                .done())
-        })?;
-        Ok(rows.collect::<Result<_, _>>()?)
-    }
-
     pub(crate) fn labels(&self, repo_id: i64) -> anyhow::Result<Vec<Label>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
@@ -822,7 +816,7 @@ fn review_row(row: &losos_db::Row<'_>) -> losos_db::Result<Review> {
 const LINE_COLS: &str =
     "c.id, c.issue_id, c.review_id, c.reply_to, COALESCE(u.login, c.poster_name), \
      c.path, c.line, c.side, c.commit_id, c.body, c.resolved, \
-     (SELECT b.login FROM users b WHERE b.id = c.resolved_by), c.created";
+     (SELECT b.login FROM users b WHERE b.id = c.resolved_by), c.created, c.edited";
 
 fn line_row(row: &losos_db::Row<'_>) -> losos_db::Result<LineComment> {
     let side: String = row.get(7)?;
@@ -840,6 +834,7 @@ fn line_row(row: &losos_db::Row<'_>) -> losos_db::Result<LineComment> {
         .resolved(row.get(10)?)
         .resolved_by(row.get(11)?)
         .created(row.get(12)?)
+        .edited(row.get(13)?)
         .done())
 }
 
@@ -945,32 +940,6 @@ impl Store {
             params![issue_id, merge_commit, head_sha, base_sha, by, now],
         )?;
         Ok(())
-    }
-
-    pub(crate) fn add_comment(
-        &self,
-        issue_id: i64,
-        poster_id: i64,
-        body: &str,
-    ) -> anyhow::Result<Comment> {
-        let id = {
-            let conn = self.conn();
-            let now = super::now();
-            conn.execute(
-                "INSERT INTO issue_comments (issue_id, poster_id, body, created, updated)
-                 VALUES (?1, ?2, ?3, ?4, ?4)",
-                params![issue_id, poster_id, body, now],
-            )?;
-            conn.execute(
-                "UPDATE issues SET updated = ?2 WHERE id = ?1",
-                params![issue_id, now],
-            )?;
-            conn.last_insert_rowid()
-        };
-        self.comments(issue_id)?
-            .into_iter()
-            .find(|c| c.id() == id)
-            .ok_or_else(|| anyhow::anyhow!("comment {id} vanished"))
     }
 
     // ── Code review ───────────────────────────────────────────────────────

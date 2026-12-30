@@ -56,7 +56,7 @@ impl Pulls<'_> {
         Ok(owners)
     }
 
-    fn permission(&self, user: &User) -> anyhow::Result<Permission> {
+    pub(super) fn permission(&self, user: &User) -> anyhow::Result<Permission> {
         let caller = Caller::person(user.clone());
         self.state().store().permission_of(&caller, self.repo())
     }
@@ -74,8 +74,8 @@ impl Pulls<'_> {
         Ok(rights.replace(pull, owns))
     }
 
-    /// Ask the code owners who have neither been asked nor answered yet. A
-    /// failure is a line in the log: the pull request is there either way.
+    /// Ask the code owners who have neither been asked nor answered yet; of a
+    /// draft nobody is asked. A failure is a line in the log: the pull request is there either way.
     pub(super) fn ask_owners(&self, pull: &Issue, asker: Option<&User>) {
         if let Err(error) = self.try_ask_owners(pull, asker) {
             tracing::warn!(error = ?error, number = pull.number(), "could not ask the code owners");
@@ -83,6 +83,9 @@ impl Pulls<'_> {
     }
 
     fn try_ask_owners(&self, pull: &Issue, asker: Option<&User>) -> anyhow::Result<()> {
+        if pull.draft() {
+            return Ok(());
+        }
         let store = self.state().store();
         let requests = store.review_requests(pull.id())?;
         let answered = store.reviews(pull.id())?;

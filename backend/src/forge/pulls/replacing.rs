@@ -13,6 +13,7 @@ impl Pulls<'_> {
         self.state()
             .store()
             .set_closed(pull.id(), true, ends.both())?;
+        self.state().store().stop_auto_merge(pull.id())?;
         self.notify("closed", pull, closer.login());
         Ok(())
     }

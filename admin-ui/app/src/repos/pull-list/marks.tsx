@@ -29,7 +29,7 @@ export function outcomes(): Outcome[] {
 }
 
 /** A cancelled check did not fail, so it is not red. */
-function checksLook(state: string): { icon: IconComponent; tone: string } {
+export function checksLook(state: string): { icon: IconComponent; tone: string } {
   if (state === "failure") return { icon: CircleX, tone: "text-crit" };
   if (state === "pending") return { icon: Clock, tone: "text-warn" };
   if (state === "success") return { icon: CircleCheck, tone: "text-ok" };
