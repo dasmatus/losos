@@ -28,7 +28,7 @@ Import the `nixosModules.edge` flake output into the VPS configuration and set
   ids listed here.
 - `losos.edgeGateway.cluster.enable` also runs the [mesh](mesh.md) control plane, a
   Docker Swarm manager with Hivemind pooled storage. The tunnel works without
-  it, and a LAN Swarm can also start or join with no edge at all.
+  it, and boxes that share with their network form a Swarm with no edge at all.
 - `losos.edgeGateway.tang.enable` (on by default) lets boxes installed with
   `--tang-edge` open their disk through the edge, with a Tang key pair per
   box under `/var/lib/losos-registrar/tang` and a page at `/tang/lost` where
@@ -236,9 +236,8 @@ switched on.
 
 This is also how a LAN with no internet pools storage through an edge. A box
 grows its own disk without any edge (**Use the reserve** on the Storage pane,
-Local mode), and a Docker Swarm mesh can now start or join on the LAN with no
-edge at all (**Settings → Mesh → Docker Swarm** or
-[the box's API](../reference/api.md)). Pooling
+Local mode), and boxes that share with their network form a Docker Swarm with
+no edge at all ([The sharing switch](docker.md#sharing-switch)). Pooling
 across boxes through an edge is the mesh, though, and that edge runs the
 Swarm manager, Hivemind and the registrar. So an edge on a LAN PC is what
 makes edge-routed pooling and the tunnel work on an offline site. The WAN can

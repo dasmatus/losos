@@ -131,8 +131,9 @@ impl Finish<'_> {
             .into()
     }
 
-    /// The card over the desktop, once someone is signed in.
-    pub(crate) fn home(&self, signed: Signed, back: Step) -> Html {
+    /// The card over the desktop, once someone is signed in. On plain http
+    /// it has the way to `host`'s encrypted page, to sign in there.
+    pub(crate) fn home(&self, signed: Signed, back: Step, host: &str) -> Html {
         let messages = self.messages;
         let body: Html = if signed == Signed::Person {
             let words = match self.progress.login() {
@@ -161,13 +162,22 @@ impl Finish<'_> {
             .attr("data-testid", "desktop-spare-key")
             .into()
         };
+        let plain = signed == Signed::PlainHttp;
+        let encrypted = plain.then(|| {
+            let page = format!("https://{host}{}", Step::Finish.href());
+            let link = ui::link_button(&page, Variant::Primary, Size::Lg)
+                .child(ui::icon(SetupIcon::LogIn.drawing(), 18, ""))
+                .text(&messages.t("wizard.desktop.password.submit"));
+            Html::from(link)
+        });
+        let on = [Variant::Primary, Variant::Outline][usize::from(plain)];
         let go = el("form")
             .attr("method", "post")
             .attr("action", "/basic/setup")
             .class("flex")
             .child(ui::hidden("do", "home"))
             .child(
-                ui::button(Variant::Primary, Size::Lg)
+                ui::button(on, Size::Lg)
                     .class("w-full")
                     .text(&messages.t("wizard.nav.letsGo"))
                     .child(ui::icon(icons::ARROW_RIGHT_01, 18, "")),
@@ -176,7 +186,8 @@ impl Finish<'_> {
             el("div").class("wizard-ask").child(body).child(
                 Parts::actions()
                     .child(Parts::back(messages, back))
-                    .child(go),
+                    .child(go)
+                    .child(encrypted),
             ),
         )
     }

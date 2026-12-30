@@ -12,6 +12,7 @@ use losos_hivemind_server_core::batches::Batches;
 use crate::files::FileStore;
 use crate::frames::Frame;
 use crate::index::{Index, Role};
+use crate::words::Words;
 
 /// This box's objects and index, as the link loop sees them.
 #[derive(losos_fields::Fields)]
@@ -22,6 +23,7 @@ pub struct Boxes<'a> {
     /// Whether this box shares its storage, and so takes in other
     /// people's data as a candidate.
     standby: bool,
+    words: &'a Words,
 }
 
 impl Boxes<'_> {
@@ -61,6 +63,9 @@ impl Boxes<'_> {
                 self.hold_cert(peer, &name, &chain, &key)?;
                 Ok(Vec::new())
             }
+            Frame::Hear { topic } => Ok(vec![self.words.answer(topic)]),
+            // An answer nobody asked for.
+            Frame::Word { .. } => Ok(Vec::new()),
             Frame::Drop { person } => {
                 if self.standing(&person).await?.takes_drop(peer) {
                     FileStore::new(&self.root, &person)

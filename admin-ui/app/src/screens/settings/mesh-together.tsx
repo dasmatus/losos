@@ -1,3 +1,4 @@
+import type { SettingsResponse } from "@/lib/api";
 import { HiveSection } from "./hive-section";
 import { SwarmSection } from "./swarm-section";
 
@@ -5,11 +6,12 @@ import { SwarmSection } from "./swarm-section";
  * the pairing, and the Docker Swarm that rests on it. The storage they have
  * in common is on the Storage page (mesh-storage.tsx). */
 
-export function TogetherSections({ locked }: { locked: boolean }) {
+export function TogetherSections({ locked, saved }: { locked: boolean; saved: SettingsResponse | null }) {
+  const runs = saved === null || saved.sharingLocally || saved.clusterEnable;
   return (
     <>
       <HiveSection locked={locked} />
-      <SwarmSection locked={locked} />
+      <SwarmSection locked={locked} runs={runs} />
     </>
   );
 }

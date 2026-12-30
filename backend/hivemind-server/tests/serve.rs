@@ -5,6 +5,7 @@ use losos_hivemind::ObjectId;
 use losos_hivemind_server::frames::Frame;
 use losos_hivemind_server::index::{Index, Role};
 use losos_hivemind_server::serve::Boxes;
+use losos_hivemind_server::words::Words;
 
 #[tokio::test]
 async fn only_the_home_box_can_make_a_candidate_drop_a_person() {
@@ -12,10 +13,12 @@ async fn only_the_home_box_can_make_a_candidate_drop_a_person() {
     let index = Index::open(&dir.path().join("index.db"))
         .await
         .expect("index");
+    let words = Words::default();
     let boxes = Boxes::build()
         .root(dir.path().join("objects"))
         .index(&index)
         .standby(true)
+        .words(&words)
         .done();
     let person = "ab12".to_string();
     let head = Frame::Head {
@@ -87,10 +90,12 @@ async fn a_box_that_does_not_share_its_storage_takes_nothing_in() {
     let index = Index::open(&dir.path().join("index.db"))
         .await
         .expect("index");
+    let words = Words::default();
     let boxes = Boxes::build()
         .root(dir.path().join("objects"))
         .index(&index)
         .standby(false)
+        .words(&words)
         .done();
     let person = "ab12".to_string();
     let head = Frame::Head {

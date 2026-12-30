@@ -888,10 +888,10 @@
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
         losos-sharing-pause = import ./nix/tests/sharing-pause.nix { inherit pkgs; };
-        # kindashared: sharing with the local gateways only, refused through
-        # an edge reached over the internet, paused and resumed with a real
-        # gateway, with the pull request's pictures (nix/tests/kindashared.nix).
+        # The sharing switch with a real gateway as the Swarm's manager and the
+        # pull request's pictures, then on two boxes with no edge.
         losos-kindashared = import ./nix/tests/kindashared.nix { inherit pkgs; };
+        losos-sharing-toggle = import ./nix/tests/sharing-toggle.nix { inherit pkgs; };
         # LosOS Diagrams on a box with LosOS Cloud: the /lab/ move, a .canvas
         # file opened and saved back, and the pull request's pictures.
         losos-diagrams = import ./nix/tests/diagrams.nix { inherit pkgs; };
@@ -1122,21 +1122,9 @@
           stock = self.nixosConfigurations.install.config;
           iso = self.nixosConfigurations.iso-edgeless.config;
           stockIso = self.nixosConfigurations.iso.config;
-          edgeTang =
-            (self.nixosConfigurations.install-edgeless.extendModules {
-              modules = [
-                {
-                  losos.tpm.enable = nixpkgs.lib.mkForce true;
-                  losos.tpm.tang = [
-                    {
-                      url = "https://register.example/tang/box";
-                      thumbprint = "x3ZDsT7uAzTcJiJ9qZ7f0wJ8Kq0pEJ2O5b5b7l7XyZk";
-                      edge = true;
-                    }
-                  ];
-                }
-              ];
-            }).config;
+          extendEdgeless = self.nixosConfigurations.install-edgeless.extendModules;
+          extendStock = self.nixosConfigurations.install.extendModules;
+          gateway = self.nixosConfigurations.edge-gateway.config;
         };
         losos-demo-edge-eval = import ./nix/demo/official-edge/eval.nix { inherit pkgs self; };
         losos-demo-edge = import ./nix/tests/demo-edge.nix { inherit pkgs; };
