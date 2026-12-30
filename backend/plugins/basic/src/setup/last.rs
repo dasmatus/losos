@@ -12,9 +12,12 @@ use serde_json::Value;
 impl Setup<'_> {
     /// The last step: who this browser is signed in as, or how to be.
     pub(super) fn finish(mut self, host: &mut dyn Host) -> Response {
-        if self.progress.signed().is_some() {
+        let here = |how: Signed| how != Signed::PlainHttp || self.http();
+        if self.progress.signed().is_some_and(here) {
             return self.home();
         }
+        // Come over from plain http to sign in, which it could not there.
+        self.progress.set_signed(None);
         if self.http() {
             return self.signed(Signed::PlainHttp);
         }
@@ -81,6 +84,8 @@ impl Setup<'_> {
 
     /// The desktop, with the last step over it.
     pub(super) fn home(&self) -> Response {
-        web::see_other("/basic/").header("set-cookie", &self.progress.cookie())
+        web::see_other("/basic/")
+            .header("set-cookie", &self.progress.cookie())
+            .header("set-cookie", &web::flash_cookie("arrive"))
     }
 }
