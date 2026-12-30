@@ -45,6 +45,7 @@ import {
 import { useLocale, useT } from "@/lib/i18n-react";
 import { chatWithHref, composeMailHref } from "@/lib/intents";
 import { contextMenu, type MenuBuilder, type MenuItem } from "@/lib/context-menu";
+import { PhoneNumber } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { ContactEditor, labelText } from "./editor";
 import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Search, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
@@ -91,7 +92,7 @@ function pictureOf(s: Someone): string | null {
 function detailOf(s: Someone): string {
   if (s.kind === "box") return s.person.matrixId ?? s.person.emails[0] ?? "";
   const c = s.contact;
-  return [c.org, c.emails?.[0]?.value, c.phones?.[0]?.value, c.matrix].find((x) => x !== undefined && x !== "") ?? "";
+  return [c.org, c.emails?.[0]?.value, PhoneNumber.of(c.name, c.phones?.[0]?.value ?? "").text(), c.matrix].find((x) => x !== undefined && x !== "") ?? "";
 }
 
 /* Accents off, lower case: "stefan" finds "Štefan", as the box's own
@@ -110,9 +111,8 @@ function matches(s: Someone, q: string): boolean {
     c?.org ?? "",
     c?.nickname ?? "",
     ...(c?.tags ?? []),
-    ...(c?.phones ?? []).map((p) => p.value),
   ];
-  return hay.some((h) => folded(h).includes(q));
+  return hay.some((h) => folded(h).includes(q)) || (c?.phones ?? []).some((p) => PhoneNumber.of(c?.name ?? "", p.value).matches(q));
 }
 
 /* The first letter a list groups by: A to Z after accents, "#" for the rest. */
@@ -325,8 +325,8 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
   const groups: { letter: string; people: Someone[] }[] = [];
   for (const s of shown) {
     const letter = letterOf(nameOf(s));
-    const last = groups[groups.length - 1];
-    if (last?.letter === letter) last.people.push(s);
+    const same = groups.find((group) => group.letter === letter);
+    if (same !== undefined) same.people.push(s);
     else groups.push({ letter, people: [s] });
   }
 
@@ -706,8 +706,8 @@ function Person({
               key={`p${i}`}
               icon={Smartphone}
               label={p.label !== "" ? `${t("contacts.field.phones")} · ${labelText(p.label, t)}` : t("contacts.field.phones")}
-              value={p.value}
-              href={`tel:${p.value.replace(/[^\d+]/g, "")}`}
+              value={PhoneNumber.of(c.name, p.value).text()}
+              href={PhoneNumber.of(c.name, p.value).href()}
             />
           ))}
           {matrixOf(someone) !== null && (
