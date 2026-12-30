@@ -125,7 +125,7 @@ fn a_newer_password_of_this_box_stays() {
     add(&mut doc, "eva", &[]);
     let set = set(&[("eva", person(&[], "hash", 5))]);
     let later = Here { at: 9, held: "" };
-    assert!(take(&mut doc, &set, &later).passwords().is_empty());
+    assert_eq!(take(&mut doc, &set, &later).passwords().as_slice(), []);
     assert_eq!(doc.users()["eva"].password(), "local");
     take(&mut doc, &set, &quiet());
     assert_eq!(doc.users()["eva"].password(), "hash");
@@ -159,7 +159,10 @@ fn second_factors_go_once_for_each_reset() {
         *take(&mut doc, &set, &quiet()).factors(),
         vec!["eva".to_string()]
     );
-    assert!(take(&mut doc, &set, &quiet()).factors().is_empty());
+    assert_eq!(
+        take(&mut doc, &set, &quiet()).factors().as_slice(),
+        [] as [String; 0]
+    );
 }
 
 #[test]
