@@ -54,7 +54,7 @@ disk.
 
 ```sh
 cargo test   --manifest-path backend/Cargo.toml
-cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+cargo losos-rules --clippy --manifest-path backend/Cargo.toml --all-targets
 nix build .#losos-ctl               # doCheck = false: builds only, no tests
 ```
 
