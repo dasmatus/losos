@@ -20,8 +20,9 @@ name: handbook
 # copy. The handbook has no page there, so nothing collides.
 #
 # It also carries the AltStore source for the iOS app at /altstore.json
-# (scripts/altstore-source.ts), built from the releases' .ipa assets, and its
-# front page links the newest release with an ISO (scripts/iso-release.ts).
+# (scripts/altstore-source.ts), a front page that links the newest release with
+# an ISO (iso-release.ts), and /get/<device>/, which the app's GitHub badges open
+# (app-releases.ts): the newest release that has the app for that device.
 #
 # The box's own copy at /handbook/ is a separate build of the same source
 # (handbook/package.nix, losos-handbook), built by ci.yml's registrar-and-ui
@@ -134,15 +135,14 @@ jobs:
         run: bun scripts/iso-release.ts >> "$GITHUB_ENV"
       - run: bun run build
       # The AltStore source for the iOS app, from the published releases'
-      # .ipa assets (mobile-release.yml attaches them). It is rebuilt with
-      # every deploy, and this workflow runs again whenever ci finishes on
-      # main, which a release's publish always follows.
-      - name: add the AltStore source at /altstore.json
+      # .ipa assets, and the redirects at /get/. Rebuilt with every deploy, so
+      # also whenever ci finishes on main, which a release's publish follows.
+      - name: add the AltStore source and the redirects to the app's releases
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: bun scripts/altstore-source.ts build/altstore.json
+        run: bun scripts/altstore-source.ts build/altstore.json && bun scripts/app-releases.ts build
       - name: add the /proxy redirect stub
         if: github.event_name != 'pull_request'
         env:

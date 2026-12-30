@@ -8,20 +8,24 @@ export enum StoreLink {
   /** AltStore PAL answers altstore:// too, so this names Classic (2.2 on). */
   AltStore = "altstore-classic://source?url=https%3A%2F%2Flosos.dasmat.us%2Faltstore.json",
   SideStore = "sidestore://source?url=https%3A%2F%2Flosos.dasmat.us%2Faltstore.json",
-  AltStoreSite = "https://altstore.io/",
-  SideStoreSite = "https://sidestore.io/",
   FlatPark = "https://flatpark.org/apps/us.dasmat.losos.companion/",
   FlatpakRemote = "https://losos.dasmat.us/flatpak/losos.flatpakrepo",
-  /** Searched, because a release can come out without the app. */
-  Windows = "https://github.com/dasmatus/losos/releases?q=%22LosOS+for+Windows%22",
-  Mac = "https://github.com/dasmatus/losos/releases?q=%22LosOS+for+Mac%22",
+  /** Each leads to the newest GitHub release that has that device's file. The
+   *  public site makes the pages (handbook/scripts/app-releases.ts), because
+   *  GitHub's own "latest" can be a release whose files are not up yet. */
+  GitHubAndroid = "https://losos.dasmat.us/get/android/",
+  GitHubApple = "https://losos.dasmat.us/get/apple/",
+  GitHubLinux = "https://losos.dasmat.us/get/linux/",
+  GitHubWindows = "https://losos.dasmat.us/get/windows/",
+  GitHubMac = "https://losos.dasmat.us/get/mac/",
 }
 
 export enum AppDevice {
   Android = "android",
   Apple = "apple",
   Linux = "linux",
-  Computer = "computer",
+  Windows = "windows",
+  Mac = "mac",
 }
 
 /** The device this browser runs on. An iPad may call itself a Mac, but it
@@ -31,5 +35,6 @@ export function thisDevice(nav: Pick<Navigator, "userAgent" | "platform" | "maxT
   if (nav.platform === "MacIntel" && nav.maxTouchPoints > 1) return AppDevice.Apple;
   if (/Android/.test(nav.userAgent)) return AppDevice.Android;
   if (/Linux|X11/.test(nav.userAgent)) return AppDevice.Linux;
-  return AppDevice.Computer;
+  if (/Macintosh/.test(nav.userAgent)) return AppDevice.Mac;
+  return AppDevice.Windows;
 }
