@@ -90,6 +90,11 @@ flatpak install --user losos us.dasmat.losos.companion
 The remote carries the Freedesktop runtime the app needs, so the install
 works without a Flathub remote, and `flatpak update` brings new versions.
 
+As a Flatpak the app can write to your Downloads folder and to `LosOS boxes`
+in your home folder, and to no other folder of yours. It keeps the files of
+each box in a folder of its own in `LosOS boxes`, and syncs them while it is
+open. It does not set up `losos` or your other programs; the AppImage does.
+
 Or download `losos-app-linux-x86_64-<version>.AppImage`, make it executable
 (`chmod +x`) and run it. Everything it needs is inside the file, so it starts
 on any 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and
@@ -115,7 +120,7 @@ not notarised yet: the first time, right-click it, choose **Open**, then
 
 ### Set up the computer from the app \{#set-up-from-the-app}
 
-On 64-bit x86 Linux the app also sets up `losos`,
+On 64-bit x86 Linux the app, unless it is the Flatpak, also sets up `losos`,
 [the terminal client](terminal), and uses it for you. Pick your box, compare
 its certificate and sign in at LosOS Login once. The app then has:
 
@@ -148,7 +153,8 @@ On Windows and Mac the app always opens the box that way, since there is no
 **Sync files to this device**, at the foot of the sidebar in the app, keeps a
 `LosOS` folder in your home folder the same as your files in LosOS Cloud, both
 ways. It works on Linux, Windows and Mac, starts again when you sign in to the
-computer, and goes on with the app closed. The sidebar shows the sync status,
+computer, and goes on with the app closed. The Flatpak uses `LosOS boxes`
+instead and syncs while it is open. The sidebar shows the sync status,
 a click on that opens the folder, and **Stop syncing** ends it and leaves the
 files where they are.
 
