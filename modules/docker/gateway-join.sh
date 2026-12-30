@@ -6,6 +6,8 @@ mark=/var/lib/losos-edge-node
 # Which Swarm that node belongs to: the start of its token, which names the
 # Swarm's authority and is no secret.
 swarm_mark=/var/lib/losos-edge-swarm
+# The address this box joined with.
+own_mark=/var/lib/losos-edge-own-address
 reply=$RUNTIME_DIRECTORY/reply
 
 say() {
@@ -70,6 +72,9 @@ esac
 address=$(jq -r .server_addr "$reply")
 token=$(jq -r .token "$reply")
 rm -f "$reply"
+# This box's address on the gateway's network. Left to itself, Docker tells the
+# others the one it has inside its own namespace, which nobody can reach.
+own=$(ip -j route get "${address%:*}" 2>/dev/null | jq -r '.[0].prefsrc // empty') || own=
 
 case "$(swarm LocalNodeState)" in
 active)
@@ -77,6 +82,7 @@ active)
   # match.
   managers=$(docker info --format '{{range .Swarm.RemoteManagers}}{{println .Addr}}{{end}}')
   if [ "$(cat "$swarm_mark" 2>/dev/null)" = "$(cut -d- -f1-3 <<<"$token")" ] &&
+    { [ -z "$own" ] || [ "$(cat "$own_mark" 2>/dev/null)" = "$own" ]; } &&
     { theirs || grep -Fxq "$address" <<<"$managers"; }; then
     follow "$managers" "$address"
     theirs || keep
@@ -84,7 +90,7 @@ active)
     exit 0
   fi
   if theirs; then
-    echo "the gateway has a new Swarm: joining it again"
+    echo "the gateway has a new Swarm, or this box a new address: joining again"
   elif ! alone; then
     # The boxes' own Swarm is in use. It stays.
     say none
@@ -101,8 +107,9 @@ esac
 
 # First, so a power cut after the join does not leave a Swarm nobody knows.
 cut -d- -f1-3 <<<"$token" >"$swarm_mark"
+printf '%s\n' "$own" >"$own_mark"
 docker swarm join --data-path-addr "$(cat /run/losos-swarm-net/address)" \
-  --token "$token" "$address"
+  ${own:+--advertise-addr "$own"} --token "$token" "$address"
 keep
 say here
 echo "joined the Swarm of $url as a worker"

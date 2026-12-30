@@ -124,6 +124,11 @@ with subtest("a gateway appears: it is the manager and the box its worker"):
     gateway.succeed("systemctl start losos-registrar.service")
     gateway.wait_until_succeeds("test -s /run/losos-mesh-open/swarm.json", timeout=900)
     wait_joined("the box in the gateway's Swarm")
+    # The address it gives the others is one they can reach.
+    box.succeed(
+        "journalctl -u losos-docker-mesh -o cat | grep 'Initializing Libnetwork Agent' | tail -n1"
+        f" | grep -F 'advertise-addr={BOX} '"
+    )
     assert swarm(box, "ControlAvailable") == "false"
     assert swarm(gateway, "ControlAvailable") == "true"
     box.succeed("grep -qx here /run/losos/swarm-gateway")

@@ -65,6 +65,7 @@ in
         pkgs.gawk
         pkgs.docker-client
         pkgs.gnugrep
+        pkgs.iproute2
         pkgs.jq
         pkgs.nftables
         pkgs.util-linux
