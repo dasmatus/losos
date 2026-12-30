@@ -127,6 +127,7 @@ with subtest("a gateway appears: it is the manager and the box its worker"):
     assert swarm(box, "ControlAvailable") == "false"
     assert swarm(gateway, "ControlAvailable") == "true"
     box.succeed("grep -qx here /run/losos/swarm-gateway")
+    before = swarm(box, "NodeID")
 
 with subtest("what the gateway schedules runs on the box"):
     box.succeed(f"{docker} load < {image}")
@@ -136,9 +137,10 @@ with subtest("what the gateway schedules runs on the box"):
     )
     laptop.wait_until_succeeds(f"curl -fsS --max-time 5 http://{BOX}:18080/ | grep -qx from-the-gateway", timeout=900)
     capture("gateway", ["light", "dark", "phone"])
+    # The box has asked the gateway several times since. It stays the same node.
+    assert swarm(box, "NodeID") == before, "the box joined again with nothing changed"
 
 with subtest("the gateway gets another address and the box follows"):
-    before = swarm(box, "NodeID")
     gateway.succeed(
         "ip addr add 192.168.1.77/24 dev eth1",
         "ip addr del 192.168.1.2/24 dev eth1",
