@@ -15,6 +15,7 @@ use tokio::net::TcpStream;
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::TlsConnector;
 
+use crate::dial::Dial;
 use crate::Trust;
 
 /// Accepts exactly one certificate, by its SHA-256.
@@ -90,8 +91,11 @@ impl ServerCertVerifier for Exact {
 pub(crate) struct Upstream;
 
 impl Upstream {
-    /// Connect to `host:port` and finish TLS under `trust`, or fail.
+    /// Connect to `host:port` and finish TLS under `trust`, or fail. The
+    /// address it last answered on comes first; another machine may have
+    /// that address by now, so a refusal there means looking again.
     pub(crate) async fn open(
+        dial: &Dial,
         host: &str,
         port: u16,
         trust: &Trust,
@@ -99,8 +103,17 @@ impl Upstream {
         let config = Upstream::config(trust)?;
         let name = ServerName::try_from(host.to_string()).map_err(io::Error::other)?;
         let connecting = async {
-            let tcp = TcpStream::connect((host, port)).await?;
-            TlsConnector::from(config).connect(name, tcp).await
+            let connector = TlsConnector::from(config);
+            if let Some(tcp) = dial.again(host, port).await {
+                if let Ok(tls) = connector.connect(name.clone(), tcp).await {
+                    return Ok(tls);
+                }
+            }
+            dial.forget(host);
+            let tcp = dial.fresh(host, port).await?;
+            let tls = connector.connect(name, tcp).await?;
+            dial.keep(host, tls.get_ref().0);
+            Ok(tls)
         };
         tokio::time::timeout(Duration::from_secs(15), connecting)
             .await
