@@ -11,11 +11,8 @@
 let
   inherit (config.losos.store) enable stateDir;
   userManagers = [ "user@${toString config.users.users.notshared.uid}.service" ];
-  records = [
-    "${stateDir}/installed"
-    "${stateDir}/installed.json"
-    "${stateDir}/store.json"
-  ];
+  # One file per install, written and removed last (backend/src/store.rs).
+  installed = "${stateDir}/installed";
 in
 {
   config = lib.mkIf (enable && (options.lososInternal.apps.traefikDir.isDefined or false)) {
@@ -38,7 +35,7 @@ in
       # came in meanwhile is another round here.
       script = ''
         records() {
-          find ${lib.escapeShellArgs records} -printf '%p %T@ %s\n' 2> /dev/null | sort || true
+          find ${lib.escapeShellArg installed} -printf '%p %T@ %s\n' 2> /dev/null | sort || true
         }
         seen=
         while now=$(records) && [ "$now" != "$seen" ]; do
@@ -51,7 +48,10 @@ in
       description = "Watch the store's installed records";
       wantedBy = [ "multi-user.target" ];
       pathConfig = {
-        PathChanged = records;
+        # This folder and nothing else. With a second path here, an event for
+        # it makes systemd set up every watch again, and a record removed at
+        # that moment is never seen (nix/tests/store-watch.nix).
+        PathChanged = installed;
         Unit = "losos-store-sync.service";
       };
     };

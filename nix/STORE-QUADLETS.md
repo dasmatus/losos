@@ -84,7 +84,8 @@ LOSOS_STORE_SERVICES_DIR    service discovery manifests
 ```
 
 Call `LOSOS_STORE_SYNC_JOB` after writing or removing a record, or let the
-`losos-store-watch.path` unit detect the change. The sync is idempotent: it
+`losos-store-watch.path` unit detect the change in `installed/`, the one
+folder it watches. The sync is idempotent: it
 rewrites one file per live record and deletes the files of records that were
 removed. `LOSOS_STORE_DRY_RUN=1` writes files but does not call systemd; the
 targeted test at `nix/tests/store-quadlets.nix` uses it.
