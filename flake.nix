@@ -200,12 +200,8 @@
           # users run it.
           #
           # It exists so lint uses the SAME rustc as `nix build .#losos-ctl`.
-          # The lint job used to run on docker.io/rust:latest, which is a
-          # different and floating Rust: it went red on a tree that both this
-          # flake's toolchain and the maintainer's local one call clean, which
-          # is version skew, not a defect in the code. Linting with the
-          # compiler you ship with is the only way that stays true, and it
-          # also means an upstream Rust release cannot turn CI red on its own.
+          # A floating image went red on a tree this flake's toolchain calls
+          # clean, and an upstream Rust release must not turn CI red.
           ci = mkShell {
             nativeBuildInputs =
               [ rust.toolchain pkgs.lld ]
@@ -213,6 +209,10 @@
               ++ [
                 pkgs.bun
                 pkgs.nodejs
+                # openssl-src is built with Perl, and the terminal client's tests
+                # run `script`. The CI image (losos-project/common) has neither.
+                pkgs.perl
+                pkgs.util-linux
               ];
             inherit (fast) env;
           };
