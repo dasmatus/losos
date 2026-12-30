@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { openTour } from "@/tour/store";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
@@ -126,13 +127,9 @@ function AboutContent({ form }: AboutPaneProps) {
           <Row last>
             <RowText title={t("panes.about.tour")} />
             <RowValue className="text-ink">
-              <button
-                type="button"
-                onClick={openTour}
-                className="text-accent underline-offset-2 hover:underline"
-              >
+              <Button variant="link" size="inline" onClick={openTour}>
                 {t("panes.about.tourLink")}
-              </button>
+              </Button>
             </RowValue>
           </Row>
         </Group>

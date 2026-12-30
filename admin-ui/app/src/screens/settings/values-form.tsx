@@ -1,15 +1,14 @@
 import * as React from "react";
-import { KeylineIcon } from "@/lib/icon";
 
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
-import { ArrowRight, Search } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { SearchInput } from "@/components/ui/search-input";
+import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 
 /* An app's properties, as a form.
  *
@@ -22,7 +21,7 @@ import { Hint } from "@/components/hint";
  * that is sent: the box layers it over the app's defaults, so a default the
  * app's next version changes is not pinned by a form that never touched it.
  *
- * Objects fold into native <details>, closed, so an app with hundreds of
+ * Objects fold into a Disclosure, closed, so an app with hundreds of
  * properties opens as a short list of sections. The search field flattens
  * the tree to the properties whose path matches. */
 
@@ -136,28 +135,14 @@ export function ValuesForm({ defaults, schema, changes, onChange, onReset, disab
       <label htmlFor={searchId} className="sr-only">
         {t("install.findProperty")}
       </label>
-      <InputGroup>
-        <InputGroupAddon>
-          <KeylineIcon
-            icon={Search}
-            size={15}
-            strokeWidth={1.5}
-            color="currentColor"
-            className="text-faint"
-            aria-hidden="true"
-          />
-        </InputGroupAddon>
-        <InputGroupInput
-          id={searchId}
-          type="search"
-          value={filter}
-          placeholder={t("install.findProperty")}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => setFilter(event.target.value)}
-          className="[&::-webkit-search-cancel-button]:hidden"
-        />
-      </InputGroup>
+      <SearchInput
+        id={searchId}
+        value={filter}
+        placeholder={t("install.findProperty")}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => setFilter(event.target.value)}
+      />
       <div className="flex flex-col">
         {shown === null ? (
           <Branch value={defaults} path={[]} {...common} />
@@ -197,28 +182,21 @@ function Branch({ value, path, ...common }: CommonProps & { value: unknown; path
         const prefix = pathKey(sub).slice(0, -1);
         const touched = [...common.changes.keys()].some((k) => k.startsWith(prefix));
         return (
-          <details key={key} className="group/section border-t border-hair first:border-t-0">
-            <summary
-              className={cn(
-                "flex cursor-pointer list-none items-center gap-2 py-2.5 text-[13px] text-ink",
-                "[&::-webkit-details-marker]:hidden",
-              )}
-            >
-              <KeylineIcon
-                icon={ArrowRight}
-                size={14}
-                strokeWidth={1.5}
-                color="currentColor"
-                className="text-faint transition-transform duration-150 group-open/section:rotate-90"
-                aria-hidden="true"
-              />
-              <span className="font-mono text-[12.5px]">{key}</span>
-              {touched && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
-            </summary>
+          <Disclosure
+            key={key}
+            className="border-t border-hair first:border-t-0"
+            triggerClassName="w-full py-2.5"
+            title={
+              <>
+                <span className="font-mono text-[12.5px]">{key}</span>
+                {touched && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
+              </>
+            }
+          >
             <div className="mb-2 ml-[7px] border-l border-hair pl-4">
               <Branch value={v} path={sub} {...common} />
             </div>
-          </details>
+          </Disclosure>
         );
       })}
     </>
@@ -256,14 +234,15 @@ function Property({
           {changed && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent" />}
         </label>
         {changed && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
+            className="text-accent"
             disabled={disabled}
             onClick={() => onReset(path)}
-            className="shrink-0 rounded-control px-1.5 py-0.5 text-[12px] text-accent hover:bg-accent-wash"
           >
             {t("install.resetProperty")}
-          </button>
+          </Button>
         )}
       </div>
       <Editor id={id} value={value} fallback={fallback} hint={hint} disabled={disabled} onChange={(v) => onChange(path, v)} />

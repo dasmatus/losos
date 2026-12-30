@@ -2,7 +2,6 @@ import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { gp } from "./paths";
 import { KeylineIcon } from "@/lib/icon";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -27,11 +26,7 @@ export { PageTitle };
 
 export function ErrorAlert({ error }: { error: unknown }) {
   useLocale(); // the reason is written in it
-  return (
-    <Alert variant="crit">
-      <AlertDescription>{explain(error)}</AlertDescription>
-    </Alert>
-  );
+  return <FailedAlert text={explain(error)} />;
 }
 
 export { BotBadge, Person } from "./person";
@@ -41,6 +36,7 @@ export { BotBadge, Person } from "./person";
  * from here, so Git keeps drawing the same badge and field as before. */
 import { VisibilityBadge } from "@/components/visibility";
 import { Hint } from "@/components/hint";
+import { FailedAlert } from "@/components/failed-alert";
 export { VisibilityBadge, VisibilityField, VISIBILITY, VISIBILITIES, type Visibility } from "@/components/visibility";
 
 /** owner / repo, who may read it, and the clone address. */

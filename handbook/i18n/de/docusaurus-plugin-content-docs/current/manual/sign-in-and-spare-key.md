@@ -191,7 +191,8 @@ für den Ersatzschlüssel, der kein Konto hat.
   auch die Akzentfarbe deiner eigenen Seiten. Sie färbt Knöpfe, Links und
   den gewählten Platz in der Seitenleiste, in den Verwaltungsseiten, in
   LosOS Cloud und in LosOS Repos, mit oder ohne JavaScript. Solange du keine
-  wählst, bleiben deine Seiten petrolfarben.
+  wählst, bleiben sie petrolfarben, und LosOS gibt dir eine Farbe nach deinem
+  Namen. Der Hintergrund Pixel hat diese Farbe von Anfang an.
 - **Deine Angaben**: dein vollständiger Name. LosOS Cloud und
   LosOS Repos zeigen denselben. Nur ein Administrator kann deinen
   Anmeldenamen ändern.

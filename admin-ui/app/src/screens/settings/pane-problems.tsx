@@ -19,6 +19,7 @@ import {
 import { HelpLink } from "@/components/ui/help-link";
 import { Spinner } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
+import { FieldError } from "@/components/ui/field";
 import type { Problem, ProblemSending } from "@/lib/api";
 import { HANDBOOK_BASE } from "@/lib/handbook";
 import { intlTag } from "@/lib/i18n";
@@ -292,9 +293,7 @@ function ReportDialog({
       )}
       {report.kind === "failed" && (
         <DialogBody>
-          <p className="text-sm text-crit" role="alert">
-            {t("problems.report.failed")} {report.message}
-          </p>
+          <FieldError>{t("problems.report.failed")} {report.message}</FieldError>
         </DialogBody>
       )}
       {report.kind === "ready" && (
@@ -395,9 +394,7 @@ function SendingState({ sending }: { sending: ProblemSending }) {
       return <p className="text-sm text-muted">{t("problems.send.cancelled")}</p>;
     case "failed":
       return (
-        <p className="text-sm text-crit" role="alert">
-          {sending.message}
-        </p>
+        <FieldError>{sending.message}</FieldError>
       );
   }
 }

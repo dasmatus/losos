@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SearchInput } from "@/components/ui/search-input";
+import { RowButton } from "@/components/ui/row-button";
 import { useT } from "@/lib/i18n-react";
 import { boardFilter, boardProps, type BoardChoice, type BoardProps } from "@/mdx/tracker-embed";
 import { ask } from "../../questions";
@@ -41,9 +43,8 @@ export function Picker({ kind, start, onPick, onClose }: { kind: "issue" | "boar
           <div role="alert">{t("office.picker.noRepos")}</div>
         ) : (
           <>
-            <Input
+            <SearchInput
               autoFocus
-              type="search"
               value={q}
               placeholder={t("office.picker.search")}
               aria-label={t("office.picker.search")}
@@ -71,17 +72,16 @@ export function Picker({ kind, start, onPick, onClose }: { kind: "issue" | "boar
             </div>
             <div role="listbox" aria-label={t("office.picker.search")} className="max-h-72 overflow-y-auto rounded-control border border-hair">
               {issues.slice(0, kind === "issue" ? 20 : 8).map((i) => (
-                <button
+                <RowButton
+                  className="rounded-none"
                   key={i.key}
-                  type="button"
                   role="option"
                   aria-selected={false}
                   disabled={kind === "board"}
-                  className="flex w-full items-center px-2 py-1.5 text-left hover:bg-sunk disabled:hover:bg-transparent"
                   onClick={() => onPick({ kind: "issue", id: i.key })}
                 >
                   <IssueLine issue={i} />
-                </button>
+                </RowButton>
               ))}
             </div>
           </>

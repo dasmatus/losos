@@ -11,8 +11,8 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { validRtmp, type Podcast } from "./podcast";
-import { Alert as AlertIcon, Radio, X } from "@keyline-icons/react";
-import { Hint } from "@/components/hint";
+import { Alert as AlertIcon, Radio } from "@keyline-icons/react";
+import { CallPanel } from "./call-panel";
 
 export interface PodcastFields {
   rtmp: string;
@@ -60,23 +60,13 @@ export function PodcastPanel(p: PodcastPanelProps) {
   };
 
   return (
-    <section
-      role="dialog"
-      aria-label={t("calls.podcast")}
+    <CallPanel
+      title={t("calls.podcast")}
+      hint={t("calls.podcastIntro")}
+      onClose={p.onClose}
       data-podcast-panel=""
-      className="absolute inset-x-3 top-16 bottom-24 z-10 mx-auto flex max-w-3xl flex-col gap-4 overflow-auto rounded-card border border-line bg-surface p-4 shadow-pop sm:inset-x-6"
+      className="bottom-24 max-w-3xl overflow-auto"
     >
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <Hint text={t("calls.podcastIntro")}>
-            <h3 className="font-medium text-ink">{t("calls.podcast")}</h3>
-          </Hint>
-        </div>
-        <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <KeylineIcon icon={X} size={16} />
-        </Button>
-      </header>
-
       <Preview canvas={p.podcast.preview} />
 
       <Alert variant="warn" data-podcast-public="">
@@ -157,6 +147,6 @@ export function PodcastPanel(p: PodcastPanelProps) {
           </Button>
         )}
       </div>
-    </section>
+    </CallPanel>
   );
 }

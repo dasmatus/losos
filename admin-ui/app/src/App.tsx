@@ -837,13 +837,9 @@ function SignInDialog({ open }: { open: boolean }) {
             </Field>
           )}
           {mode !== "first" && (
-            <button
-              type="button"
-              className="mt-1 self-start text-[13px] text-accent underline-offset-2 hover:underline"
-              onClick={() => switchTo(mode === "key" ? "signin" : "key")}
-            >
+            <Button variant="link" size="inline" className="mt-1 self-start" onClick={() => switchTo(mode === "key" ? "signin" : "key")}>
               {t(mode === "key" ? "shell.signIn.useSignIn" : "shell.signIn.useKey")}
-            </button>
+            </Button>
           )}
         </DialogBody>
         <DialogFooter>

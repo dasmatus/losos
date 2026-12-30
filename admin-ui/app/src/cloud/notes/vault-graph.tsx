@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { SearchInput } from "@/components/ui/search-input";
 import { useT } from "@/lib/i18n-react";
 import { GraphView } from "@/notes/graph";
 import { DEFAULT_GRAPH, type GraphOptions, type Vault } from "@/notes/vault";
@@ -33,8 +33,7 @@ export function VaultGraph({ vault, onNew, onOpen }: { vault: Vault; onNew: () =
       <NotesHeader title={t("notes.graph.title")} onNew={onNew} />
       <p className="text-[13px] text-muted">{t("notes.graph.count", { notes: graph.nodes.length, links: graph.edges.length })}</p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Input
-          type="search"
+        <SearchInput
           value={options.filter}
           onChange={(event) => setOptions((o) => ({ ...o, filter: event.target.value }))}
           placeholder={t("notes.graph.filter")}

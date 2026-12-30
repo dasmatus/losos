@@ -45,7 +45,7 @@ function onKey(e: KeyboardEvent, space: (down: boolean) => void): void {
   else if (e.key === "Delete" || e.key === "Backspace") o.arrange.remove();
   else if (e.key === "Escape") (s.ui.arm ? o.cards.arm(null) : o.cards.clear());
   else if (e.key === "Enter" && ids.length === 1) o.cards.edit("node", ids[0]!);
-  else if (e.key.startsWith("Arrow") && ids.length > 0) {
+  else if (e.key.startsWith("Arrow") && !e.defaultPrevented && ids.length > 0) {
     const step = e.shiftKey ? 10 : 1;
     const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
     const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;

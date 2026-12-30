@@ -4,11 +4,11 @@ import { KeylineIcon } from "@/lib/icon";
 import { CloudError } from "@/cloud/error";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
 import { DisplayMenu } from "@/components/preferences-menu";
 import { ReaderFrame } from "@/components/reader-frame";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SearchInput } from "@/components/ui/search-input";
 import { site as readSite, siteSearch } from "@/graph/sites/site";
 import type { Site } from "@/graph/sites/site-types";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -23,7 +23,7 @@ import { NoteView, useNotesReady } from "@/notes/note-view";
 import { NoteSide } from "@/notes/side";
 import { VaultTree } from "@/notes/tree";
 import { DEFAULT_GRAPH, displayName, Vault, type Hit, type Source } from "@/notes/vault";
-import { PanelLeft, Search } from "@keyline-icons/react";
+import { PanelLeft } from "@keyline-icons/react";
 
 /* A knowledge base at /kb/<name>/<note>: the published folder's notes to
  * read, with the same links, embeds, tags, graph and mind map as Notes in
@@ -353,25 +353,14 @@ function Contents({ vault, current, onOpen }: { vault: Vault; current: string | 
 
   return (
     <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-3" data-slot="card" data-kb-contents>
-      <div className="relative">
-        <KeylineIcon
-          icon={Search}
-          size={14}
-          strokeWidth={1.5}
-          color="currentColor"
-          className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          placeholder={t("notes.search.placeholder")}
-          aria-label={t("notes.search.label")}
-          className="h-8 pl-8 text-[13px]"
-          data-kb-search
-        />
-      </div>
+      <SearchInput
+        className="h-8"
+        value={q}
+        onChange={(event) => setQ(event.target.value)}
+        placeholder={t("notes.search.placeholder")}
+        aria-label={t("notes.search.label")}
+        data-kb-search
+      />
       {hits !== null ? (
         <ul className="flex flex-col gap-1" aria-label={t("notes.search.results")} data-search-hits>
           {hits.length === 0 && <li className="px-1.5 text-[12.5px] text-faint">{t("notes.search.none")}</li>}

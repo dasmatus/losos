@@ -51,7 +51,7 @@ export interface PersonMenuPerson {
   /** Their banner (`/api/profiles/<name>/banner?v=N`), drawn blurred behind
    *  the sidebar's card; null or left out, their colour's wash instead. */
   banner?: string | null | undefined;
-  /** The colour their name or their pick gives them, for that wash. */
+  /** The colour their name or their pick gives them: that wash, and the background's pixels. */
   colour?: Accent | undefined;
 }
 
@@ -69,10 +69,10 @@ export function PersonMenu({
   className?: string;
 }) {
   const t = useT();
-  const accent = person.accent;
+  const { accent, colour = null } = person;
   React.useEffect(() => {
-    if (accent !== undefined) applyPersonAccent(accent);
-  }, [accent]);
+    if (accent !== undefined) applyPersonAccent(accent, colour);
+  }, [accent, colour]);
 
   React.useEffect(() => {
     if (onSignOut === undefined) return;
