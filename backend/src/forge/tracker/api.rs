@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 mod change_of;
+pub(crate) mod files;
 mod inbox;
 
 use change_of::ChangeOf;
@@ -101,10 +102,6 @@ fn actor(c: &Caller) -> Actor {
         Some(u) => Actor::of(u),
         None => Actor::named("LosOS"),
     }
-}
-
-fn me(c: &Caller) -> Option<&User> {
-    c.user()
 }
 
 /// The projects `c` may read, with what it may do in each.
@@ -192,7 +189,7 @@ async fn home(req: HttpRequest, state: web::Data<State>) -> Answer {
         v["counts"] = Projects::counts(p.id(), &tickets);
         projects.push(v);
     }
-    let (views, unread, assigned) = match me(&c) {
+    let (views, unread, assigned) = match c.user() {
         Some(u) => (
             state.store().views_for(u.id())?,
             state.store().unread(u.id())?,
@@ -201,7 +198,7 @@ async fn home(req: HttpRequest, state: web::Data<State>) -> Answer {
         None => (Vec::new(), 0, 0),
     };
     Ok(HttpResponse::Ok().json(json!({
-        "me": me(&c).map(|u| u.login().clone()),
+        "me": c.user().map(|u| u.login().clone()),
         "projects": projects,
         "views": views,
         "unread": unread,
@@ -232,7 +229,7 @@ fn filtered(state: &State, c: &Caller, filter: &Filter) -> Result<Vec<Value>, Fa
     }
     let today = today();
     let cx = Context::build()
-        .me(me(c).map(|u| u.login().as_str()))
+        .me(c.user().map(|u| u.login().as_str()))
         .today(&today)
         .cycles(&cycles)
         .done();
@@ -278,7 +275,7 @@ fn full(state: &State, c: &Caller, t: &Ticket, p: &Project, permission: Permissi
         .with_children(state.store().children(t.id())?)
         .with_parent(parent)
         .with_subscribers(state.store().subscribers(t.id())?)
-        .with_reader(me(c).map(|u| u.login().as_str()));
+        .with_reader(c.user().map(|u| u.login().as_str()));
     Ok(HttpResponse::Ok().json(page.show(issues, t)))
 }
 
@@ -442,7 +439,7 @@ fn own_comment(state: &State, c: &Caller, id: i64) -> Result<(), Fail> {
         .project_by_id(t.project_id())?
         .ok_or_else(|| Fail::not_found("comment"))?;
     let perm = state.store().project_permission(c, &p)?;
-    Rights::comment(perm, author == me(c).map(User::id))?;
+    Rights::comment(perm, author == c.user().map(User::id))?;
     Ok(())
 }
 
@@ -518,7 +515,8 @@ fn follow(
     on: bool,
 ) -> Answer {
     let c = caller(req, state, false)?;
-    let u = me(&c)
+    let u = c
+        .user()
         .ok_or_else(|| Fail::bad("The administrator follows nothing."))?
         .id();
     let (t, _, _) = find_ticket(state, &c, path, Permission::Read)?;
@@ -559,7 +557,7 @@ pub(crate) async fn issue_calendar(
 /// subscribe to with a token.
 pub(crate) async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
-    let login = me(&c).map_or_default(|u| u.login().clone());
+    let login = c.user().map_or_default(|u| u.login().clone());
     let filter = Filter::my_due();
     let all = readable(&state, &c)?;
     let ids: Vec<i64> = all.iter().map(|(p, _)| p.id()).collect();
@@ -677,7 +675,7 @@ async fn create_project(
         body.description().unwrap_or(""),
         body.color().unwrap_or(""),
         body.visibility().unwrap_or("private"),
-        me(&c).map(User::id),
+        c.user().map(User::id),
     )?;
     if let Some(repo) = repo {
         state.store().link_repo(p.id(), repo.id(), true)?;
@@ -959,7 +957,8 @@ async fn delete_cycle(req: HttpRequest, path: web::Path<i64>, state: web::Data<S
 // ── Views and the inbox ─────────────────────────────────────────────────────
 
 fn person(c: &Caller) -> Result<&User, Fail> {
-    me(c).ok_or_else(|| Fail::bad("Views and the inbox are a person's."))
+    c.user()
+        .ok_or_else(|| Fail::bad("Views and the inbox are a person's."))
 }
 
 async fn views(req: HttpRequest, state: web::Data<State>) -> Answer {

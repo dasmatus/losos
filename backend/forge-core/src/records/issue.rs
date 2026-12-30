@@ -72,6 +72,17 @@ pub struct Attachment {
     created: String,
 }
 
+/// A file sent with the issues of a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
+pub struct ProjectFile {
+    uuid: String,
+    #[serde(skip)]
+    project_id: i64,
+    name: String,
+    size: i64,
+}
+
 /// Which issues a list asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
 #[fields(get, new)]

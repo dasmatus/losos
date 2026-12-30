@@ -20,9 +20,6 @@
   "admin-ui/app/src/components/quick-actions.tsx": {
     "lint-silencer": 1
   },
-  "admin-ui/app/src/components/rich-composer.tsx": {
-    "lint-silencer": 1
-  },
   "admin-ui/app/src/components/ui/badge.tsx": {
     "em-dash": 1
   },
