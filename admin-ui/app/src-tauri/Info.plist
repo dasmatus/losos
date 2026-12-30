@@ -6,6 +6,8 @@
     <array>
         <string>_losos._tcp</string>
         <string>_losos._tcp.local.</string>
+        <string>_losos-edge._tcp</string>
+        <string>_losos-edge._tcp.local.</string>
     </array>
     <key>NSLocalNetworkUsageDescription</key>
     <string>The LosOS app looks for your LosOS box on your network.</string>

@@ -20,13 +20,18 @@ use std::time::{Duration, Instant};
 
 #[path = "plugins/bad_directory.rs"]
 mod bad_directory;
+#[path = "plugins/dechunk.rs"]
+mod dechunk;
 #[path = "plugins/held_port.rs"]
 mod held_port;
 #[path = "plugins/hidden.rs"]
 mod hidden;
+#[path = "plugins/services.rs"]
+mod services;
 #[path = "plugins/t3code.rs"]
 mod t3code;
 
+use dechunk::dechunk;
 use held_port::HeldPort;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -42,7 +47,9 @@ fn components() -> &'static Vec<Built> {
         // A target directory of their own: the outer cargo holds the
         // workspace's, and its flags are for the host, not wasm32.
         let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/plugins-wasm");
-        let names = ["look", "pins", "hidden", "pages", "probe", "t3code"];
+        let names = [
+            "look", "pins", "hidden", "pages", "probe", "services", "t3code",
+        ];
         let mut cargo = Command::new(env!("CARGO"));
         cargo.args(["build", "--release", "--target", "wasm32-unknown-unknown"]);
         for name in names {
@@ -311,22 +318,6 @@ impl Daemon {
             String::from_utf8_lossy(&a.body)
         );
         a.json()
-    }
-}
-
-fn dechunk(mut b: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    loop {
-        let Some(nl) = b.windows(2).position(|w| w == b"\r\n") else {
-            return out;
-        };
-        let size =
-            usize::from_str_radix(std::str::from_utf8(&b[..nl]).unwrap().trim(), 16).unwrap_or(0);
-        if size == 0 {
-            return out;
-        }
-        out.extend_from_slice(&b[nl + 2..nl + 2 + size]);
-        b = &b[nl + 2 + size + 2..];
     }
 }
 

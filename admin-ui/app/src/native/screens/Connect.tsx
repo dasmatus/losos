@@ -8,6 +8,7 @@ import { called, useBoxes } from "../boxes";
 import type { View } from "../desk";
 import { Certificate } from "./Certificate";
 import { Find } from "./Find";
+import { Person } from "./Person";
 import { Refused } from "./Refused";
 import { SigningIn } from "./SigningIn";
 import { Type } from "./Type";
@@ -26,6 +27,13 @@ export function Connect({ last }: { last: View }) {
     move({ kind: "start" });
   };
   const back = () => move({ kind: "start" });
+  const { edge } = known;
+  /** What the lists offer: the boxes, then the edge for all of its own. */
+  const choices = [
+    ...known.boxes.map(({ url }) => ({ value: url, label: called(url) })),
+    ...(edge === null ? [] : [{ value: edge.url, label: edge.name }]),
+  ];
+  const pick = (url: string) => (url === edge?.url ? move({ kind: "person" }) : void connect(url));
 
   const screen = () => {
     if (entering.stage !== null) return <SigningIn entering={entering} />;
@@ -34,17 +42,29 @@ export function Connect({ last }: { last: View }) {
       return <Refused step={step} asking={asking !== null} onAgain={() => void connect(step.url)} onOthers={again} />;
     }
     // Someone who has begun to type keeps the field, whoever answers.
-    if (step.kind === "start" && known.boxes.length > 0 && (address === "" || last.url !== null)) {
-      return <Find boxes={known.boxes} asking={asking} onOpen={(url) => void connect(url)} onOther={() => move({ kind: "type" })} />;
+    const untyped = step.kind === "start" && (address === "" || last.url !== null);
+    if (edge !== null && (step.kind === "person" || (untyped && known.fresh))) {
+      return (
+        <Person
+          edge={edge}
+          others={choices.filter((choice) => choice.value !== edge.url)}
+          asking={asking !== null}
+          onOpen={(url) => void connect(url)}
+          onOther={() => move({ kind: "type" })}
+        />
+      );
+    }
+    if (untyped && known.boxes.length > 0) {
+      return <Find boxes={known.boxes} choices={choices} asking={asking} onOpen={pick} onOther={() => move({ kind: "type" })} />;
     }
     return (
       <Type
         address={address}
         onAddress={setAddress}
-        boxes={known.boxes}
+        choices={choices}
         looking={known.looking}
         asking={asking}
-        onOpen={(url) => void connect(url)}
+        onOpen={pick}
         onLook={known.look}
       />
     );

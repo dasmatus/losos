@@ -53,6 +53,7 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
   einen Port zu öffnen.
 - [Edge-Föderation](/in-depth/edge-federation.md). Deine eigene Edge im LAN, weitergeleitet über die offiziellen.
 - [Webseite der Edge](/in-depth/edge-web-ui.md). Die Seite unter `/manage/`, von der eine Firmen-Edge ihre Boxen verwaltet.
+- [Eine Anmeldeadresse für alle Boxen](/in-depth/edge-sign-in.md). Die Seite `/sign-in` auf der Edge, die dich zu der Box mit deinem Konto weiterleitet.
 - [Diagramme](/in-depth/diagrams.md). Der Diagrammeditor unter `/diagrams/`:
   eine endlose Fläche aus Karten und Pfeilen in JSON-Canvas-Dateien,
   gemeinsam bearbeitet, mit LosOS Cloud und Maschinenkarten.

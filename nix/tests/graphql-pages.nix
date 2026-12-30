@@ -24,6 +24,18 @@ let
     exec ${pkgs.bun}/bin/bun ${./graphql-pages/walk.ts} "$@"
   '';
 
+  # The data domains as modules/configuration.nix makes them.
+  domain = name: id: {
+    users.groups.${name}.gid = id;
+    users.users.${name} = {
+      uid = id;
+      isNormalUser = true;
+      group = name;
+      homeMode = "700";
+    };
+    systemd.tmpfiles.rules = [ "d /home/${name}/data 0700 ${name} ${name} -" ];
+  };
+
   # A write through a page: the pane tells the person once the box has it.
   plan = pkgs.writeText "plan.json" (
     builtins.toJSON {
@@ -64,17 +76,33 @@ pkgs.testers.nixosTest {
         ../../modules/identity.nix
         ../../modules/config-repo.nix
         ../../modules/problems.nix
+        ../../modules/setup.nix
+        ../../modules/cloud.nix
+        ../../modules/repos.nix
+        ../../modules/chat.nix
+        ../../modules/calls.nix
+        ../../modules/office.nix
+        ../../modules/forum.nix
+        ../../modules/log-reader.nix
+        (domain "notshared" 1000)
+        (domain "shared" 1001)
       ];
+      networking.hostName = "mattbox";
       losos = {
         hostName = "mattbox";
         backend.package = lososPkgs.losos-ctl;
         backend.plugins = lososPkgs.losos-plugins;
         admin.ui = ui;
-        git.enable = false;
+        cloud.enable = true;
+        git.enable = true;
+        shared.fscrypt.enable = false;
+        office.enable = true;
+        office.folder = "/var/lib/losos-documents";
       };
       environment.systemPackages = [ pkgs.gitMinimal ];
       virtualisation = {
-        memorySize = 2048;
+        memorySize = 4096;
+        diskSize = 4096;
         cores = 2;
         vlans = [ 1 ];
       };

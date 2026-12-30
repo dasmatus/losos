@@ -14,14 +14,24 @@ import type { ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { AgainScene } from "./again-scene";
 import type { Audience, BoxFeatures, Feature } from "./features";
-import type { MiniEntry } from "./mini-sidebar";
+import type { MiniEntry } from "./mini-entries";
 import { BAR, BEAT } from "./motion";
-import { BuilderScene, ChatScene, LendScene, NameScene, ProfileScene, TogetherScene } from "./more-scenes";
+import { AboutScene } from "./about-scene";
+import { BuilderScene } from "./builder-scene";
+import { ChatScene } from "./chat-scene";
+import { HistoryScene } from "./history-scene";
+import { LendScene } from "./lend-scene";
+import { MeshScene } from "./mesh-scene";
+import { NameScene } from "./name-scene";
+import { OverviewScene } from "./overview-scene";
 import type { SceneProps } from "./parts";
-import { PeopleScene, SignInScene } from "./people-scenes";
+import { PeopleScene } from "./people-scene";
+import { ProfileScene } from "./profile-scene";
 import { ReposScene } from "./repos-scene";
-import { AboutScene, HistoryScene, MeshScene, OverviewScene, StorageScene } from "./scenes";
+import { SignInScene } from "./sign-in-scene";
+import { StorageScene } from "./storage-scene";
 import { AppsScene } from "./store-scene";
+import { TogetherScene } from "./together-scene";
 
 export type SceneId =
   | "overview"
@@ -83,12 +93,12 @@ export function allSteps(): readonly SceneDef[] {
     step("storage", "storage", 3, 4 * BEAT, StorageScene, owner),
     step("mesh", "mesh", 4, 2 * BAR, MeshScene, owner),
     step("lend", "market", 3, 8 * BEAT, LendScene, owner, "lend"),
-    step("chat", "chat", 3, 7 * BEAT, ChatScene, both, "chat"),
+    step("chat", "chat", 3, 8 * BEAT, ChatScene, both, "chat"),
     step("byName", "network", 3, 8 * BEAT, NameScene, owner, "byName"),
     step("builder", "look", 3, 7 * BEAT, BuilderScene, owner, "builder"),
     step("profile", "account", 2, 5 * BEAT, ProfileScene, both, "profile"),
-    step("signIn", "account", 3, 6 * BEAT, SignInScene, member, "signIn"),
-    step("people", "users", 3, 6 * BEAT, PeopleScene, owner, "people"),
+    step("signIn", "account", 3, 8 * BEAT, SignInScene, member, "signIn"),
+    step("people", "users", 3, 7 * BEAT, PeopleScene, owner, "people"),
     step("history", "history", 3, 4 * BEAT + 10, HistoryScene, owner),
     step("about", "about", 2, 4 * BEAT + 10, AboutScene, owner),
     step("again", "person", 3, 5 * BEAT, AgainScene, member),
@@ -104,9 +114,11 @@ export function stepsFor(audience: Audience, features: BoxFeatures): readonly Sc
  *  real sidebar's order, Settings above the panes under it, and the
  *  person's own row at the foot. */
 export function entriesFor(steps: readonly SceneDef[]): readonly MiniEntry[] {
-  const order: readonly MiniEntry[] = ["overview", "apps", "documents", "repos", "storage", "mesh", "market", "chat", "settings", "network", "look", "account", "users", "history", "about"];
+  const order: readonly MiniEntry[] = ["overview", "apps", "documents", "repos", "cloud", "storage", "mesh", "market", "chat", "settings", "network", "look", "account", "users", "history", "about"];
   const settings: ReadonlySet<MiniEntry> = new Set(["network", "look", "account", "users", "history", "about"]);
   const used = new Set(steps.map((s) => s.entry));
+  // Every tour starts on the Overview, whose recent files open LosOS Cloud.
+  used.add("cloud");
   if (used.has("market")) used.add("mesh");
   if ([...used].some((entry) => settings.has(entry))) used.add("settings");
   return order.filter((entry) => used.has(entry));

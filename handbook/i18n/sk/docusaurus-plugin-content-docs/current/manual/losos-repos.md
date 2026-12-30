@@ -113,6 +113,29 @@ otvorí. Vlákno, ktorého riadok sa odvtedy zmenil, je označené ako zastaran�
 
 **Recenzenti** vpravo požiadajú ľudí o review a ukážu stav každého review.
 
+### Vlastníci kódu \{#code-owners}
+
+Súbor s menom `CODEOWNERS` určuje, kto zodpovedá za ktoré súbory. Dajte ho do
+`.github/`, na najvyššiu úroveň repozitára alebo do `docs/`, a to vo vetve, do
+ktorej pull requesty smerujú. LosOS Repos číta rovnaký formát ako GitHub:
+
+```
+# Všetko, ak neskorší riadok neurčí inak
+*           @matus
+/website/   @eva @jana
+*.md        @jana
+```
+
+Platí posledný riadok, ktorý súboru zodpovedá. Keď pull request mení súbory
+s vlastníkmi, LosOS Repos ich požiada o review a ďalších požiada, keď push
+pridá ďalšie súbory. Vlastníka kódu označuje štít vedľa mena recenzenta.
+Súbory, ktoré žiadny riadok nespomína, patria vlastníkovi repozitára, toho
+však LosOS Repos nežiada.
+
+Vlastník kódu musí mať právo pushovať do repozitára. Tímy (`@org/team`)
+a e-mailové adresy v súbore sa preskočia. Pull request sa dá zlúčiť aj bez
+súhlasu vlastníkov kódu.
+
 ### Kontroly \{#checks}
 
 Keď nástroj ohlási výsledok pre najnovší commit vetvy, napríklad build
@@ -131,7 +154,8 @@ Pole na zlúčenie ponúka tri spôsoby:
 **Potom zmazať `<branch>`** vetvu po zlúčení odstráni. Zlúčenie s konfliktmi
 zariadenie odmietne; zlúčte základnú vetvu do svojej, pushnite a skúste znova.
 **Zatvoriť bez zlúčenia** zatvorí pull request a jeho vetvu nezlúči, **Znova
-otvoriť** ho opäť otvorí.
+otvoriť** ho opäť otvorí. Ak sa má po zlúčení vášho pull requestu zatvoriť
+starší, napíšte do popisu [`Replaces #12`](./issues.md#commits-and-pull-requests).
 
 ![Zlúčený pull request na karte Rozhovor: popis, schvaľujúce review s jedným komentárom k riadku, úspešné kontroly a zlúčenie, vpravo recenzent.](@site/docs/img/git-pull-sk.png)
 

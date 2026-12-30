@@ -137,7 +137,7 @@ pkgs.testers.nixosTest {
     DOMAIN = "mattbox.home.arpa"
 
     box.wait_for_unit("losos-mail.service")
-    box.wait_for_open_port(8096)
+    box.wait_for_open_port(8197)
     secret = box.succeed(
         "systemd-creds decrypt --name=mail-master /etc/credstore.encrypted/mail-master -"
     ).strip()
@@ -172,7 +172,7 @@ pkgs.testers.nixosTest {
         }}, "i"]])
         assert "m" in done.get("created", {}), done
 
-    NEW = "http://127.0.0.1:8096"
+    NEW = "http://127.0.0.1:8197"
     EVA_NEW = f"eva@{DOMAIN}%losos"
 
     with subtest("Eva already has mail in 1.0 before the copy"):
@@ -254,7 +254,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the copy does not run again, and neither does the plan"):
         box.succeed("systemctl restart losos-mail.service")
-        box.wait_for_open_port(8096)
+        box.wait_for_open_port(8197)
         box.wait_until_succeeds(
             "journalctl -u losos-mail.service -b | grep -q \"already this plan's\""
         )

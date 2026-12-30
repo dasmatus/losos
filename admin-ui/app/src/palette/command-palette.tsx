@@ -4,7 +4,10 @@ import { openInNewTab, usePinItems } from "@/components/pin-menu";
 import { contextMenu } from "@/lib/context-menu";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { getPinsState, getServerPinsState, subscribePins, viewPin } from "@/lib/pins";
+import { usePinViews } from "@/components/use-pin-views";
+import { Pace } from "@/lib/deployed";
+import { useDeployed } from "@/lib/use-deployed";
+import { deployedItems } from "./deployed-items";
 import { fileTypeIcon } from "@/lib/file-icons";
 import { getTheme, subscribeTheme } from "@/lib/theme";
 import { Kbd } from "@/components/ui/kbd";
@@ -118,16 +121,12 @@ function PaletteBody({ initial }: { initial: string }) {
   const issues = useRemote(!onlyActions, query, 0, searchIssues);
   const cloudText = useRemote(!onlyActions, query, TEXT_MIN, searchCloudText);
   const gitText = useRemote(!onlyActions, query, TEXT_MIN, searchGitText);
-  const pins = React.useSyncExternalStore(subscribePins, getPinsState, getServerPinsState);
   // The open app's own actions and the page's buttons, listed first.
   const inApp = appActions();
   const here = hereItems(typed || onlyActions);
-  const pinned = pinItems(
-    pins.pins.flatMap((pin) => {
-      const view = viewPin(pin, pins.installed, pins.names);
-      return view === null ? [] : [{ pin, view }];
-    }),
-  );
+  const views = usePinViews();
+  const pinned = pinItems(views);
+  const deployed = deployedItems(useDeployed(Pace.Page).rows, views.map(({ view }) => view.key));
 
   const chats = useChatItems();
   const inChat = onChatPage();
@@ -151,7 +150,7 @@ function PaletteBody({ initial }: { initial: string }) {
   push("pages", typed ? rank(pageItems(), query) : pageItems().map((item) => ({ ...item, detail: null })));
   if (!inChat) push("conversations", conversations);
   push("people", typed ? rank([...chats.people, ...callItems(chats.everyone)], query) : chats.people);
-  push("apps", rank(appItems(), query));
+  push("apps", rank([...appItems(), ...deployed], query));
   if (!notes.first) push("notes", notes.items, notes.note);
   push(
     "files",

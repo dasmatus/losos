@@ -5,9 +5,9 @@ export default defineMessages({
   "pins.title": { en: "Pinned", sk: "Pripnuté", de: "Angeheftet" },
   "pins.edit": { en: "Edit pins", sk: "Upraviť pripnuté", de: "Angeheftete bearbeiten" },
   "pins.empty": {
-    en: "Pin apps, files, repositories and issues here.",
-    sk: "Sem si pripnite aplikácie, súbory, repozitáre a úlohy.",
-    de: "Hefte hier Apps, Dateien, Repositorys und Issues an.",
+    en: "Pin apps, services, files, repositories and issues here.",
+    sk: "Sem si pripnite aplikácie, služby, súbory, repozitáre a úlohy.",
+    de: "Hefte hier Apps, Dienste, Dateien, Repositorys und Issues an.",
   },
   "pins.add": { en: "Add a pin", sk: "Pripnúť", de: "Etwas anheften" },
   "pins.pin": { en: "Pin {name}", sk: "Pripnúť {name}", de: "{name} anheften" },
@@ -63,15 +63,11 @@ export default defineMessages({
   },
 
   "pins.apps.overview": { en: "On the Overview", sk: "Na prehľade", de: "In der Übersicht" },
-  "pins.apps.installed": {
-    en: "Installed from the search",
-    sk: "Nainštalované z vyhľadávania",
-    de: "Aus der Suche installiert",
-  },
+  "pins.apps.installed": { en: "Apps and services on this box", sk: "Aplikácie a služby na tomto zariadení", de: "Apps und Dienste auf dieser Box" },
   "pins.apps.noneInstalled": {
-    en: "Apps you install from the search on the Apps page show up here.",
-    sk: "Aplikácie, ktoré nainštalujete z vyhľadávania na stránke Aplikácie, sa zobrazia tu.",
-    de: "Apps, die du über die Suche auf der Seite Apps installierst, erscheinen hier.",
+    en: "Nothing from the Store runs on this box yet.",
+    sk: "Na tomto zariadení zatiaľ nebeží nič z Obchodu.",
+    de: "Auf dieser Box läuft noch nichts aus dem Store.",
   },
 
   "pins.files.top": { en: "LosOS Cloud", sk: "LosOS Cloud", de: "LosOS Cloud" },

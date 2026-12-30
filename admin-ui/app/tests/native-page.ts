@@ -33,7 +33,7 @@ interface Calls {
 type ProbeKind = 'public' | 'self-signed' | 'changed' | 'silent';
 
 /** What the app knows when it opens: boxes, or nothing at all. */
-type Boxes = 'some' | 'none';
+type Boxes = 'some' | 'none' | 'edge' | 'edge-saved';
 
 /* The fake Tauri: commands answered from `signedIn`, every call recorded. */
 export async function open(
@@ -61,7 +61,7 @@ export async function open(
       const answer = (command: string, args: Record<string, unknown>): unknown => {
         switch (command) {
           case 'hosts':
-            if (boxes === 'none') return [];
+            if (boxes === 'none' || boxes === 'edge') return [];
             return signedIn
               ? [{ url: box, kind: 'box', signedIn: true, pinned: pin }]
               : [{ url: 'https://homebox.local', kind: 'box', signedIn: false, pinned: pin }];
@@ -71,6 +71,10 @@ export async function open(
               { name: 'mattbox', url: box, version: '26.12', addresses: ['192.168.1.20'] },
               { name: 'officebox', url: 'https://officebox.local', version: null, addresses: [] },
             ];
+          case 'edges':
+            return boxes.startsWith('edge') ? [{ name: 'losos-edge', url: 'http://losos-edge.local:8443', boxes: ['mattbox'] }] : [];
+          case 'edge_box':
+            return args.name === 'anna' ? 'mattbox' : args.name === 'jana' ? 'elsewhere' : null;
           case 'probe': {
             const requested = String(args.url);
             const url = requested.startsWith('https://') ? requested : box;

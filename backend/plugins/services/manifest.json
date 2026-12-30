@@ -1,0 +1,20 @@
+{
+  "name": "services",
+  "description": "The apps and the store's services on the box: how each is doing, and the port of its page.",
+  "routes": [{ "method": "GET", "path": "/api/services" }],
+  "files": [
+    { "path": "${LOSOS_STATE_DIR:-/var/lib/losos}/store/store.json", "access": "ro" },
+    { "path": "${LOSOS_STATE_DIR:-/var/lib/losos}/store/deploys", "access": "ro" }
+  ],
+  "http": [
+    "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/notshared/docker.sock",
+    "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/shared/docker.sock",
+    "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/kindashared/docker.sock"
+  ],
+  "dispatch": true,
+  "limits": { "memoryMiB": 64, "timeoutSecs": 60 },
+  "config": {
+    "store": "${LOSOS_STATE_DIR:-/var/lib/losos}/store",
+    "docker": "${LOSOS_DOCKER_DIR:-/run/losos-docker}"
+  }
+}

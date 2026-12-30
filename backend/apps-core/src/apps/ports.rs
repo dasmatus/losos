@@ -39,6 +39,12 @@ impl Config {
         (first <= last && first >= LowestPort::Unprivileged.number()).then_some((first, last))
     }
 
+    /// The ports opened on the LAN for apps and services, inclusive.
+    #[must_use]
+    pub fn open_ports(&self) -> (u16, u16) {
+        self.ports
+    }
+
     /// Refuse a new app the name of one of the box's own.
     ///
     /// # Errors
@@ -69,8 +75,8 @@ impl Config {
         self.builtin.iter().any(|own| own == release)
     }
 
-    /// The record of the app `request` asks for, as its install starts at
-    /// `now`. An app already there keeps its ports.
+    /// The record of the app `request` asks for, whose install starts at `now`.
+    /// An app that is there keeps its ports; a new one gets none of `held`.
     ///
     /// # Errors
     /// No port is left for another app.
@@ -78,9 +84,10 @@ impl Config {
         &self,
         request: &ComposeRequest,
         records: &[Record],
+        held: &[u16],
         now: u64,
     ) -> Result<Record, Conflict> {
-        let Some(front_port) = self.allocate_port(records, request.release()) else {
+        let Some(front_port) = self.allocate_port(records, held, request.release()) else {
             return Err(Conflict::new(
                 "This box has no room for another app. Remove one first.".into(),
             ));
@@ -100,12 +107,13 @@ impl Config {
 
     /// The front port for `release`: the one it already has, else the lowest
     /// the other apps leave free. `None` when the range is used up.
-    fn allocate_port(&self, records: &[Record], release: &str) -> Option<u16> {
+    fn allocate_port(&self, records: &[Record], held: &[u16], release: &str) -> Option<u16> {
         if let Some(own) = Record::of(records, release) {
             return Some(own.front_port());
         }
-        (self.ports.0..=self.ports.1)
-            .find(|port| records.iter().all(|other| other.front_port() != *port))
+        (self.ports.0..=self.ports.1).find(|port| {
+            !held.contains(port) && records.iter().all(|other| other.front_port() != *port)
+        })
     }
 }
 

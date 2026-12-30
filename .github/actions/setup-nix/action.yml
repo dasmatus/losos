@@ -1,5 +1,5 @@
-# Installs Determinate Nix with this project's substituters and enables KVM
-# where the GitHub runner exposes /dev/kvm.
+# Gets Nix ready with this project's substituters, in the CI image or on a bare
+# runner, with KVM where the GitHub runner exposes /dev/kvm.
 #
 # The retired Codeberg lane ran every job inside docker.io/nixos/nix and set
 # the cache through a workflow-level `NIX_CONFIG`. That worked there only
@@ -14,11 +14,11 @@
 # it. The fix is to supply the settings through Determinate's `extra-conf`
 # input, which writes them into /etc/nix/nix.conf during installation.
 #
-# The container approach is not portable here either: GitHub injects its own
-# glibc-linked Node into container jobs to exec JavaScript actions, and
-# nixos/nix is Alpine/musl, so actions/checkout cannot start. On ubuntu-latest
-# both Node and jq are already present, which also retires the
-# `nix profile install nixpkgs#nodejs` line that older CI jobs repeated.
+# Most jobs run in the CI image of losos-project/common
+# (ghcr.io/losos-project/common, its ci/README.md), which carries Nix and
+# glibc, so GitHub's own Node starts in it. There `container.sh` sets that Nix
+# up instead of installing another; the jobs left on the bare runner still get
+# Determinate Nix. Both read the same settings, from ./nix.conf.
 #
 # The caller MUST run actions/checkout before using this action.
 name: "Set up Nix"
@@ -35,43 +35,27 @@ inputs:
 runs:
   using: composite
   steps:
+    - id: where
+      shell: bash
+      env:
+        GITHUB_ACCESS_TOKEN: ${{ inputs.github-token }}
+      run: |
+        if [ -e /etc/losos-ci-image ]; then
+          bash "$GITHUB_ACTION_PATH/container.sh"
+          echo "container=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        {
+          echo 'conf<<LOSOS_NIX_CONF'
+          cat "$GITHUB_ACTION_PATH/nix.conf"
+          echo LOSOS_NIX_CONF
+        } >> "$GITHUB_OUTPUT"
     - uses: DeterminateSystems/nix-installer-action@v22
+      if: steps.where.outputs.container != 'true'
       with:
         github-token: ${{ inputs.github-token }}
         kvm: true
-        # `extra-substituters`, never plain `substituters` — replacing the list
-        # would drop cache.nixos.org, which serves the overwhelming majority of
-        # any closure here, and trade a small win for a very large loss. The
-        # hosted proxy (render.yaml) and signing key match flake.nix.
-        #
-        # This is also the pull half of the cache, and it is worth as much as
-        # the push half in .github/actions/proxy-push: without it every job
-        # rebuilds our own paths from source even when an earlier run already
-        # pushed an identical one, which for losos-ctl alone is ~9 minutes.
-        extra-conf: |
-          experimental-features = nix-command flakes
-          extra-substituters = https://proxy.losos.dasmat.us
-          extra-trusted-public-keys = losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=
-          connect-timeout = 5
-          # A cache that is down must slow a job, not fail it: without this
-          # Nix ends the build when a download it was promised does not come.
-          fallback = true
-          always-allow-substitutes = true
-          # The runner user is not a trusted user, and flake.nix carries the
-          # same substituter in its `nixConfig` (both read the values from
-          # nix/cache-client.nix): without this Nix answers every
-          # evaluation with "ignoring untrusted flake configuration setting
-          # 'extra-substituters'" and compiles our own paths from source. This
-          # is the CI half of what modules/cache.nix sets on the appliance.
-          accept-flake-config = true
-          # nix (a multi-user daemon) reads the cores limit from nix.conf, which
-          # this writes to /etc/nix/nix.conf; NIX_CONFIG, a per-user daemon and
-          # nix.conf in that order, so a cores here in the workflow env is
-          # discarded on these runners (the user nix.conf carries none). Capped
-          # per-builder because nix's `cores`, not the OS, is what a build
-          # consumes: a derivation that spawns `nproc` threads eats all of them
-          # unless this tells nix it may hand it only four.
-          cores = 4
+        extra-conf: ${{ steps.where.outputs.conf }}
     # Answer "was the cache used, and for how much?" per nix invocation.
     # Nix prints `copying path '…' from '<substituter>'…` and
     # `building '…drv'…` once per path on a non-tty stderr, and nothing else
@@ -102,6 +86,9 @@ runs:
         # --raw` and `nix path-info` callers see exactly what they would without the
         # shim, and the exit status is nix's own.
         set -o pipefail
+        # The CI image points every program at its own glibc for GitHub's Node.
+        # What Nix starts comes from this flake and brings its own.
+        unset LD_LIBRARY_PATH
         log="$(mktemp "$SHIM_DIR/stderr.XXXXXX")"
         { "$REAL" "$@" 2>&1 1>&3 | tee -a "$log" >&2; } 3>&1
         status=${PIPESTATUS[0]}

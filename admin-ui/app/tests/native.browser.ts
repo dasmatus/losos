@@ -19,7 +19,7 @@ import { boxList, pickBox, Shown, calls, open, shoot, shut, typeAddress, violati
 
 const { check, finish } = runner();
 
-const KNOWN_COMMANDS = ['hosts', 'discover', 'probe', 'open_box', 'set_title', 'set_glass', 'desk', 'losos_state'];
+const KNOWN_COMMANDS = ['hosts', 'discover', 'edges', 'probe', 'open_box', 'set_title', 'set_glass', 'desk', 'losos_state'];
 
 for (const platform of ['macos', 'windows']) {
   await check(`${platform}: a typed address with a public certificate opens with accepted null`, async () => {

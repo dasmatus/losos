@@ -60,6 +60,8 @@ type Reviewer {
   commit_id: String
   previous: String
   requested: Boolean!
+  "Whether `CODEOWNERS` names them for a file it changes."
+  code_owner: Boolean!
 }
 
 type AiReviewSetting {

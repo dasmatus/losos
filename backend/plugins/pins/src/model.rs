@@ -1,14 +1,12 @@
 //! What the owner pinned to the admin page's sidebar.
 //!
-//! A pin is a reference, never a link: an app tile of the Overview by its
-//! id in the page's catalogue, an app installed from the Apps search by its
-//! release name, a file or folder in LosOS Cloud by its file id and path,
-//! a repository on LosOS Repos by owner and name, or an issue or a project
-//! of LosOS Repos's tracker by its key. The page turns each one
+//! A pin is a reference, never a link: a tile of the Overview by its id, an
+//! app by its release name, a store service by its install id, a file or
+//! folder in LosOS Cloud by its id and path, a repository by owner and name,
+//! an issue or a project of the tracker by its key. The page turns each one
 //! into an address (`admin-ui/app/src/lib/pins.ts`), so nothing stored here
-//! can send a click anywhere but this box. The list is ordered, and the
-//! order is the owner's: `PUT /api/pins` replaces it whole, which is also
-//! how a pin moves.
+//! can send a click anywhere but this box. The order is the owner's:
+//! `PUT /api/pins` replaces the whole list, which is also how a pin moves.
 //!
 //! Like the look, the list is appliance state beside `state.json`, so a
 //! phone and a laptop show the same sidebar, and writing it starts no
@@ -105,6 +103,11 @@ pub fn validate_pin(pin: &Pin) -> anyhow::Result<()> {
         Pin::App { release } => {
             if !losos_names::release(release) {
                 return invalid("That is not the name of an installed app.");
+            }
+        }
+        Pin::Service { install } => {
+            if !losos_names::StoreInstall::is_id(install) {
+                return invalid("That is not a service installed from the store.");
             }
         }
         Pin::File { id, path, .. } => {

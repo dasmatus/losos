@@ -70,6 +70,9 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: admin-ui/app/package.json
       - name: rewrite the pin
         id: pin
         env:

@@ -1,17 +1,13 @@
 import * as React from "react";
 import {
   getApps,
-  isAbort,
-  isUnauthorized,
-  postAppRemove,
   through,
   type AppsResponse,
   type InstalledApp,
 } from "@/lib/api";
-import { toast } from "@/components/ui/toast";
-import { t } from "@/lib/i18n";
 import { BoxVia } from "@/lib/box-via";
 import { failed, pageRead, usePageRead, type BoxRead } from "./box-read";
+import { useRemoveApp } from "./use-remove-app";
 
 /* The apps the owner installed, and what they can do to one: remove it.
  *
@@ -52,25 +48,6 @@ export const appsRead = (via: string | null = null): BoxRead<InstalledState> => 
 export function useInstalledApps(): InstalledApps {
   const via = React.useContext(BoxVia);
   const { state, refresh } = usePageRead(appsRead(via));
-
-  const remove = React.useCallback(
-    async (release: string) => {
-      try {
-        await through(via, () => postAppRemove(release));
-        refresh();
-        return true;
-      } catch (error) {
-        if (!isUnauthorized(error) && !isAbort(error)) {
-          const said = error instanceof Error ? error.message : "";
-          toast.error(t("install.removeFailedTitle"), said.length > 0 ? said : t("install.failedFallback"), {
-            help: "apps",
-          });
-        }
-        return false;
-      }
-    },
-    [refresh, via],
-  );
-
+  const remove = useRemoveApp(refresh);
   return { state, refresh, remove };
 }

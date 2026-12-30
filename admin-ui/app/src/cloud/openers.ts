@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useSyncExternalStore, type ComponentType } from "react";
 import type { IconComponent } from "@/lib/icon";
 import type { MessageKey } from "@/lib/i18n";
 import type { Entry } from "./api";
@@ -18,10 +18,24 @@ export interface Opener {
   href: (entry: Entry) => string;
 }
 
-const openers: Opener[] = [];
+let openers: readonly Opener[] = [];
+const watching = new Set<() => void>();
 
 export function registerOpener(opener: Opener): void {
-  if (!openers.some((o) => o.id === opener.id)) openers.push(opener);
+  if (openers.some((o) => o.id === opener.id)) return;
+  openers = [...openers, opener];
+  for (const told of watching) told();
+}
+
+function watchOpeners(told: () => void): () => void {
+  watching.add(told);
+  return () => watching.delete(told);
+}
+
+/** The openers there are now: a list on screen is drawn again when Office's
+ *  answer comes after it. */
+export function useOpeners(): readonly Opener[] {
+  return useSyncExternalStore(watchOpeners, () => openers);
 }
 
 /* An opener that first asks the box whether it applies (Office asks which
@@ -38,8 +52,8 @@ export function openersSettled(): Promise<void> {
   return Promise.all(pending).then(() => {});
 }
 
-export function openersFor(entry: Entry): readonly Opener[] {
-  return entry.dir ? [] : openers.filter((o) => o.accepts(entry));
+export function openersFor(entry: Entry, among: readonly Opener[] = openers): readonly Opener[] {
+  return entry.dir ? [] : among.filter((o) => o.accepts(entry));
 }
 
 /* What can be done with a folder besides opening it: open it in Notes,
