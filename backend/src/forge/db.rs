@@ -13,6 +13,8 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 mod accounts;
+mod attachments;
+mod issue_files;
 mod replies;
 mod tokens;
 
@@ -220,6 +222,18 @@ const MIGRATIONS: &[&str] = &[
                   WHERE b.owner_id = repos.owner_id
                     AND b.lower_name = substr(repos.lower_name, 1, length(repos.lower_name) - 5))
       AND NOT EXISTS (SELECT 1 FROM issues i WHERE i.repo_id = repos.id);
+    ",
+    // 10: files sent with the issues of a project (`issue_files`). Their
+    // bytes are in `issue-files/<uuid>` of the state folder.
+    "
+    CREATE TABLE project_files (
+        uuid       TEXT PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        sender_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        name       TEXT NOT NULL,
+        size       INTEGER NOT NULL,
+        created    TEXT NOT NULL
+    );
     ",
 ];
 
@@ -793,50 +807,6 @@ impl Store {
                 .name(r.get(1)?)
                 .color(r.get(2)?)
                 .description(r.get(3)?)
-                .done())
-        })?;
-        Ok(rows.collect::<Result<_, _>>()?)
-    }
-
-    /// An attachment and the repository its issue is in.
-    pub(crate) fn attachment(&self, uuid: &str) -> anyhow::Result<Option<(Attachment, i64)>> {
-        Ok(self
-            .conn()
-            .query_row(
-                "SELECT a.uuid, a.issue_id, a.comment_id, a.name, a.size, a.created, i.repo_id
-                 FROM attachments a JOIN issues i ON i.id = a.issue_id WHERE a.uuid = ?1",
-                [uuid],
-                |r| {
-                    Ok((
-                        Attachment::build()
-                            .uuid(r.get(0)?)
-                            .issue_id(r.get(1)?)
-                            .comment_id(r.get(2)?)
-                            .name(r.get(3)?)
-                            .size(r.get(4)?)
-                            .created(r.get(5)?)
-                            .done(),
-                        r.get(6)?,
-                    ))
-                },
-            )
-            .optional()?)
-    }
-
-    pub(crate) fn attachments(&self, issue_id: i64) -> anyhow::Result<Vec<Attachment>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT uuid, issue_id, comment_id, name, size, created FROM attachments
-             WHERE issue_id = ?1 ORDER BY created, id",
-        )?;
-        let rows = stmt.query_map([issue_id], |r| {
-            Ok(Attachment::build()
-                .uuid(r.get(0)?)
-                .issue_id(r.get(1)?)
-                .comment_id(r.get(2)?)
-                .name(r.get(3)?)
-                .size(r.get(4)?)
-                .created(r.get(5)?)
                 .done())
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
