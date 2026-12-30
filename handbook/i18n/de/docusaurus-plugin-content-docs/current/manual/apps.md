@@ -53,7 +53,8 @@ unter Store in der Seitenleiste eine eigene Seite:
   geteilt haben.
 
 Über alles hinweg suchst du mit der Suche der Box (`Strg` + `Umschalt` + `P`).
-Die Listen kommen aus dem Internet, und die Box behält sie. Antwortet eine
+Die Liste der Dienste gehört zu LosOS und ist auch ohne Internet da. Die Listen
+der Add-ons und Fähigkeiten kommen aus dem Internet, und die Box behält sie. Antwortet eine
 Quelle nicht, zeigt die Seite sofort den Rest und nennt die Quelle, die sie
 nicht lesen konnte, mit **Erneut versuchen**.
 
@@ -62,10 +63,19 @@ nicht lesen konnte, mit **Erneut versuchen**.
 ## Add-ons und Dienste \{#add-ons-and-services}
 
 Der Store hat Add-ons für die Assistenten (MCP-Server) und, für
-Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
+Administratoren, Dienste. Aufgeführt wird nur, was die Box
 selbst ausführen kann: ein Paket von npm, PyPI oder crates.io oder ein Image.
 Jedes läuft in einem eigenen Container, sofern nicht anders gewählt als Konto `notshared`, ohne
 zusätzliche Rechte und mit einem eigenen Ordner.
+
+Die Dienste stammen aus der Liste auf
+[awesome-selfhosted.net](https://awesome-selfhosted.net), deren Namen und
+Beschreibungen unter
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) stehen. Jeder
+wurde so gestartet, wie eine Box ihn startet, und nur die, deren Seite
+geantwortet hat, werden angeboten. Ein Dienst fehlt, wenn eine LosOS-App
+dieselbe Aufgabe hat, etwa Dateiabgleich, Chat, Mail, Git-Hosting, Notizen,
+Fotos oder Office-Dokumente, und wenn er einen Port braucht, den LosOS nutzt.
 
 Ein Add-on, das in einen Assistenten installiert ist, ist dessen Werkzeug.
 Eines, das auf der ganzen Box installiert ist, ist ein Werkzeug aller

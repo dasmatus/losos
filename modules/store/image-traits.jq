@@ -4,6 +4,10 @@
 # from a setting, and has a command that says whether it answers. A service
 # with a page listens where its record says (backend/store-core/src/page.rs).
 #
+# The rest of the list is backend/store-core/data/services.json ($listed),
+# which says the same of each image: its folder, user, settings and port.
+# `{secret}` in a setting is $made, a value this install alone has.
+#
 # In: a record store/record.jq normalised. Out:
 #   user     the user in the image, or null for the image's own
 #   target   where the data folder goes
@@ -59,4 +63,15 @@ def check($words): {
     .user = "1000"
     | .target = "/var/syncthing"
     | .env = { STGUIADDRESS: "0.0.0.0:\($r.port // 8384)" }
-  else . end
+  else
+    ([$listed[] | select(.image == $name)] | first | .start // null) as $start
+    | if $start == null then .
+      else
+        ($r.port // $start.port | tostring) as $port
+        | def filled: gsub("\\{port\\}"; $port) | gsub("\\{secret\\}"; $made);
+        .user = $start.user
+        | .target = $start.folder
+        | .env = (($start.env // {}) | map_values(filled))
+        | .command = (if ($r.command | length) == 0 then [($start.command // [])[] | filled] else [] end)
+      end
+  end

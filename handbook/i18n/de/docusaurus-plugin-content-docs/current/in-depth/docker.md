@@ -96,16 +96,21 @@ ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
 das Konto lesbar. Add-ons laufen weiter auf Podman als
 `notshared`.
 
-PostgreSQL, Redis, MariaDB und MySQL von Docker Hub laufen als
+PostgreSQL, Redis, MariaDB und MySQL laufen als
 Datenbankbenutzer ihres eigenen Images. Die Box prüft, ob sie antworten, bevor
 sie als laufend gelten, und übergibt ihnen ihr Passwort als Secret von Swarm.
 Bei jedem anderen Image nutzt die Box die eigene Zustandsprüfung des Images,
 falls es eine hat, und die Werte, die du eingibst, sind Einstellungen des
 Dienstes. Ein Image, das als root mit zusätzlichen Rechten starten muss, etwa
-`nginx`, läuft hier nicht. `nix/tests/store-docker.nix` startet so einen
+`nginx`, läuft hier nicht. `backend/store-core/data/services.json` führt die
+Dienste mit Image, Port, Datenordner, Benutzer und Einstellungen auf.
+`nix/store-list/update.ts` schreibt die Datei aus der Liste von
+awesome-selfhosted, den Rezepten daneben und den Regeln, die weglassen, was
+eine LosOS-App schon macht. Ein Dienst, der seine Sitzungen signiert, bekommt
+einen zufälligen Wert, der für diese Installation gemacht wird. `nix/tests/store-docker.nix` startet so einen
 Dienst und eine Datenbank.
 
-![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Paperless-ngx und Immich zum Installieren.](@site/docs/img/store-services-de.png)
+![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Audiobookshelf und FreshRSS zum Installieren.](@site/docs/img/store-services-de.png)
 
 ## Stacks
 

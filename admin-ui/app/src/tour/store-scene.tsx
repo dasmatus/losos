@@ -18,9 +18,9 @@ enum Table {
 /** The services the Store offers this box, with who publishes each. */
 function offered(): readonly { name: string; publisher: string }[] {
   return [
-    { name: "Jellyfin", publisher: "Jellyfin" },
-    { name: "MariaDB", publisher: "Docker Official Images" },
-    { name: "PostgreSQL", publisher: "Docker Official Images" },
+    { name: "Jellyfin", publisher: "jellyfin" },
+    { name: "FreshRSS", publisher: "freshrss" },
+    { name: "Home Assistant", publisher: "homeassistant" },
   ];
 }
 

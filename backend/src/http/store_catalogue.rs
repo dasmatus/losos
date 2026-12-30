@@ -1,5 +1,5 @@
 //! The Store's three catalogues over HTTP. Each answers at once with what
-//! the box keeps; `refreshing` says that asking again soon shows more.
+//! the box has; `refreshing` says that asking again soon shows more.
 //! `?again=1` reads a source that failed once more.
 
 use crate::http::reply::Reply;
@@ -53,10 +53,9 @@ impl StoreCatalogue {
     /// `GET /api/store/services`, an administrator's catalogue
     /// (sections.json keeps it admin-only).
     pub(super) fn services(api: &web::Data<Api>, req: &HttpRequest) -> Ready<HttpResponse> {
-        let look = Self::asked(req).look();
         Guard::guarded(api, req, "/api/store/services", false, || {
             Reply::run(api, |losos| {
-                Reply::store_value(Catalogue::services_with_accounts(losos, look))
+                Reply::store_value(Catalogue::services_with_accounts(losos))
             })
         })
     }

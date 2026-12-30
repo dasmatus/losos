@@ -27,12 +27,14 @@ pkgs.writeShellApplication {
     pkgs.jq
     pkgs.util-linux
   ];
-  text = builtins.readFile ./first-files.sh + ''
+  text = builtins.readFile ./first-files.sh + builtins.readFile ./made-secret.sh + ''
     record="$1" account="$2" data="$3" held="$4" route="$5"
     homeRoot="''${LOSOS_STORE_HOME_ROOT:-/home}"
     daemon="docker-$account"
-    traits=$(jq -c -f ${./image-traits.jq} "$record")
     id=$(jq -r .id "$record")
+    made_secret "$held"
+    traits=$(jq -c --rawfile made "$held/made" --argjson listed "$(< ${../../backend/store-core/data/services.json})" \
+      -f ${./image-traits.jq} "$record")
 
     if [[ "''${LOSOS_STORE_DRY_RUN:-0}" != 1 ]]; then
       # Search on each folder above DATA, up to and with the account's home.

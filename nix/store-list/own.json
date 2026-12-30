@@ -1,0 +1,11 @@
+[
+  { "image": "postgres", "name": "PostgreSQL", "summary": "The object-relational database.", "category": "databases" },
+  { "image": "redis", "name": "Redis", "summary": "An in-memory store for caching and queues.", "category": "databases" },
+  { "image": "mariadb", "name": "MariaDB", "summary": "The community-developed MySQL-compatible database.", "category": "databases" },
+  { "image": "grafana/grafana", "name": "Grafana", "summary": "Dashboards and alerts over your own measurements.", "category": "monitoring" },
+  { "image": "prom/prometheus", "name": "Prometheus", "summary": "Collects measurements and keeps them as time series.", "category": "monitoring" },
+  { "image": "homeassistant/home-assistant", "name": "Home Assistant", "summary": "Home automation that keeps control and privacy in the house.", "category": "automation" },
+  { "image": "nodered/node-red", "name": "Node-RED", "summary": "Connects devices, services and events in flows drawn in the browser.", "category": "automation" },
+  { "image": "jellyfin/jellyfin", "name": "Jellyfin", "summary": "Streams your own films, series and music.", "category": "media" },
+  { "image": "deluan/navidrome", "name": "Navidrome", "summary": "Streams your own music to a browser or a Subsonic app.", "category": "media" }
+]

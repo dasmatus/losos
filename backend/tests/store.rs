@@ -262,10 +262,10 @@ fn the_box_s_wire_refuses_a_loopback_or_plain_http_catalog_url() {
         "http://127.0.0.1:8082/api/state",
         "https://localhost/api",
         "https://192.168.1.1/api",
-        "https://hub.docker.com@evil.example/x",
+        "https://api.github.com@evil.example/x",
         "http://169.254.169.254/latest/meta-data/",
     ] {
         assert!(store::Curl.get(bad, 1024, 1).is_err(), "{bad}");
     }
-    assert!(store::CatalogueUrl::check(&store::ServiceQuery::Redis.url()).is_ok());
+    assert!(store::CatalogueUrl::check(store::RegistryFile::Entries.url()).is_ok());
 }

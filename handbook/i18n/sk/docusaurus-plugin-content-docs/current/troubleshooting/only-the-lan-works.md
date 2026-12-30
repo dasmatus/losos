@@ -57,7 +57,7 @@ opraví.
 | Vzdialený prístup cez edge LosOS            | Verejná adresa vášho zariadenia zvonku neodpovedá. Tunel sa pripojí znova sám, keď sa vonkajšie spojenie obnoví.            |
 | Samotný [edge LosOS](../types/official-edge): mesh, zdieľanie výpočtového výkonu, trh | Panel Mesh hlási, že sa nenašiel žiadny edge. Prepínač, ktorý edge potrebuje, zariadenie odmietne s hláškou, namiesto toho, aby ho nechalo zapnutý napoly. |
 | Miesto **zdieľané s mesh**                  | Spoločný priestor je uložený na zariadeniach edge, takže súbory v ňom sú nedostupné, kým je nedostupný edge. Vaše vlastné súbory v ňom nikdy nie sú. Zostávajú na zariadení, nezmenené. |
-| Inštalácia z obchodu                        | Zariadenie sťahuje obrazy z Docker Hubu, takže inštalácia zlyhá, kým sa internet nevráti. Už nainštalované aplikácie bežia ďalej. |
+| Inštalácia z obchodu                        | Zariadenie sťahuje obrazy z Docker Hubu a GitHubu, takže inštalácia zlyhá, kým sa internet nevráti. Už nainštalované aplikácie bežia ďalej. |
 | Aktualizácia o 03:00 so zdrojom `github:`   | Nemôže nič stiahnuť a widget **Zmeny** zapíše nočnú prestavbu ako zlyhanú. Zariadenie beží ďalej na tom, čo má, a skúsi to znova nasledujúcu noc. |
 | Binárna cache                               | Prestavba, ktorá potrebuje nový softvér, si ho namiesto toho zostaví na zariadení, pomaly, alebo v tú noc zlyhá. Najbližšia úspešná nočná prestavba ho nainštaluje. |
 | Prístup návštevníka cez verejný odkaz      | Verejné odkazy na zdieľanie vedú cez verejnú adresu zariadenia; znova fungujú, keď sa vonkajšie spojenie obnoví.            |
