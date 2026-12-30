@@ -239,7 +239,7 @@ while your computer running AltServer is on the same network.
 
 The first time the app connects to a box, it shows the fingerprint of the
 box's certificate. Compare it with the one under **Access** in the box's web
-UI before you choose **They match**.
+UI before you choose **Yes, the same**.
 
 **Sync files to this device** is in the sidebar on a phone too.
 
