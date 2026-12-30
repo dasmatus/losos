@@ -75,13 +75,19 @@ for a in c.get('assets',[]):
 PY
 }
 
+# The store paths of one package of nixpkgs, fetched when they are missing.
+from_nix() {
+  [ -n "$NIX_BIN" ] || return 1
+  # shellcheck disable=SC2086 # NIX_ARGS_RAW holds several arguments
+  $NIX_BIN --extra-experimental-features 'nix-command flakes' $NIX_ARGS_RAW build --no-link --print-out-paths "nixpkgs#$1" 2>/dev/null
+}
+
 find_tool() {
   local cmd="$1" found=""
   if have "$cmd"; then command -v "$cmd"; return 0; fi
-  [ -n "$NIX_BIN" ] || return 1
   local attr="qemu"; [ "$cmd" = "swtpm" ] && attr="swtpm"
   local out
-  out="$($NIX_BIN --extra-experimental-features 'nix-command flakes' $NIX_ARGS_RAW build --no-link --print-out-paths "nixpkgs#$attr" 2>/dev/null || true)"
+  out="$(from_nix "$attr" || true)"
   while IFS= read -r line; do [ -n "$line" ] || continue; if [ -x "$line/bin/$cmd" ]; then echo "$line/bin/$cmd"; return 0; fi; done <<< "$out"
   return 1
 }
@@ -97,5 +103,15 @@ find_ovmf() {
     code="${pair%%|*}"; vars="${pair#*|}"
     if [ -e "$code" ]; then [ -n "$vars" ] && [ ! -e "$vars" ] && vars=""; OVMF_CODE="$code"; OVMF_VARS="$vars"; return 0; fi
   done
-  OVMF_CODE=""; OVMF_VARS=""; return 1
+  # nixpkgs keeps the firmware in the output `fd` of OVMF.
+  OVMF_CODE=""; OVMF_VARS=""
+  local dir
+  while IFS= read -r dir; do
+    if [ -n "$dir" ] && [ -e "$dir/FV/OVMF_CODE.fd" ]; then
+      OVMF_CODE="$dir/FV/OVMF_CODE.fd"
+      [ -e "$dir/FV/OVMF_VARS.fd" ] && OVMF_VARS="$dir/FV/OVMF_VARS.fd"
+      return 0
+    fi
+  done <<< "$(from_nix OVMF.fd || true)"
+  return 1
 }
