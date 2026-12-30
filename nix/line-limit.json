@@ -44,7 +44,7 @@
     "admin-ui/app/src/calls/guests.ts": 235,
     "admin-ui/app/src/calls/podcast.ts": 293,
     "admin-ui/app/src/calls/session.ts": 550,
-    "admin-ui/app/src/chat/app.tsx": 570,
+    "admin-ui/app/src/chat/app.tsx": 563,
     "admin-ui/app/src/chat/calls.tsx": 1065,
     "admin-ui/app/src/chat/composer.tsx": 331,
     "admin-ui/app/src/chat/dialogs.tsx": 566,
@@ -54,7 +54,7 @@
     "admin-ui/app/src/chat/model.ts": 318,
     "admin-ui/app/src/chat/security.tsx": 489,
     "admin-ui/app/src/chat/session.ts": 311,
-    "admin-ui/app/src/chat/timeline.tsx": 679,
+    "admin-ui/app/src/chat/timeline.tsx": 536,
     "admin-ui/app/src/ci/app.tsx": 1026,
     "admin-ui/app/src/cloud/collab/page.tsx": 240,
     "admin-ui/app/src/cloud/dialogs.tsx": 407,
@@ -94,7 +94,7 @@
     "admin-ui/app/src/components/ui/opaline/liquid-glass.tsx": 361,
     "admin-ui/app/src/components/ui/sidebar.tsx": 552,
     "admin-ui/app/src/contacts/app.tsx": 904,
-    "admin-ui/app/src/contacts/editor.tsx": 483,
+    "admin-ui/app/src/contacts/editor.tsx": 477,
     "admin-ui/app/src/games/arcade.tsx": 305,
     "admin-ui/app/src/games/bricks.ts": 221,
     "admin-ui/app/src/games/cabinet.ts": 280,
@@ -643,7 +643,6 @@
     "nix/tests/wiki.nix": 642,
     "nix/tests/windows.nix": 445,
     "tools/bfs.ps1": 204,
-    "tools/iso-builder-gui.py": 645,
-    "tools/losos-ghcr-cache.py": 262
+    "tools/iso-builder-gui.py": 645
   }
 }

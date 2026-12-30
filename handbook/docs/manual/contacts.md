@@ -47,6 +47,13 @@ page shows them as a small square picture.
 - Click a person to open their page: their email addresses, phone numbers,
   chat address, mesh address, postal addresses, birthday, websites and
   notes. Each line has a **Copy** button.
+- Phone numbers are all written the same way, such as `+421 905 123 456`,
+  however they were saved or imported. For a number without a country code, a
+  small classifier in your browser reads the contact's name: when the name
+  looks Slovak, the number is shown with +421. In Slovakia, going by the
+  page's language or the browser's time zone, only a name that is clearly
+  foreign keeps its number as it was typed. Short numbers such as 112 stay as
+  they are, and the saved card changes only when you edit the number.
 - Right-click a person in the list for the same actions without opening
   the page; see [the right-click menu](admin-pages#the-right-click-menu).
 

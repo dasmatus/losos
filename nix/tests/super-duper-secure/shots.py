@@ -64,8 +64,17 @@ with subtest("after: the mode in LosOS Chat"):
         {"live": True, "name": "room-preview", "path": "/chat/", "waitFor": ROOMS, "steps": [
             {"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}}, {"type": "Notes"},
             {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER}, {"click": COMPOSER},
-            {"type": "**Hello**, how are you?"}, {"press": "Enter"}, {"waitFor": {"selector": "li strong"}, "timeout": 60000},
+            {"type": "**Hello**, how are you?"}, {"press": "Enter"}, {"waitFor": {"selector": "[role=log] strong"}, "timeout": 60000},
             {"sleep": 1500}]},
+        # Switched to SDSMM, the room keeps its messages and has no composer.
+        {"live": True, "name": "room-switched", "path": "/chat/", "waitFor": ROOMS, "steps": [*NOTICE,
+            {"waitFor": {"selector": "[data-law-notice]"}, "timeout": 300000},
+            {"click": {"role": "button", "name": "Switch to SDSMM"}},
+            {"waitFor": {"role": "button", "name": "Copy invitation"}}, {"absent": {"selector": "[role=main] [data-slot=mention-field], main [data-slot=mention-field]"}}, {"sleep": 1000}]},
+        # The conversations on another page: the same rows as on Chat's.
+        {"live": True, "name": "sidebar-elsewhere", "path": "/chat/", "waitFor": ROOMS, "steps": [{"sleep": 3000}, {"goto": "/"},
+            {"click": {"selector": "[data-slot=sidebar-menu-item]:has(a[href='/chat/']) [data-slot=sidebar-menu-action]"}},
+            {"waitFor": {"selector": "[data-chat-names]"}}, {"sleep": 1000}]},
     ])
     # The notice names Slovak law in Slovakia and no statute outside the EEA,
     # and Send and attaching stay disabled until the conversation moves to SDSMM.

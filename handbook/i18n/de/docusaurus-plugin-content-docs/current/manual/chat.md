@@ -94,8 +94,8 @@ Sobald du den Wiederherstellungsschlüssel eingegeben hast, versiegelt
 Chat die Schlüssel auch für diese Adresse mit einem Passkey, sodass du
 ihn nur einmal eingibst.
 
-Die Schaltfläche mit dem Schlüssel unter der Liste der Unterhaltungen
-öffnet jederzeit **Nachrichtenschlüssel**. Dort stehen deine Geräte, du
+**Nachrichtenschlüssel** unter der Liste der Unterhaltungen lässt sich
+jederzeit öffnen. Dort stehen deine Geräte, du
 kannst jedes einzelne verifizieren, und auf einem Gerät, das deine
 Nachrichten entsperrt hat, zeigt sie deinen Wiederherstellungsschlüssel.
 Bewahre ihn an einem sicheren Ort getrennt von diesem Computer auf: Du brauchst
@@ -147,9 +147,10 @@ Texts. Die
 Threads eines Raums stehen unter ihm in der Seitenleiste, der neueste
 zuerst; ein Klick öffnet einen, der Pfeil oben führt zurück.
 
-Während jemand schreibt, steht **Eva schreibt…** über den Nachrichten und
-unter dem Namen der Unterhaltung in der Liste; es verschwindet, sobald die
-Person sendet oder aufhört zu schreiben.
+Während jemand schreibt, steht **Eva schreibt…** über den Nachrichten,
+und neben dem Namen der Unterhaltung in der Seitenleiste stehen drei Punkte.
+Beides verschwindet, sobald die Person sendet oder aufhört zu schreiben. Zeig
+in der Seitenleiste auf eine Unterhaltung, um ihre letzte Nachricht zu lesen.
 
 Bilder, Videos und Dateien hängst du mit der Büroklammer an, durch Einfügen
 oder durch Hineinziehen. In einem verschlüsselten Raum werden sie
