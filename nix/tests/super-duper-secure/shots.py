@@ -72,7 +72,7 @@ with subtest("after: the mode in LosOS Chat"):
             {"click": {"role": "button", "name": "Switch to SDSMM"}},
             {"gone": {"selector": "[data-law-notice]"}},
             {"click": {"selector": "section:has-text('Rooms') button:has-text('Accounts')"}},
-            {"hover": {"selector": "[role=log]"}}, {"waitFor": {"selector": "[data-super-duper-secure-suggestion]"}}, {"absent": {"selector": "[role=main] [data-slot=mention-field], main [data-slot=mention-field]"}}, {"sleep": 1000}]},
+            {"hover": {"text": "This is the start of the conversation."}}, {"waitFor": {"selector": "[data-super-duper-secure-suggestion]"}}, {"absent": {"selector": "[role=main] [data-slot=mention-field], main [data-slot=mention-field]"}}, {"sleep": 1000}]},
         # The conversations on another page: the same rows as on Chat's.
         {"live": True, "name": "sidebar-elsewhere", "path": "/chat/", "waitFor": ROOMS, "steps": [{"sleep": 3000}, {"goto": "/"},
             {"click": {"selector": "[data-slot=sidebar-menu-item]:has(a[href='/chat/']) [data-slot=sidebar-menu-action]"}},
