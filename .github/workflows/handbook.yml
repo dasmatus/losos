@@ -168,20 +168,7 @@ jobs:
           # substitutes from that URL directly (flake.nix); this stub is
           # what a browser or a link to /proxy lands on.
           mkdir -p build/proxy
-          cat > build/proxy/index.html <<'EOF'
-          <!doctype html>
-          <html lang="en">
-          <head>
-          <meta charset="utf-8">
-          <meta http-equiv="refresh" content="0; url=https://proxy.losos.dasmat.us/">
-          <link rel="canonical" href="https://proxy.losos.dasmat.us/">
-          <title>LosOS cache proxy</title>
-          </head>
-          <body>
-          <p>This cache proxy moved to <a href="https://proxy.losos.dasmat.us/">proxy.losos.dasmat.us</a>.</p>
-          </body>
-          </html>
-          EOF
+          cp scripts/proxy-stub.html build/proxy/index.html
           du -sh build build/proxy 2>/dev/null || true
       - uses: ./.github/actions/app-repos-site
         if: github.event_name != 'pull_request'
