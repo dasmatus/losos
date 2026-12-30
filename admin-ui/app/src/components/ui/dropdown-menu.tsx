@@ -63,7 +63,7 @@ function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.
 }
 
 function DropdownMenuLabel({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
-  return <div data-slot="dropdown-menu-label" className={cn("px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-muted uppercase", className)} {...props} />;
+  return <div data-slot="dropdown-menu-label" className={cn("px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-ink uppercase", className)} {...props} />;
 }
 
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel };

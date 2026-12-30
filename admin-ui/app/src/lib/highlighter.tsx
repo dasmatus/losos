@@ -75,7 +75,7 @@ const ALIASES: Record<string, string> = {
 };
 
 const FG: Record<number, string> = {
-  30: "text-faint",
+  30: "text-ink",
   31: "text-crit",
   32: "text-ok",
   33: "text-warn",
@@ -83,7 +83,7 @@ const FG: Record<number, string> = {
   35: "text-(--person-violet)",
   36: "text-accent",
   37: "text-ink",
-  90: "text-faint",
+  90: "text-ink",
   91: "text-crit",
   92: "text-ok",
   93: "text-warn",

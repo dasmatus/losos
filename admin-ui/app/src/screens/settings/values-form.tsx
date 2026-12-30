@@ -124,7 +124,7 @@ export function ValuesForm({ defaults, schema, changes, onChange, onReset, disab
 
   const all = React.useMemo(() => leaves(defaults), [defaults]);
   if (all.length === 0) {
-    return <p className="text-[13px] text-muted">{t("install.noProperties")}</p>;
+    return <p className="text-[13px] text-ink">{t("install.noProperties")}</p>;
   }
 
   const shown = needle.length === 0 ? null : all.filter((l) => l.path.join(".").toLowerCase().includes(needle));
@@ -147,7 +147,7 @@ export function ValuesForm({ defaults, schema, changes, onChange, onReset, disab
         {shown === null ? (
           <Branch value={defaults} path={[]} {...common} />
         ) : shown.length === 0 ? (
-          <p className="py-2 text-[13px] text-muted">{t("install.noMatch")}</p>
+          <p className="py-2 text-[13px] text-ink">{t("install.noMatch")}</p>
         ) : (
           shown.map((leaf) => (
             <Property key={pathKey(leaf.path)} path={leaf.path} label={leaf.path.join(".")} fallback={leaf.value} {...common} />

@@ -47,7 +47,7 @@ export function SuggestPill({ room, seed }: { room: Room; seed: (text: string) =
   const name = state.assistant.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return (
     <div className="mb-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[12.5px]">
-      <span className="min-w-0 flex-1 text-muted">{t("chat.suggest.title")}</span>
+      <span className="min-w-0 flex-1 text-ink">{t("chat.suggest.title")}</span>
       <Button
         size="sm"
         className="gap-1.5"

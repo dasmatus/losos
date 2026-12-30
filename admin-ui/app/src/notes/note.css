@@ -39,7 +39,7 @@
   font-size: 1em;
 }
 .note-body h6 {
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .note-body :is(p, ul, ol, pre, table, blockquote, .callout, .math-block, details) {
@@ -95,7 +95,7 @@
 }
 .note-body li[data-task="x"],
 .note-body li[data-task="X"] {
-  color: var(--muted);
+  color: var(--ink);
 }
 .note-body li[data-task="x"] > p,
 .note-body li[data-task="X"] > p {
@@ -103,7 +103,7 @@
   text-decoration-color: var(--faint);
 }
 .note-body li[data-task="-"] {
-  color: var(--faint);
+  color: var(--ink);
   text-decoration: line-through;
 }
 
@@ -149,7 +149,7 @@
 }
 .note-body del,
 .note-body s {
-  color: var(--muted);
+  color: var(--ink);
 }
 .note-body hr {
   border: 0;
@@ -191,7 +191,7 @@
 .note-body blockquote {
   border-left: 3px solid var(--line);
   padding: 0.1em 0 0.1em 1em;
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .note-body table {
@@ -332,7 +332,7 @@
 }
 .note-problem-line {
   font-family: var(--font-code);
-  color: var(--muted);
+  color: var(--ink);
   margin-right: 0.4em;
 }
 .note-body .note-plain {
@@ -345,14 +345,14 @@
   border-left: 2px solid var(--accent);
   padding: 0.2em 0 0.2em 1em;
   margin: 0 0 1em;
-  color: var(--muted);
+  color: var(--ink);
   font-size: 0.95em;
 }
 .note-body .note-embed .embed-body {
   color: var(--ink);
 }
 .note-body .embed-missing {
-  color: var(--faint);
+  color: var(--ink);
   font-style: italic;
 }
 
@@ -378,7 +378,7 @@
   font-size: 13px;
 }
 .note-properties dt {
-  color: var(--muted);
+  color: var(--ink);
 }
 .note-properties dd {
   margin: 0;
@@ -387,7 +387,7 @@
 /* Code colours: highlight.js classes on the palette. */
 .note-body .hljs-comment,
 .note-body .hljs-quote {
-  color: var(--faint);
+  color: var(--ink);
   font-style: italic;
 }
 .note-body :is(.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type, .hljs-doctag) {

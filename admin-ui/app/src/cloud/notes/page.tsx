@@ -293,7 +293,7 @@ export function NotesPage() {
         <NotesHeader
           title={displayName(note)}
           above={
-            <p className="truncate text-[12.5px] text-muted" data-note-folder>
+            <p className="truncate text-[12.5px] text-ink" data-note-folder>
               {[vault.index.name, ...(folder === "" ? [] : folder.split("/"))].join(" / ")}
             </p>
           }

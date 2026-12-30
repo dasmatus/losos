@@ -21,7 +21,7 @@ impl Views {
         ]);
         out.push(Pieces::notices(m, c));
         let mut meta = el("p")
-            .class("mt-1 mb-5 text-[12.5px] text-muted")
+            .class("mt-1 mb-5 text-[12.5px] text-ink")
             .text(&format!("{} · ", a.author_label))
             .child(el("time").text(&a.when));
         if let Some(updated) = &a.updated {
@@ -76,7 +76,7 @@ impl Views {
         if let Some(id) = topic {
             out.push(
                 el("p")
-                    .class("-mt-2 mb-3 text-[12.5px] text-muted")
+                    .class("-mt-2 mb-3 text-[12.5px] text-ink")
                     .child(Links::link(&Links::topic(id), &Words::t(m, "blog.inForum"))),
             );
         }

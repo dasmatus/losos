@@ -106,7 +106,7 @@ export function CapacityMeter({ facts, source }: CapacityMeterProps) {
             name={t("settings.capacity.free")}
             value={formatBytes(freeBytes)}
           />
-          <li className="ml-auto text-[12.5px] text-muted">
+          <li className="ml-auto text-[12.5px] text-ink">
             <Rich
               k="settings.capacity.total"
               vars={{ total: <span className="numeric">{formatBytes(total)}</span> }}
@@ -114,7 +114,7 @@ export function CapacityMeter({ facts, source }: CapacityMeterProps) {
           </li>
         </ul>
       ) : (
-        <p className="text-[12.5px] leading-snug text-muted">{unmeasuredReason(source)}</p>
+        <p className="text-[12.5px] leading-snug text-ink">{unmeasuredReason(source)}</p>
       )}
     </div>
   );
@@ -141,10 +141,10 @@ function unmeasuredReason(source: StorageSource): string {
 
 function Key({ swatch, name, value }: { swatch: string; name: string; value: string }) {
   return (
-    <li className="flex items-center gap-2 text-[12.5px] text-muted">
+    <li className="flex items-center gap-2 text-[12.5px] text-ink">
       <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-[3px]", swatch)} />
       {name}
-      <span className="numeric text-ink">{value}</span>
+      <span className="numeric">{value}</span>
     </li>
   );
 }

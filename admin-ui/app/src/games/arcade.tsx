@@ -1,6 +1,7 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -249,10 +250,10 @@ function Screen({ spec, onAnother, onClose }: { spec: GameSpec; onAnother: () =>
     >
       <header className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[13.5px] leading-tight font-medium text-ink">{name}</h3>
-          <p className="numeric text-[12px] text-muted" data-testid="game-score">
+          <Hint text={how} silent><h3 className="w-fit text-[13.5px] leading-tight font-medium text-ink">{name}</h3></Hint>
+          <p className="numeric text-[12px] text-ink" data-testid="game-score">
             {t(tally, { count: score })}
-            {best !== undefined && <span className="ml-2 text-faint">{t("games.best", { count: best })}</span>}
+            {best !== undefined && <span className="ml-2 text-ink">{t("games.best", { count: best })}</span>}
           </p>
         </div>
         <Button size="xs" variant="ghost" onClick={onAnother}>
@@ -288,7 +289,6 @@ function Screen({ spec, onAnother, onClose }: { spec: GameSpec; onAnother: () =>
         )}
       </div>
 
-      <p className="text-center text-[12px] text-muted">{how}</p>
       {/* Read out when a round ends; the score itself changes too often. */}
       <p className="sr-only" aria-live="polite">
         {phase === "over" && overlay !== null ? overlay : ""}

@@ -29,7 +29,7 @@ impl Views {
                         el("p")
                             .class("flex items-baseline gap-2 text-[12.5px]")
                             .child(el("span").class("font-medium text-ink").text(&p.author_label))
-                            .child(el("time").class("text-faint").text(&p.when)),
+                            .child(el("time").class("text-ink").text(&p.when)),
                     )
                     .child(Pieces::body(&p.html)),
             )

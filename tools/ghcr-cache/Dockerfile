@@ -1,11 +1,11 @@
 # The Nix cache proxy for Render: losos-ghcr-cache from losos-project/common,
 # with LosOS's repository and stats page. Binds 0.0.0.0:$PORT (Render sets
-# PORT) and writes nothing to disk. A new commit here deploys the proxy again
-# and starts its totals at zero, so it moves apart from flake.lock's.
+# PORT) and writes nothing to disk. A new commit here deploys the proxy again,
+# so it moves apart from flake.lock's.
 
 FROM rust:1-bookworm AS build
 RUN cargo install --locked --root /out \
-    --git https://github.com/losos-project/common --rev 4e869c304551c742fc5f7673eb09088f91427a60 losos-ghcr-cache
+    --git https://github.com/losos-project/common --rev bd8d9d8e5caab73e6a6a19fb068e626d4e44037c losos-ghcr-cache
 
 # The web UI's typeface, made the way nix/slop-sans/default.nix makes it.
 FROM python:3.13-slim-bookworm AS font

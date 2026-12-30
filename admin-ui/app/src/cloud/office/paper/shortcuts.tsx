@@ -82,7 +82,7 @@ export function ShortcutsDialog({
       <DialogBody className="flex flex-col gap-4">
         {groups.map(([group, rows]) => (
           <section key={group} className="flex flex-col gap-1">
-            <h3 className="text-[12px] font-semibold text-muted">{t(group)}</h3>
+            <h3 className="text-[12px] font-semibold text-ink">{t(group)}</h3>
             {rows.map(([label, keys]) => (
               <div key={label} className="flex items-center justify-between gap-4 text-[13px]">
                 <span>{t(label)}</span>

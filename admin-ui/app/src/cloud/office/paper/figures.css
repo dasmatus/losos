@@ -10,11 +10,11 @@
 }
 
 .paper-figure-box { display: flex; flex-direction: column; border-left: 2px solid var(--line); padding-left: 0.75em; text-align: left; }
-.paper-figure-box > .paper-figure-caption { color: var(--muted); font-size: 0.85em; margin-bottom: 0.4em; user-select: none; }
+.paper-figure-box > .paper-figure-caption { color: var(--ink); font-size: 0.85em; margin-bottom: 0.4em; user-select: none; }
 /* A picture's caption goes under it; a table's and a listing's above. */
 .paper-figure-box.is-figure > .paper-figure-caption { order: 2; margin: 0.4em 0 0; }
 
-.paper-table-caption { color: var(--muted); font-size: 0.85em; margin: 0.6em 0 0.3em; user-select: none; }
+.paper-table-caption { color: var(--ink); font-size: 0.85em; margin: 0.6em 0 0.3em; user-select: none; }
 
 .paper-text .mdx-ref { color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: default; }
 .paper-text .mdx-ref::after { content: attr(data-label); }

@@ -95,7 +95,7 @@ export function CoinPayPanel({
   };
 
   if (payment === null) {
-    return <p className="text-[13px] text-muted">{failed ?? t("panes.market.coins.loading")}</p>;
+    return <p className="text-[13px] text-ink">{failed ?? t("panes.market.coins.loading")}</p>;
   }
   const ticker = TICKERS[coin];
   const state = t(`panes.market.coins.state.${payment.state}`, {
@@ -130,7 +130,7 @@ export function CoinPayPanel({
             {t("panes.market.coins.copyAddress")}
           </Button>
         </p>
-        <p className="text-muted" aria-live="polite">
+        <p aria-live="polite">
           {state}
         </p>
         {failed !== null && <p className="text-crit">{failed}</p>}
@@ -207,7 +207,7 @@ export function CoinKeyRow({
           detail={t(detail)}
         />
         {short !== null && (
-          <p className="text-[13px] text-muted break-all">
+          <p className="text-[13px] text-ink break-all">
             {t("panes.market.coins.keyCurrent")} <code className="font-mono text-[12px]">{short}</code>
           </p>
         )}

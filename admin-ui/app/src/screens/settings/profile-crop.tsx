@@ -241,7 +241,7 @@ export function ProfileCropDialog({
           />
         )}
         <div className="flex w-full items-center gap-3">
-          <label htmlFor={zoomId} className="text-[13px] text-muted">
+          <label htmlFor={zoomId} className="text-[13px] text-ink">
             {t("profile.crop.zoom")}
           </label>
           <input

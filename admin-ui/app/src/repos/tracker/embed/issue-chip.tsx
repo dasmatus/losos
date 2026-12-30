@@ -23,13 +23,13 @@ export function IssueChip({ id, linked }: { id: string; linked: boolean }) {
       rel="noopener noreferrer"
       className={cn(
         "inline-flex max-w-full items-center gap-1.5 rounded-control border border-line bg-surface px-2 py-0.5 align-middle text-[0.9em] leading-snug text-ink no-underline",
-        reach !== Reach.Shown && "text-muted",
+        reach !== Reach.Shown && "text-ink",
       )}
       data-issue-chip={reach}
       data-issue={key ?? id}
     >
       {issue !== null && <StateIcon category={issue.state.category} label={`${issue.state.name} (${t(CATEGORY_NAME[issue.state.category])})`} />}
-      <span className="shrink-0 font-mono text-[0.85em] text-muted">{key ?? id}</span>
+      <span className="shrink-0 font-mono text-[0.85em] text-ink">{key ?? id}</span>
       {issue !== null ? (
         <>
           <span className={cn("min-w-0 truncate font-medium", (issue.state.category === "done" || issue.state.category === "canceled") && "line-through decoration-faint")}>
