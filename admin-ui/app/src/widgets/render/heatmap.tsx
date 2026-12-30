@@ -305,7 +305,7 @@ function WeekdayRail() {
   return (
     <div className="flex flex-col gap-[3px] pt-[22px]" aria-hidden="true">
       {weekdayNames().map((day, index) => (
-        <div key={index} className="flex h-2.5 items-center text-[9px] leading-none text-faint">
+        <div key={index} className="flex h-2.5 items-center text-[9px] leading-none text-ink">
           {SHOWN_WEEKDAYS.has(index) ? day : ""}
         </div>
       ))}
@@ -324,7 +324,7 @@ function MonthRail({ months }: { months: (string | null)[] }) {
           className="relative w-2.5"
         >
           {month !== null && (
-            <span className="absolute top-0 left-0 text-[9px] leading-none whitespace-nowrap text-faint">
+            <span className="absolute top-0 left-0 text-[9px] leading-none whitespace-nowrap text-ink">
               {month}
             </span>
           )}
@@ -347,7 +347,7 @@ function Legend({
 }) {
   const t = useT();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-faint">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-ink">
       <div className="flex items-center gap-1.5">
         <span>{low}</span>
         <span className="size-2.5 rounded-[2px] bg-sunk" aria-hidden="true" />

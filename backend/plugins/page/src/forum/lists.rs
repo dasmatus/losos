@@ -46,11 +46,7 @@ impl Views {
                                     )
                                     .child(marks),
                             )
-                            .child(
-                                el("p")
-                                    .class("mt-0.5 text-[12.5px] text-muted")
-                                    .text(&detail),
-                            ),
+                            .child(el("p").class("mt-0.5 text-[12.5px] text-ink").text(&detail)),
                     )
                     .child(ui::row_value(&Words::count(
                         m,

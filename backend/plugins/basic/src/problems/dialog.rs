@@ -66,7 +66,7 @@ impl Reading {
                     body = body.child(
                         el("label")
                             .attr("for", "f-problem-note")
-                            .class("flex flex-col gap-1.5 text-[12.5px] text-muted")
+                            .class("flex flex-col gap-1.5 text-[12.5px] text-ink")
                             .text(&m.t("problems.report.note"))
                             .child(
                                 el("textarea")

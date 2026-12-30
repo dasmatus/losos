@@ -107,12 +107,12 @@ export function CommentsPane({ view, comments, readOnly }: { view: EditorView | 
         {comments.map((c, i) => (
           <li key={c.id ?? `${c.from}-${i}`} className="rounded-control border border-line text-[13px]" data-comment={c.id ?? undefined}>
             <RowButton className="block p-2" onClick={() => go(c)}>
-              <span className="block text-[11px] text-muted">
+              <span className="block text-[11px] text-ink">
                 {c.author ?? ""}
                 {c.date !== null ? ` · ${when.format(new Date(c.date))}` : ""}
               </span>
               <span className="block break-words">{c.text}</span>
-              <span className="mt-1 block truncate text-[12px] text-faint">“{c.quote}”</span>
+              <span className="mt-1 block truncate text-[12px] text-ink">“{c.quote}”</span>
             </RowButton>
             {!readOnly && (
               <div className="flex justify-end px-1 pb-1">

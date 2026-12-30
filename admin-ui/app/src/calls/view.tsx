@@ -91,7 +91,7 @@ export function CallView(p: CallViewProps) {
             )}
           />
           <span className="truncate font-medium text-ink">{p.title}</span>
-          <span className="shrink-0 text-[13px] text-muted">{status}</span>
+          <span className="shrink-0 text-[13px] text-ink">{status}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {p.badges}
@@ -116,7 +116,7 @@ export function CallView(p: CallViewProps) {
               <TooltipContent className="max-w-xs">
                 <p>{t("calls.encryptedDetail")}</p>
                 {p.stats ? (
-                  <p className="mt-1 text-muted">
+                  <p className="mt-1 text-ink">
                     {t("calls.frames", {
                       sealed: p.stats.sealed,
                       opened: p.stats.opened,

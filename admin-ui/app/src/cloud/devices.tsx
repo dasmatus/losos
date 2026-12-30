@@ -33,7 +33,7 @@ function phoneLike(name: string): boolean {
 function Address({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className="text-[12.5px] text-ink">{label}</span>
       <CodeBlock size="sm" className="w-full">
         <CodeBlockHeader>
           <CodeBlockActions>
@@ -88,7 +88,7 @@ export function DevicesView() {
             <AlertDescription>{explain(error)}</AlertDescription>
           </Alert>
         ) : devices.length === 0 ? (
-          <p className="rounded-card border border-dashed border-line p-6 text-center text-[13px] text-muted">{t("cloud.devices.none")}</p>
+          <p className="rounded-card border border-dashed border-line p-6 text-center text-[13px] text-ink">{t("cloud.devices.none")}</p>
         ) : (
           <Table data-devices>
             <TableHeader>
@@ -116,7 +116,7 @@ export function DevicesView() {
                       <span className="truncate font-medium">{d.name}</span>
                     </span>
                   </TableCell>
-                  <TableCell className="text-muted max-sm:hidden" title={formatFull(d.created)}>
+                  <TableCell className="text-ink max-sm:hidden" title={formatFull(d.created)}>
                     {d.lastUsed > 0 ? formatWhen(d.lastUsed) : t("cloud.devices.added", { when: formatWhen(d.created) })}
                   </TableCell>
                   <TableCell>

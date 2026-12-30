@@ -117,7 +117,7 @@ function HeldNotice({ reasons }: { reasons: LoginReason[] }) {
         <p className="font-medium">{t("account.held.title")}</p>
         {reasons.includes("password") && <p data-reason="password">{t("account.held.password")}</p>}
         {reasons.includes("twoFactor") && <p data-reason="twoFactor">{t("account.held.twoFactor")}</p>}
-        <p className="text-muted">{t("account.held.after")}</p>
+        <p>{t("account.held.after")}</p>
       </div>
     </div>
   );

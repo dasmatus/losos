@@ -59,7 +59,7 @@
 :where(.mdx-document, .note-body) .mdx-tab-label {
   margin: 0 0 0.4em;
   font-size: 0.8em;
-  color: var(--muted);
+  color: var(--ink);
 }
 :where(.mdx-document, .note-body) .mdx-tab > :last-child {
   margin-bottom: 0;
@@ -75,7 +75,7 @@
 :where(.mdx-document, .note-body) figcaption {
   margin-top: 0.35em;
   font-size: 0.875em;
-  color: var(--muted);
+  color: var(--ink);
 }
 /* A table's or a listing's caption sits above it. */
 :where(.mdx-document, .note-body) figcaption:first-child {
@@ -128,7 +128,7 @@
 :where(.mdx-document, .note-body) .mdx-speaker-notes {
   padding: 0.5em 1em;
   border-left: 2px dashed var(--hair);
-  color: var(--muted);
+  color: var(--ink);
   font-size: 0.9em;
   margin: 0 0 1em;
 }
@@ -153,7 +153,7 @@
 }
 :where(.mdx-document, .note-body) :is(.mdx-page-header, .mdx-page-footer) {
   font-size: 0.85em;
-  color: var(--muted);
+  color: var(--ink);
   margin: 0 0 1em;
 }
 

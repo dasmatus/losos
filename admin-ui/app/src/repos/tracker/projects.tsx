@@ -53,7 +53,7 @@ export function CyclesView({ project }: { project: Project }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <PageTitle className="flex items-center gap-2">
-            <span className="rounded-control bg-sunk px-1.5 py-0.5 font-mono text-[12px] font-medium text-muted">{project.key}</span>
+            <span className="rounded-control bg-sunk px-1.5 py-0.5 font-mono text-[12px] font-medium text-ink">{project.key}</span>
             {t("tracker.project.cyclesOf", { name: project.name })}
           </PageTitle>
           <ProjectTabs project={project} tab="cycles" cycle={undefined} />
@@ -122,12 +122,12 @@ export function CyclesView({ project }: { project: Project }) {
                       {cycleName(c, t)}
                       {now && <Badge variant="local">{t("tracker.cycle.now")}</Badge>}
                     </span>
-                    <span className="text-[12.5px] text-muted tabular-nums">
+                    <span className="text-[12.5px] text-ink tabular-nums">
                       {shortDay(c.starts)} – {shortDay(c.ends)}
                       {points > 0 && ` · ${t("tracker.estimate.points", { count: points })}`}
                     </span>
                   </span>
-                  <span className="flex items-center gap-2 text-[12.5px] text-muted tabular-nums">
+                  <span className="flex items-center gap-2 text-[12.5px] text-ink tabular-nums">
                     {t("tracker.cycle.progress", { done, all: mine.length })}
                     <span className="h-1.5 w-28 overflow-hidden rounded-full bg-sunk" aria-hidden="true">
                       <span className="block h-full origin-left rounded-full bg-accent" style={{ transform: `scaleX(${share})` }} />

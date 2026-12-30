@@ -32,9 +32,9 @@ function Line({ item }: { item: Happening }) {
       >
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-[13px]">{item.title}</span>
-          {item.at !== null && <span className="shrink-0 text-[11.5px] text-muted">{ago(item.at, locale)}</span>}
+          {item.at !== null && <span className="shrink-0 text-[11.5px] text-ink">{ago(item.at, locale)}</span>}
         </span>
-        {item.detail != null && <span className="block truncate text-[12px] text-muted">{item.detail}</span>}
+        {item.detail != null && <span className="block truncate text-[12px] text-ink">{item.detail}</span>}
       </a>
     </li>
   );
@@ -55,7 +55,7 @@ export function ActivityList({
   if (items.state !== "ready" || items.value.length === 0) return null;
   return (
     <section aria-labelledby={heading} data-testid={`person-card-${id}`}>
-      <h3 id={heading} className="flex items-center gap-1.5 px-2 pb-0.5 text-[12px] font-medium text-muted">
+      <h3 id={heading} className="flex items-center gap-1.5 px-2 pb-0.5 text-[12px] font-medium text-ink">
         <KeylineIcon icon={icon} size={13} aria-hidden="true" />
         {title}
       </h3>

@@ -285,7 +285,7 @@ export function AskAiDialog({
               </p>
             )}
             {working && (
-              <p className="flex items-center gap-2 text-[13px] text-muted">
+              <p className="flex items-center gap-2 text-[13px] text-ink">
                 <Spinner className="size-3.5" label={t("together.ai.thinking")} />
                 {run.state === "waiting" ? t("together.ai.waiting") : reasoning ? t("together.ai.reasoning") : t("together.ai.thinking")}
               </p>
@@ -296,9 +296,9 @@ export function AskAiDialog({
                 {run.ask.error != null && `: ${run.ask.error}`}
               </FieldError>
             )}
-            {run.state === "answering" && run.ask.cut && <p className="text-[12px] text-faint">{t("together.ai.cut")}</p>}
+            {run.state === "answering" && run.ask.cut && <p className="text-[12px] text-ink">{t("together.ai.cut")}</p>}
             {run.state === "answering" && run.ask.repeated === true && (
-              <p className="text-[12px] text-faint" data-slot="ai-repeated">
+              <p className="text-[12px] text-ink" data-slot="ai-repeated">
                 {t("together.ai.repeated")}
               </p>
             )}
@@ -325,7 +325,7 @@ export function AskAiDialog({
         ) : (
           <>
             {answer !== "" && (
-              <span className="mr-auto text-[12px] text-faint" data-slot="ai-answered-on">
+              <span className="mr-auto text-[12px] text-ink" data-slot="ai-answered-on">
                 {t("together.ai.answeredOnBox")}
               </span>
             )}

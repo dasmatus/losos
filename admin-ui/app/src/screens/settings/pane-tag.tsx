@@ -296,7 +296,7 @@ function AsksSection({ view }: { view: TagView }) {
           <Row key={row.id} last={index === rows.length - 1}>
             <RowText title={row.question} detail={row.answer !== "" ? row.answer : undefined} />
             <RowValue>
-              <span className="text-muted text-[12px]">
+              <span className="text-ink text-[12px]">
                 {row.person} → {row.assistant.replace("tag-", "")}
               </span>
               <Badge variant="outline">{row.state}</Badge>

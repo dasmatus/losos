@@ -121,14 +121,14 @@ await check('a box with an Office folder lists Documents after Store, and it ope
 
 await check('the list shows each document, its folder and whether it is read only, in a card', async () => {
   const { page, context, errors } = await open();
-  const table = page.locator('[data-slot="card"] table');
-  await table.waitFor();
-  const rows = table.locator('tbody tr');
+  const rows = page.locator('[data-slot="card"] table tbody tr');
+  await rows.first().waitFor();
   assert.equal(await rows.count(), 3);
   assert.match(await rows.nth(0).innerText(), /Trip budget\.ods/);
-  assert.match(await rows.nth(2).innerText(), /Meeting notes\.odt\s+Work\s+Read only/);
+  assert.match(await rows.nth(2).innerText(), /Meeting notes\.odt\s+Read only/);
+  await rows.nth(2).getByRole('link').hover().then(() => page.locator('[data-slot="hint-popup"]', { hasText: 'Work' }).waitFor());
   assert.equal(await rows.nth(1).getByRole('link').getAttribute('href'), `#file=${FILES[1].id}`);
-  assert.equal(await page.locator('main[aria-busy="true"], [aria-busy="true"]').count(), 0);
+  assert.equal(await page.locator('[aria-busy="true"]').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });

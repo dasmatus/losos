@@ -88,7 +88,7 @@ export function PaletteList<Row extends PaletteRow>({
 
       <div id={listId} role="listbox" aria-label={t("palette.results")} className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {groups.length === 0 && (
-          <p className="animate-fade-in px-3 py-6 text-center text-[13px] text-muted">
+          <p className="animate-fade-in px-3 py-6 text-center text-[13px] text-ink">
             {t("palette.noMatch", { query: query.trim() })}
           </p>
         )}

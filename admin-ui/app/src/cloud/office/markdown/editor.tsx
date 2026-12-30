@@ -280,7 +280,7 @@ export function MarkdownOffice({ entry: first, meta, onClose }: { entry: Entry; 
             <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
           {!readOnly && (
-            <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
+            <p className="truncate text-[12px] leading-tight text-ink" data-testid="office-saved" data-connection={connection} aria-live="polite">
               {status}
             </p>
           )}

@@ -71,7 +71,7 @@
   accent-color: var(--accent);
 }
 .dg-md li[data-done] {
-  color: var(--muted);
+  color: var(--ink);
   text-decoration: line-through;
 }
 .dg-md code {
@@ -84,7 +84,7 @@
 .dg-md blockquote {
   border-left: 3px solid var(--line);
   padding-left: 0.7em;
-  color: var(--muted);
+  color: var(--ink);
 }
 .dg-md blockquote.dg-callout {
   border-left-color: var(--accent);

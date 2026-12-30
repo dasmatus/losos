@@ -137,7 +137,7 @@ export function MarkdownToolbar({
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}
-        {keys !== undefined && <span className="ml-2 text-faint">{keys}</span>}
+        {keys !== undefined && <span className="ml-2 text-ink">{keys}</span>}
       </TooltipContent>
     </Tooltip>
   );

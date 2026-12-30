@@ -19,7 +19,7 @@ export function FieldInput({ field, value, onChange }: { field: Field; value: un
   const t = useT();
   const id = React.useId();
   const label = (
-    <label htmlFor={id} className="text-muted">
+    <label htmlFor={id} className="text-ink">
       {t(field.label)}
     </label>
   );
@@ -55,7 +55,7 @@ export function FieldInput({ field, value, onChange }: { field: Field; value: un
   if (field.kind === "code") {
     return (
       <span className="relative flex min-w-64 flex-1 items-center gap-1.5 focus-within:z-10">
-        <span className="text-muted">{t(field.label)}</span>
+        <span className="text-ink">{t(field.label)}</span>
         <CodeLineSoon className="h-8 flex-1 font-code" helper={texHelp} label={t(field.label)} field={field.name} value={typeof value === "string" ? value : ""} onChange={onChange} />
       </span>
     );

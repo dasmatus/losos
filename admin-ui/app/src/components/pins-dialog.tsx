@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Explained } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -101,11 +102,11 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
       </DialogHeader>
       <DialogBody className="flex flex-col gap-5">
         <section aria-labelledby={listId} className="flex flex-col gap-2">
-          <h3 id={listId} className="text-[12.5px] font-medium text-muted">
+          <h3 id={listId} className="text-[12.5px] font-medium text-ink">
             {t("pins.title")}
           </h3>
           {state.pins.length === 0 ? (
-            <p className="rounded-card border border-dashed border-line px-3 py-3 text-[13px] text-muted">
+            <p className="rounded-card border border-dashed border-line px-3 py-3 text-[13px] text-ink">
               {t("pins.dialog.none")}
             </p>
           ) : (
@@ -154,7 +155,7 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         </section>
 
         <section aria-labelledby={fromId} className="flex flex-col gap-2">
-          <h3 id={fromId} className="text-[12.5px] font-medium text-muted">
+          <h3 id={fromId} className="text-[12.5px] font-medium text-ink">
             {t("pins.dialog.choose")}
           </h3>
           <Tabs value={tab} onValueChange={setTab} className="gap-3">
@@ -207,9 +208,8 @@ function Glyph({ icon }: { icon: IconComponent }) {
 
 function PinText({ name, detail }: { name: string; detail: string | null }) {
   return (
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate text-[13px] text-ink">{name}</span>
-      {detail !== null && <span className="truncate text-[11.5px] text-faint">{detail}</span>}
+    <span className="flex min-w-0 flex-1">
+      <Explained text={detail}><span className="truncate text-[13px] text-ink">{name}</span></Explained>
     </span>
   );
 }
@@ -275,7 +275,7 @@ function Row({ children }: { children: React.ReactNode }) {
 
 function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "warn" }) {
   return (
-    <p className={cn("px-0.5 py-2 text-[13px] leading-snug", tone === "warn" ? "text-warn" : "text-muted")}>
+    <p className={cn("px-0.5 py-2 text-[13px] leading-snug", tone === "warn" ? "text-warn" : "text-ink")}>
       {children}
     </p>
   );
@@ -284,7 +284,7 @@ function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: 
 function Loading() {
   const t = useT();
   return (
-    <div className="flex items-center gap-2 py-3 text-[13px] text-muted">
+    <div className="flex items-center gap-2 py-3 text-[13px] text-ink">
       <Spinner size={14} label={t("pins.loading")} />
       {t("pins.loading")}
     </div>
@@ -292,7 +292,7 @@ function Loading() {
 }
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-0.5 pb-1 text-[11.5px] font-medium tracking-wide text-faint">{children}</p>;
+  return <p className="px-0.5 pb-1 text-[11.5px] font-medium tracking-wide text-ink">{children}</p>;
 }
 
 // ── Apps ──────────────────────────────────────────────────────────────────

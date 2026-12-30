@@ -149,7 +149,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
             <Row last>
               <RowText
                 title={t("panes.market.unavailable.title")}
-                detail={t(
+                hint={t(
                   state.reason === "noOfficialEdge"
                     ? "panes.market.unavailable.noOfficialEdge"
                     : "panes.market.unavailable.detail",
@@ -331,13 +331,13 @@ function PaidTx({ order, usdc }: { order: MarketOrder; usdc: UsdcPublic | null }
   // show nothing to check; the order says only where it was paid.
   if (order.network === "xmr" || order.network === "zec") {
     const network = order.network === "xmr" ? "Monero" : "Zcash";
-    return <p className="mt-0.5 text-[12px] text-faint">{t("panes.market.paidOn", { network })}</p>;
+    return <p className="mt-0.5 text-[12px] text-ink">{t("panes.market.paidOn", { network })}</p>;
   }
   // A Bitcoin order names the chain the edge's node follows.
   if (order.network?.startsWith("bitcoin")) {
     const href = explorerTx(order.network, order.tx);
     return (
-      <p className="mt-0.5 text-[12px] text-faint">
+      <p className="mt-0.5 text-[12px] text-ink">
         {t("panes.market.paidOn", { network: "Bitcoin" })}
         {href !== null && (
           <>
@@ -356,7 +356,7 @@ function PaidTx({ order, usdc }: { order: MarketOrder; usdc: UsdcPublic | null }
   if (!chain) return null;
   const href = explorerTx(chain.network, order.tx);
   return (
-    <p className="mt-0.5 text-[12px] text-faint">
+    <p className="mt-0.5 text-[12px] text-ink">
       {t("panes.market.paidOn", { network: chain.name })}
       {href !== null && (
         <>
@@ -385,7 +385,7 @@ function PurchaseRow({ order, usdc }: { order: MarketOrder; usdc: UsdcPublic | n
       <TableCell>
         <p>{`${t(KIND_LABEL[order.kind])} · ${formatMoney(order.amount, order.currency)}`}</p>
         {order.volume !== null && (
-          <p className="numeric mt-0.5 text-[12px] text-faint">
+          <p className="numeric mt-0.5 text-[12px] text-ink">
             {t("panes.market.volume", { volume: order.volume })}
           </p>
         )}
@@ -393,8 +393,8 @@ function PurchaseRow({ order, usdc }: { order: MarketOrder; usdc: UsdcPublic | n
         <HoldNote order={order} />
       </TableCell>
       <TableCell className="numeric">{quantityOf(order.quantity, order.unit)}</TableCell>
-      <TableCell className="numeric text-muted">{until}</TableCell>
-      <TableCell className="text-right text-muted">{status}</TableCell>
+      <TableCell className="numeric text-ink">{until}</TableCell>
+      <TableCell className="text-right text-ink">{status}</TableCell>
     </TableRow>
   );
 }
@@ -564,7 +564,7 @@ function SellSection({ market, disabled }: { market: MarketData; disabled: boole
           {account.seller_ready && (
             <StackRow last={account.listings.length === 0}>
               {!canStorage && !canCompute ? (
-                <p className="text-[13px] text-muted">{t("panes.market.nothingShared")}</p>
+                <p className="text-[13px] text-ink">{t("panes.market.nothingShared")}</p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-4">
                   <div>
@@ -666,7 +666,7 @@ function SellSection({ market, disabled }: { market: MarketData; disabled: boole
                   <PaidTx order={o} usdc={account.usdc ?? null} />
                   <HoldNote order={o} />
                 </div>
-                <span className="text-[13px] text-muted">
+                <span className="text-[13px] text-ink">
                   {t(`panes.market.status.${o.status}` as MessageKey)}
                 </span>
               </Row>

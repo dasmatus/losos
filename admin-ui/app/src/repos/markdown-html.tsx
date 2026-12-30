@@ -244,7 +244,7 @@ function isSuggestion(pre: Element): boolean {
 function SuggestionFigure({ text, caption }: { text: string; caption: string }) {
   return (
     <figure className="overflow-hidden rounded-control border border-line" data-suggestion>
-      <figcaption className="border-b border-line bg-sunk px-3 py-1.5 text-[12px] font-medium text-muted">
+      <figcaption className="border-b border-line bg-sunk px-3 py-1.5 text-[12px] font-medium text-ink">
         {caption}
       </figcaption>
       <pre className="overflow-x-auto bg-ok/10 px-3 py-2 font-mono text-[12.5px] leading-snug">
@@ -366,7 +366,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     if (tag === "td") props.className = cn("px-3 py-1.5 align-top", props.className as string | undefined);
     if (tag === "tr") props.className = cn("border-t border-line first:border-t-0", props.className as string | undefined);
 
-    if (tag === "blockquote") props.className = cn("border-l-2 border-line pl-3 text-muted", props.className as string | undefined);
+    if (tag === "blockquote") props.className = cn("border-l-2 border-line pl-3 text-ink", props.className as string | undefined);
     if (tag === "hr") props.className = cn("border-line", props.className as string | undefined);
     if (tag === "code" && el.parentElement?.localName !== "pre") {
       props.className = cn("rounded-sm bg-sunk px-1 py-0.5 font-mono text-[0.9em]", props.className as string | undefined);

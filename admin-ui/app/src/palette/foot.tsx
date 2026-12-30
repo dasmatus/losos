@@ -8,7 +8,7 @@ export function PaletteFoot({ hint }: { hint?: React.ReactNode }) {
   return (
     <div
       aria-hidden="true"
-      className="hidden items-center gap-4 border-t border-hair px-4 py-2 text-[11.5px] text-faint sm:flex"
+      className="hidden items-center gap-4 border-t border-hair px-4 py-2 text-[11.5px] text-ink sm:flex"
     >
       <span>
         <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t("palette.hint.move")}
