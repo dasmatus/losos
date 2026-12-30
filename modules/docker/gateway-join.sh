@@ -74,16 +74,17 @@ rm -f "$reply"
 case "$(swarm LocalNodeState)" in
 active)
   # Read first: `grep -q` ends early, and the broken pipe would count as no
-  # match. A daemon that names no manager at the moment says nothing new.
+  # match.
   managers=$(docker info --format '{{range .Swarm.RemoteManagers}}{{println .Addr}}{{end}}')
   if [ "$(cat "$swarm_mark" 2>/dev/null)" = "$(cut -d- -f1-3 <<<"$token")" ] &&
-    { [ -z "$managers" ] || grep -Fxq "$address" <<<"$managers"; }; then
+    { theirs || grep -Fxq "$address" <<<"$managers"; }; then
+    follow "$managers" "$address"
     theirs || keep
     say here
     exit 0
   fi
   if theirs; then
-    echo "the gateway has a new address or a new Swarm: joining it again"
+    echo "the gateway has a new Swarm: joining it again"
   elif ! alone; then
     # The boxes' own Swarm is in use. It stays.
     say none

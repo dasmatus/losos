@@ -147,6 +147,7 @@ in
       script = ''
         set -euo pipefail
         ${private}
+        ${builtins.readFile ./daemon-namespace.sh}
         ${builtins.readFile ./swarm-link.sh}
       '';
       serviceConfig = sandbox // {

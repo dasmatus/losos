@@ -62,12 +62,17 @@ in
         config.systemd.package
         pkgs.coreutils
         pkgs.curl
+        pkgs.gawk
         pkgs.docker-client
         pkgs.gnugrep
         pkgs.jq
+        pkgs.nftables
+        pkgs.util-linux
       ];
       script = ''
         ${import ./wait.nix pkgs}
+        ${builtins.readFile ./daemon-namespace.sh}
+        ${builtins.readFile ./gateway-moved.sh}
         ${builtins.readFile ./gateway-join.sh}
       '';
       serviceConfig = {

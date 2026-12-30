@@ -148,12 +148,23 @@ with subtest("the gateway gets another address and the box follows"):
         "systemctl restart systemd-resolved.service losos-registrar.service",
     )
     gateway.wait_until_succeeds("grep -q 192.168.1.77 /run/losos-mesh-open/swarm.json", timeout=900)
-    box.wait_until_succeeds(
-        f"{docker} info --format '{{{{range .Swarm.RemoteManagers}}}}{{{{.Addr}}}}{{{{end}}}}' | grep -q 192.168.1.77",
-        timeout=1200,
-    )
+    # A connection that is still open proves nothing: the gateway's Docker
+    # starts again, and the box has to find it at the new address.
+    gateway.succeed("systemctl restart losos-docker-mesh.service")
+    gateway.wait_until_succeeds("systemctl start losos-mesh-open.service", timeout=600)
+    gateway.succeed(f"{docker} service update --detach --env-add MOVED=1 web")
+    with box.nested("waiting for the gateway's change on the box"):
+        try:
+            box.wait_until_succeeds(
+                "export DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock;"
+                " docker ps -q | xargs -r docker inspect --format '{{.Config.Env}}' | grep MOVED=1",
+                timeout=1200,
+            )
+        except Exception:
+            show_box()
+            raise
     wait_joined("the box in the Swarm again")
-    print(f"the box was node {before} and is node {swarm(box, 'NodeID')}")
+    assert swarm(box, "NodeID") == before, "the box joined again instead of following"
     laptop.wait_until_succeeds(f"curl -fsS --max-time 5 http://{BOX}:18080/ | grep -qx from-the-gateway", timeout=900)
 
 with subtest("switched off: the box leaves the Swarm and hivemind stops"):
