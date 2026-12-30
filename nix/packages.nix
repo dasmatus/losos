@@ -196,9 +196,8 @@ let
 
   inherit (import ./languages-wasm.nix { inherit labWasm; }) losos-password-rules-wasm losos-code-help-wasm losos-settings-help-wasm losos-formula-help-wasm languagePkgs;
 
-  # lososd's plugins (backend/plugins/README.md), all but the test-only probe,
-  # which `names` adds: a component beside each manifest. lososd loads nothing
-  # else (losos.backend.plugins). Plain rustPlatform: rust-lld links wasm32.
+  # lososd's plugins (backend/plugins/README.md), all it loads; a test names
+  # the probe as well. Plain rustPlatform: rust-lld links wasm32.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -215,6 +214,7 @@ let
         "hive"
         "swarmnet"
         "t3code"
+        "services"
         "basic"
         "pages"
       ],

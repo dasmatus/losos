@@ -13,7 +13,10 @@ import {
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
-import { pinKey, type PinView } from "@/lib/pins";
+import { stateKey } from "@/lib/deployed";
+import type { Pin } from "@/lib/api";
+import type { PinView } from "@/lib/pin-view";
+import { pinKey } from "@/lib/pins";
 import { useSiteLink } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +27,7 @@ export function PinnedSection({
   rail,
   onEdit,
 }: {
-  views: readonly PinView[];
+  views: readonly { pin: Pin; view: PinView }[];
   pathname: string;
   rail: boolean;
   onEdit: () => void;
@@ -71,10 +74,13 @@ export function PinnedSection({
         </button>
       ) : (
         <SidebarMenu>
-          {views.map((view) => {
+          {views.map(({ pin, view }) => {
             const name = view.labelKey !== null ? t(view.labelKey) : view.label;
             const active = view.inApp && pathname === view.href;
-            const pin = pins.find((candidate) => pinKey(candidate) === view.key) ?? null;
+            // An app or a service that is not running says so on its pin.
+            const state = view.state === undefined ? null : t(stateKey(view.state));
+            const detail = state ?? view.detail;
+            const tip = detail === null ? name : `${name} · ${detail}`;
             return (
               <SidebarMenuItem
                 key={view.key}
@@ -82,17 +88,18 @@ export function PinnedSection({
               >
                   <SidebarMenuButton
                     isActive={active}
-                    tooltip={view.detail !== null ? `${name} · ${view.detail}` : name}
+                    tooltip={tip}
                     render={
                       view.inApp ? (
                         link(view.href, {
                           "aria-current": active ? "page" : undefined,
+                          title: state === null ? undefined : tip,
                           ...(view.fileType !== undefined ? { "data-file-type": view.fileType } : {}),
                         })
                       ) : (
                         <a
                           href={view.href}
-                          title={view.detail === null ? name : `${name} · ${view.detail}`}
+                          title={tip}
                           {...(view.fileType !== undefined ? { "data-file-type": view.fileType } : {})}
                           {...(view.newTab ? { target: "_blank", rel: "noreferrer noopener" } : {})}
                         />
@@ -101,6 +108,12 @@ export function PinnedSection({
                   >
                     <Glyph icon={view.icon} active={active} />
                     <span className="group-data-[collapsible=icon]/sidebar:sr-only">{name}</span>
+                    {state !== null && (
+                      <span className="ml-auto flex" data-pin-state={view.state}>
+                        <span className="sr-only">{state}</span>
+                        <span aria-hidden="true" className={cn("size-1.5 rounded-full", view.state === "failed" ? "bg-crit" : "bg-warn")} />
+                      </span>
+                    )}
                   </SidebarMenuButton>
                 <SidebarMenuAction
                   aria-label={t("pins.unpin", { name })}

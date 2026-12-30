@@ -447,7 +447,7 @@ function BoxParts() {
         </>
       )}
 
-      <BoxApps active={form.failed === null} disabled={form.applying} onBox={false} />
+      <BoxApps active={form.failed === null} disabled={form.applying} />
 
       <ApplyBar form={form} />
     </>

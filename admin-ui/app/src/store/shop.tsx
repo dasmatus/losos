@@ -1,6 +1,7 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import { useMe } from "@/lib/api";
+import { refreshDeployed } from "@/lib/deployed";
 import { useT } from "@/lib/i18n-react";
 import { listStoreInstalled, removeStoreInstalled } from "./api";
 import { loadAssistants, type AssistantOption } from "./assistants";
@@ -51,6 +52,7 @@ export function ShopProvider({
   const [removing, setRemoving] = React.useState<string | null>(null);
 
   const reload = React.useCallback(async (): Promise<void> => {
+    void refreshDeployed();
     try {
       const list = await listStoreInstalled();
       setInstalled(Array.isArray(list.items) ? list.items : []);

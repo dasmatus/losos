@@ -3,12 +3,10 @@ import {
   getApps,
   isAbort,
   isUnauthorized,
-  postAppRemove,
   type AppsResponse,
   type InstalledApp,
 } from "@/lib/api";
-import { toast } from "@/components/ui/toast";
-import { t } from "@/lib/i18n";
+import { useRemoveApp } from "./use-remove-app";
 
 /* The apps the owner installed, and what they can do to one: remove it.
  *
@@ -66,24 +64,7 @@ export function useInstalledApps(enabled: boolean): InstalledApps {
     return () => window.clearTimeout(timer);
   }, [enabled, busy, refresh, state]);
 
-  const remove = React.useCallback(
-    async (release: string) => {
-      try {
-        await postAppRemove(release);
-        refresh();
-        return true;
-      } catch (error) {
-        if (!isUnauthorized(error) && !isAbort(error)) {
-          const said = error instanceof Error ? error.message : "";
-          toast.error(t("install.removeFailedTitle"), said.length > 0 ? said : t("install.failedFallback"), {
-            help: "apps",
-          });
-        }
-        return false;
-      }
-    },
-    [refresh],
-  );
+  const remove = useRemoveApp(refresh);
 
   return { state, refresh, remove };
 }

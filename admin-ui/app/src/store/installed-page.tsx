@@ -2,9 +2,12 @@ import { PageHeader } from "@/components/page-header";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { MessageKey } from "@/lib/i18n";
+import { Pace, type Deployed } from "@/lib/deployed";
 import { useT } from "@/lib/i18n-react";
+import { useDeployed } from "@/lib/use-deployed";
 import { RetryAlert } from "./catalogue-state";
 import { RemoveButton, TableSkeleton } from "./catalogue-table";
+import { DeployedCells, DeployedOpen, DeployedPin } from "./deployed-actions";
 import { formatWhen } from "./sharing/shares";
 import { useShop } from "./shop";
 import type { StoreInstalled, StoreKind } from "./types";
@@ -30,6 +33,7 @@ function kindKey(kind: StoreKind): MessageKey {
 export function InstalledPage() {
   const t = useT();
   const shop = useShop();
+  const { rows } = useDeployed(shop.active ? Pace.Page : null);
   useStoreActions(null, null);
   return (
     <>
@@ -49,6 +53,7 @@ export function InstalledPage() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{t("store.col.name")}</TableHead>
+              <TableHead className="max-sm:hidden">{t("store.col.state")}</TableHead>
               <TableHead className="max-sm:hidden">{t("store.col.kind")}</TableHead>
               <TableHead className="max-md:hidden">{t("store.col.place")}</TableHead>
               <TableHead className="max-md:hidden">{t("store.col.added")}</TableHead>
@@ -59,7 +64,7 @@ export function InstalledPage() {
           </TableHeader>
           <TableBody>
             {shop.installed.map((record) => (
-              <InstalledRow key={record.id} record={record} />
+              <InstalledRow key={record.id} record={record} row={rows?.find((entry) => entry.id === record.id)} />
             ))}
           </TableBody>
         </Table>
@@ -68,7 +73,8 @@ export function InstalledPage() {
   );
 }
 
-function InstalledRow({ record }: { record: StoreInstalled }) {
+/** `row` is how it is doing, for a service. */
+function InstalledRow({ record, row }: { record: StoreInstalled; row: Deployed | undefined }) {
   const t = useT();
   const shop = useShop();
   const assistant = shop.assistants.find((entry) => entry.slug === record.assistantSlug);
@@ -82,12 +88,16 @@ function InstalledRow({ record }: { record: StoreInstalled }) {
           : t("store.place.everyone");
   return (
     <TableRow data-testid="store-installed-item" data-item-id={record.itemId} data-kind={record.kind}>
-      <TableCell className="w-full max-w-56 truncate font-medium">{record.name}</TableCell>
+      <DeployedCells name={record.name} row={row} />
       <TableCell className="text-muted max-sm:hidden">{t(kindKey(record.kind))}</TableCell>
       <TableCell className="text-muted max-md:hidden">{place}</TableCell>
       <TableCell className="text-muted max-md:hidden">{formatWhen(record.installedAt)}</TableCell>
       <TableCell className="py-1.5 text-right">
-        <RemoveButton record={record} />
+        <span className="inline-flex items-center gap-1.5">
+          {row !== undefined && <DeployedOpen row={row} />}
+          {row !== undefined && <DeployedPin row={row} />}
+          <RemoveButton record={record} />
+        </span>
       </TableCell>
     </TableRow>
   );

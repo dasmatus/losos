@@ -7611,6 +7611,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-services"
+version = "0.9.0"
+dependencies = [
+ "losos-fields",
+ "losos-plugin",
+ "losos-states",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-plugin-statistics"
 version = "0.9.0"
 dependencies = [

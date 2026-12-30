@@ -764,16 +764,16 @@
         losos-admin-daemon = import ./nix/tests/admin-vm.nix { inherit pkgs; };
         # LosOS Login and the admin web UI as Podman quadlets
         # (modules/quadlets.nix): both containers up and answering, and
-        # each unit's start timed apart, which is what the conversion is
-        # for.
+        # each unit's start timed apart.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
         # The store's sync worker (modules/quadlets.nix), no VM, then a service
         # on docker-notshared in a VM (nix/tests/store-docker.nix).
         losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
         losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
-        # The Store: the gate on add-ons, and every page while a source hangs.
+        # The Store: its gate on add-ons, its pages, and what runs on the box.
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
         losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; };
+        losos-deployed = import ./nix/tests/deployed.nix { inherit pkgs; lososPkgs = self.packages.${system}; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };

@@ -25,6 +25,10 @@ for held in "$stacks"/store-*/; do
   [[ "$dry" == 1 ]] || take_down "$name"
   forget "${name#store-}"
 done
+# What was said about the start of something that is gone.
+for f in "$state/deploys"/*.json; do
+  [[ -e "$state/installed/$(basename "$f")" ]] || rm -f "$f"
+done
 # A unit of its own for each service, from before they were stacks. The
 # same record is a stack by now, so only the unit goes.
 for f in "$udir"/losos-store-service-*.service; do

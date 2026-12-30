@@ -3004,10 +3004,10 @@ in
 
     mail.port = lib.mkOption {
       type = lib.types.port;
-      default = 8096;
+      default = 8197;
       description = ''
         Loopback port of the mail server's HTTP listener, which lososd
-        alone talks to.
+        alone talks to. Not 8096: Jellyfin listens there and nowhere else.
       '';
     };
 

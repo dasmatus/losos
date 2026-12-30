@@ -13,6 +13,8 @@ pub enum Pin {
     Tile { app: String },
     /// An app installed from the Apps search, by release name.
     App { release: String },
+    /// A service installed from the store, by its install id (`ins-…`).
+    Service { install: String },
     /// A file or folder in LosOS Cloud. `id` opens it; `path` names it.
     File { id: u64, path: String, folder: bool },
     /// A repository on LosOS Repos.
@@ -29,6 +31,7 @@ impl Pin {
         match self {
             Pin::Tile { app } => format!("tile:{app}"),
             Pin::App { release } => format!("app:{release}"),
+            Pin::Service { install } => format!("service:{install}"),
             Pin::File { id, .. } => format!("file:{id}"),
             Pin::Repo { owner, name } => format!("repo:{owner}/{name}"),
             Pin::Issue { key } => format!("issue:{key}"),

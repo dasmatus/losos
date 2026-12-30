@@ -21,6 +21,7 @@ pub mod language_picker;
 pub mod logs;
 pub mod nav;
 pub mod person_menu;
+pub mod pin_links;
 pub mod setup_icons;
 pub mod shell;
 pub mod sidebar;

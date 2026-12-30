@@ -1,6 +1,8 @@
 extend type Query {
   "The apps installed on the box, and whether anything can be installed."
   appsList: Apps! @route(is: "GET /api/apps")
+  "How every app and store service on the box is doing now, and where its page is."
+  servicesStatus: ServicesStatus! @route(is: "GET /api/services")
 }
 
 extend type Mutation {
@@ -35,6 +37,27 @@ type InstalledApp {
   message: String
   "Unix seconds."
   updatedAt: Float!
+}
+
+type ServicesStatus {
+  services: [ServiceStatus!]!
+}
+
+type ServiceStatus {
+  "kind and id with a colon between, the one name for both kinds."
+  key: String!
+  "app or service."
+  kind: String!
+  "An app's release, or a store service's ins-…."
+  id: String!
+  name: String!
+  runAs: String!
+  "preparing, starting, running, failed, stopped, removing, or unknown when the box cannot tell."
+  state: String!
+  "Why it does not run, or why its update was undone, in the box's words."
+  message: String
+  "The port of its page on the LAN; null for one without a page."
+  frontPort: Int
 }
 
 input ComposeAppInput {

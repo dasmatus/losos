@@ -11,9 +11,9 @@ import { hasSiteSettings, SiteSettings } from "@/screens/settings/site-settings"
 import type { SettingsForm } from "@/screens/settings/use-settings-form";
 import { Plus } from "@keyline-icons/react";
 import { listStoreMcps, listStoreServices } from "./api";
-import { BoxApps } from "./box-apps";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
+import { DeployedApps } from "./deployed-list";
 import { GateReading } from "./gate";
 import { useShop } from "./shop";
 import type { StoreItem } from "./types";
@@ -46,7 +46,7 @@ export function LandingPage({ form }: { form: SettingsForm }) {
       </PageHeader>
       <div className="flex flex-col gap-8">
         <YourApps mine={mine} disabled={form.locked} />
-        <BoxApps active={shop.active} disabled={shop.disabled} />
+        <DeployedApps />
         <Recommended make={mine.full ? null : make} />
         <SiteFolds form={form} />
       </div>
