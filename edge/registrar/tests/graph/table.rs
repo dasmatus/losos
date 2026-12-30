@@ -7,7 +7,7 @@ use losos_edge_graph::EdgeGraph;
 use serde_json::Value;
 
 /// The sources that add a route, all but the GraphQL endpoint's own.
-fn sources() -> [&'static str; 11] {
+fn sources() -> [&'static str; 12] {
     [
         include_str!("../../src/server/router.rs"),
         include_str!("../../src/server/tang.rs"),
@@ -20,6 +20,7 @@ fn sources() -> [&'static str; 11] {
         include_str!("../../src/server/jobs.rs"),
         include_str!("../../src/server/manage.rs"),
         include_str!("../../src/server/manage/gateway.rs"),
+        include_str!("../../src/server/sign_in.rs"),
     ]
 }
 

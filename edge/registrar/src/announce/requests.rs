@@ -44,4 +44,7 @@ pub(super) struct HeartbeatReq<'a> {
     load: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     hive: Option<crate::failover::Hive>,
+    /// This box's accounts, for an edge that asked (`crate::sign_in`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sign_in: Option<crate::sign_in::Report>,
 }

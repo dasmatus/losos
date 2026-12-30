@@ -148,6 +148,7 @@ pub(super) fn serve_opts(
         .exit(None)
         .ech(None)
         .t3code(None)
+        .sign_in(None)
         .onramp(None)
         .done()
 }

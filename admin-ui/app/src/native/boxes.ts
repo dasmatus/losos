@@ -3,7 +3,7 @@
 
 import * as React from "react";
 
-import { glue, type Found, type Host } from "./glue";
+import { glue, type Edge, type Found, type Host } from "./glue";
 
 export interface Known {
   url: string;
@@ -32,17 +32,29 @@ export function ordered(last: string | null, saved: Host[], found: Found[]): Kno
   return [...all.filter((box) => box.url === last), ...all.filter((box) => box.url !== last)];
 }
 
+/** The boxes that answered without those `edge` stands for: the person says
+ *  who they are, and the edge says which box. */
+function beside(edge: Edge | null, found: Found[]): Found[] {
+  return found.filter((box) => edge === null || !edge.boxes.includes(called(box.url)));
+}
+
 /** `found` is null while the network is being asked. */
 export function useBoxes(last: string | null) {
   const [saved, setSaved] = React.useState<Host[]>([]);
   const [found, setFound] = React.useState<Found[] | null>(null);
+  const [edge, setEdge] = React.useState<Edge | null>(null);
   const look = React.useCallback(() => {
     setFound(null);
-    glue.discover().then(setFound, () => setFound([]));
+    // Both at once, so a list of boxes never turns into an edge.
+    void Promise.all([glue.discover().catch(() => []), glue.edges().catch(() => [])]).then(([boxes, edges]) => {
+      const first = edges[0] ?? null;
+      setEdge(first);
+      setFound(beside(first, boxes));
+    });
   }, []);
   React.useEffect(() => {
     glue.hosts().then((hosts) => setSaved(hosts.filter((host) => host.kind === "box")), () => {});
     look();
   }, [look]);
-  return { boxes: ordered(last, saved, found ?? []), looking: found === null, look };
+  return { boxes: ordered(last, saved, found ?? []), fresh: saved.length === 0, edge, looking: found === null, look };
 }

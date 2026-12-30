@@ -47,6 +47,7 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
   opening a port.
 - [Edge federation](edge-federation.md). Your own edge on the LAN, relayed through the official ones.
 - [Edge web page](edge-web-ui.md). The page a company edge manages its boxes from, at `/manage/`.
+- [One sign-in address for all boxes](edge-sign-in.md). A page on the edge, `/sign-in`, that takes a person to the box their account is on.
 - [Diagrams](diagrams.md). The diagram editor at `/diagrams/`: an endless
   canvas of cards and arrows in JSON Canvas files, edited together, with
   LosOS Cloud and machine cards.
