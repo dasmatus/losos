@@ -69,10 +69,3 @@ function subscribe(listener: () => void): () => void {
 export function useSettings(): NativeSettings {
   return useSyncExternalStore(subscribe, getSettings, getSettings);
 }
-
-/** The Liquid Glass level as Opaline optics: the backdrop blur in px and
- *  whether the glass is frosted. 0 is clear glass, 100 is 24 px of frost. */
-export function glassOptics(level: number): { blur: number; variant: "clear" | "frosted" } {
-  const l = clampGlass(level);
-  return { blur: Math.round((l / 100) * 24 * 10) / 10, variant: l === 0 ? "clear" : "frosted" };
-}
