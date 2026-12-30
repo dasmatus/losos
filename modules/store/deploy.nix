@@ -41,6 +41,7 @@ in
         ${builtins.readFile ./deploy-reported.sh}
         report="${stateDir}/deploys/$id.json"
         deploy() { ${lib.getExe config.lososInternal.stacks.deploy} up "$account" "store-$id"; }
+        RETRIES=$(systemctl show --property NRestarts --value "losos-store-stack@$id.service")
         run_reported "$report" deploy
       '';
     };

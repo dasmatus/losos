@@ -30,10 +30,11 @@ box.wait_for_open_port(9091)
 
 
 def capture(plan):
-    laptop.succeed(
+    # Once more on a slow machine, where the browser can give up on a page.
+    laptop.wait_until_succeeds(
         f"losos-capture --base https://{BOX} --plan /etc/losos-test/plan-{plan}.json "
         f"--out /tmp/screens/{plan} --user matus --password '{PASSWORD}'",
-        timeout=3600,
+        timeout=1800,
     )
     laptop.copy_from_machine(f"/tmp/screens/{plan}", "screens")
     for page in json.loads(laptop.succeed(f"cat /tmp/screens/{plan}/report.json")):

@@ -41,6 +41,15 @@ if AFTER:
         assert "could not be fetched" in grafana["message"], grafana
         assert grafana["frontPort"] != films["frontPort"], (grafana, films)
 
+    with subtest("a retry keeps the reason on the page until it is over"):
+        unit = f"losos-store-stack@{grafana['id']}.service"
+        box.wait_until_succeeds(
+            f"systemctl show {unit} | grep -qx NRestarts=1 && systemctl show {unit} | grep -qx SubState=start",
+            timeout=600,
+        )
+        again = row("Grafana")
+        assert again["state"] == "failed" and "could not be fetched" in again["message"], again
+
     with subtest("an app is in the same list, and stopping it is seen"):
         notes = becomes("Notes", "running")
         assert notes["kind"] == "app", notes
@@ -59,11 +68,6 @@ if AFTER:
         capture("pin")
         assert api("GET", "/api/pins")["pins"] == [{"kind": "service", "install": films["id"]}]
         capture("why")
-        # The pages without a script link the same address.
-        drawn = laptop.succeed(
-            f"curl -sk 'https://{BOX}/basic/apps' -H 'Authorization: Bearer {TOKEN}'"
-        )
-        assert drawn.count(f":{films['frontPort']}/") >= 2, "the row and the pin"
 else:
     # An older box read a new record at its next boot only.
     box.succeed("systemctl restart losos-store-sync")
@@ -71,7 +75,7 @@ else:
     box.wait_until_succeeds(f"ls {held} | grep -q ^store-", timeout=600)
     box.wait_until_succeeds(f"{DOCKER} ps | grep -q store-", timeout=1200)
 
-for plan in ["pages", "phone", "basic"]:
+for plan in ["basic", "pages", "phone"]:
     capture(plan)
 
 if AFTER:

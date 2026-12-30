@@ -12,6 +12,11 @@ let
   };
   settled = { sleep = 2500; };
   pinned = lib.optional after { waitFor = { role = "link"; name = "Jellyfin"; }; };
+  # Without a script: the service's page as a link, and its pin in the sidebar.
+  linked = lib.optionals after [
+    { waitFor.selector = "main a[href^='http://192.168.1.1:3']:visible"; }
+    { waitFor.selector = "a[title=Jellyfin][href^='http://192.168.1.1:3']:visible"; }
+  ];
 in
 {
   # The click that pins the service, and what the sidebar holds then.
@@ -45,8 +50,8 @@ in
   basic = plan "basic" {
     script = false;
     shots = [
-      ((look "store" "/basic/apps" [ { stay = true; } ]) // { live = true; })
-      ((look "installed" "/basic/apps?view=installed" [ { stay = true; } ]) // { live = true; })
+      ((look "store" "/basic/apps" ([ { stay = true; } ] ++ linked)) // { live = true; })
+      ((look "installed" "/basic/apps?view=installed" ([ { stay = true; } ] ++ linked)) // { live = true; })
     ];
   };
 }
