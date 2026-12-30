@@ -79,7 +79,7 @@ stránke vydania v časti **Assets**.
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak LosOS" default>
 
-[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+<AppStores device="linux" />
 
 Pridaj vzdialené úložisko a nainštaluj aplikáciu:
 

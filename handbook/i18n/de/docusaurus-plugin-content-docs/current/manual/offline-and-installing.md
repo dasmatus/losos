@@ -82,7 +82,7 @@ auch auf der Release-Seite unter **Assets**.
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak von LosOS" default>
 
-[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+<AppStores device="linux" />
 
 Füge das Remote hinzu und installiere die App:
 

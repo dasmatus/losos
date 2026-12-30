@@ -1,33 +1,30 @@
 import type { ReactNode } from "react";
-import { TriangleAlert } from "@keyline-icons/react";
+import { Box, Laptop, Monitor, PackagePlus, Smartphone, TriangleAlert } from "@keyline-icons/react";
 
+import altstoreBadge from "@/assets/stores/altstore.png";
+import flatparkBadge from "@/assets/stores/flatpark.png";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
+import { StoreBadge } from "@/components/store-badge";
 import { AppDevice, StoreLink } from "@/lib/app-stores";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 
-/* The ways to install the LosOS app, as buttons. The box's pages and the
+/* The ways to install the LosOS app, as store badges. The box's pages and the
  * public site draw this same file (handbook/src/plugins/web-ui.ts), so a new
  * store is one edit. The links into a store's own app are plain addresses:
  * they need no script. */
 
-function StoreButton({ to, second = false, children }: { to: StoreLink; second?: boolean; children: ReactNode }) {
-  const web = to.startsWith("https:") && to !== StoreLink.FDroid && to !== StoreLink.FlatpakRemote;
+function SiteLink({ to, children }: { to: StoreLink; children: ReactNode }) {
   return (
-    <a
-      href={to}
-      data-variant={second ? "link" : "secondary"}
-      {...(web ? { target: "_blank", rel: "noopener" } : {})}
-      className={cn(buttonVariants({ variant: second ? "link" : "secondary", size: "sm" }), !second && "no-underline")}
-    >
+    <a href={to} target="_blank" rel="noopener" data-variant="link" className={buttonVariants({ variant: "link", size: "sm" })}>
       {children}
     </a>
   );
 }
 
-function Buttons({ children }: { children: ReactNode }) {
+function Row({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap gap-2">{children}</div>;
 }
 
@@ -35,18 +32,14 @@ function AppleStores() {
   const t = useT();
   return (
     <>
-      <Buttons>
-        <StoreButton to={StoreLink.AltStore}>{t("getApp.altstore")}</StoreButton>
-        <StoreButton to={StoreLink.SideStore}>{t("getApp.sidestore")}</StoreButton>
-      </Buttons>
-      <Buttons>
-        <StoreButton to={StoreLink.AltStoreSite} second>
-          {t("getApp.altstoreSite")}
-        </StoreButton>
-        <StoreButton to={StoreLink.SideStoreSite} second>
-          {t("getApp.sidestoreSite")}
-        </StoreButton>
-      </Buttons>
+      <Row>
+        <StoreBadge to={StoreLink.AltStore} image={altstoreBadge} alt={t("getApp.altstore")} />
+        <StoreBadge to={StoreLink.SideStore} icon={Smartphone} lead={t("getApp.addTo")} name="SideStore" />
+      </Row>
+      <Row>
+        <SiteLink to={StoreLink.AltStoreSite}>{t("getApp.altstoreSite")}</SiteLink>
+        <SiteLink to={StoreLink.SideStoreSite}>{t("getApp.sidestoreSite")}</SiteLink>
+      </Row>
       <Alert variant="warn" role="note" data-testid="altstore-pal">
         <KeylineIcon icon={TriangleAlert} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertTitle className="m-0!">{t("getApp.pal.title")}</AlertTitle>
@@ -58,28 +51,28 @@ function AppleStores() {
   );
 }
 
-/** The buttons for one kind of device. */
+/** The badges for one kind of device. */
 export function AppStores({ device }: { device: `${AppDevice}` }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3" data-app-stores={device}>
       {device === AppDevice.Apple && <AppleStores />}
       {device === AppDevice.Android && (
-        <Buttons>
-          <StoreButton to={StoreLink.FDroid}>{t("getApp.fdroid")}</StoreButton>
-        </Buttons>
+        <Row>
+          <StoreBadge to={StoreLink.FDroid} icon={PackagePlus} lead={t("getApp.addTo")} name="F-Droid" />
+        </Row>
       )}
       {device === AppDevice.Linux && (
-        <Buttons>
-          <StoreButton to={StoreLink.FlatPark}>{t("getApp.flatpark")}</StoreButton>
-          <StoreButton to={StoreLink.FlatpakRemote}>{t("getApp.flatpak")}</StoreButton>
-        </Buttons>
+        <Row>
+          <StoreBadge to={StoreLink.FlatPark} web image={flatparkBadge} alt={t("getApp.flatpark")} />
+          <StoreBadge to={StoreLink.FlatpakRemote} icon={Box} lead={t("getApp.addThe")} name={t("getApp.flatpak")} />
+        </Row>
       )}
       {device === AppDevice.Computer && (
-        <Buttons>
-          <StoreButton to={StoreLink.Windows}>{t("getApp.windows")}</StoreButton>
-          <StoreButton to={StoreLink.Mac}>{t("getApp.mac")}</StoreButton>
-        </Buttons>
+        <Row>
+          <StoreBadge to={StoreLink.Windows} web icon={Monitor} lead={t("getApp.downloadFor")} name="Windows" />
+          <StoreBadge to={StoreLink.Mac} web icon={Laptop} lead={t("getApp.downloadFor")} name="Mac" />
+        </Row>
       )}
     </div>
   );

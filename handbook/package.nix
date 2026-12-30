@@ -24,7 +24,9 @@ pkgs.stdenvNoCC.mkDerivation {
     fileset = lib.fileset.unions [
       (lib.fileset.fromSource (lib.cleanSource ./../handbook))
       ./../admin-ui/app/src/components/ui
+      ./../admin-ui/app/src/assets/stores
       ./../admin-ui/app/src/components/get-app.tsx
+      ./../admin-ui/app/src/components/store-badge.tsx
       ./../admin-ui/app/src/components/hint.tsx
       ./../admin-ui/app/src/components/hint-tip.tsx
       (lib.fileset.fileFilter (f: lib.hasPrefix "cursor-salmon" f.name) ./../admin-ui/app/assets/images)
