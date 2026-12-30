@@ -6,7 +6,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { MessageKey } from "@/lib/i18n";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
-import { X } from "@keyline-icons/react";
+import { ShieldCheck, X } from "@keyline-icons/react";
 import { git, type Pull, type Repo, type Reviewer } from "../api";
 import { short } from "../format";
 import { failed, Person } from "../parts";
@@ -107,6 +107,14 @@ function ReviewerRow({ repo, pr, reviewer, name, canDrop, reload }: RowProps) {
         </span>
       </Hint>
       <Person login={reviewer.login} {...(name !== undefined ? { name } : {})} bot={bot} className="min-w-0 flex-1 text-[13px]" />
+      {reviewer.code_owner === true && (
+        <Hint text={t("gitReview.codeOwner")} silent>
+          <span className="inline-flex size-6 shrink-0 items-center justify-center" data-code-owner>
+            <KeylineIcon icon={ShieldCheck} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <span className="sr-only">{t("gitReview.codeOwner")}</span>
+          </span>
+        </Hint>
+      )}
       {canDrop && (
         <Button variant="ghost" size="icon-xs" className="text-ink" aria-label={t("git.reviewer.drop", { name: reviewer.login })} onClick={drop}>
           <KeylineIcon icon={X} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

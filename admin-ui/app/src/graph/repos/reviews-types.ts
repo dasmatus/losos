@@ -36,6 +36,8 @@ export interface Reviewer {
   commit_id: string | null;
   previous: string | null;
   requested: boolean;
+  /** Whether `CODEOWNERS` names them for a file it changes. */
+  code_owner: boolean;
 }
 
 export interface AiReviewSetting {

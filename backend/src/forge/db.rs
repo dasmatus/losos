@@ -15,7 +15,10 @@ use std::sync::{Mutex, PoisonError};
 mod accounts;
 mod attachments;
 mod issue_files;
+mod replacements;
 mod replies;
+mod review_requests;
+pub(crate) use replacements::Said;
 mod tokens;
 
 /// Each entry runs once, in order, inside one transaction with the version
@@ -235,6 +238,8 @@ const MIGRATIONS: &[&str] = &[
         created    TEXT NOT NULL
     );
     ",
+    // 11: which pull requests one says it replaces (`replacements`).
+    include_str!("db/replacements.sql"),
 ];
 
 pub use losos_forge_core::records::{
@@ -1095,43 +1100,6 @@ impl Store {
             params![root, resolved, by],
         )?;
         Ok(())
-    }
-
-    /// Ask `user_id` to review; asking again renews the request.
-    pub(crate) fn request_review(
-        &self,
-        issue_id: i64,
-        user_id: i64,
-        requested_by: Option<i64>,
-    ) -> anyhow::Result<()> {
-        self.conn().execute(
-            "INSERT INTO review_requests (issue_id, user_id, requested_by, created)
-             VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (issue_id, user_id) DO UPDATE
-               SET requested_by = excluded.requested_by, created = excluded.created",
-            params![issue_id, user_id, requested_by, super::now()],
-        )?;
-        Ok(())
-    }
-
-    /// Who was asked to review and has not yet, oldest request first.
-    pub(crate) fn review_requests(&self, issue_id: i64) -> anyhow::Result<Vec<User>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT u.id, u.login, u.full_name, u.email, u.is_admin, u.created, u.is_bot,
-                    u.matrix_id
-             FROM review_requests q JOIN users u ON u.id = q.user_id
-             WHERE q.issue_id = ?1 ORDER BY q.created, u.lower_login",
-        )?;
-        let rows = stmt.query_map([issue_id], user_row)?;
-        Ok(rows.collect::<Result<_, _>>()?)
-    }
-
-    pub(crate) fn drop_review_request(&self, issue_id: i64, user_id: i64) -> anyhow::Result<bool> {
-        Ok(self.conn().execute(
-            "DELETE FROM review_requests WHERE issue_id = ?1 AND user_id = ?2",
-            params![issue_id, user_id],
-        )? > 0)
     }
 
     /// The account a program acts as, made if missing and marked a bot.
