@@ -200,12 +200,8 @@
           # users run it.
           #
           # It exists so lint uses the SAME rustc as `nix build .#losos-ctl`.
-          # The lint job used to run on docker.io/rust:latest, which is a
-          # different and floating Rust: it went red on a tree that both this
-          # flake's toolchain and the maintainer's local one call clean, which
-          # is version skew, not a defect in the code. Linting with the
-          # compiler you ship with is the only way that stays true, and it
-          # also means an upstream Rust release cannot turn CI red on its own.
+          # A floating image went red on a tree this flake's toolchain calls
+          # clean, and an upstream Rust release must not turn CI red.
           ci = mkShell {
             nativeBuildInputs =
               [ rust.toolchain pkgs.lld ]
@@ -213,6 +209,10 @@
               ++ [
                 pkgs.bun
                 pkgs.nodejs
+                # openssl-src is built with Perl, and the terminal client's tests
+                # run `script`. The CI image (losos-project/common) has neither.
+                pkgs.perl
+                pkgs.util-linux
               ];
             inherit (fast) env;
           };
@@ -744,8 +744,8 @@
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
-      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // {
+      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix, the Store's in store-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // import ./nix/tests/store-checks.nix { inherit pkgs; lososPkgs = self.packages.${system}; } // {
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
@@ -763,17 +763,8 @@
         losos-installer-edge = import ./nix/tests/installer-edge.nix { inherit pkgs self; };
         losos-admin-daemon = import ./nix/tests/admin-vm.nix { inherit pkgs; };
         # LosOS Login and the admin web UI as Podman quadlets
-        # (modules/quadlets.nix): both containers up and answering, and
-        # each unit's start timed apart.
+        # (modules/quadlets.nix): both answer, each unit's start timed apart.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
-        # The store's sync worker (modules/quadlets.nix), no VM, then a service
-        # on docker-notshared in a VM (nix/tests/store-docker.nix).
-        losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
-        losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
-        # The Store: its gate on add-ons, its pages, and what runs on the box.
-        losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
-        losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; lososPkgs = self.packages.${system}; };
-        losos-deployed = import ./nix/tests/deployed.nix { inherit pkgs; lososPkgs = self.packages.${system}; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
@@ -783,6 +774,7 @@
         # Two boxes that drew one name on a LAN (nix/tests/host-name.nix).
         losos-host-name = import ./nix/tests/host-name.nix { inherit pkgs; };
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
+        losos-edge-people = import ./nix/tests/edge-people.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
         losos-edge-federation = import ./nix/tests/edge-federation.nix { inherit pkgs; };
         # Primary, secondary and tertiary links: two official edges, two
@@ -968,7 +960,7 @@
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
-        # Not a VM: the option document (nix/options-doc.nix): fails on a type the Advanced pane cannot edit.
+        losos-managed-options = import ./nix/tests/managed-options.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };

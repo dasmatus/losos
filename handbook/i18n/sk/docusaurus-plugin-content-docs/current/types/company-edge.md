@@ -80,38 +80,42 @@ Stručne:
 
 ## Správa zariadení z edge \{#managing-the-boxes-from-the-edge}
 
-Ľudia, ktorí spravujú firemný edge, môžu na jednej stránke edge meniť LosOS
-Cloud, LosOS Repos a aplikácie na jeho zariadeniach. Či to edge smie, rozhoduje
-vlastník každého zariadenia.
+Firemný edge gateway spravuje každé zariadenie, ktoré sa k nemu pripojilo. Ľudia,
+ktorí sa oň starajú, menia voľby všetkých zariadení raz, na jednej stránke edge
+gateway, a prevezme ich každé zariadenie, aj to, ktoré bolo vypnuté alebo sa
+pripojí neskôr.
 
-1. Na zariadení otvorte Nastavenia, potom Mesh, a zapnite **Nechať firemný
-   edge gateway spravovať toto zariadenie**. Ak zariadenie pozná meno
-   edge, prepínač ho ukáže. Je vypnutý, kým ho vlastník nezapne, a patrí
-   edge, ktorý zariadenie práve používa. Pre iný edge nikdy neplatí.
-
-   ![Panel Mesh so zapnutým prepínačom, ktorý dovoľuje firemnému edge spravovať zariadenie.](@site/docs/img/mesh-manage-sk.png)
-
-2. Na edge nastavte `losos.edgeGateway.manage.enable` (počítač s edge bránou ho má
+1. Na edge nastavte `losos.edgeGateway.manage.enable` (počítač s edge bránou ho má
    zapnuté). Edge si pri prvom spustení vytvorí kľúč na správu a uloží ho do
    `/var/lib/losos-registrar/manage-key`. Počítač s edge bránou ho ukazuje na
    obrazovke spolu s adresou stránky.
+2. Na každom zariadení otvorte Nastavenia, potom Mesh, a pripojte ho k edge
+   gateway. Odvtedy sú stránky s jeho voľbami v bočnom paneli pod **Spravuje edge
+   gateway** a hodnoty iba ukazujú.
+
+   ![Stránka Mesh zariadenia pripojeného k edge gateway kancelárie, s tlačidlom na odpojenie.](@site/docs/img/mesh-manage-sk.png)
+
 3. Otvorte `/manage/` na adrese edge, napríklad
-   `http://<edge>.local:8443/manage/`, a prihláste sa kľúčom. Stránka ukáže
-   zariadenia, ktoré edge smeruje, a otvorí tie, ktorých vlastník prepínač
-   zapol.
-4. Stránka zariadenia má nastavenia LosOS Cloud a LosOS Repos z panela
-   Obchod na zariadení, prepínače z jeho panela AI, nainštalované aplikácie
-   a hľadanie aplikácií.
-   Zmena zariadenie prebuduje rovnako ako zmena urobená priamo na ňom.
+   `http://<edge>.local:8443/manage/`, a prihláste sa kľúčom. **Nastavenia** držia
+   hodnoty pre všetky zariadenia. **Zariadenia** ukazujú, ako ďaleko je každé z
+   nich, a vedú k hodnotám a aplikáciám jedného zariadenia.
+4. V časti **Administrátori** pridajte každého, kto sa o edge gateway stará. Potom
+   sa každý prihlasuje vlastným menom, heslom a overovacou aplikáciou a každé
+   zariadenie zaznamenáva, kto čo zmenil.
+5. V časti **Ľudia** pridajte tých, ktorí zariadenia používajú, alebo dajte účet
+   jedného zariadenia na všetky. Meno, heslo a prístup sú potom na všetkých
+   zariadeniach rovnaké, a rovnako aj pravidlá prihlásenia, ktoré tam nastavíte.
 
-![Stránka zariadenia na firemnom edge: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
+![Nastavenia, ktoré edge gateway drží pre svoje zariadenia, v skupinách podľa stránok zariadenia.](@site/docs/img/edge-manage-settings-sk.png)
 
-Edge nevidí ničie súbory, nepridáva ľudí, nemení heslá, nepožičiava pamäť
-zariadenia a nemení úložisko, zálohy, sieť ani samotný prepínač. Zariadenie
-kontroluje každé volanie samo, takže ani upravená stránka na edge nemôže urobiť
-viac. Spravovať zariadenie môže len edge v jeho vlastnej sieti, nikdy edge
-LosOS: LosOS nikomu zariadenie nespravuje. Keď vlastník prepínač vypne, ďalšie
-volanie edge zariadenie odmietne.
+Prepínač, ktorý by pripojené zariadenie zo správy vynechal, nie je. Zariadenie,
+ktoré nemá byť spravované, sa na svojej stránke Mesh od edge gateway odpojí a
+nechá si hodnoty, ktoré má.
+
+Edge nemôže otvoriť ničie súbory, prečítať heslo, druhý faktor ani obnovovací kľúč
+a nemôže zariadenie vymazať. Uchováva haše hesiel ľudí, ktorých tam pridáte. Zariadenie kontroluje každé volanie samo, takže ani
+upravená stránka na edge nemôže urobiť viac. Spravovať zariadenie môže len edge
+gateway v jeho vlastnej sieti, nikdy oficiálny edge LosOS.
 
 Stránku celú opisuje [Webová stránka edge](/in-depth/edge-web-ui.md).
 

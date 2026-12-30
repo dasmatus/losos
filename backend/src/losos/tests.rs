@@ -23,6 +23,8 @@ mod escrow;
 mod joining;
 mod local;
 mod machines;
+mod managed;
+mod managed_lock;
 mod mesh_config;
 mod modes;
 mod options;

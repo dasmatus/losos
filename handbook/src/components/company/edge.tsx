@@ -34,7 +34,7 @@ export function OwnEdge(): ReactNode {
           <li>
             <Translate id="losos.companies.edge.optin">
               Boxes can lend each other spare disk and CPU through your edge. It is
-              off by default, each box's owner switches it on, and it runs only in
+              off by default, an administrator switches it on, and it runs only in
               the hours they choose and only while the box is idle.
             </Translate>
           </li>

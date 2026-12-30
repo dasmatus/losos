@@ -267,8 +267,8 @@ in
         # announce to hand a local edge (modules/proxy.nix reads the same
         # path). Root-only, on /run: it is good for hours, not across a boot.
         LOSOS_RELAY_PASS_FILE = "/run/losos/relay-pass";
-        # Present while the owner lets the company edge in use manage the
-        # box; announce says so on its heartbeats (modules/proxy.nix).
+        # Present while the edge gateway the box joined is in use and
+        # manages it; announce says so on its heartbeats (modules/proxy.nix).
         LOSOS_EDGE_MANAGED_FILE = "/run/losos/edge-managed";
         LOSOS_EDGE_PIN_DIR = "/var/secrets/losos-edge-pins";
         # The configured edge's tunnel pin; a LAN edge's goes under

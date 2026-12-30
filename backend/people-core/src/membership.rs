@@ -36,6 +36,7 @@ impl Document {
             .groups(new.groups.iter().map(ToString::to_string).collect())
             .vouched_sequence(0)
             .sign_ins_from(self.take_over(new.name))
+            .shared(None)
             .done();
         self.users_mut().insert(new.name.to_string(), record);
         Ok(())
@@ -73,6 +74,9 @@ impl Document {
         now: u64,
     ) -> Result<bool, Refused> {
         let record = self.within_reach(name, by)?;
+        if !disabled && record.held_by_gateway() {
+            return Err(Refused::ByGateway(name.to_string()));
+        }
         if record.disabled() == disabled {
             return Ok(false);
         }
@@ -91,7 +95,7 @@ impl Document {
     }
 
     /// Take `name` out, noting when, for whoever gets the name next.
-    fn give_up(&mut self, name: &str, now: u64) {
+    pub(crate) fn give_up(&mut self, name: &str, now: u64) {
         if let Some(record) = self.users_mut().remove(name) {
             let ended = Record::from_now(record.sign_ins_from(), now);
             self.removed_mut().insert(name.to_string(), ended);

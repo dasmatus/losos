@@ -8,7 +8,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { cn } from "@/lib/utils";
 import { Rich, useT } from "@/lib/i18n-react";
-import { postEdgeCluster, postEdgeManage, postEdgePath, useMe, type EdgeDiscoveryState, type EdgePath, type EdgeProxy, type EdgeResponse, type EdgeTier, type PublicTls } from "@/lib/api";
+import { loadMe, postEdgeCluster, postEdgePath, useMe, type EdgeDiscoveryState, type EdgePath, type EdgeProxy, type EdgeResponse, type EdgeTier, type PublicTls } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
@@ -21,6 +21,7 @@ import { describeWindow } from "./window";
 import { fmt } from "@/widgets/format";
 import { useEdge, type EdgeView } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
+import { JoinedGateway } from "./joined-gateway";
 import { Alert, BadgeCheck, Check, Info, X } from "@keyline-icons/react";
 
 /* Joining the mesh, and the hours this box lends while nobody is using it.
@@ -349,6 +350,7 @@ function GatewayDetail({
   edge,
   inUse,
   preferred,
+  joined,
   admin,
   busy,
   onClose,
@@ -358,6 +360,8 @@ function GatewayDetail({
   edge: EdgeProxy;
   inUse: boolean;
   preferred: boolean;
+  /** This box joined it: a gateway that sets its options. */
+  joined: boolean;
   admin: boolean;
   busy: boolean;
   onClose: () => void;
@@ -366,6 +370,8 @@ function GatewayDetail({
 }) {
   const t = useT();
   const titleId = React.useId();
+  // The box may use a gateway it only found; connecting is what joins it.
+  const joinable = !joined && edge.tier === "secondary" && edge.onNetwork !== false;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} labelledBy={titleId} data-edge-detail={edge.url}>
       <DialogHeader>
@@ -386,18 +392,20 @@ function GatewayDetail({
           </dd>
           <dt className="text-ink">{tierWord(t, edge.tier)}</dt>
           <dd>{trustedWord(t, edge)}</dd>
+          {joinable ? <dt className="text-ink">{t("managed.connect.what")}</dt> : null}
+          {joinable ? <dd>{t("managed.connect.answer")}</dd> : null}
         </dl>
       </DialogBody>
       <DialogFooter>
         <Button type="button" variant="secondary" onClick={onClose}>
           {t("panes.mesh.edge.close")}
         </Button>
-        {admin && preferred ? (
+        {admin && (preferred || joined) ? (
           <Button type="button" variant="destructive" disabled={busy} onClick={onForget}>
-            {t("panes.mesh.edge.forget")}
+            {t("managed.joined.leave")}
           </Button>
         ) : null}
-        {admin && !inUse ? (
+        {admin && (!inUse || joinable) ? (
           <Button type="button" disabled={busy} onClick={onConnect}>
             {t("panes.mesh.edge.connect")}
           </Button>
@@ -427,6 +435,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
       setBusy(true);
       try {
         await postEdgePath(url);
+        await loadMe();
         toast.done(t("panes.mesh.edge.connectedToast", { name }));
         setPicked(null);
         view.refresh();
@@ -441,12 +450,13 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
       setBusy(true);
       try {
         await postEdgePath(null);
-        toast.done(t("panes.mesh.edge.forgottenToast", { name }));
+        await loadMe();
+        toast.done(t("managed.joined.left", { name }));
         setPicked(null);
         view.refresh();
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
-        toast.error(t("panes.mesh.edge.forgetFailed"), message, { help: "edge-not-found" });
+        toast.error(t("managed.joined.leaveFailed"), message, { help: "edge-not-found" });
       } finally {
         setBusy(false);
       }
@@ -508,6 +518,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
             edge={picked}
             inUse={connectedUrl === picked.url}
             preferred={preferred === picked.url}
+            joined={state.edge.manage?.managedBy === picked.url}
             admin={admin === true}
             busy={busy}
             onClose={() => setPicked(null)}
@@ -652,65 +663,6 @@ export function ClusterGroup({ view, locked }: { view: EdgeView; locked: boolean
   );
 }
 
-/* A company's own edge may look after LosOS Cloud, LosOS Repos and the apps
- * from its own page, once the owner says so here. The switch names the edge
- * in use and is bound to it: a box that moves to another edge is not managed
- * by that one. It takes effect at once, like the Access tokens pane, rather
- * than waiting for Apply, and only an administrator sees it. */
-export function ManageGroup({ view, locked }: { view: EdgeView; locked: boolean }) {
-  const t = useT();
-  const id = React.useId();
-  const me = useMe();
-  const [busy, setBusy] = React.useState(false);
-  const { state } = view;
-  if (state.kind !== "known" || state.edge.manage == null) return null;
-  if (me !== null && !me.admin) return null;
-  const manage = state.edge.manage;
-  const on = manage.managedBy !== null;
-  const name = manage.candidate?.name ?? null;
-  const description = on
-    ? manage.active
-      ? t("panes.mesh.manage.active", { name: name ?? manage.managedBy ?? "" })
-      : t("panes.mesh.manage.elsewhere", { url: manage.managedBy ?? "" })
-    : manage.refused === "noLocalEdge"
-        ? t("panes.mesh.manage.noLocalEdge")
-        : manage.refused === "outsideNetwork"
-          ? t("panes.mesh.manage.outsideNetwork")
-          : t("panes.mesh.manage.offDetail");
-  const flip = async (next: boolean): Promise<void> => {
-    setBusy(true);
-    try {
-      await postEdgeManage(next);
-      toast.done(next ? t("panes.mesh.manage.turnedOn", { name: name ?? "" }) : t("panes.mesh.manage.turnedOff"));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      toast.error(t("panes.mesh.manage.failed"), message, { help: "edge-manages-box" });
-    } finally {
-      setBusy(false);
-      view.refresh();
-    }
-  };
-  return (
-    <PaneSection title={t("panes.mesh.manage.title")}>
-      <Group>
-        <SwitchRow
-          id={id}
-          title={name !== null ? t("panes.mesh.manage.switchNamed", { name }) : t("panes.mesh.manage.switch")}
-          description={description}
-          checked={on}
-          disabled={locked || busy || (!on && manage.candidate === null)}
-          onCheckedChange={(next) => void flip(next)}
-          option="edge-manage"
-          last
-        />
-      </Group>
-      <GroupCaption>
-        {t("panes.mesh.manage.caption")} <HelpLink entry="edge-manages-box" />
-      </GroupCaption>
-    </PaneSection>
-  );
-}
-
 export function MeshPane({ form }: { form: SettingsForm }) {
   const t = useT();
   const edge = useEdge();
@@ -727,7 +679,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
   const start = draft?.computeWindowStart ?? "";
   const end = draft?.computeWindowEnd ?? "";
 
-  const disabled = form.locked || !form.ready;
+  const disabled = form.locked || !form.ready || form.fixed;
   /* modules/cluster.nix asserts a name of the box's own before it may join,
    * read off the draft so renaming the box in Network frees the switch for
    * the same apply. lososd refuses the same apply (`MeshName::check`). Only
@@ -751,7 +703,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
       <EdgeGroup view={edge} />
       {!edgeless && <ClusterGroup view={edge} locked={form.locked} />}
       <LocalShareGroup view={edge} form={form} />
-      {!edgeless && <ManageGroup view={edge} locked={form.locked} />}
+      {!edgeless && <JoinedGateway view={edge} />}
       <TogetherSections locked={form.locked} saved={form.saved} />
 
       <PaneSection title={t("panes.mesh.otherBoxes")}>

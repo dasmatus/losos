@@ -29,7 +29,7 @@ input HeartbeatInput {
   "Memory lent to AI models, MiB."
   llm_mib: Float
   relay_pass: String
-  "The owner lets this edge manage the box."
+  "The box joined this edge, which manages it."
   managed: Boolean
   "The names this box ends TLS for itself; left out when the edge does."
   tls: [String!]

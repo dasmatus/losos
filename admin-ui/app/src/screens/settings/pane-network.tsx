@@ -34,7 +34,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
   const i2p = slotFor(form, "hidden.i2p.enable");
 
   const draft = form.draft;
-  const disabled = form.locked || !form.ready;
+  const disabled = form.locked || !form.ready || form.fixed;
   const proxyOff = edgeless && !(form.saved?.proxyEnable ?? false);
   const name = draft?.hostName ?? "";
   const nameProblem = form.problems.hostName;
@@ -80,7 +80,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
             title={t("panes.network.outside")}
             description={proxyOff && !form.locked ? t("panes.network.edgeless") : undefined}
             checked={draft?.proxyEnable ?? false}
-            disabled={disabled || proxyOff}
+            disabled={form.locked || !form.ready || proxyOff}
             onCheckedChange={(next) => form.set("proxyEnable", next)}
             last
           />

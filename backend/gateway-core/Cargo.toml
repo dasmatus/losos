@@ -1,0 +1,21 @@
+# Who administers an edge gateway: its named admins, their second factor and
+# their sign-in. no_std: the file, the clock and the random bytes are the
+# registrar's (edge/registrar/src/server/manage/admins.rs).
+[package]
+name = "losos-gateway-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "The admins of an edge gateway, their second factor and their sign-in, as rules without I/O"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-fields = { path = "../fields" }
+losos-people-core = { path = "../people-core" }
+losos-sign-in-core = { path = "../sign-in-core" }
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+
+[lints]
+workspace = true

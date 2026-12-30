@@ -33,7 +33,7 @@ export function SecurityPane({ form }: { form: SettingsForm }) {
   const mallocId = React.useId();
   const nosmtId = React.useId();
   const usbguardId = React.useId();
-  const disabled = form.locked || !form.ready;
+  const disabled = form.locked || !form.ready || form.fixed;
 
   return (
     <PaneSection title={t("panes.security.group")}>

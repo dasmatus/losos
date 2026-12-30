@@ -8,18 +8,20 @@ import { CodeEditor } from "@/components/code-editor";
 import { toast } from "@/components/ui/toast";
 import { ApiError, isUnauthorized, useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
-import type { Flaw } from "@/lib/password-rules/language";
+import type { BoxRules, Flaw } from "@/lib/password-rules/language";
 import { useFlawMark } from "@/lib/password-rules/use-flaw-mark";
 import { postPasswordRules, sharePasswordRules, useDraftRules, usePasswordRules } from "@/lib/password-rules/use-password-rules";
 import { FieldRow } from "./field-row";
 import { PasswordRuleExamples } from "./password-rule-examples";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 
+type SendRules = (script: string, example: string) => Promise<BoxRules>;
+
 /* Users › Password rules: the administrator's own rules for new passwords,
  * written in the box's language for them. The text is a draft until it is
  * saved with an example password that keeps every rule: lososd refuses
  * rules no password meets. */
-export function PasswordRulesSection({ disabled }: { disabled: boolean }) {
+export function PasswordRulesSection({ disabled, send = postPasswordRules }: { disabled: boolean; send?: SendRules }) {
   const t = useT();
   const saved = usePasswordRules();
   const [script, setScript] = React.useState("");
@@ -46,6 +48,7 @@ export function PasswordRulesSection({ disabled }: { disabled: boolean }) {
           script={script}
           saved={saved.script}
           disabled={disabled}
+          send={send}
           busy={busy}
           onBusy={setBusy}
           onChange={setScript}
@@ -85,13 +88,14 @@ interface RulesFormProps {
   script: string;
   saved: string;
   disabled: boolean;
+  send: SendRules;
   busy: boolean;
   onBusy: (busy: boolean) => void;
   onChange: (script: string) => void;
   onUndo: () => void;
 }
 
-function RulesForm({ script, saved, disabled, busy, onBusy, onChange, onUndo }: RulesFormProps) {
+function RulesForm({ script, saved, disabled, send, busy, onBusy, onChange, onUndo }: RulesFormProps) {
   const t = useT();
   const name = useMe()?.name ?? "";
   const id = React.useId();
@@ -111,7 +115,7 @@ function RulesForm({ script, saved, disabled, busy, onBusy, onChange, onUndo }: 
     onBusy(true);
     setError(null);
     try {
-      const kept = await postPasswordRules(blank ? "" : script, example);
+      const kept = await send(blank ? "" : script, example);
       toast.done(t("passwordRules.saved"), undefined, { keep: true });
       setExample("");
       sharePasswordRules(kept);

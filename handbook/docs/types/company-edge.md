@@ -79,37 +79,41 @@ In short:
 
 ## Managing the boxes from the edge
 
-The people who run the company's edge can change LosOS Cloud, LosOS Repos and
-the apps on its boxes from one page on the edge. Each box's owner decides
-whether that edge may.
+The company's edge gateway manages every box that joined it. The people who run
+it change the options of all boxes once, on one page of the gateway, and every
+box takes them, also one that was off or joins later.
 
-1. On the box, open Settings, then Mesh, and turn on **Let the company edge
-   manage this box**. The switch shows the edge's name when the box knows
-   it. It is off until the owner turns it on, and it belongs to the edge the
-   box uses at that moment. It never applies to a different edge.
-
-   ![The Mesh pane with the switch that lets the company edge manage the box turned on.](../img/mesh-manage.png)
-
-2. On the edge, set `losos.edgeGateway.manage.enable` (an edge gateway machine has
-   it on). The edge makes a manage key on its first start and keeps it in
+1. On the edge, set `losos.edgeGateway.manage.enable` (an edge gateway machine
+   has it on). The edge makes a manage key on its first start and keeps it in
    `/var/lib/losos-registrar/manage-key`. An edge gateway machine shows it on
    its screen with the page's address.
+2. On each box, open Settings, then Mesh, and connect it to the gateway. From
+   then on its option pages are under **Managed by the edge** in the sidebar and
+   only show the values.
+
+   ![The Mesh page of a box that joined the office's edge gateway, with the button to leave it.](../img/mesh-manage.png)
+
 3. Open `/manage/` at the edge's address, for example
-   `http://<edge>.local:8443/manage/`, and sign in with the key. The page
-   lists the boxes the edge routes and opens the ones whose owner turned the
-   switch on.
-4. A box's page has the LosOS Cloud and LosOS Repos settings from the box's
-   Store pane, the switches from its AI pane, its installed apps and the app
-   search. A change rebuilds the box like a change made on the box.
+   `http://<edge>.local:8443/manage/`, and sign in with the key. **Settings**
+   holds the values for all boxes. **Boxes** shows how far each box is, and
+   leads to the values and apps of one box alone.
+4. Under **Administrators**, add each person who runs the gateway. They then
+   sign in with their own name, password and authenticator app, and each box
+   records who changed what.
+5. Under **People**, add the people who use the boxes, or put an account that one
+   box has on every box. Their name, password and access are then the same on all
+   boxes, and so are the sign-in rules you set there.
 
-![A box's page on the company edge: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)
+![The settings an edge gateway keeps for its boxes, in groups named after the box's own pages.](../img/edge-manage-settings.png)
 
-The edge cannot see anyone's files, add people, change passwords, lend the
-box's memory, or change storage, backups, the network or the switch itself. The
-box checks each call on its own, so a changed page on the edge cannot do more
-than this. Only an edge on the box's own network can manage it, and never the
-LosOS edge. LosOS does not manage anyone's box. When the owner turns the switch
-off, the edge's next call is refused.
+There is no switch that keeps a joined box out of this. A box that should not be
+managed leaves the gateway on its Mesh page, and keeps the values it has.
+
+The edge cannot open anyone's files, read a password, a second factor or a
+recovery key, or erase a box. It keeps the hashes of the passwords of the people
+you add there. The box checks each call on its own, so a changed
+page on the edge cannot do more than this. Only an edge gateway on the box's own
+network can manage it, and never an official LosOS edge.
 
 [Edge web page](../in-depth/edge-web-ui.md) goes through the page in full.
 
