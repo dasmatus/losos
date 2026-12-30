@@ -27,9 +27,9 @@ export interface NoteSideProps {
 function Section({ title, count, children, data }: { title: string; count?: number; children: React.ReactNode; data: string }) {
   return (
     <section className="flex flex-col gap-1.5" data-side={data}>
-      <h2 className="flex items-baseline gap-1.5 text-[12px] font-semibold tracking-wide text-muted uppercase">
+      <h2 className="flex items-baseline gap-1.5 text-[12px] font-semibold tracking-wide text-ink uppercase">
         {title}
-        {count !== undefined && <span className="font-normal text-faint tabular-nums">{count}</span>}
+        {count !== undefined && <span className="font-normal text-ink tabular-nums">{count}</span>}
       </h2>
       {children}
     </section>
@@ -86,7 +86,7 @@ export function NoteSide({ vault, path, headings, href, onOpen, onHeading, onMis
 
       <Section title={t("notes.side.backlinks")} count={back.length} data="backlinks">
         {back.length === 0 ? (
-          <p className="px-1.5 text-[12.5px] text-faint">{t("notes.side.noBacklinks")}</p>
+          <p className="px-1.5 text-[12.5px] text-ink">{t("notes.side.noBacklinks")}</p>
         ) : (
           back.map((n) => <NoteLink key={n.path} path={n.path} label={displayName(n)} href={href(n.path)} onOpen={onOpen} />)
         )}
@@ -104,12 +104,12 @@ export function NoteSide({ vault, path, headings, href, onOpen, onHeading, onMis
         <Section title={t("notes.side.missing")} count={missing.length} data="missing">
           {missing.map((m) =>
             onMissing === undefined ? (
-              <span key={m} className="block truncate px-1.5 py-0.5 text-[13px] text-faint">
+              <span key={m} className="block truncate px-1.5 py-0.5 text-[13px] text-ink">
                 {m}
               </span>
             ) : (
               <RowButton
-                className="block truncate px-1.5 py-0.5 text-muted hover:text-accent"
+                className="block truncate px-1.5 py-0.5 hover:text-accent"
                 key={m}
                 onClick={() => onMissing(m)}
                 title={t("notes.missing.create", { name: m })}
@@ -127,7 +127,7 @@ export function NoteSide({ vault, path, headings, href, onOpen, onHeading, onMis
             {headings.map((h, i) => (
               <li key={`${h.id}:${i}`} className={cn(h.level >= 3 && "pl-3", h.level >= 5 && "pl-6")}>
                 <RowButton
-                  className="block truncate px-1.5 py-0.5 text-muted hover:text-ink"
+                  className="block truncate px-1.5 py-0.5"
                   onClick={() => onHeading(h.id)}
                 >
                   {h.text}

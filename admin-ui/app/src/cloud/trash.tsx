@@ -102,11 +102,11 @@ export function TrashView() {
                       aria-hidden="true"
                     />
                     <span className="min-w-0 truncate font-medium">{item.name}</span>
-                    {!item.dir && <span className="numeric text-[12px] text-faint">{formatBytes(item.size)}</span>}
+                    {!item.dir && <span className="numeric text-[12px] text-ink">{formatBytes(item.size)}</span>}
                   </div>
                 </TableCell>
-                <TableCell className="text-muted max-md:hidden">{parentOf(item.original) || t("cloud.nav.files")}</TableCell>
-                <TableCell className="text-muted max-sm:hidden" title={formatFull(item.deleted)}>
+                <TableCell className="text-ink max-md:hidden">{parentOf(item.original) || t("cloud.nav.files")}</TableCell>
+                <TableCell className="text-ink max-sm:hidden" title={formatFull(item.deleted)}>
                   {formatWhen(item.deleted)}
                 </TableCell>
                 <TableCell>

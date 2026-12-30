@@ -106,9 +106,9 @@ export function InboxScreen() {
                       <span className="flex items-center gap-2">
                         <span aria-label={item.read ? undefined : t("tracker.inbox.unread")} className={cn("size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-accent")} />
                         <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", !item.read && "font-medium")}>{item.issue.title}</span>
-                        <span className="shrink-0 text-[12px] text-muted tabular-nums">{when(item.created)}</span>
+                        <span className="shrink-0 text-[12px] text-ink tabular-nums">{when(item.created)}</span>
                       </span>
-                      <span className="flex items-center gap-1.5 pl-4 text-[12.5px] text-muted">
+                      <span className="flex items-center gap-1.5 pl-4 text-[12.5px] text-ink">
                         <StateIcon category={item.issue.state.category} />
                         <span className="shrink-0 font-mono whitespace-nowrap">{item.issue.key}</span>
                         <span className="min-w-0 truncate">

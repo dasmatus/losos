@@ -147,7 +147,7 @@ function PaletteBody({ initial }: { initial: string }) {
   if (notes.first) push("notes", notes.items, notes.note);
   push("pins", typed ? rank(pinned, query) : pinned);
   // Before anything is typed the pages are a plain list of where to go;
-  // the line under each name is for telling matches apart.
+  // the detail of each is for telling matches apart.
   push("pages", typed ? rank(pageItems(), query) : pageItems().map((item) => ({ ...item, detail: null })));
   if (!inChat) push("conversations", conversations);
   push("people", typed ? rank([...chats.people, ...callItems(chats.everyone)], query) : chats.people);
@@ -159,7 +159,7 @@ function PaletteBody({ initial }: { initial: string }) {
       id: `file-${file.id}`,
       group: "files",
       title: file.name,
-      detail: parentOf(file.path),
+      location: parentOf(file.path),
       icon: fileTypeIcon(file.name, file.folder),
       target: { kind: "href", href: fileHref(file) },
       pin: { kind: "file", id: file.id, path: file.path, folder: file.folder },
@@ -209,7 +209,7 @@ function PaletteBody({ initial }: { initial: string }) {
       id: `issue-${issue.key}`,
       group: "issues",
       title: issue.title,
-      detail: issue.state === "" ? issue.key : `${issue.key} · ${issue.state}`,
+      location: issue.state === "" ? issue.key : `${issue.key} · ${issue.state}`,
       words: issue.key,
       icon: CircleCheck,
       target: { kind: "href", href: issueHref(issue) },

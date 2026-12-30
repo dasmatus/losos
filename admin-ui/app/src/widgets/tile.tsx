@@ -21,6 +21,7 @@ import * as React from "react";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { Link } from "react-router-dom";
 
+import { Explained } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { keep, lastKept } from "@/kept/use-kept";
@@ -162,7 +163,7 @@ function ViewTile({
       className={cn("widget-tile", entry?.span === "full" && "md:col-span-2")}
     >
       <Card className="flex h-full animate-none flex-col">
-        <TileHeader title={title} failed={false} {...props} />
+        <TileHeader title={title} {...props} />
         <Link
           to={view.to}
           aria-label={t(view.openLabel)}
@@ -171,7 +172,7 @@ function ViewTile({
           <TileBoundary onError={() => undefined}>
             <Body />
           </TileBoundary>
-          <span className="flex items-center gap-1 text-[11.5px] leading-snug text-faint group-hover:text-ink">
+          <span className="flex items-center gap-1 text-[11.5px] leading-snug text-ink">
             {t(view.openLabel)}
             <KeylineIcon icon={ArrowRight} size={13} strokeWidth={1.8} aria-hidden="true" />
           </span>
@@ -267,7 +268,7 @@ function RunTile({ instance, index, total, onRemove, onMove }: WidgetTileProps) 
       <Card className={cn("flex h-full animate-none flex-col", failed && "bg-sunk")}>
       <TileHeader
         title={title}
-        failed={failed}
+        foot={state.status === "ready" ? state.result.foot : undefined}
         instance={instance}
         index={index}
         total={total}
@@ -286,9 +287,6 @@ function RunTile({ instance, index, total, onRemove, onMove }: WidgetTileProps) 
           </TileBoundary>
         )}
 
-        {state.status === "ready" && state.result.foot !== undefined && (
-          <p className="text-[11.5px] leading-snug text-faint">{state.result.foot}</p>
-        )}
       </div>
       </Card>
     </div>
@@ -300,24 +298,19 @@ function RunTile({ instance, index, total, onRemove, onMove }: WidgetTileProps) 
  * as for any other. */
 function TileHeader({
   title,
-  failed,
+  foot,
   instance,
   index,
   total,
   onRemove,
   onMove,
-}: WidgetTileProps & { title: string; failed: boolean }) {
+}: WidgetTileProps & { title: string; foot?: string }) {
   const t = useT();
   return (
     <div className="flex items-start gap-2 px-4 pt-4 pb-2">
-      <h3
-        className={cn(
-          "min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide uppercase",
-          failed ? "text-faint" : "text-muted",
-        )}
-      >
-        {title}
-      </h3>
+      <Explained text={foot}>
+        <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide text-ink uppercase">{title}</h3>
+      </Explained>
 
       <div className="flex shrink-0 items-center gap-0.5">
         <IconButton
@@ -373,7 +366,6 @@ function HandTile({ instance, index, total, onRemove, onMove }: WidgetTileProps)
       <Card className={cn("flex h-full animate-none flex-col", failed && "bg-sunk")}>
         <TileHeader
           title={title}
-          failed={failed}
           instance={instance}
           index={index}
           total={total}
@@ -443,7 +435,7 @@ function FailedBody({ message, onRetry }: { message: string; onRetry: () => void
           className="mt-0.5 shrink-0 text-warn"
           aria-hidden="true"
         />
-        <p className="text-[12.5px] leading-snug break-words text-muted">{message}</p>
+        <p className="text-[12.5px] leading-snug break-words text-ink">{message}</p>
       </div>
       <Button variant="secondary" size="sm" className="self-start" onClick={onRetry}>
         <KeylineIcon

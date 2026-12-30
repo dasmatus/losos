@@ -24,6 +24,7 @@ import { FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { usePageRead } from "@/screens/settings/box-read";
 import { gatewayRead } from "./reads";
+import { HintedLabel } from "./hinted-label";
 
 /* The gateway's own settings (edge/registrar/src/server/manage/gateway.rs).
  * A gateway has no console login and no SSH, so this page is the only place
@@ -49,7 +50,7 @@ export function GatewaySection() {
         <Group>
           <Row>
             <RowText title={t("manage.gateway.name")} />
-            <span className="text-[13px] text-muted">{settings.name}</span>
+            <span className="text-[13px] text-ink">{settings.name}</span>
           </Row>
           {settings.passport !== null && <Passport passport={settings.passport} onClaimed={reload} />}
         </Group>
@@ -90,14 +91,14 @@ function Passport({
           }
         />
         {passport.owner !== null ? (
-          <span className="truncate text-[13px] text-muted">{passport.owner.userId}</span>
+          <span className="truncate text-[13px] text-ink">{passport.owner.userId}</span>
         ) : (
           <Badge variant="neutral">{t("manage.gateway.noOwner")}</Badge>
         )}
       </Row>
       <Row>
         <RowText title={t("manage.gateway.edgeKey")} hint={t("manage.gateway.edgeKeyDetail")} />
-        <code className="max-w-[45%] truncate font-mono text-[12px] text-muted" title={passport.edgeKey}>
+        <code className="max-w-[45%] truncate font-mono text-[12px] text-ink" title={passport.edgeKey}>
           {passport.edgeKey}
         </code>
       </Row>
@@ -341,7 +342,7 @@ function EdgeSettingsGroup({
     bounds: { min?: number; max?: number } = {},
   ) => (
     <div>
-      <Label htmlFor={`${base}-${key}`} className="mb-1.5 block">{label}</Label>
+      <HintedLabel htmlFor={`${base}-${key}`} hint={hint(imageDefault)}>{label}</HintedLabel>
       <Input
         id={`${base}-${key}`}
         type="number"
@@ -353,13 +354,12 @@ function EdgeSettingsGroup({
         onChange={(event) => set(key, event.target.value)}
         className="w-full"
       />
-      <p className="mt-1 text-[12px] leading-snug text-muted">{hint(imageDefault)}</p>
     </div>
   );
 
   const textField = (key: "currency", label: string, imageDefault: string | null | undefined, placeholder?: string) => (
     <div>
-      <Label htmlFor={`${base}-${key}`} className="mb-1.5 block">{label}</Label>
+      <HintedLabel htmlFor={`${base}-${key}`} hint={hint(imageDefault)}>{label}</HintedLabel>
       <Input
         id={`${base}-${key}`}
         value={form[key]}
@@ -369,7 +369,6 @@ function EdgeSettingsGroup({
         onChange={(event) => set(key, event.target.value)}
         className="w-full"
       />
-      <p className="mt-1 text-[12px] leading-snug text-muted">{hint(imageDefault)}</p>
     </div>
   );
 
@@ -384,7 +383,7 @@ function EdgeSettingsGroup({
       <Group>
         {!claimed ? (
           <StackRow last>
-            <p className="text-[13px] text-muted">{t("manage.edge.claimFirst")}</p>
+            <p className="text-[13px] text-ink">{t("manage.edge.claimFirst")}</p>
           </StackRow>
         ) : (
           <StackRow last>
@@ -692,13 +691,13 @@ function Cluster({ joined, onChange }: { joined: GatewayCluster | null; onChange
               </Row>
             ))}
             <StackRow last>
-              <p className="mb-2 text-[13px] text-muted">{t("manage.cluster.addAnother")}</p>
+              <p className="mb-2 text-[13px] text-ink">{t("manage.cluster.addAnother")}</p>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]" data-testid="cluster-join-line">
-                <dt className="text-muted">{t("manage.cluster.name")}</dt>
+                <dt className="text-ink">{t("manage.cluster.name")}</dt>
                 <dd>{joined.name}</dd>
-                <dt className="text-muted">{t("manage.cluster.secret")}</dt>
+                <dt className="text-ink">{t("manage.cluster.secret")}</dt>
                 <dd className="break-all font-mono">{joined.secret}</dd>
-                <dt className="text-muted">{t("manage.cluster.address")}</dt>
+                <dt className="text-ink">{t("manage.cluster.address")}</dt>
                 <dd className="break-all">{joined.url}</dd>
               </dl>
             </StackRow>
@@ -807,7 +806,7 @@ function MainCluster({ rows }: { rows: GatewayMainRow[] }) {
               title={r.gateway === "" ? r.site : `${r.site} · ${r.gateway}`}
               detail={r.cluster !== null ? t("manage.main.inCluster", { cluster: r.cluster }) : undefined}
             />
-            <span className="text-[13px] text-muted">{t("manage.main.boxes", { count: r.boxes })}</span>
+            <span className="text-[13px] text-ink">{t("manage.main.boxes", { count: r.boxes })}</span>
           </Row>
         ))}
       </Group>

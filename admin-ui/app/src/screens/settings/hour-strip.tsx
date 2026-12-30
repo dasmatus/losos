@@ -61,7 +61,7 @@ export function HourStrip({ start, end, muted = false }: HourStripProps) {
           open and the strip would stop being twenty-four equal hours. */}
       <div
         aria-hidden="true"
-        className="grid grid-cols-[repeat(24,minmax(0,1fr))] text-[11px] text-faint"
+        className="grid grid-cols-[repeat(24,minmax(0,1fr))] text-[11px] text-ink"
       >
         {cells.map((cell) => (
           <span key={cell.hour} className="numeric text-center">

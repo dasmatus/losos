@@ -90,7 +90,7 @@ function Place({ name, from }: { name: string; from: string }) {
   const t = useT();
   return (
     <nav aria-label={t("cloud.crumbs")} className="flex min-w-0 flex-wrap items-center gap-1 text-[19px] leading-tight font-semibold tracking-tight">
-      <Link to="/cloud/shared" className="text-muted hover:text-ink">
+      <Link to="/cloud/shared" className="text-ink">
         {t("mesh.shared.title")}
       </Link>
       <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
@@ -126,7 +126,7 @@ export function SharedFolderView() {
           <AlertDescription>{t(meshError(error) ?? "collab.error.notFound")}</AlertDescription>
         </Alert>
       ) : value.entries.length === 0 ? (
-        <p className="text-[13px] text-faint">{t("mesh.shared.emptyFolder")}</p>
+        <p className="text-[13px] text-ink">{t("mesh.shared.emptyFolder")}</p>
       ) : (
         <RemoteTable share={share} entries={value.entries} />
       )}

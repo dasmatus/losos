@@ -36,7 +36,7 @@ export function VoicePanel(p: VoicePanelProps) {
               value={preset}
               data-voice={preset}
               disabled={p.busy}
-              className="h-auto w-full justify-start rounded-card border border-line px-3 py-2 text-[14px] text-muted data-[state=on]:border-accent data-[state=on]:bg-accent-wash data-[state=on]:shadow-none"
+              className="h-auto w-full justify-start rounded-card border border-line px-3 py-2 text-[14px] text-ink data-[state=on]:border-accent data-[state=on]:bg-accent-wash data-[state=on]:shadow-none"
             >
               {t(`calls.voice.${preset}`)}
             </ToggleGroupItem>

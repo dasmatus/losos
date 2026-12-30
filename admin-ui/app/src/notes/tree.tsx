@@ -93,7 +93,7 @@ export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProp
         return (
           <li key={`d:${f.path}`}>
             <RowButton
-              className="gap-1.5 px-1.5 py-1 text-muted hover:text-ink"
+              className="gap-1.5 px-1.5 py-1"
               aria-expanded={unfolded}
               onClick={() => toggle(f.path)}
               data-tree-folder={f.path}

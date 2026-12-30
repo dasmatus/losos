@@ -40,7 +40,7 @@ export function BoxList() {
           )}
           {state.kind === "ready" && state.boxes.length === 0 && (
             <StackRow last>
-              <p className="text-[13px] text-muted">{t("manage.boxes.empty")}</p>
+              <p className="text-[13px] text-ink">{t("manage.boxes.empty")}</p>
             </StackRow>
           )}
           {state.kind === "ready" &&

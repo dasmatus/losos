@@ -278,7 +278,7 @@ fn lines(p: &Pane<'_>) -> Html {
             list = list.child(
                 el("li")
                     .attr("data-slot", "log-day")
-                    .class("sticky top-0 z-[1] border-b border-hair bg-sunk/90 px-3.5 py-1 font-sans text-[12px] font-medium text-muted backdrop-blur-sm")
+                    .class("sticky top-0 z-[1] border-b border-hair bg-sunk/90 px-3.5 py-1 font-sans text-[12px] font-medium text-ink backdrop-blur-sm")
                     .text(day),
             );
         }
@@ -328,7 +328,7 @@ fn line_row(m: &Messages, line: &Line) -> El {
             el("time")
                 .attr("datetime", &line.stamp)
                 .attr("title", &format!("{} {}", line.date, line.time))
-                .class("text-faint tabular-nums")
+                .class("text-ink tabular-nums")
                 .text(&line.time),
         )
         .child(
@@ -340,17 +340,12 @@ fn line_row(m: &Messages, line: &Line) -> El {
         .child(
             el("span")
                 .attr("title", &who)
-                .class("truncate text-muted")
+                .class("truncate text-ink")
                 .text(short),
         )
         .child(
             el("span")
-                .class("col-span-full min-w-0 break-words whitespace-pre-wrap sm:col-span-1")
-                .class(if line.priority >= 7 {
-                    "text-muted"
-                } else {
-                    "text-ink"
-                })
+                .class("col-span-full min-w-0 break-words whitespace-pre-wrap text-ink sm:col-span-1")
                 .text(&line.message),
         )
 }
@@ -359,7 +354,7 @@ fn following(m: &Messages) -> Html {
     el("p")
         .attr("role", "status")
         .attr("data-slot", "log-following")
-        .class("flex items-center gap-2 border-t border-hair px-3.5 py-2 text-[12.5px] text-muted")
+        .class("flex items-center gap-2 border-t border-hair px-3.5 py-2 text-[12.5px] text-ink")
         .child(ui::dot("pending"))
         .child(el("span").text(&m.t("logs.following")))
         .into()

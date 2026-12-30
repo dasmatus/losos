@@ -166,8 +166,8 @@ export function OnrampTopUp({
         </div>
         {open && (
           <div className="grid gap-3" role="group" aria-label={t("panes.market.onramp.title")}>
-            <p className="text-[13px] text-muted">{t("panes.market.onramp.notice")}</p>
-            <p className="text-[13px] text-muted">{t("panes.market.onramp.region")}</p>
+            <p className="text-[13px] text-ink">{t("panes.market.onramp.notice")}</p>
+            <p className="text-[13px] text-ink">{t("panes.market.onramp.region")}</p>
             <div className="grid gap-1.5">
               <p className="text-[13px] text-ink">{t("panes.market.onramp.readFirst")}</p>
               <ul className="grid gap-1" aria-label={t("panes.market.onramp.documents")}>
@@ -200,7 +200,7 @@ export function OnrampTopUp({
               {t("panes.market.onramp.accept")}
             </CheckboxLabel>
             {!allOpened && (
-              <p className="text-[13px] text-muted" role="status">
+              <p className="text-[13px] text-ink" role="status">
                 {t("panes.market.onramp.openEach")}
               </p>
             )}
@@ -225,7 +225,7 @@ export function OnrampTopUp({
               </Button>
             </div>
             {euros.trim() !== "" && amount === null && (
-              <p className="text-[13px] text-muted" role="status">
+              <p className="text-[13px] text-ink" role="status">
                 {t("panes.market.onramp.range", { min: ONRAMP_MIN_EUR, max: ONRAMP_MAX_EUR.toLocaleString("en") })}
               </p>
             )}
@@ -236,7 +236,7 @@ export function OnrampTopUp({
         )}
         {following !== null && (
           <div className="grid gap-2" role="status" data-testid="onramp-order">
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-ink">
               {current === null ? t("panes.market.onramp.checking") : stageText(current)}
             </p>
             <div className="flex flex-wrap items-center gap-2">

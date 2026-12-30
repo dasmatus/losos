@@ -134,7 +134,7 @@ export function Board({
           <header className="flex items-center gap-2 px-2 py-1.5">
             <StateIcon category={col.category} />
             <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{col.title}</h3>
-            <span className="text-[12px] text-muted tabular-nums">{col.issues.length}</span>
+            <span className="text-[12px] text-ink tabular-nums">{col.issues.length}</span>
             {col.state !== undefined && (
               <Button
                 variant="ghost"
@@ -178,7 +178,7 @@ export function Board({
             ))}
             {over?.column === col.id && over.before === null && dragging !== null && <DropMark />}
             {col.issues.length > SHOWN && (
-              <li className="px-2 py-1 text-[12px] text-muted">{t("tracker.board.more", { count: col.issues.length - SHOWN })}</li>
+              <li className="px-2 py-1 text-[12px] text-ink">{t("tracker.board.more", { count: col.issues.length - SHOWN })}</li>
             )}
           </ol>
         </section>
@@ -235,18 +235,18 @@ function Card({
       )}
     >
       <span className="flex items-center gap-2">
-        <span className="font-mono text-[11.5px] text-muted">{i.key}</span>
+        <span className="font-mono text-[11.5px] text-ink">{i.key}</span>
         <span className="flex-1" />
         <Assignee login={i.assignee} />
       </span>
-      <span className={cn("line-clamp-3 text-[13.5px] leading-snug", closed(i.state.category) ? "text-muted" : "text-ink")}>{i.title}</span>
+      <span className="line-clamp-3 text-[13.5px] leading-snug text-ink">{i.title}</span>
       <span className="flex flex-wrap items-center gap-1.5">
         <PriorityIcon priority={i.priority as Priority} label={t(PRIORITY_NAME[i.priority as Priority])} />
         {i.labels.slice(0, 3).map((l) => (
           <LabelChip key={l.id} label={l} />
         ))}
         {i.children > 0 && (
-          <span className="text-[12px] text-muted tabular-nums">
+          <span className="text-[12px] text-ink tabular-nums">
             {i.childrenClosed}/{i.children}
           </span>
         )}

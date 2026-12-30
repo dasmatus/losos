@@ -42,7 +42,7 @@ export function OfflineNoteEditor({
 
   return (
     <div className="flex flex-col gap-3" data-note-editor data-note-editor-offline>
-      <p className="text-[12.5px] text-muted">{t("offline.sync.offline")}</p>
+      <p className="text-[12.5px] text-ink">{t("offline.sync.offline")}</p>
       {value === null ? (
         <Alert variant="crit">
           <AlertDescription>{explain(error)}</AlertDescription>

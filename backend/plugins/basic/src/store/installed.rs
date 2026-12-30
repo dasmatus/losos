@@ -39,12 +39,9 @@ impl Store<'_> {
             .attr("data-testid", "store-installed-item")
             .attr("data-item-id", text("itemId"))
             .child(Table::cell("w-full max-w-56 truncate font-medium text-ink").text(text("name")))
-            .child(
-                Table::cell("text-muted max-sm:hidden")
-                    .text(&m.t(&format!("store.kind.{}", text("kind")))),
-            )
-            .child(Table::cell("text-muted max-md:hidden").text(&self.place(record)))
-            .child(Table::cell("text-muted max-md:hidden").text(Moment::day(text("installedAt"))))
+            .child(Table::cell("max-sm:hidden").text(&m.t(&format!("store.kind.{}", text("kind")))))
+            .child(Table::cell("max-md:hidden").text(&self.place(record)))
+            .child(Table::cell("max-md:hidden").text(Moment::day(text("installedAt"))))
             .child(Table::actions(self.remove_button(record)))
     }
 

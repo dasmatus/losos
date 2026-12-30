@@ -69,8 +69,7 @@ impl<'a> LookPane<'a> {
             )
             .child(
                 el("span")
-                    .class("text-[12.5px] leading-snug")
-                    .class(if on { "text-ink" } else { "text-muted" })
+                    .class("text-[12.5px] leading-snug text-ink")
                     .text(label),
             )
             .into()

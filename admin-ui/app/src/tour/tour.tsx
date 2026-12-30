@@ -129,7 +129,7 @@ export default function Tour() {
         </div>
       </div>
       <DialogHeader className="pt-4">
-        <p className="numeric text-[12px] text-faint" aria-live="polite">
+        <p className="numeric text-[12px] text-ink" aria-live="polite">
           {t("tour.count", { n: String(step + 1), total: String(scenes.length) })}
         </p>
         <DialogTitle id={titleId}>{t(scene.title)}</DialogTitle>

@@ -68,7 +68,7 @@ export function HoldNote({ order }: { order: MarketOrder }) {
       ? t(`panes.market.escrow.${hold.reason}` as MessageKey)
       : null;
   return (
-    <p className="mt-0.5 text-[12px] whitespace-normal text-faint" data-testid="market-hold">
+    <p className="mt-0.5 text-[12px] whitespace-normal text-ink" data-testid="market-hold">
       {step}
       {reason !== null && ` · ${reason}`}
     </p>
@@ -105,8 +105,9 @@ export function EarningsSection({
             detail={
               payouts.ready === 0 && payouts.next_at
                 ? t("panes.market.earnings.waitDetail", { date: formatDay(payouts.next_at) })
-                : t("panes.market.earnings.readyDetail")
+                : undefined
             }
+            hint={t("panes.market.earnings.readyDetail")}
           />
           <div className="flex items-center gap-3">
             <RowValue className="numeric">{formatMoney(payouts.ready, currency)}</RowValue>

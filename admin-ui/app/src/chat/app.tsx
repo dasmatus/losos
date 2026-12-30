@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useSidebar } from "@/components/ui/sidebar";
+import { Explained } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { recordNotification } from "@/lib/notification-center";
@@ -460,15 +461,14 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
           </Button>
           <ChatPerson client={client} id={partner} name={roomName(room)} picture><Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} /></ChatPerson>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">
+            <Explained text={typeof topic === "string" ? topic : null}><p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">
               <ChatPerson client={client} id={partner} name={roomName(room)} className="truncate">{roomName(room)}</ChatPerson>
               {encrypted && (
                 <span title={t("chat.room.encrypted")} aria-label={t("chat.room.encrypted")}>
                   <KeylineIcon icon={Lock} className="size-3.5 text-ok" />
                 </span>
               )}
-            </p>
-            {typeof topic === "string" && topic !== "" && <p className="truncate text-[12px] text-muted">{topic}</p>}
+            </p></Explained>
           </div>
           {membership === KnownMembership.Join && (
             <>

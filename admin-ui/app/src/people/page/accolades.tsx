@@ -15,7 +15,7 @@ function AccoladeTile({ accolade, children }: { accolade: Accolade; children?: R
         <Medal emblem={accolade.emblem} />
         <div className="min-w-0 flex-1 self-center">
           <h3 className="text-[14px] leading-snug font-medium break-words text-ink">{accolade.title}</h3>
-          {accolade.note !== "" && <p className="mt-0.5 text-[13px] leading-snug break-words text-ink/80">{accolade.note}</p>}
+          {accolade.note !== "" && <p className="mt-0.5 text-[13px] leading-snug break-words text-ink">{accolade.note}</p>}
         </div>
       </div>
       {children}

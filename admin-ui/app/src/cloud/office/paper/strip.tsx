@@ -169,7 +169,7 @@ function Tool({ action, off }: { action: StripAction; off: boolean }) {
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}
-        {keys !== undefined && <span className="ml-2 text-faint">{keys}</span>}
+        {keys !== undefined && <span className="ml-2 text-ink">{keys}</span>}
       </TooltipContent>
     </Tooltip>
   );

@@ -33,7 +33,7 @@ import { BottomNavHost, type BottomNavTab } from "./bottom-nav";
 import { Menu } from "@keyline-icons/react";
 
 const TAB = cn(
-  "group/tab relative z-10 flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-full text-muted",
+  "group/tab relative z-10 flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-full text-ink",
   "transition-[color,background-color] duration-150 ease-snap",
   "data-[state=active]:bg-(--glass-highlight) data-[state=active]:text-ink",
   "data-[minimized]:h-12",

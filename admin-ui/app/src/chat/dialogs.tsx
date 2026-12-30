@@ -28,7 +28,7 @@ import { boxPeople } from "./session";
 import { botsAllowed, botsAllowedNow, isBot, useBotsAllowed } from "./bot-filter";
 import { ChatPerson } from "./who";
 import { Bot, Tag } from "@keyline-icons/react";
-import { Hint } from "@/components/hint";
+import { Explained, Hint } from "@/components/hint";
 import { RowButton } from "@/components/ui/row-button";
 
 /** The Matrix localpart prefix of every assistant's user id
@@ -151,7 +151,7 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
     <div className="flex flex-col gap-2">
       <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder={t("chat.people.search")} aria-label={t("chat.people.search")} autoFocus={!compact} />
       <ul aria-busy={found === null} className={cn("overflow-y-auto", compact ? "max-h-28" : "max-h-72")}>
-        {found?.length === 0 && <li className="p-2 text-[13px] text-muted">{t("chat.people.none")}</li>}
+        {found?.length === 0 && <li className="p-2 text-[13px] text-ink">{t("chat.people.none")}</li>}
         {found?.map((person) => {
           const name = person.display_name ?? localpart(person.user_id);
           return (
@@ -163,8 +163,8 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
               >
                 <Avatar client={client} id={person.user_id} name={name} mxc={person.avatar_url} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-medium">{name}</span>
-                  <span className="block truncate text-[12px] text-muted">{person.user_id}</span>
+                  <Hint text={person.user_id} focusable={false} silent><span className="block truncate text-[13.5px] font-medium">{name}</span></Hint>
+                  <span className="sr-only">{person.user_id}</span>
                 </span>
                 {busy === person.user_id && <Spinner size={14} />}
               </RowButton>
@@ -388,7 +388,7 @@ export function JoinDialog({ client, open, onOpenChange, onJoined }: { client: M
           </Button>
         </form>
         <ul aria-busy={rooms === null} className="max-h-80 overflow-y-auto">
-          {rooms?.length === 0 && <li className="p-2 text-[13px] text-muted">{t("chat.join.none")}</li>}
+          {rooms?.length === 0 && <li className="p-2 text-[13px] text-ink">{t("chat.join.none")}</li>}
           {rooms?.map((room) => {
             const joined = client.getRoom(room.room_id)?.getMyMembership() === KnownMembership.Join;
             const label = room.name ?? room.canonical_alias ?? room.room_id;
@@ -396,10 +396,9 @@ export function JoinDialog({ client, open, onOpenChange, onJoined }: { client: M
               <li key={room.room_id} className="flex items-center gap-2.5 rounded-control p-2 hover:bg-sunk">
                 <Avatar client={client} id={room.room_id} name={label} mxc={room.avatar_url} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-medium">{label}</span>
-                  <span className="block truncate text-[12px] text-muted">
+                  <Explained text={room.topic}><span className="block truncate text-[13.5px] font-medium">{label}</span></Explained>
+                  <span className="block truncate text-[12px] text-ink">
                     {t("chat.join.members", { count: room.num_joined_members })}
-                    {room.topic !== undefined && room.topic !== "" ? ` · ${room.topic}` : ""}
                   </span>
                 </span>
                 <Button size="sm" variant={joined ? "ghost" : "secondary"} disabled={busy !== null} onClick={() => (joined ? (onOpenChange(false), onJoined(room.room_id)) : join(room.room_id))}>
@@ -487,14 +486,14 @@ export function RoomSettingsDialog({ client, room, open, onOpenChange, onLeft, o
             {members.map((member) => (
               <li key={member.userId} className="flex items-center gap-2.5 px-2 py-1.5">
                 <ChatPerson client={client} id={member.userId} name={member.name} picture><Avatar client={client} id={member.userId} name={member.name} mxc={member.getMxcAvatarUrl()} size={24} /></ChatPerson>
-                <span className="min-w-0 flex-1">
+                <Hint text={member.userId} focusable={false}><span className="min-w-0 flex-1">
                   <ChatPerson client={client} id={member.userId} name={member.name} className="block max-w-full truncate text-[13px] font-medium">{member.name}</ChatPerson>
-                  <span className="block truncate text-[11.5px] text-muted">
-                    {member.userId}
-                    {member.membership === KnownMembership.Invite ? ` · ${t("chat.settings.invited")}` : ""}
-                    {member.powerLevel >= 100 ? ` · ${t("chat.settings.admin")}` : member.powerLevel >= 50 ? ` · ${t("chat.settings.moderator")}` : ""}
+                  <span className="block truncate text-[11.5px] text-ink">
+                    {member.membership === KnownMembership.Invite ? t("chat.settings.invited") : ""}
+                    {member.membership === KnownMembership.Invite && member.powerLevel >= 50 ? " · " : ""}
+                    {member.powerLevel >= 100 ? t("chat.settings.admin") : member.powerLevel >= 50 ? t("chat.settings.moderator") : ""}
                   </span>
-                </span>
+                </span></Hint>
                 {member.userId !== me && member.powerLevel < myLevel && (
                   <span className="flex gap-1">
                     {canKick && (

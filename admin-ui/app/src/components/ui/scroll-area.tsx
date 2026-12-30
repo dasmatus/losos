@@ -44,7 +44,7 @@ export function LogView({ className, ...props }: React.ComponentPropsWithoutRef<
       aria-live="polite"
       className={cn(
         "numeric max-h-40 rounded-control bg-sunk px-3 py-2",
-        "text-[12.5px] leading-relaxed break-words whitespace-pre-wrap text-muted",
+        "text-[12.5px] leading-relaxed break-words whitespace-pre-wrap text-ink",
         className,
       )}
       {...props}

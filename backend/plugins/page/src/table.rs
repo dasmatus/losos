@@ -18,7 +18,7 @@ impl Table {
         let titles = columns.iter().map(|(title, classes)| {
             el("th")
                 .attr("data-slot", "table-head")
-                .class("h-9 px-3.5 text-left align-middle text-[12.5px] font-medium whitespace-nowrap text-muted")
+                .class("h-9 px-3.5 text-left align-middle text-[12.5px] font-medium whitespace-nowrap text-ink")
                 .class(classes)
                 .text(title)
         });

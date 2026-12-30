@@ -17,7 +17,7 @@ install the [git hooks](#git-hooks).
 | `check-flake` · `check-eval`   | Evaluate the flake; force the full module merge |
 | `check-pins`                   | Fail if `flake.lock`, `devenv.yaml` and `devenv.lock` pin different nixpkgs |
 | `check-crates`                 | Fail if a `Cargo.toml` in the tree is missing from `crates.json`, or the manifest names one that is gone |
-| `check-code`                   | The code rules that need only Bun: file length, TypeScript and text rules, the tree's rules, no baseline raised |
+| `check-code`                   | The code rules that need only Bun: file length, TypeScript and text rules, no gray text on a screen, the tree's rules, no baseline raised |
 | `check-cargo-rules`            | The code rules for Rust that clippy cannot check |
 | `build-pkgs` · `build-iso`     | Build the packages; build the installer ISO |
 | `build-images` · `build-media` | OCI images; demo QCOW2 and closure ISO (large, opt-in) |
@@ -155,6 +155,13 @@ run of `//`) is at most five lines, and there are no constants, only enums
 per file. It runs where the line gate runs, and `nix/code-rules.json` lists
 the files that broke a rule when it was added, with their counts: a count may
 fall but never rise, and `bun nix/check-rules.ts --update` lowers it after a cleanup.
+
+`nix/check-gray.ts` refuses gray text on every screen: the web pages, the
+pages without JavaScript, the sign-in page and the installer's page. Text is
+drawn in `text-ink`, and an explanation goes in a `<Hint>` tooltip
+(`ui::hint` in the pages without JavaScript). Icons use `text-glyph`.
+`bun nix/check-gray.ts --list` prints each finding with its line, and the
+counts in `nix/gray-text.json` may only fall.
 
 Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
 clippy's default, counting neither blank lines nor comments) are denied by
