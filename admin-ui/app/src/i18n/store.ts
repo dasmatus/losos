@@ -67,6 +67,7 @@ export default defineMessages({
   "store.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
 
   /* Loading, and what did not. */
+  "store.loading": { en: "Loading", sk: "Načítava sa", de: "Wird geladen" },
   "store.reading": {
     en: "The box is still reading the lists. They appear here by themselves.",
     sk: "Zariadenie ešte číta zoznamy. Zobrazia sa tu samy.",
