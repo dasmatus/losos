@@ -4,22 +4,34 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { forgetAll, keep, lastKept } from "@/kept/use-kept";
 import { ApiError, saveToken } from "@/lib/api";
 import type { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { pageRead, usePageRead } from "@/screens/settings/box-read";
 import { Group, PaneHeader, StackRow } from "@/screens/settings/rows";
 import { KeyForm } from "./key-form";
 import { giveCode, givePassword, hasAdmins, type Ticket } from "./session";
 
+/** Whether the gateway asks for a name. */
+export const signInRead = pageRead<boolean>("edge sign-in", {
+  ask: hasAdmins,
+  // An answer that is not one leaves the key, which says what is wrong.
+  refused: (_error, last) => last ?? false,
+});
+
+/** Someone signed out: nothing of theirs stays but the way back in. */
+export function forgetPerson(): void {
+  const named = lastKept<boolean>(signInRead.key);
+  forgetAll();
+  if (named !== undefined) keep(signInRead.key, named);
+}
+
 /** The way in: an admin's name, password and code, or the manage key. */
 export function SignIn() {
-  const [named, setNamed] = React.useState<boolean | null>(null);
-  React.useEffect(() => {
-    // An answer that is not one leaves the key, which says what is wrong.
-    hasAdmins().then(setNamed, () => setNamed(false));
-  }, []);
-  if (named === null) return null;
-  return named ? <AdminForm onKey={() => setNamed(false)} /> : <KeyForm />;
+  const { state: named } = usePageRead(signInRead);
+  const [byKey, setByKey] = React.useState(false);
+  return named && !byKey ? <AdminForm onKey={() => setByKey(true)} /> : <KeyForm />;
 }
 
 function whyNot(t: typeof translate, error: unknown): string {
@@ -44,14 +56,17 @@ function AdminForm({ onKey }: { onKey: () => void }) {
     setBusy(true);
     setProblem(null);
     try {
-      if (ticket === null) setTicket(await givePassword(name.trim(), password));
-      else saveToken((await giveCode(ticket.ticket, code)).token);
+      if (ticket !== null) {
+        // The button stays busy until the boxes are drawn in this form's place.
+        saveToken((await giveCode(ticket.ticket, code)).token);
+        return;
+      }
+      setTicket(await givePassword(name.trim(), password));
     } catch (error) {
       setProblem(whyNot(t, error));
       setCode("");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const again = () => {
     setTicket(null);

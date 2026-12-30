@@ -193,6 +193,3 @@
 .theme-admonition [class*='admonitionContent'] :is(p, ul, ol):last-child {
   margin-bottom: 0;
 }
-
-/* The app's store buttons above the text that explains them. */
-[data-app-stores]:has(+ p, + ol) { margin-bottom: 1rem; }

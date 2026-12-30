@@ -1,20 +1,22 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { GatewayPeople } from "@/graph/manage/people-types";
 import { useT } from "@/lib/i18n-react";
-import { PageRules, useDraftRules } from "@/lib/password-rules/use-password-rules";
+import { PageRules } from "@/lib/password-rules/use-password-rules";
 import { CustomRolesSection, NewPersonSection, RoleTableSection } from "@/screens/settings/pane-users";
 import { PasswordRulesSection } from "@/screens/settings/password-rules-section";
 import { PaneHeader } from "@/screens/settings/rows";
 import { SignInRulesSection } from "@/screens/settings/sign-in-rules-section";
 import { ElsewhereSection } from "./elsewhere";
 import { PeopleList } from "./list";
+import type { PeopleReady } from "./read";
 import { useGatewayPeople, type GatewayPeopleData } from "./use-gateway-people";
 
 /** People: who may sign in to the boxes of this gateway, and how. */
 export function PeoplePage() {
   const t = useT();
   const people = useGatewayPeople();
-  const { answer, failed } = people;
+  const { state } = people;
+  const failed = state.kind === "ready" ? state.late : state.message;
   return (
     <>
       <PaneHeader title={t("gatewayPeople.title")} summary={t("gatewayPeople.summary")} />
@@ -23,17 +25,17 @@ export function PeoplePage() {
           <AlertDescription>{t("manage.key.failed", { message: failed })}</AlertDescription>
         </Alert>
       )}
-      {answer !== null && <Sections answer={answer} people={people} />}
+      {state.kind === "ready" && <Sections state={state} people={people} />}
     </>
   );
 }
 
-function Sections({ answer, people }: { answer: GatewayPeople; people: GatewayPeopleData }) {
+function Sections({ state, people }: { state: PeopleReady; people: GatewayPeopleData }) {
   const t = useT();
+  const { answer, passwords } = state;
   const { rules } = answer;
   const undecided = rules.twoFactor === null || rules.passwordDays === null;
   // The fields below judge a new password by the gateway's rules.
-  const passwords = useDraftRules(rules.passwords ?? "");
   return (
     <PageRules.Provider value={passwords}>
       <Behind answer={answer} />

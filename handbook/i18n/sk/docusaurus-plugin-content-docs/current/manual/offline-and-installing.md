@@ -77,47 +77,19 @@ Každé vydanie obsahuje aplikáciu LosOS pre Linux, Windows aj Mac aj na
 stránke vydania v časti **Assets**.
 
 <Tabs groupId="computer">
-<TabItem value="flatpak" label="Linux · Flatpak LosOS" default>
+<TabItem value="linux" label="Linux" default>
 
 <AppStores device="linux" />
-
-Pridaj vzdialené úložisko a nainštaluj aplikáciu:
-
-```sh
-flatpak remote-add --if-not-exists --user losos https://losos.dasmat.us/flatpak/losos.flatpakrepo
-flatpak install --user losos us.dasmat.losos.companion
-```
-
-Vzdialené úložisko obsahuje runtime Freedesktop, ktorý aplikácia potrebuje,
-takže inštalácia funguje aj bez vzdialeného úložiska Flathub a nové verzie
-prinesie `flatpak update`.
-
-Ako Flatpak môže aplikácia zapisovať do priečinka so stiahnutými súbormi a do
-priečinka `LosOS boxes` vo vašom domovskom priečinku, do žiadneho iného. Súbory
-každého zariadenia má v `LosOS boxes` vo vlastnom priečinku a synchronizuje ich,
-kým je otvorená. Nenastavuje `losos` ani vaše ostatné programy, to robí
-AppImage.
-
-Alebo stiahni `losos-app-linux-x86_64-<version>.AppImage`, nastav mu
-spustiteľnosť (`chmod +x`) a spusti ho. Všetko, čo potrebuje, je
-v súbore, takže sa spustí na každom 64-bitovom Linuxe s glibc 2.35 alebo
-novším (Ubuntu 22.04, Debian 12 a novšie) bez toho, aby si čokoľvek
-inštaloval. Kde chýba FUSE, napríklad v kontajneri, spusti ho
-s `--appimage-extract-and-run`.
 
 </TabItem>
 <TabItem value="windows" label="Windows">
 
-Stiahni `losos-app-windows-x86_64-<version>.exe` a spusti ho; nič sa
-neinštaluje. Zatiaľ nie je podpísaný: ak ho SmartScreen zastaví, vyber
-**Ďalšie informácie** a potom **Spustiť aj tak**.
+<AppStores device="windows" />
 
 </TabItem>
 <TabItem value="mac" label="Mac">
 
-Otvor `losos-app-macos-<version>.dmg` a presuň LosOS do priečinka Aplikácie.
-Zatiaľ nie je notarizovaný: pri prvom spustení naň klikni pravým tlačidlom,
-vyber **Otvoriť** a potom znova **Otvoriť**.
+<AppStores device="mac" />
 
 </TabItem>
 </Tabs>
@@ -207,41 +179,20 @@ vydanie obsahuje aplikáciu LosOS pre Android aj pre iPhone a iPad aj na
 stránke vydania v časti **Assets**.
 
 <Tabs groupId="phone">
-<TabItem value="fdroid" label="Android · F-Droid" default>
+<TabItem value="android" label="Android" default>
 
 <AppStores device="android" />
 
-1. Ak ešte nemáte F-Droid, nainštalujte si ho z
-   [f-droid.org](https://f-droid.org).
-2. V telefóne stlačte vyššie **Pridať do F-Droid** a potvrďte. Alebo vo
-   F-Droid otvorte **Nastavenia**, potom **Repozitáre** a **+** a zadajte
-   adresu `https://losos.dasmat.us/fdroid/repo` s odtlačkom
-   `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
-   (zverejnený na
-   [losos.dasmat.us/fdroid/repo/fingerprint.txt](https://losos.dasmat.us/fdroid/repo/fingerprint.txt)).
-3. Vyhľadajte **LosOS** a nainštalujte ju. F-Droid potom ponúkne jej
-   aktualizácie.
-
-Alebo stiahnite `losos-android-<verzia>.apk` z vydania a otvorte ho. Android
-sa raz opýta, či povolíte inštaláciu z prehliadača alebo správcu súborov a
-aktualizácie potom budú ručné.
-
 </TabItem>
-<TabItem value="altstore" label="iPhone a iPad · AltStore">
+<TabItem value="apple" label="iPhone a iPad">
 
 <AppStores device="apple" />
 
-Aplikácia nie je v App Store. Nainštalujte si AltStore Classic 2.2
-alebo novší, prípadne SideStore, a na iPhone alebo iPade stlačte jeho tlačidlo
-vyššie. Alebo zdroj `https://losos.dasmat.us/altstore.json` pridajte v obchode
-sami. Potom z neho nainštalujte **LosOS**.
-AltStore aplikáciu podpíše vo vašom telefóne vaším vlastným Apple ID a z toho
-istého zdroja ju aj aktualizuje. S bezplatným Apple ID musí AltStore
-aplikáciu obnoviť každých sedem dní; urobí to sám, kým je váš počítač
-s AltServerom v tej istej sieti.
-
 </TabItem>
 </Tabs>
+
+AltStore PAL aplikáciu LosOS nenainštaluje. AltStore Classic (2.2 alebo novší)
+a SideStore áno.
 
 Keď sa aplikácia prvýkrát pripojí k zariadeniu, ukáže odtlačok jeho
 certifikátu. Skôr než zvolíte **Áno, rovnaký**, porovnajte ho s tým v časti

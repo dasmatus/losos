@@ -7,15 +7,12 @@
  *   GITHUB_REPOSITORY  owner/name (default dasmatus/losos)
  *   GH_TOKEN           optional, raises the API's rate limit */
 
-import {releases, type Release} from './releases';
+import {newestWith, releases, type Release} from './releases';
 
 export function isoRelease(all: Release[], repo: string): string {
-  const [newest] = all
-    .filter((one) => !one.draft && one.published_at !== null)
-    .filter((one) => one.assets.some((asset) => asset.name === `losos-installer-${one.tag_name}.iso`))
-    .sort((one, other) => other.published_at!.localeCompare(one.published_at!));
-  if (newest === undefined) throw new Error('no release has an installer ISO');
-  return `https://github.com/${repo}/releases/tag/${newest.tag_name}`;
+  const page = newestWith(all, repo, (tag) => `losos-installer-${tag}.iso`);
+  if (page === undefined) throw new Error('no release has an installer ISO');
+  return page;
 }
 
 if (import.meta.main) {

@@ -150,12 +150,7 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
   return (
     <div className="flex flex-col gap-2">
       <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder={t("chat.people.search")} aria-label={t("chat.people.search")} autoFocus={!compact} />
-      <ul className={cn("overflow-y-auto", compact ? "max-h-28" : "max-h-72")}>
-        {found === null && (
-          <li className="flex justify-center p-4">
-            <Spinner size={16} />
-          </li>
-        )}
+      <ul aria-busy={found === null} className={cn("overflow-y-auto", compact ? "max-h-28" : "max-h-72")}>
         {found?.length === 0 && <li className="p-2 text-[13px] text-ink">{t("chat.people.none")}</li>}
         {found?.map((person) => {
           const name = person.display_name ?? localpart(person.user_id);
@@ -392,12 +387,7 @@ export function JoinDialog({ client, open, onOpenChange, onJoined }: { client: M
             {t("chat.join.go")}
           </Button>
         </form>
-        <ul className="max-h-80 overflow-y-auto">
-          {rooms === null && (
-            <li className="flex justify-center p-4">
-              <Spinner size={16} />
-            </li>
-          )}
+        <ul aria-busy={rooms === null} className="max-h-80 overflow-y-auto">
           {rooms?.length === 0 && <li className="p-2 text-[13px] text-ink">{t("chat.join.none")}</li>}
           {rooms?.map((room) => {
             const joined = client.getRoom(room.room_id)?.getMyMembership() === KnownMembership.Join;

@@ -1,8 +1,8 @@
 /* Super duper secure messaging mode: the box's routes for one person's own
  * SimpleX profile (backend/src/http/super_duper_secure.rs). */
 
-import * as React from "react";
 import { sdsmmChats, sdsmmConnect, sdsmmGroup, sdsmmInvite, sdsmmMessages, sdsmmSend, sdsmmStatus } from "@/graph/box/secure-chat";
+import { useKeptAside } from "@/kept/use-kept";
 import { ApiError } from "@/lib/api";
 
 export type SuperDuperKind = "contact" | "group";
@@ -83,23 +83,16 @@ export const superDuperSecureApi = {
   },
 };
 
-export function useSuperDuperSecure(): { suggestions: boolean } | null {
-  const [state, setState] = React.useState<{ suggestions: boolean } | null>(null);
-  React.useEffect(() => {
-    let live = true;
-    superDuperSecureApi
-      .status()
-      .then((answer) => {
-        if (!live) return;
-        if (answer.on === false || answer.off === true) setState(null);
-        else setState({ suggestions: answer.suggestions === true });
-      })
-      .catch(() => {
-        if (live) setState(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return state;
+type Suggesting = { suggestions: boolean } | null;
+
+async function suggesting(): Promise<Suggesting> {
+  const answer = await superDuperSecureApi.status();
+  return answer.on === false || answer.off === true ? null : { suggestions: answer.suggestions === true };
+}
+
+/** Whether SDSMM is on, and suggests itself. One answer for the whole page: a
+ *  room or thread opened later has it at once, so the message box of a
+ *  switched conversation never shows for a moment. */
+export function useSuperDuperSecure(): Suggesting {
+  return useKeptAside("chat/sdsmm", suggesting).value ?? null;
 }

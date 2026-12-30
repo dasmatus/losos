@@ -1,10 +1,12 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import type { FleetOption } from "@/graph/manage/fleet-types";
-import { isAbort, type OptionDoc, type OptionEditor } from "@/lib/api";
+import type { OptionDoc, OptionEditor } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { fits } from "@/lib/option-value";
 import type { ApplyBarForm } from "@/screens/settings/apply-bar";
+import { failed, pageRead, usePageRead, type BoxRead, type Failed } from "@/screens/settings/box-read";
+import { Pace } from "../reads";
 
 /* The settings an edge gateway keeps for its boxes, as a draft over what it
  * last answered. An Apply sends only what changed; the gateway then brings
@@ -21,14 +23,25 @@ export interface FleetInput {
   clear: string[];
 }
 
+type FleetState<T> = Failed | { kind: "ready"; answer: T };
+
+/** What the gateway keeps under `key`; a failed reread keeps the last answer. */
+export function fleetRead<T>(key: string, ask: () => Promise<T>): BoxRead<FleetState<T>> {
+  return pageRead<FleetState<T>>(key, {
+    ask: async () => ({ kind: "ready", answer: await ask() }),
+    refused: (error, last) => (last?.kind === "ready" ? last : failed(error)),
+    next: () => Pace.Boxes,
+  });
+}
+
 /** Where the settings come from: all boxes, or one. */
 export interface FleetSource<T extends { options: FleetOption[] }> {
-  load: (signal: AbortSignal) => Promise<T>;
+  read: BoxRead<FleetState<T>>;
   save: (input: FleetInput) => Promise<T>;
 }
 
 export interface FleetForm<T> extends ApplyBarForm {
-  /** The last answer, or null before the first. */
+  /** The last answer, or null if the gateway gave none. */
   answer: T | null;
   rows: FleetRow[];
   failed: string | null;
@@ -39,40 +52,15 @@ export interface FleetForm<T> extends ApplyBarForm {
   problem: (row: FleetRow) => string | null;
 }
 
-enum Every {
-  PollMs = 10_000,
-}
-
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** `source` has to stay the same object between renders. */
 export function useFleet<T extends { options: FleetOption[] }>(source: FleetSource<T>): FleetForm<T> {
-  const [answer, setAnswer] = React.useState<T | null>(null);
-  const [failed, setFailed] = React.useState<string | null>(null);
+  const { state, put } = usePageRead(source.read);
+  const answer = state.kind === "ready" ? state.answer : null;
   const [draft, setDraft] = React.useState<Record<string, Pending>>({});
   const [applying, setApplying] = React.useState(false);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    const load = () =>
-      source
-        .load(controller.signal)
-        .then((next) => {
-          setAnswer(next);
-          setFailed(null);
-        })
-        .catch((error: unknown) => {
-          if (!isAbort(error)) setFailed(messageOf(error));
-        });
-    void load();
-    const timer = window.setInterval(() => void load(), Every.PollMs);
-    return () => {
-      window.clearInterval(timer);
-      controller.abort();
-    };
-  }, [source]);
 
   const rows = (answer?.options ?? []) as unknown as FleetRow[];
   const undo = (name: string) => setDraft(({ [name]: _dropped, ...rest }) => rest);
@@ -99,7 +87,7 @@ export function useFleet<T extends { options: FleetOption[] }>(source: FleetSour
     source
       .save(input)
       .then((next) => {
-        setAnswer(next);
+        put({ kind: "ready", answer: next });
         setDraft({});
         toast.done(t("fleet.saved"));
       })
@@ -111,7 +99,7 @@ export function useFleet<T extends { options: FleetOption[] }>(source: FleetSour
   return {
     answer,
     rows,
-    failed,
+    failed: state.kind === "failed" ? state.message : null,
     draft,
     change,
     undo,

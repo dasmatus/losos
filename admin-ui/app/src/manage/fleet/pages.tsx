@@ -4,10 +4,16 @@ import type { Fleet, FleetBoxSettings } from "@/graph/manage/fleet-types";
 import { useT } from "@/lib/i18n-react";
 import { PaneHeader } from "@/screens/settings/rows";
 import { FleetOptions } from "./options";
-import { useFleet, type FleetSource } from "./use-fleet";
+import { fleetRead, useFleet, type FleetSource } from "./use-fleet";
+
+/** The shared values, and how far each box is with them. */
+export const everyBoxRead = fleetRead<Fleet>("fleet", () => fleet());
+
+/** The values set for the box called `id`. */
+export const oneBoxRead = (id: string) => fleetRead<FleetBoxSettings>(`fleet of ${id}`, () => fleetBox({ id }));
 
 const everyBox: FleetSource<Fleet> = {
-  load: (signal) => fleet({ signal }),
+  read: everyBoxRead,
   save: (input) => fleetSet({ input }),
 };
 
@@ -29,7 +35,7 @@ export function BoxSettings({ id }: { id: string }) {
   const t = useT();
   const source = React.useMemo<FleetSource<FleetBoxSettings>>(
     () => ({
-      load: (signal) => fleetBox({ id }, { signal }),
+      read: oneBoxRead(id),
       save: (input) => fleetBoxSet({ id, input }),
     }),
     [id],

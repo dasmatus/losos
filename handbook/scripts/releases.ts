@@ -27,3 +27,13 @@ export async function releases(repo: string, token: string | undefined): Promise
     if (batch.length < 100) return all;
   }
 }
+
+/** The page of the newest published release that carries the file `named`
+ *  gives for its tag, or nothing. A release stands before its files are up. */
+export function newestWith(all: Release[], repo: string, named: (tag: string) => string): string | undefined {
+  const [newest] = all
+    .filter((one) => !one.draft && one.published_at !== null)
+    .filter((one) => one.assets.some((asset) => asset.name === named(one.tag_name)))
+    .sort((one, other) => other.published_at!.localeCompare(one.published_at!));
+  return newest && `https://github.com/${repo}/releases/tag/${newest.tag_name}`;
+}

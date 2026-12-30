@@ -80,47 +80,19 @@ Flatpak-App. Jedes Release enthält die LosOS-App für Linux, Windows und Mac
 auch auf der Release-Seite unter **Assets**.
 
 <Tabs groupId="computer">
-<TabItem value="flatpak" label="Linux · Flatpak von LosOS" default>
+<TabItem value="linux" label="Linux" default>
 
 <AppStores device="linux" />
-
-Füge das Remote hinzu und installiere die App:
-
-```sh
-flatpak remote-add --if-not-exists --user losos https://losos.dasmat.us/flatpak/losos.flatpakrepo
-flatpak install --user losos us.dasmat.losos.companion
-```
-
-Das Remote bringt die Freedesktop-Laufzeitumgebung mit, die die App braucht,
-also geht die Installation auch ohne ein Flathub-Remote, und
-`flatpak update` holt neue Versionen.
-
-Als Flatpak kann die App in deinen Download-Ordner und in `LosOS boxes` in
-deinem Benutzerordner schreiben und in keinen anderen deiner Ordner. Die
-Dateien jeder Box liegen in `LosOS boxes` in einem eigenen Ordner, und die App
-gleicht sie ab, solange sie offen ist. Sie richtet weder `losos` noch deine
-anderen Programme ein; das macht das AppImage.
-
-Oder lade `losos-app-linux-x86_64-<version>.AppImage` herunter, mach die
-Datei ausführbar (`chmod +x`) und starte sie. Alles, was sie braucht, steckt
-in der Datei, also startet sie auf jedem 64-Bit-Linux mit glibc 2.35 oder
-neuer (Ubuntu 22.04, Debian 12 und später), ohne dass du etwas installierst.
-Wo FUSE fehlt, etwa in einem Container, starte sie mit
-`--appimage-extract-and-run`.
 
 </TabItem>
 <TabItem value="windows" label="Windows">
 
-Lade `losos-app-windows-x86_64-<version>.exe` herunter und starte sie;
-installiert wird nichts. Sie ist noch nicht codesigniert: Wenn SmartScreen
-sie stoppt, wähle **Weitere Informationen**, dann **Trotzdem ausführen**.
+<AppStores device="windows" />
 
 </TabItem>
 <TabItem value="mac" label="Mac">
 
-Öffne `losos-app-macos-<version>.dmg` und zieh LosOS in den Ordner
-Programme. Sie ist noch nicht notarisiert: Klicke beim ersten Mal mit der
-rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal **Öffnen**.
+<AppStores device="mac" />
 
 </TabItem>
 </Tabs>
@@ -214,41 +186,20 @@ hält. Jedes Release enthält die LosOS-App für Android und für iPhone und
 iPad auch auf der Release-Seite unter **Assets**.
 
 <Tabs groupId="phone">
-<TabItem value="fdroid" label="Android · F-Droid" default>
+<TabItem value="android" label="Android" default>
 
 <AppStores device="android" />
 
-1. Wenn du F-Droid noch nicht hast, installiere es von
-   [fdroid.org](https://f-droid.org).
-2. Drücke auf dem Handy oben **Zu F-Droid hinzufügen** und bestätige. Oder
-   öffne in F-Droid **Einstellungen**, dann **Repositories**, dann das **+**
-   und gib die Adresse `https://losos.dasmat.us/fdroid/repo` mit dem
-   Fingerabdruck
-   `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
-   ein (veröffentlicht unter
-   [losos.dasmat.us/fdroid/repo/fingerprint.txt](https://losos.dasmat.us/fdroid/repo/fingerprint.txt)).
-3. Suche nach **LosOS** und installiere sie. F-Droid bietet dann ihre
-   Updates an.
-
-Oder lade `losos-android-<version>.apk` aus einem Release herunter und öffne
-es. Android fragt einmal, ob du Installationen aus deinem Browser oder
-Dateimanager erlaubst, und die Updates sind dann manuell.
-
 </TabItem>
-<TabItem value="altstore" label="iPhone und iPad · AltStore">
+<TabItem value="apple" label="iPhone und iPad">
 
 <AppStores device="apple" />
 
-Die App ist nicht im App Store. Installiere AltStore Classic 2.2
-oder neuer oder SideStore und drücke auf dem iPhone oder iPad oben den Knopf
-dafür. Oder füge die Quelle `https://losos.dasmat.us/altstore.json` im Store
-selbst hinzu. Installiere daraus dann **LosOS**. AltStore signiert die App auf deinem Handy
-mit deiner eigenen Apple-ID und hält sie aus derselben Quelle aktuell. Mit
-einer kostenlosen Apple-ID muss AltStore die App alle sieben Tage erneuern;
-das macht es selbst, solange dein Computer mit AltServer im selben Netz ist.
-
 </TabItem>
 </Tabs>
+
+AltStore PAL kann die LosOS-App nicht installieren. AltStore Classic (ab 2.2)
+und SideStore können es.
 
 Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
 Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in

@@ -1,5 +1,4 @@
 use super::{Change, Changes, GatewayAdmin, What};
-use alloc::string::ToString;
 
 struct Office;
 
@@ -41,7 +40,7 @@ fn only_a_name_a_gateway_gives_out_is_taken() {
         GatewayAdmin::named("manage-key").unwrap().as_str(),
         "manage-key"
     );
-    for odd in ["", "Eva", "eva\n", "<b>", &"a".repeat(33).to_string()] {
+    for odd in ["", "Eva", "eva\n", "<b>", &"a".repeat(33)] {
         assert_eq!(GatewayAdmin::named(odd), None, "{odd:?}");
     }
 }

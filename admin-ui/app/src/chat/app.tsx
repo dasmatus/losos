@@ -13,12 +13,11 @@ import {
   SyncState,
 } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useSidebar } from "@/components/ui/sidebar";
-import { Explained, Hint } from "@/components/hint";
+import { Explained } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { recordNotification } from "@/lib/notification-center";
@@ -27,6 +26,8 @@ import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
 import { chatDocument } from "./document";
 import { ImageViewer } from "./image-viewer";
+import { NothingOpen, Opening } from "./opening";
+import { Refused } from "./refused-page";
 import { failed, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
 import { NewRoomDialog } from "./new-room";
 import { RoomDialogs } from "./room-dialogs";
@@ -55,7 +56,7 @@ import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, s
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
 import { ChatPerson } from "./who";
-import { ArrowLeft, Lock, MessageSquare, Phone, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ArrowLeft, Lock, Phone, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), beside their
  * sidebar, over the whole window as a document in LosOS Office is: one card
@@ -147,41 +148,8 @@ export default function ChatScreen() {
       <ChatHome signed={boot.signed} />
     );
   }
-  if (boot.state === "loading" || boot.why === "starting") {
-    return (
-      <div className="grid min-h-48 place-items-center text-ink">
-        <p className="flex items-center gap-2 text-[13.5px]">
-          <Spinner size={16} />
-          {boot.state === "loading" ? t("chat.boot.loading") : t("chat.boot.starting")}
-        </p>
-      </div>
-    );
-  }
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <KeylineIcon icon={MessageSquare} strokeWidth={1.5} aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle>{t(boot.why === "notForYou" ? "chat.boot.notForYouTitle" : "chat.boot.broken")}</EmptyTitle>
-        {boot.why === "notForYou" && <EmptyDescription>{t("chat.boot.notForYou")}</EmptyDescription>}
-      </EmptyHeader>
-      {boot.why !== "notForYou" && (
-        <Alert variant="crit" className="text-left">
-          <AlertDescription>{boot.message}</AlertDescription>
-        </Alert>
-      )}
-      <EmptyContent>
-        {boot.why === "notForYou" ? (
-          <Button onClick={goSignIn}>{t("chat.boot.signIn")}</Button>
-        ) : (
-          <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
-            {t("chat.boot.retry")}
-          </Button>
-        )}
-      </EmptyContent>
-    </Empty>
-  );
+  if (boot.state === "loading") return <Opening />;
+  return <Refused why={boot.why} message={boot.message} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 
 /** Desktop notifications for new messages while the tab is in the background. */
@@ -375,19 +343,7 @@ function ChatHome({ signed }: { signed: Signed }) {
         ) : room !== null ? (
           <RoomView key={room.roomId} signed={signed} room={room} thread={thread} onOpen={setCurrent} onBack={() => setCurrent(null)} onDialog={setDialog} />
         ) : (
-          <section className={cn("min-w-0 flex-1 items-center justify-center p-6", isMobile ? "hidden" : "flex")}>
-            <Empty className="border-0">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <KeylineIcon icon={MessageSquare} strokeWidth={1.5} aria-hidden="true" />
-                </EmptyMedia>
-                <Hint text={t("chat.summary", { id: me })}>
-                  <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
-                </Hint>
-                <EmptyDescription>{t("chat.empty.lead")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          </section>
+          <NothingOpen me={me} />
         )}
       </Card>
 
