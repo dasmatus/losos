@@ -4,6 +4,7 @@
 
 import type { GraphAnswer } from "@/graph/client";
 import { readingAddress, served } from "@/graph/reading";
+import { mayBeSomeone } from "@/lib/session";
 
 export class GitError extends Error {
   readonly #status: number;
@@ -59,12 +60,21 @@ export interface AskOptions {
    *  outside LosOS Repos asks so, on a box that may not have it: a question
    *  goes as a GET. */
   sessionOnly?: boolean;
+  /** With `sessionOnly`: a visitor gets an answer too, so it is asked even
+   *  when nobody is signed in. */
+  visitors?: boolean;
+}
+
+/** Whether LosOS Repos may know who asks. Nobody else gets an answer about
+ *  an account, so the page does not ask for them. */
+export async function known(): Promise<boolean> {
+  return chatToken() !== null || (await mayBeSomeone());
 }
 
 /** Sends a GraphQL request. A refusal of the whole of it is thrown here,
  *  one of a single field where the answer is read (src/graph/client.ts). */
 export async function post(body: string, options: AskOptions): Promise<GraphAnswer> {
-  const { signal, sessionOnly = false } = options;
+  const { signal, sessionOnly = false, visitors = false } = options;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = sessionOnly ? null : chatToken();
   if (token !== null) headers.Authorization = `token ${token}`;
@@ -73,6 +83,7 @@ export async function post(body: string, options: AskOptions): Promise<GraphAnsw
   if (signal !== undefined) init.signal = signal;
   let res: Response;
   try {
+    if (sessionOnly && !visitors && !(await mayBeSomeone())) return { errors: [{ message: "signed out", extensions: { status: 401 } }] };
     res = await fetch(reading ?? "/repos/api/graphql", init);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;

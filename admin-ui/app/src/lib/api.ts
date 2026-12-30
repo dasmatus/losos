@@ -48,6 +48,7 @@ import { tagArea, tagAsk, tagAskRead, tagAskStop, tagAssistant, tagClearanceSet,
 import { userAppCheck, userAppData, userAppDataWrite, userAppRead, userAppRemove, userAppSave, userApps } from "@/graph/box/user-apps";
 import * as React from "react";
 import { logs } from "@/graph/journal/logs";
+import { noteSession, Session, sessionHere } from "@/lib/session";
 import { forgetRemembered, remember } from "@/offline/remembered";
 import { forgetOfflineData } from "@/offline/wipe";
 
@@ -240,6 +241,7 @@ export function dropToken(): void {
 
 import type { Me } from "@/lib/me";
 export type { Me };
+export { signInPageReady } from "@/lib/session";
 
 /** What a person is on this box, in rank order (backend/src/roles.rs). */
 export type Role = "guest" | "member" | "moderator" | "admin" | "owner";
@@ -341,9 +343,21 @@ export function getMe(): Me | null {
   return me;
 }
 
-/** GET /api/me: who this tab is signed in as, by cookie or by key. Null when
- *  nobody is (a 401). Anything else throws. */
+/** The box says that nobody is signed in: forget who was, and what was kept
+ *  offline for them. */
+function nobodyHere(): null {
+  me = null;
+  forgetRemembered();
+  void forgetOfflineData();
+  return null;
+}
+
+/** Who this tab is signed in as, by cookie or by key; null when nobody is.
+ *  Without a key LosOS Login is asked first. Anything else throws. */
 export async function loadMe(options: RequestOptions = {}): Promise<Me | null> {
+  const session = (options.token ?? getToken()) === null ? await sessionHere(options.signal) : Session.Someone;
+  if (session === Session.Nobody) return nobodyHere();
+  if (session === Session.Starting) return (me = null);
   try {
     const answer = await whoami<Partial<Me>>(options);
     // Only an answer that says who it is counts as a sign-in.
@@ -352,25 +366,10 @@ export async function loadMe(options: RequestOptions = {}): Promise<Me | null> {
         ? (answer as Me)
         : null;
   } catch (error) {
-    if (isUnauthorized(error)) {
-      me = null;
-      // The box answered that nobody is signed in: forget who was, and what
-      // was kept offline for them.
-      forgetRemembered();
-      void forgetOfflineData();
-      return null;
-    }
+    if (isUnauthorized(error)) return nobodyHere();
     throw error;
   }
-  if (me !== null) {
-    remember({
-      user: me.name,
-      displayName: me.displayName,
-      spareKey: me.spareKey === true,
-      admin: me.admin === true,
-      shared: [...(me.shared ?? [])],
-    });
-  }
+  if (me !== null) remember(me);
   notifyAuth();
   return me;
 }
@@ -448,20 +447,6 @@ export function signInUrl(): string {
   return `https://${window.location.host}/auth/?rd=${encodeURIComponent(httpsHere())}`;
 }
 
-/** Whether the box's sign-in page answers. LosOS Login starts after the box
- *  does, and until it answers nginx says 502; the sign-in dialog waits with
- *  a spinner rather than send anyone to an error page. */
-export async function signInPageReady(signal?: AbortSignal): Promise<boolean> {
-  try {
-    const init: RequestInit = { cache: "no-store" };
-    if (signal !== undefined) init.signal = signal;
-    const response = await fetch("/auth/api/health", init);
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
 /** Sign out: forget the key, and end the LosOS Login session if there is one. */
 export function signOut(): void {
   const session = me !== null && !me.spareKey;
@@ -522,6 +507,7 @@ export async function signInWithPassword(
 export async function adoptSession(signal?: AbortSignal): Promise<boolean> {
   let answer: Partial<Me>;
   try {
+    if ((await sessionHere(signal)) === Session.Nobody) return false;
     answer = await whoami<Partial<Me>>(signal === undefined ? { anonymous: true } : { anonymous: true, signal });
   } catch (error) {
     if (isAbort(error)) throw error;
@@ -534,6 +520,8 @@ export async function adoptSession(signal?: AbortSignal): Promise<boolean> {
     /* nothing stored */
   }
   me = answer as Me;
+  noteSession(Session.Someone);
+  remember(me);
   notifyAuth();
   return true;
 }

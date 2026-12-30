@@ -1,6 +1,7 @@
 import { Pace, type Load } from "@/kept/answer";
 import { readAhead, useKeptAside, useKeptCard } from "@/kept/use-kept";
 import { Reading, readings } from "./reading";
+import { mayBeSomeone } from "@/lib/session";
 
 /* What one card of the Overview has read: still reading, nothing to show
  * because the app is not on this box (or the person may not use it), or
@@ -9,9 +10,10 @@ import { Reading, readings } from "./reading";
 export type Loaded<T> = { state: "loading" } | { state: "absent" } | { state: "ready"; value: T };
 
 /** For a part that comes in when it has its answer and holds nothing back: a
- *  card over the page, a list beside it. `key` says all that `load` reads. */
+ *  card over the page, a list beside it. `key` says all that `load` reads.
+ *  Behind the sign-in there is nobody to read for. */
 export function useLoaded<T>(key: string, ask: boolean, load: () => Promise<T>): Loaded<T> {
-  const { value } = useKeptAside<{ value: T } | null>(ask ? key : null, card(load));
+  const { value } = useKeptAside<{ value: T } | null>(ask ? key : null, card(() => signedIn().then(load)));
   if (!ask || value === null) return { state: "absent" };
   return value === undefined ? { state: "loading" } : { state: "ready", value: value.value };
 }
@@ -26,6 +28,10 @@ export function useCard<T>(name: string, ask: boolean, load: () => Promise<T>): 
 /** Ask for every card at once, before the page that holds them is drawn. */
 export function readCards(): void {
   for (const name of readings()) readAhead(`home ${name}`, card<unknown>(Reading[name]), Pace.CardMs);
+}
+
+async function signedIn(): Promise<void> {
+  if (!(await mayBeSomeone())) throw new Error("signed out");
 }
 
 const absent = () => Promise.resolve(null);

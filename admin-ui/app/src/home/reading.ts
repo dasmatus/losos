@@ -10,6 +10,7 @@ import { getSettings, getState, getStorage, type SettingsResponse, type StateRes
 import type { Entry } from "@/cloud/api";
 import { recentCloudFiles } from "@/lib/cloud-files";
 import { canHandTo } from "@/lib/intents";
+import { known } from "@/repos/ask";
 import type { Issue as PullRequest, Repo } from "@/repos/api";
 import type { Home, Issue, Project } from "@/repos/tracker/api";
 
@@ -53,6 +54,7 @@ export class Reading {
   /** The owned repositories with open pull requests, asked of all at once,
    *  the busiest first. */
   static async repos(this: void): Promise<Waiting[]> {
+    if (!(await known())) return [];
     const [me, repos] = await Promise.all([myself(), myRepos<Repo[]>()]);
     const mine = repos.filter((repo) => repo.owner.login === me.login && !repo.empty).slice(0, 40);
     const asked = await Promise.all(
@@ -69,6 +71,7 @@ export class Reading {
 
   /** The open issues given to the person, the most urgent first. */
   static async boards(this: void): Promise<Assigned[]> {
+    if (!(await known())) return [];
     const [home, { issues }] = await Promise.all([
       trackerHome<Home>(),
       trackerIssues<{ issues: Issue[] }>({ assignee: "me", category: "active", sort: "priority" }),
