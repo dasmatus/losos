@@ -4,6 +4,7 @@ import Layout from '@theme/Layout';
 import {GetApp} from '@/components/get-app';
 import {useT} from '@/lib/i18n-react';
 import {Requirements, Soon, styles} from '@site/src/components/home';
+import {AppNeedsBox} from '@site/src/components/home/iso';
 import {Closing} from '@site/src/components/lander/closing';
 import {Delta} from '@site/src/components/lander/delta';
 import palette from '@site/src/components/lander/palette.module.css';
@@ -33,6 +34,7 @@ export default function Home(): ReactNode {
           <Requirements />
           <section className={styles.section} id="app">
             <h2 className={styles.sectionTitle}>{t('getApp.title')}</h2>
+            <AppNeedsBox />
             <GetApp />
           </section>
         </div>

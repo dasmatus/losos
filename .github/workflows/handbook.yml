@@ -20,7 +20,8 @@ name: handbook
 # copy. The handbook has no page there, so nothing collides.
 #
 # It also carries the AltStore source for the iOS app at /altstore.json
-# (scripts/altstore-source.ts), built from the releases' .ipa assets.
+# (scripts/altstore-source.ts), built from the releases' .ipa assets, and its
+# front page links the newest release with an ISO (scripts/iso-release.ts).
 #
 # The box's own copy at /handbook/ is a separate build of the same source
 # (handbook/package.nix, losos-handbook), built by ci.yml's registrar-and-ui
@@ -80,11 +81,12 @@ on:
       - "admin-ui/app/src/styles/dialog.css"
       - "admin-ui/app/src/styles/hint-cursor.css"
       - "admin-ui/app/src-tauri/tauri.conf.json"
-  # Picks up the cache copy a ci run on main just published.
+  # Picks up the cache copy a ci run on main just published, and the installer
+  # ISO a tag's ci run just attached to its release.
   workflow_run:
     workflows: [ci]
     types: [completed]
-    branches: [main]
+    branches: [main, "v[0-9]*"]
   workflow_dispatch:
 
 permissions:
@@ -118,6 +120,13 @@ jobs:
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
       - run: bun test scripts
+      # The front page's download buttons lead to the newest release that has
+      # its ISO; a box's own copy has no front page and is not told.
+      - name: find the newest release with an installer ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bun scripts/iso-release.ts >> "$GITHUB_ENV"
       - run: bun run build
       # The AltStore source for the iOS app, from the published releases'
       # .ipa assets (mobile-release.yml attaches them). It is rebuilt with
