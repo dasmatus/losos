@@ -69,13 +69,11 @@ export async function prePushGates(opts: {
         `clippy:${c}`,
         async (crate: string) =>
           hookCargo([
-            "clippy",
+            "losos-rules",
+            "--clippy",
             "--manifest-path",
             `${crate}/Cargo.toml`,
             "--all-targets",
-            "--",
-            "-D",
-            "warnings",
           ]),
         c,
       );
@@ -93,7 +91,7 @@ export async function prePushGates(opts: {
   // runs no pre-commit, and pre-commit's `cargo-rules` reads staged files only.
   await run("code-rules-all", () => hookBun(["nix/check-code.ts"]));
   if (changed.some((l) => /\.rs$|(^|\/)Cargo\.(toml|lock)$|^nix\/(cargo-rules\.json$|rule-debt\/)/.test(l))) {
-    const rules = ["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules"];
+    const rules = ["losos-rules"];
     await run("cargo-rules-all", () => hookCargo(rules));
     await run("no-std", () => hookCargo([...rules, "--bare"]));
   }
@@ -119,11 +117,11 @@ export async function prePushGates(opts: {
   }
 
   if (laneOn("wasm")) {
-    // One crate's clippy for wasm32, `-D warnings`.
+    // One crate's clippy for wasm32.
     const wasm = (crate: string, ...flags: string[]): Promise<number> => {
       logLine(`── ${crate} (wasm32)`);
       const target = ["--target", "wasm32-unknown-unknown", ...flags];
-      return hookCargo(["clippy", "--manifest-path", `${crate}/Cargo.toml`, ...target, "--", "-D", "warnings"]);
+      return hookCargo(["losos-rules", "--clippy", "--manifest-path", `${crate}/Cargo.toml`, ...target]);
     };
     const wasmClippy = async (): Promise<number> => {
       for (const c of hookCrates().filter((c) => c.startsWith("backend/plugins/"))) {
