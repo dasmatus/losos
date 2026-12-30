@@ -232,7 +232,7 @@ jobs:
           bun "$pick" --pr <<<"$files" | tee -a "$GITHUB_OUTPUT"
 
   clippy:
-    name: "rust: clippy (${{ matrix.id }})"
+    name: "rust: clippy"
     needs: [changes]
     if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
@@ -241,15 +241,19 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        include:
-          - id: backend
-            crates: backend
-          - id: edge
-            crates: edge/registrar edge/vercel edge/contracts/solana
-          - id: small
-            crates: backend/* backend/plugins/* edge/graph admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+        id: [backend, edge, small]
     # Runs in devShells.ci, a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles with.
+    env:
+      # Beside the matrix and not in it: GitHub shows a leg as its job's name
+      # with every value of the matrix in brackets. A name written with
+      # `matrix.id` is shown as that source when the job is skipped.
+      CRATES: >-
+        ${{ fromJSON('{
+        "backend": "backend",
+        "edge": "edge/registrar edge/vercel edge/contracts/solana",
+        "small": "backend/* backend/plugins/* edge/graph admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests"
+        }')[matrix.id] }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
@@ -278,7 +282,7 @@ jobs:
             [ "${{ matrix.id }}" != small ] || cargo losos-rules
             [ "${{ matrix.id }}" != small ] || cargo losos-rules --bare
             failed=""
-            for crate in ${{ matrix.crates }}; do
+            for crate in $CRATES; do
               [ -f "$crate/Cargo.toml" ] || continue
               if ! cargo losos-rules --clippy --manifest-path "$crate/Cargo.toml" --all-targets; then
                 failed="$failed $crate"
@@ -305,16 +309,11 @@ jobs:
         run: nix develop .#ci -c bash -euo pipefail -c 'sccache --show-stats; ccache --show-stats'
 
   clippy-wasm:
-    name: "rust: clippy wasm32 (${{ matrix.id }})"
+    name: "rust: clippy wasm32"
     needs: [changes]
     if: ${{ needs.changes.outputs.wasm == 'true' }}
     runs-on: ubuntu-latest
     container: { image: "ghcr.io/losos-project/common:latest", options: --privileged }
-    # One leg, kept as a matrix so the check keeps its name.
-    strategy:
-      matrix:
-        include:
-          - id: libs
     # Mirrors devenv.nix's `lint-wasm`. In sequence it covers plugins, Diagrams'
     # core, the password rules and admin-ui/tui (mdx and sheets-core are
     # losos-project/common's): its wasm32 build is nix's losos-tui-wasm
@@ -346,7 +345,7 @@ jobs:
           '
 
   test:
-    name: "rust: test (${{ matrix.id }})"
+    name: "rust: test"
     needs: [changes]
     if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
@@ -355,13 +354,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        include:
-          - id: backend
-            crates: backend
-          - id: edge
-            crates: edge/registrar edge/vercel
-          - id: small
-            crates: backend/* backend/plugins/* edge/graph admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui
+        id: [backend, edge, small]
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -381,6 +374,12 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      CRATES: >-
+        ${{ fromJSON('{
+        "backend": "backend",
+        "edge": "edge/registrar edge/vercel",
+        "small": "backend/* backend/plugins/* edge/graph admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui"
+        }')[matrix.id] }}
       LOSOS_TEST_DATABASE_URL: postgres://losos:losos@postgres:5432/losos?sslmode=disable
     steps:
       - uses: actions/checkout@v7
@@ -407,7 +406,7 @@ jobs:
           export LOSOS_TEST_TANG="$(nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#tang^out')"
           nix develop .#ci -c bash -euo pipefail -c '
             failed=""
-            for crate in ${{ matrix.crates }}; do
+            for crate in $CRATES; do
               [ -f "$crate/Cargo.toml" ] || continue
               if ! cargo test --manifest-path "$crate/Cargo.toml"; then
                 failed="$failed $crate"
