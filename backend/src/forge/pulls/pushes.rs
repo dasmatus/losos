@@ -39,6 +39,7 @@ impl Pulls<'_> {
             }
         }
         if pushed.synchronises(pull) {
+            self.ask_owners(pull, None);
             self.notify("synchronize", pull, "");
         }
         Ok(())

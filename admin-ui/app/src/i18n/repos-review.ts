@@ -30,6 +30,7 @@ export default defineMessages({
     sk: "Navrhovaná zmena",
     de: "Vorgeschlagene Änderung",
   },
+  "gitReview.codeOwner": { en: "Code owner", sk: "Vlastník kódu", de: "Code-Owner" },
   "gitReview.turnedOn": { en: "AI review is on", sk: "Kontrola s AI je zapnutá", de: "KI-Review ist an" },
   "gitReview.turnedOff": { en: "AI review is off", sk: "Kontrola s AI je vypnutá", de: "KI-Review ist aus" },
   "gitReview.failed": {

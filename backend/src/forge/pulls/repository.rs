@@ -108,9 +108,17 @@ impl Pulls<'_> {
         let latest = Verdicts::latest(&store.reviews(pull.id())?);
         let requested = store.review_requests(pull.id())?;
         // A reviewer who answered is still a person or a program.
-        latest.json(&requested, |login| {
-            Ok(store.user(login)?.is_some_and(|user| user.is_bot()))
-        })
+        let owners = self.code_owners(pull)?;
+        let mut list = latest.json(&requested, |login| {
+            Ok::<_, anyhow::Error>(store.user(login)?.is_some_and(|user| user.is_bot()))
+        })?;
+        for reviewer in list.as_array_mut().into_iter().flatten() {
+            let owns = owners
+                .iter()
+                .any(|owner| reviewer["login"] == *owner.login());
+            reviewer["code_owner"] = Value::Bool(owns);
+        }
+        Ok(list)
     }
 
     /// The pull request as its page reads it, for a reader with `permission`.
