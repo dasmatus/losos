@@ -45,6 +45,23 @@ test("the lock moves this repository's crates and no dependency", () => {
   expect(CrateVersion.inLock(lock, new Set(["losos-a"]), "0.9.0")).toBe(lock.replace('"0.8.0"', '"0.9.0"'));
 });
 
+test("a dependency list that names this repository's crate by version moves with it", () => {
+  const twice = [
+    "version = 4\n",
+    '[[package]]\nname = "losos-a"\nversion = "0.8.0"\ndependencies = [\n "losos-b 0.8.0",\n "serde 0.8.0",\n]\n',
+    '[[package]]\nname = "losos-b"\nversion = "0.1.0"\nsource = "git+https://example.com/common#abc"\ndependencies = [\n "losos-c 0.1.0",\n]\n',
+    '[[package]]\nname = "losos-b"\nversion = "0.8.0"\n',
+    '[[package]]\nname = "losos-c"\nversion = "0.1.0"\nsource = "git+https://example.com/common#abc"\n',
+    '[[package]]\nname = "serde"\nversion = "0.8.0"\nsource = "registry+https://example.com"\n',
+  ].join("\n");
+  const moved = CrateVersion.inLock(twice, new Set(["losos-a", "losos-b"]), "0.9.0");
+  expect(moved).toContain('"losos-b 0.9.0"');
+  expect(moved).toContain('"losos-c 0.1.0"');
+  expect(moved).toContain('"serde 0.8.0"');
+  expect(CrateVersion.missingInLock(moved)).toEqual([]);
+  expect(CrateVersion.missingInLock(moved.replace('"losos-b 0.9.0"', '"losos-b 0.8.0"'))).toEqual(["losos-b 0.8.0"]);
+});
+
 test("a tag is written to every file that names the release", async () => {
   const conf = "admin-ui/app/src-tauri/tauri.conf.json";
   const top = await checkout({ "nix/version.nix": '"v0.8.0"\n', "Cargo.toml": root, "Cargo.lock": lock, "a/Cargo.toml": member, [conf]: app });
