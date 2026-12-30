@@ -46,6 +46,10 @@ on:
     # Mondays, after cache-cleanup has had its pass (05:17 UTC).
     - cron: "17 7 * * 1"
   workflow_dispatch:
+    inputs:
+      release:
+        description: "A release tag to publish and list again, such as v0.9.1. Empty publishes the branch."
+        default: ""
 
 concurrency:
   group: publish-system-${{ github.ref }}
@@ -68,12 +72,16 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release && format('refs/tags/{0}', inputs.release) || github.sha }}
       - uses: ./.github/actions/setup-nix
       # Off a tag this does nothing. On one it stamps the version into
       # the tree the same way the jobs that build what a release ships
       # do, so the closure pushed here is the one a tag's installer
       # evaluates, not the unstamped main build under the tag's name.
       - uses: ./.github/actions/stamp-release
+        with:
+          tag: ${{ inputs.release }}
       # The build is the publish's input, not a gate on anything else:
       # whatever this compiles, proxy-push signs and uploads below.
       # setup-nix has already put the GHCR proxy and cache.nixos.org
@@ -87,6 +95,25 @@ jobs:
         with:
           installables: ".#nixosConfigurations.install.config.system.build.toplevel"
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+      # The proxy at proxy.losos.dasmat.us reads this list when it starts and
+      # then finds a release's paths without asking GHCR about each one. The
+      # commit is the one tools/ghcr-cache/Dockerfile installs the proxy from.
+      - name: list the release for the cache proxy
+        if: inputs.release || github.ref_type == 'tag'
+        env:
+          LOSOS_GHCR_CACHE: ghcr.io/dasmatus/losos/nix-cache
+          LOSOS_GHCR_CACHE_LIST_URL: ${{ secrets.NIX_CACHE_LIST_URL }}
+          RELEASE: ${{ inputs.release || github.ref_name }}
+          TOOL: github:losos-project/common/00c03133a8548f68bd150426f1d14f12c7e8f00f#losos-ghcr-cache
+        run: |
+          if [ -z "$LOSOS_GHCR_CACHE_LIST_URL" ]; then
+            echo "::notice::NIX_CACHE_LIST_URL is not set, so $RELEASE is not listed."
+            exit 0
+          fi
+          tool=$(nix build "$TOOL" --no-link --print-out-paths)
+          system=$(nix build .#nixosConfigurations.install.config.system.build.toplevel --no-link --print-out-paths)
+          nix path-info --recursive --json --json-format 1 "$system" > "$RUNNER_TEMP/closure.json"
+          "$tool/bin/losos-ghcr-cache-list" "$RELEASE" < "$RUNNER_TEMP/closure.json"
 
   # What CI builds with: the vendored crates, the Rust toolchains, the
   # shell of `nix develop .#ci`, the browsers and models of the page
