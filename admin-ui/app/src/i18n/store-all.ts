@@ -1,0 +1,12 @@
+/* The Store, one module per page of it, and what it put on the box. */
+
+import deployed from "./deployed";
+import mcps from "./store-mcps";
+import runAs from "./store-run-as";
+import services from "./store-services";
+import sharing from "./store-sharing";
+import skills from "./store-skills";
+import store from "./store";
+import templates from "./store-templates";
+
+export default { ...store, ...mcps, ...services, ...runAs, ...skills, ...templates, ...sharing, ...deployed };

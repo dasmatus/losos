@@ -19,6 +19,7 @@ mod item;
 mod kept;
 mod launch;
 mod package;
+mod page;
 mod refusal;
 mod registry;
 mod services;
@@ -47,6 +48,7 @@ pub use installed::{NewInstall, StoreInstalled, StoreInstalledList, StoreRemoval
 pub use item::{StoreItem, StoreKind, StoreList};
 pub use kept::{Kept, Look, Shown};
 pub use launch::{Launch, Runtime};
+pub use page::Ports;
 pub use refusal::{Forbidden, Invalid, Missing};
 pub use registry::{Registry, RegistryFile};
 pub use services::ServiceQuery;

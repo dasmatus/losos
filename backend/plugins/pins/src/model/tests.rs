@@ -42,6 +42,9 @@ fn a_list_round_trips_in_the_owners_order() {
             key: "LOS-12".into(),
         },
         Pin::Project { key: "LOS".into() },
+        Pin::Service {
+            install: "ins-0123456789abcdef".into(),
+        },
     ];
     let out = cmd_put_pins(&mut s, &pins).unwrap();
     assert_eq!(out["limit"], MAX_PINS);
@@ -52,6 +55,10 @@ fn a_list_round_trips_in_the_owners_order() {
     );
     assert_eq!(out["pins"][4], json!({"kind":"issue","key":"LOS-12"}));
     assert_eq!(out["pins"][5], json!({"kind":"project","key":"LOS"}));
+    assert_eq!(
+        out["pins"][6],
+        json!({"kind":"service","install":"ins-0123456789abcdef"})
+    );
     assert_eq!(cmd_pins(&mut s), out);
     assert_eq!(parse_pins(&out).unwrap(), pins);
 }
@@ -110,6 +117,10 @@ fn duplicates_bad_fields_and_too_many_are_refused_and_nothing_is_written() {
     refuse(&mut s, &[issue("LOS-1"), issue("LOS-1")]);
     for bad in ["L", "los", "1OS", "LOS-1", "LOSOSOS"] {
         refuse(&mut s, &[Pin::Project { key: bad.into() }]);
+    }
+    for bad in ["", "ins-", "ins-0123456789ABCDEF", "ins-0123456789abcde/"] {
+        let install = bad.into();
+        refuse(&mut s, &[Pin::Service { install }]);
     }
     let many: Vec<Pin> = (1..=(MAX_PINS as u64 + 1)).map(|i| file(i, "/a")).collect();
     refuse(&mut s, &many);

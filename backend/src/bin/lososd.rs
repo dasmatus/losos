@@ -94,6 +94,7 @@ fn run() -> anyhow::Result<()> {
         };
 
         supervisor::start_supervisor(&backend);
+        losos_ctl::store::Pages::start(&backend);
         plugins.start_timers();
         // Looks for an edge gateway (LAN DNS-SD + the configured URL) every
         // few seconds; what it finds gates storage sharing. See backend/src/edge.rs.

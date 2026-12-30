@@ -198,7 +198,9 @@ prihlásite, ukazuje tie isté pripnuté položky.
 
 - Na Prehľade ukážte na dlaždicu aplikácie a kliknite na špendlík v jej
   rohu. Pripnutá dlaždica si špendlík nechá, farebný.
-- Na stránke Obchod je pri každej nainštalovanej aplikácii **Pripnúť**.
+- Na stránke Obchod je špendlík pri každej aplikácii a službe na zariadení.
+  Taká pripnutá položka otvorí jej stránku. Kým nebeží, má bodku, po ukázaní
+  povie stav a vedie do Obchodu.
 - Ceruzka pri **Pripnuté** otvorí celý zoznam. Tam pripnutú položku posuniete
   vyššie alebo nižšie, odopnete ju a pripínate zo štyroch kariet:
   **Aplikácie**, **Súbory**, ktorá ukazuje priečinky LosOS Cloud,

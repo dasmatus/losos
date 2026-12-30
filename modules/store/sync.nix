@@ -58,6 +58,7 @@ pkgs.writeShellApplication {
   ];
   text = lib.concatStringsSep "\n" [
     settings
+    (builtins.readFile ./deploy-report.sh)
     (builtins.readFile ./sync/read.sh)
     (builtins.readFile ./sync/mcp.sh)
     (builtins.readFile ./sync/install.sh)

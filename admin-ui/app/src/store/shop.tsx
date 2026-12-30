@@ -2,6 +2,7 @@ import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import { askAgain } from "@/kept/use-kept";
 import { getMe, useMe } from "@/lib/api";
+import { refreshDeployed } from "@/lib/deployed";
 import { useT } from "@/lib/i18n-react";
 import { remembered } from "@/offline/remembered";
 import { pageRead, partRead, usePageRead, usePartRead } from "@/screens/settings/box-read";
@@ -76,11 +77,18 @@ export function ShopProvider({
   const { state: assistants } = usePartRead(assistantsRead);
   const [removing, setRemoving] = React.useState<string | null>(null);
 
+  // What is installed changed, so how it is doing did too.
+  const reload = (): void => {
+    void refreshDeployed();
+    refresh();
+  };
+
   const remove = async (record: StoreInstalled): Promise<void> => {
     setRemoving(record.id);
     try {
       await removeStoreInstalled(record.id);
       toast.success(t("store.removed", { name: record.name }));
+      void refreshDeployed();
       await askAgain(installedRead.key);
     } catch (error) {
       toast.error(t("store.removeFailed", { name: record.name }), error instanceof Error ? error.message : undefined, {
@@ -98,7 +106,7 @@ export function ShopProvider({
     installedFailed,
     assistants: assistants ?? [],
     recordsOf: (item) => (installed ?? []).filter((record) => record.itemId === item.id),
-    reload: refresh,
+    reload,
     removing,
     remove,
   };

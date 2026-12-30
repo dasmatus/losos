@@ -181,7 +181,7 @@ pkgs.testers.nixosTest {
     box.wait_for_unit("lososd.service")
     box.wait_for_unit("nginx.service")
     box.wait_for_unit("losos-mail.service")
-    box.wait_for_open_port(8096)
+    box.wait_for_open_port(8197)
     box.wait_for_open_port(443)
     laptop.wait_for_unit("multi-user.target")
 
@@ -258,12 +258,12 @@ pkgs.testers.nixosTest {
         assert uid == "1001", uid
         assert box.succeed("stat -c '%U %a' /home/shared/data/mail").strip() == "shared 700"
         box.succeed("test -d /home/shared/data/mail/store")
-        local = box.succeed("ss -Hltn 'sport = :8096' | awk '{print $4}'").split()
-        assert local == ["127.0.0.1:8096"], local
+        local = box.succeed("ss -Hltn 'sport = :8197' | awk '{print $4}'").split()
+        assert local == ["127.0.0.1:8197"], local
         # The server's only socket is that one: none of Stalwart's first-start
         # defaults (25, 465, 993, 995, 4190, 443, 8080) was ever made.
         sockets = box.succeed(f"ss -Hltnp | grep 'pid={pid},' | awk '{{print $4}}'").split()
-        assert sockets == ["127.0.0.1:8096"], sockets
+        assert sockets == ["127.0.0.1:8197"], sockets
         # The plan was applied before the first start, and is remembered.
         box.succeed("test -s /home/shared/data/mail/plan.sha256")
         # No log file of its own, no web interface fetched, no network
@@ -276,7 +276,7 @@ pkgs.testers.nixosTest {
         # A new box has no 0.15 store, so the upgrade's copy never ran.
         cond = box.succeed("systemctl show -p ConditionResult --value losos-mail-migrate.service").strip()
         assert cond == "no", cond
-        laptop.fail(f"curl -s --max-time 5 http://{BOX}:8096/")
+        laptop.fail(f"curl -s --max-time 5 http://{BOX}:8197/")
         # The secret it shares with lososd is sealed in the credential store,
         # and no plaintext copy is left where an older build kept it.
         assert box.succeed("stat -c '%U %a' /etc/credstore.encrypted/mail-master").strip() == "root 600"
@@ -395,7 +395,7 @@ pkgs.testers.nixosTest {
         secret = box.succeed(
             "systemd-creds decrypt --name=mail-master /etc/credstore.encrypted/mail-master -"
         ).strip()
-        jmap = f"curl -sf -u 'eva@{DOMAIN}%losos:{secret}' http://127.0.0.1:8096"
+        jmap = f"curl -sf -u 'eva@{DOMAIN}%losos:{secret}' http://127.0.0.1:8197"
         session = json.loads(box.succeed(f"{jmap}/jmap/session"))
         account = session["primaryAccounts"]["urn:ietf:params:jmap:mail"]
         inbox = folder(ehome, "inbox")
@@ -503,13 +503,13 @@ pkgs.testers.nixosTest {
         body = {"using": [f"urn:ietf:params:jmap:{u}" for u in using], "methodCalls": calls}
         box.succeed(f"cat > /tmp/jmap.json <<'EOF'\n{json.dumps(body)}\nEOF")
         out = box.succeed(
-            f"curl -sf -u '{name}@{DOMAIN}%losos:{secret}' http://127.0.0.1:8096/jmap/"
+            f"curl -sf -u '{name}@{DOMAIN}%losos:{secret}' http://127.0.0.1:8197/jmap/"
             " -H 'Content-Type: application/json' -d @/tmp/jmap.json"
         )
         return [r[1] for r in json.loads(out)["methodResponses"]]
 
     def account_of(name):
-        session = json.loads(box.succeed(f"curl -sf -u '{name}@{DOMAIN}%losos:{secret}' http://127.0.0.1:8096/jmap/session"))
+        session = json.loads(box.succeed(f"curl -sf -u '{name}@{DOMAIN}%losos:{secret}' http://127.0.0.1:8197/jmap/session"))
         return session["primaryAccounts"]["urn:ietf:params:jmap:mail"]
 
     def named(cookie, name):
@@ -589,7 +589,7 @@ pkgs.testers.nixosTest {
         assert script["name"] == "losos" and script["isActive"] is True, script
         sieve = box.succeed(
             f"curl -sf -u 'juraj@{DOMAIN}%losos:{secret}' "
-            f"'http://127.0.0.1:8096/jmap/download/{maccount}/{script['blobId']}/losos.sieve?accept=application/sieve'"
+            f"'http://127.0.0.1:8197/jmap/download/{maccount}/{script['blobId']}/losos.sieve?accept=application/sieve'"
         )
         assert f'fileinto :mailboxid "{losos_box}" "Salmon Linux";' in sieve, sieve
         assert 'addflag ["\\\\Seen", "\\\\Flagged"];' in sieve, sieve
@@ -668,7 +668,7 @@ pkgs.testers.nixosTest {
         box_settings(True, True)
         box.succeed("/run/booted-system/bin/switch-to-configuration test")
         box.wait_for_unit("losos-mail.service")
-        box.wait_for_open_port(8096)
+        box.wait_for_open_port(8197)
         laptop.wait_until_succeeds(f"curl -sk -H 'Cookie: {eva}' https://{BOX}/api/me | jq -e '.shared == [\"mail\"]'", timeout=600)
 
     with subtest("with sharing off there is no mail at all"):
@@ -698,7 +698,7 @@ pkgs.testers.nixosTest {
         box_settings(True, True)
         box.succeed("/run/booted-system/bin/switch-to-configuration test")
         box.wait_for_unit("losos-mail.service")
-        box.wait_for_open_port(8096)
+        box.wait_for_open_port(8197)
         box.wait_for_unit("lososd.service")
         laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=600)
         assert ok("/api/me", eva)["shared"] == ["mail"]

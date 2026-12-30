@@ -1,11 +1,11 @@
 import type { IconComponent } from "@/lib/icon";
 import type { PaletteRow } from "./row";
-import { canUse, sharedApp, signOut } from "@/lib/api";
+import { canUse, sharedApp, signOut, type Pin } from "@/lib/api";
 import { signOutKeys } from "@/lib/shortcuts";
 import { CATALOGUE, recallAvailability, type AppDefinition } from "@/lib/apps";
 import { HANDBOOK_BASE } from "@/lib/handbook";
 import { LOCALE_NAMES, LOCALES, getLocaleChoice, setLocale, t, template, type MessageKey } from "@/lib/i18n";
-import type { Pin, PinView } from "@/lib/pins";
+import type { PinView } from "@/lib/pin-view";
 import { paneHref } from "@/lib/routes";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
 import { SETTINGS_PANES, paneOpen } from "@/screens/settings/panes";

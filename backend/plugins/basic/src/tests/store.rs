@@ -4,7 +4,7 @@ use super::*;
 
 impl Fake {
     /// A box with a service, an add-on, an app that runs and an assistant.
-    fn shop() -> Fake {
+    pub(super) fn shop() -> Fake {
         let mut f = Fake::owner();
         f.set(
             "/api/store/services",
@@ -22,14 +22,14 @@ impl Fake {
             json!({"items": [{"id": "rec-1", "itemId": "mcp:one", "kind": "mcp", "name": "Files", "target": "box", "installedAt": "2026-12-21T10:00:00Z"}]}),
         );
         f.set(
-            "/api/apps",
-            json!({"available": true, "apps": [{"release": "wiki", "title": "Wiki", "runAs": "notshared", "frontPort": 30001, "appPort": 80, "phase": "running"}]}),
+            "/api/services",
+            json!({"services": [{"key": "app:wiki", "kind": "app", "id": "wiki", "name": "Wiki", "runAs": "notshared", "frontPort": 30001, "state": "running", "message": null}]}),
         );
         f
     }
 }
 
-fn open(f: &mut Fake, query: &str) -> Response {
+pub(super) fn open(f: &mut Fake, query: &str) -> Response {
     let req = request(
         "GET",
         "/api/basic/{page}",
@@ -62,7 +62,7 @@ fn sent(f: &Fake, path: &str) -> Value {
 fn the_store_opens_on_its_apps_and_what_else_there_is() {
     let page = html(&open(&mut Fake::shop(), ""));
     no_script(&page);
-    assert!(page.contains("data-release=\"wiki\""));
+    assert!(page.contains("data-key=\"app:wiki\""));
     assert!(page.contains("href=\"http://losos.local:30001/\""));
     assert!(page.contains("data-item-id=\"svc:jellyfin\""));
     assert!(
