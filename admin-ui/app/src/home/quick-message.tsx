@@ -2,19 +2,14 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { chatPeople } from "@/graph/box/chat";
 import { useMe } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { canHandTo, chatWithHref } from "@/lib/intents";
 import { MessageSquare, Send } from "@keyline-icons/react";
-import { DeskCard, DeskEmpty, DeskLoading } from "./desk-card";
-import { useLoaded } from "./load";
-
-interface Person {
-  userId: string;
-  displayName: string;
-}
+import { DeskCard, DeskEmpty } from "./desk-card";
+import { useCard } from "./load";
+import { Reading } from "./reading";
 
 /* A message to someone on this box, written here. Chat keeps every
  * message end-to-end encrypted in the browser, so Send opens the direct
@@ -22,11 +17,11 @@ interface Person {
 export function QuickMessage() {
   const t = useT();
   const me = useMe();
-  const people = useLoaded(canHandTo("chat"), everyone, me?.name ?? null);
+  const people = useCard("people", canHandTo("chat"), Reading.people);
   const [to, setTo] = React.useState("");
   const [text, setText] = React.useState("");
-  if (people.state === "absent") return null;
-  const others = people.state === "ready" ? people.value.filter((p) => !p.userId.startsWith(`@${me?.name ?? ""}:`)) : [];
+  if (people === null) return null;
+  const others = people.filter((p) => !p.userId.startsWith(`@${me?.name ?? ""}:`));
   const chosen = to === "" ? (others[0]?.userId ?? "") : to;
   const send = (event: React.FormEvent): void => {
     event.preventDefault();
@@ -35,9 +30,7 @@ export function QuickMessage() {
   };
   return (
     <DeskCard id="message" icon={MessageSquare} title={t("home.desk.message.title")} about={t("home.desk.message.about")} more="/chat/">
-      {people.state === "loading" ? (
-        <DeskLoading />
-      ) : others.length === 0 ? (
+      {others.length === 0 ? (
         me?.admin === true ? (
           <DeskEmpty text={t("home.desk.message.nobody")} action={t("home.desk.message.invite")} href="/settings/users" />
         ) : (
@@ -73,9 +66,4 @@ export function QuickMessage() {
       )}
     </DeskCard>
   );
-}
-
-/** Everyone Chat can reach on this box (GET /api/chat/people). */
-async function everyone(signal: AbortSignal): Promise<Person[]> {
-  return (await chatPeople<{ people?: Person[] }>({ anonymous: true, signal })).people ?? [];
 }
