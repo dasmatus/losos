@@ -51,6 +51,8 @@ let
         hostName = name;
         tpm.enable = false;
         sharingMyStorage = sharing;
+        # What runs hivemind on a box that keeps no one else's files.
+        sharingLocally = !sharing;
         hivemind.package = lososPkgs.losos-hivemind;
         edgeGateway = {
           tunnel.enable = true;

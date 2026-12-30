@@ -39,8 +39,8 @@ the box can claim room in the pool itself. Three things hold:
   itself. Your own files, under `notshared`, and the shared data cannot read
   each other.
 - Sharing with the edge-routed pool needs a reachable edge. Without one, the
-  box refuses the switch; a Docker Swarm mesh on the LAN can still start or
-  join without an edge.
+  box refuses the switch. Sharing with this network only, below, works
+  without an edge.
 - The switch is on the **Market** pane, because lending disk and being paid
   for it are one decision. It works whether or not the edge offers the
   market to this box.
@@ -48,29 +48,38 @@ the box can claim room in the pool itself. Three things hold:
 ## Shared with this network only
 
 Between keeping to itself and sharing with the mesh there is a third
-choice, for a box on a company's network or a home with its own gateway:
-share with the local edge gateways of that network and with nothing further.
+choice, for a box on a company's network or in a home: share with the other
+boxes of that network and with nothing further. The switch is **Share with
+this network's edge gateways** on the **Mesh** pane.
 
 - The data is kept in a third account, `kindashared`, in a directory of its
   own, encrypted with its own key. It opens only while this kind of sharing
   is on. `notshared`, `shared` and `kindashared` cannot read each other.
-- It needs a **local edge gateway** in reach: an edge the box reaches on its own
-  network, whose link is secondary (see
-  [edge federation](../in-depth/edge-federation)). An official edge alone is
-  not enough, and the box refuses the switch.
+- The switch turns [Hivemind](../in-depth/hivemind) and the box's part in
+  [Docker Swarm](../in-depth/docker#sharing-switch) on and off. There is
+  nothing else to start, and no address or token to type.
+- With a **local edge gateway** on the network, the gateway manages the Swarm
+  and the box joins it as a worker by itself. A local gateway is an edge the box
+  reaches on its own network, whose link is secondary (see
+  [edge federation](../in-depth/edge-federation)). An official edge does not
+  count.
+- With no gateway, the boxes are the managers. [Pair](../in-depth/hivemind#pairing)
+  them once and they form one Swarm.
+- The box needs a name of its own first, set in **Network**, since the boxes of
+  a network tell each other apart by name.
 - No market. Nothing `kindashared` holds is listed, sold or paid for, and
   a box that shares only this way cannot put room or time on the market.
   Buying from the market is unaffected.
-- With no local edge gateway for ten minutes the box turns it off by itself, and
-  back on a minute after one answers again.
 - While it is on and the box is not in the mesh, mail and Mesh CI run as
   `kindashared`, with their data in its directory. Apps can be installed as
   `kindashared` too. A box that later joins the mesh runs them as `shared`
   and starts them afresh there; what `kindashared` holds stays in its own
   directory. Chat and calls are not part of this: they run as `notshared` on
   every box.
-- The switch, **Share with this network's edge gateways**, is on the **Mesh**
-  pane, with the gateways in reach and the account the shared side runs as.
+- Turning it off deletes nothing. The box asks first and lists what stops:
+  the Swarm's services move to the other boxes, and a volume with copies
+  elsewhere goes on without this one. If this box is the only manager, its
+  Swarm and services stop and come back when you turn the switch on again.
 
 ## Lending spare time (compute)
 

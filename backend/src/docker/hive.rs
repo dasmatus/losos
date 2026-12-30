@@ -1,34 +1,37 @@
 //! The Swarm's join exchange: boxes paired over hivemind join one Swarm with
-//! no token pasted and no edge. Each pass writes this box's [`Offer`], signed
-//! with its mesh key, into a hivemind folder of its own, reads every other
-//! box's, keeps the fresh ones a trusted key signed, and acts on them.
+//! no token pasted and no edge. Each pass has hivemind tell the paired boxes
+//! this box's [`Offer`], hears theirs and acts on them. A box that trusts
+//! mesh keys also signs its offer into a shared folder and reads the others'
+//! there, which reaches boxes it is not paired with itself ([`Signing`]).
 
 use super::mesh::Mesh;
-use super::{Account, Daemon, Engine, Step, Swarm};
-use crate::autoprovision::{Mesh as Mirror, MeshVar};
+use super::{Account, Daemon, Engine, Gateway, Step, Swarm};
 use crate::mesh_folder::MeshFolder;
-use crate::mesh_sign::MeshKey;
 use anyhow::Context as _;
 
 mod heard;
 mod node;
 mod rescue;
+mod signing;
+mod standing;
 mod unfinished;
 
+use signing::Signing;
+use standing::Standing;
 pub(in crate::docker) use unfinished::Unfinished;
 
 /// One box's side of the exchange: its folder, name, key and engine.
 pub struct HiveSwarm {
     folder: MeshFolder,
     box_name: String,
-    key: MeshKey,
-    trusted: Vec<String>,
+    signing: Option<Signing>,
+    standing: Standing,
     engine: Daemon,
     unfinished: Unfinished,
 }
 
 impl HiveSwarm {
-    /// The variable modules/cluster.nix sets to hivemind's control socket
+    /// The variable modules/docker/swarm-side.nix sets to hivemind's control socket
     /// when the box joins the Swarm over hivemind.
     fn socket_var() -> &'static str {
         "LOSOS_SWARM_HIVEMIND"
@@ -47,18 +50,12 @@ impl HiveSwarm {
         let Some(socket) = std::env::var_os(Self::socket_var()) else {
             return Ok(None);
         };
-        let key_file = std::env::var_os("LOSOS_MESH_KEY_FILE")
-            .context("the Swarm exchange needs the mesh key (LOSOS_MESH_KEY_FILE)")?;
-        let key = MeshKey::from_hex(&std::fs::read_to_string(key_file)?)?;
-        let mut trusted = Mirror::keys_from(MeshVar::TrustedKeys.value().as_deref());
-        trusted.push(key.public());
         Ok(Some(Self {
             folder: MeshFolder::named(socket, "losos swarm folder v1", "losos swarm key v1"),
-            box_name: MeshVar::BoxName
-                .value()
-                .unwrap_or_else(|| "mesh-box".into()),
-            key,
-            trusted,
+            box_name: std::env::var("LOSOS_SWARM_BOX")
+                .context("the Swarm exchange needs a name")?,
+            signing: Signing::from_env()?,
+            standing: Standing::from_env(Self::now()),
             engine: Daemon::of(Account::Mesh),
             unfinished: Unfinished::default(),
         }))
@@ -111,23 +108,20 @@ impl HiveSwarm {
     /// The engine or hivemind does not answer, or a join is refused.
     pub fn pass(&self, now: i64) -> anyhow::Result<String> {
         let swarm = self.engine.swarm()?;
-        // Share first: a write to a folder hivemind was not told is shared
-        // makes it a person's hive, and every later share is refused.
-        let boxes = self.folder.boxes()?;
         if matches!(swarm, Swarm::Manager { .. }) {
             if let Err(e) = self.engine.prune_ghosts() {
                 tracing::warn!(error = ?e, "swarm: a dead entry could not be cleared");
             }
         }
         let mine = self.own_offer(&swarm);
-        let text = mine.text()?;
-        let path = format!("{}/swarm", self.box_name);
-        self.folder.write(&path, &text)?;
-        let seal = self.key.seal(&text, &self.box_name, now);
-        self.folder.write(&format!("{path}.sig"), &seal)?;
-        let heard = self.heard(now, boxes)?;
+        self.folder.say(&mine.word(&self.box_name)?)?;
+        let heard = self.heard(&mine, now)?;
         self.tend_nodes(&swarm, &mine, &heard);
-        let step = self.step(&mine, &swarm, &heard, now)?;
+        let gateway = self.standing.gateway(now);
+        let step = gateway.allow(self.step(&mine, &swarm, &heard, now)?, &swarm);
+        if gateway != Gateway::Nowhere && matches!((&step, &swarm), (Step::Stay, Swarm::Alone)) {
+            return Ok(gateway.said().into());
+        }
         if let (Step::Stay, Swarm::Other { word }) = (&step, &swarm) {
             return Ok(format!("not in the Swarm yet, Docker says {word}"));
         }
