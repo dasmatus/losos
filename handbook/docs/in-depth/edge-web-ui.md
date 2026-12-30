@@ -37,19 +37,42 @@ The page answers at the edge's address on the local network, the one boxes
 find it by, for example `http://<edge>.local:8443/manage/`.
 
 Scripts can do the same with GraphQL at `POST /manage/api/graphql`, with the
-manage key as a Bearer token: read the boxes, the statistics and the settings,
+manage key or a session as a Bearer token: read the boxes, the statistics and the settings,
 change the settings for all boxes (`fleetSet`) or for one (`fleetBoxSet`), set
 the uplink and the cluster, and forget a box. Apps on a box and the signed
 settings file go through the JSON routes that the page itself calls.
 
 ## Signing in
 
-The page asks for the manage key and checks it with the edge before it goes
-on. It keeps the key in the browser tab only, so closing the tab signs out.
-**Sign out** in the sidebar does the same at once.
+An administrator of the gateway signs in with a name, a password and the
+six-digit code of an authenticator app. The first sign-in shows a QR code for
+the app. A session ends after two hours without use, after twelve hours in any
+case, when the gateway restarts, and with **Sign out** in the sidebar. The page
+keeps the session in the browser tab only, so closing the tab signs out too.
+
+After thirty wrong passwords or codes within two minutes, the gateway refuses
+that name for five minutes.
+
+**Use the manage key** opens the page without a name. A new gateway has no
+administrators, so its page asks for the key.
 
 If the edge says it does not know the key, the key was mistyped or changed.
 If it says the edge does not manage boxes, `losos.edgeGateway.manage.enable` is off.
+
+## Administrators
+
+**Administrators** lists who may sign in by name.
+
+- **Add administrator** takes a name and a password. Give both to the person;
+  they set up the app themselves at the first sign-in.
+- **New password** also signs the person out. Tick **Set up the authenticator
+  app again** when they lost the phone with the app.
+- **Remove** signs the person out and takes their name off the list.
+
+There is one kind of administrator. Each of them can change every setting and
+every other administrator. The list is in `/var/lib/losos-registrar/admins.json`
+on the gateway, with the passwords as argon2id hashes. It belongs to this
+gateway alone: the accounts on the boxes are separate.
 
 ## Settings for all boxes
 
@@ -197,3 +220,15 @@ The gateway cannot:
 
 A changed page on the edge gets no more access, because the box checks every
 call itself. The box writes each change the gateway makes into its audit log.
+
+## Who changed what
+
+The Mesh page of a box lists the last 500 changes from its gateway under
+**Changed by the edge gateway**: each option with its new value, each call that
+installs or removes an app, the time, and the name of the gateway's administrator
+who did it. A change made with the manage key says so. The list stays after the
+box leaves the gateway.
+
+The box keeps the list itself, in `/var/lib/losos/gateway-log.json`, and gives
+the gateway no way to read or edit it. The name in an entry is the one the
+gateway sent, so the list is as reliable as the gateway is.

@@ -22,23 +22,26 @@
 //! GET|POST /manage/api/fleet/boxes/{id} Bearer <key>: one box's own values
 //! …      /manage/api/gateway…           Bearer <key>: the gateway's own settings
 //!                                       (`gateway`)
+//! GET|POST|DELETE /manage/api/admins…   Bearer <key>: the admins (`admins`)
+//! GET|POST /manage/api/sign-in…         an admin's way in (`sign_in`)
 //! POST /manage/api/graphql              Bearer <key>: all but the relay, as GraphQL (`graph`)
 //! ```
 //!
 //! The statistics need `--manage-traefik-metrics URL`; without it, `reason` says so.
 //!
+//! `<key>` is the manage key or the token of an admin's session (`staff`).
 //! The key is 64 hex characters in `--manage-key-file`, made on the first
 //! start if missing; the gateway's screen shows it, since the gateway has no
 //! shell to read it from (`modules/edge-gateway.nix`).
 
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use axum::body::{Body, Bytes};
+use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path as UrlPath, RawQuery, State};
-use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -47,14 +50,19 @@ use tokio::sync::Semaphore;
 
 use super::{ct_eq, lookup_tenant, AppState};
 
+mod admins;
 mod box_call;
 mod fleet;
 mod gateway;
 mod graph;
+mod page;
+mod sign_in;
+mod staff;
 use crate::action::Action;
 use crate::opts::ManageOpts;
 use crate::stats::{self, Reading, Ring};
 use box_call::{Answer, ManagedBox};
+use staff::{Staff, Who};
 
 /// The name a box's nginx serves the edge on (`modules/proxy.nix`,
 /// `manageHost`). `.invalid` never resolves, so nothing but this relay asks
@@ -89,6 +97,8 @@ pub(crate) struct Manage {
     stats: std::sync::Mutex<Ring>,
     /// The settings this edge keeps the same on its boxes.
     fleet: fleet::Fleet,
+    /// The admins with a name, and who is signed in.
+    staff: Staff,
 }
 
 impl Manage {
@@ -123,6 +133,7 @@ impl Manage {
             metrics: opts.traefik_metrics().clone(),
             stats: std::sync::Mutex::new(Ring::default()),
             fleet: fleet::Fleet::load(&Path::new(opts.key_file()).with_file_name("fleet.json"))?,
+            staff: Staff::load(&Path::new(opts.key_file()).with_file_name("admins.json"))?,
         })
     }
 
@@ -157,14 +168,17 @@ impl Manage {
         live.map(|(id, _)| id.clone()).collect()
     }
 
+    /// Who sent these headers: the manage key, or an admin's session.
+    fn who(&self, headers: &HeaderMap) -> Option<Who> {
+        let token = Staff::bearer(headers)?;
+        if ct_eq(token, &self.key) {
+            return Some(Who::Key);
+        }
+        self.staff.door().who(token, unix_now()).map(Who::Admin)
+    }
+
     fn signed_in(&self, headers: &HeaderMap) -> bool {
-        headers
-            .get(header::AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split_once(' '))
-            .is_some_and(|(scheme, key)| {
-                scheme.eq_ignore_ascii_case("bearer") && ct_eq(key.trim(), &self.key)
-            })
+        self.who(headers).is_some()
     }
 }
 
@@ -229,7 +243,7 @@ fn off() -> Response {
 fn unauthorized() -> Response {
     plain(
         StatusCode::UNAUTHORIZED,
-        "sign in with this edge's manage key",
+        "sign in as an admin of this edge, or with its manage key",
     )
 }
 
@@ -242,12 +256,13 @@ pub(super) fn router(state: AppState) -> Router {
             "/manage/api/boxes/{id}/api/{*rest}",
             get(relay).post(relay).put(relay).delete(relay),
         )
-        .route("/manage/", get(page_index))
-        .route("/manage/{*file}", get(page_file))
+        .route("/manage/", get(page::Page::index))
+        .route("/manage/{*file}", get(page::Page::file))
         // The page's scripts, styles and pictures are the admin UI's shared
         // ones, at the root as the box serves them.
-        .route("/assets/{*file}", get(asset))
-        .route("/theme-boot.js", get(theme_boot))
+        .route("/assets/{*file}", get(page::Page::asset))
+        .route("/theme-boot.js", get(page::Page::theme_boot))
+        .merge(sign_in::SignIn::routes())
         .merge(graph::ManageApi::routes(&state))
         .layer(DefaultBodyLimit::max(MAX_RELAY_BODY))
         .with_state(state)
@@ -411,9 +426,9 @@ async fn relay(
     let Some(manage) = st.manage.clone() else {
         return off();
     };
-    if !manage.signed_in(&headers) {
+    let Some(who) = manage.who(&headers) else {
         return unauthorized();
-    }
+    };
     if !plain_route(&rest) || !query.as_deref().is_none_or(plain_query) {
         return plain(StatusCode::BAD_REQUEST, "not a route on the box");
     }
@@ -423,7 +438,7 @@ async fn relay(
     };
     let kind = headers.get(header::CONTENT_TYPE);
     let asked = match ManagedBox::find(&st, &manage, &id).await {
-        Ok(found) => found.ask(method, &path, kind, body).await,
+        Ok(found) => found.ask(method, &path, kind, body, Some(&who)).await,
         Err(refused) => Err(refused),
     };
     asked.map_or_else(|refused| refused, Answer::into_response)
@@ -436,94 +451,6 @@ async fn box_token(st: &AppState, id: &str) -> Option<String> {
     let token = tokio::fs::read_to_string(&entry.token_file).await.ok()?;
     let token = token.trim();
     (!token.is_empty()).then(|| token.to_string())
-}
-
-// ── the page ───────────────────────────────────────────────────────────────
-
-/// The admin UI's own policy, with nothing inline and nothing from
-/// elsewhere: the page talks to this edge only.
-const PAGE_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; \
-base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-
-async fn page_index(State(st): State<AppState>) -> Response {
-    serve_file(&st, "manage/index.html", false).await
-}
-
-/// A deep link (`/manage/boxes/<id>`) is the page too, so a reload works.
-async fn page_file(State(st): State<AppState>, UrlPath(file): UrlPath<String>) -> Response {
-    let named = format!("manage/{file}");
-    if file.contains('.') {
-        serve_file(&st, &named, false).await
-    } else {
-        serve_file(&st, "manage/index.html", false).await
-    }
-}
-
-async fn asset(State(st): State<AppState>, UrlPath(file): UrlPath<String>) -> Response {
-    serve_file(&st, &format!("assets/{file}"), true).await
-}
-
-async fn theme_boot(State(st): State<AppState>) -> Response {
-    serve_file(&st, "theme-boot.js", false).await
-}
-
-/// One file of the built admin UI (`--manage-ui`), by its path in it.
-/// Hashed assets are cached for a year, like the box's nginx does.
-async fn serve_file(st: &AppState, file: &str, immutable: bool) -> Response {
-    let Some(root) = st.manage.as_ref().and_then(|m| m.ui.clone()) else {
-        return off();
-    };
-    let rel = Path::new(file);
-    if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
-        return plain(StatusCode::BAD_REQUEST, "bad path");
-    }
-    let path = root.join(rel);
-    let Ok(bytes) = tokio::fs::read(&path).await else {
-        return plain(StatusCode::NOT_FOUND, "no such file");
-    };
-    let mut resp = (StatusCode::OK, Body::from(bytes)).into_response();
-    let h = resp.headers_mut();
-    h.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static(content_type(&path)),
-    );
-    h.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(PAGE_CSP),
-    );
-    h.insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
-    h.insert(
-        header::REFERRER_POLICY,
-        HeaderValue::from_static("no-referrer"),
-    );
-    h.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static(if immutable {
-            "public, max-age=31536000, immutable"
-        } else {
-            "no-cache"
-        }),
-    );
-    resp
-}
-
-fn content_type(path: &Path) -> &'static str {
-    match path.extension().and_then(|e| e.to_str()) {
-        Some("html") => "text/html; charset=utf-8",
-        Some("js" | "mjs") => "text/javascript; charset=utf-8",
-        Some("css") => "text/css; charset=utf-8",
-        Some("svg") => "image/svg+xml",
-        Some("png") => "image/png",
-        Some("ico") => "image/x-icon",
-        Some("woff2") => "font/woff2",
-        Some("json" | "webmanifest") => "application/json",
-        Some("wasm") => "application/wasm",
-        _ => "application/octet-stream",
-    }
 }
 
 /// Shared with [`super::build`], which keeps it in [`AppState`].

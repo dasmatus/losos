@@ -40,7 +40,7 @@ Die Seite antwortet unter der Adresse der Edge im lokalen Netz, unter der
 die Boxen sie finden, zum Beispiel `http://<edge>.local:8443/manage/`.
 
 Skripte können dasselbe über GraphQL unter `POST /manage/api/graphql`, mit dem
-Verwaltungsschlüssel als Bearer-Token: Boxen, Statistik und Einstellungen lesen,
+Verwaltungsschlüssel oder einer Sitzung als Bearer-Token: Boxen, Statistik und Einstellungen lesen,
 die Einstellungen aller Boxen (`fleetSet`) oder einer Box (`fleetBoxSet`) ändern,
 Uplink und Cluster setzen und eine Box vergessen. Apps auf einer Box und die
 signierte Einstellungsdatei laufen über die JSON-Routen, die auch die Seite
@@ -48,13 +48,37 @@ aufruft.
 
 ## Anmelden
 
-Die Seite fragt nach dem Verwaltungsschlüssel und prüft ihn bei der Edge,
-bevor sie weitermacht. Sie behält den Schlüssel nur im Browser-Tab, also
-meldet das Schließen des Tabs dich ab. **Abmelden** in der Seitenleiste tut dasselbe sofort.
+Ein Administrator des Gateways meldet sich mit Name, Passwort und dem
+sechsstelligen Code einer Authenticator-App an. Die erste Anmeldung zeigt einen
+QR-Code für die App. Eine Sitzung endet nach zwei Stunden ohne Benutzung,
+spätestens nach zwölf Stunden, beim Neustart des Gateways und mit **Abmelden** in
+der Seitenleiste. Die Seite behält sie nur im Browser-Tab, also meldet auch das
+Schließen des Tabs dich ab.
+
+Nach dreißig falschen Passwörtern oder Codes innerhalb von zwei Minuten lehnt das
+Gateway diesen Namen fünf Minuten lang ab.
+
+**Verwaltungsschlüssel verwenden** öffnet die Seite ohne Namen. Ein neues Gateway
+hat keine Administratoren, deshalb fragt seine Seite nach dem Schlüssel.
 
 Sagt die Edge, sie kenne den Schlüssel nicht, ist er vertippt oder wurde
 gewechselt. Sagt sie, sie verwalte keine Boxen, ist
 `losos.edgeGateway.manage.enable` aus.
+
+## Administratoren \{#administrators}
+
+**Administratoren** zeigt, wer sich mit Namen anmelden darf.
+
+- **Administrator hinzufügen** nimmt einen Namen und ein Passwort. Gib beides der
+  Person; die App richtet sie bei der ersten Anmeldung selbst ein.
+- **Neues Passwort** meldet die Person auch ab. Wähle **Authenticator-App neu
+  einrichten**, wenn sie das Telefon mit der App verloren hat.
+- **Entfernen** meldet die Person ab und nimmt ihren Namen von der Liste.
+
+Es gibt nur eine Art von Administrator. Jeder kann jede Einstellung und jeden
+anderen Administrator ändern. Die Liste liegt auf dem Gateway in
+`/var/lib/losos-registrar/admins.json`, die Passwörter darin als argon2id-Hashes.
+Sie gehört nur zu diesem Gateway: Die Konten auf den Boxen sind getrennt davon.
 
 ## Einstellungen für alle Boxen
 
@@ -217,3 +241,15 @@ Das Gateway kann nicht:
 Eine veränderte Seite auf der Edge bekommt nicht mehr Zugriff, weil die Box jeden
 Aufruf selbst prüft. Jede Änderung des Gateways schreibt die Box in ihr
 Audit-Protokoll.
+
+## Wer was geändert hat \{#who-changed-what}
+
+Die Mesh-Seite einer Box listet unter **Vom Edge-Gateway geändert** die letzten
+500 Änderungen ihres Gateways: jede Option mit ihrem neuen Wert, jeden Aufruf, der
+eine App installiert oder entfernt, die Zeit und den Namen des Administrators, der
+es getan hat. Bei einer Änderung mit dem Verwaltungsschlüssel steht das dabei. Die
+Liste bleibt, nachdem die Box das Gateway verlassen hat.
+
+Die Box führt die Liste selbst, in `/var/lib/losos/gateway-log.json`, und das
+Gateway kann sie weder lesen noch bearbeiten. Der Name in einem Eintrag ist der,
+den das Gateway geschickt hat, also ist die Liste so zuverlässig wie das Gateway.

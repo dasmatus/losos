@@ -69,6 +69,9 @@ losos-states = { path = "../../backend/states" }
 # T3 Code's door (src/t3code/): its messages, the proof and the choice of a
 # box, shared with the shim and the worker.
 losos-t3-core = { path = "../../backend/t3-core" }
+# The gateway's admins and their sign-in (`server/manage/staff.rs`).
+losos-gateway-core = { path = "../../backend/gateway-core" }
+losos-people-core = { path = "../../backend/people-core" }
 # The edge's GraphQL (`server/graph.rs`): its schema, which the boxes read
 # from the same files, and the crate every LosOS service serves GraphQL with.
 losos-edge-graph = { path = "../graph" }
@@ -98,6 +101,8 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc
 base64 = "0.23"
 
 [dev-dependencies]
+# The authenticator app of the manage page's sign-in tests.
+losos-sign-in-core = { path = "../../backend/sign-in-core" }
 # Paused time for the CI queue's lease and grace tests (`ci.rs`).
 tokio = { version = "1", features = ["test-util"] }
 # Tests only: config_render.rs and domains.rs parse the generated Traefik

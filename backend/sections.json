@@ -46,6 +46,7 @@
     "GET /api/settings": "signed-in",
     "GET /api/status": "signed-in",
     "GET /api/edge": "signed-in",
+    "GET /api/edge/changes": "admin",
     "GET /api/edge/watch": "signed-in",
     "POST /api/edge/cluster": "admin",
     "POST /api/edge/path": "admin",

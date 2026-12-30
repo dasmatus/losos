@@ -97,6 +97,9 @@ box takes them, also one that was off or joins later.
    `http://<edge>.local:8443/manage/`, and sign in with the key. **Settings**
    holds the values for all boxes. **Boxes** shows how far each box is, and
    leads to the values and apps of one box alone.
+4. Under **Administrators**, add each person who runs the gateway. They then
+   sign in with their own name, password and authenticator app, and each box
+   records who changed what.
 
 ![The settings an edge gateway keeps for its boxes, in groups named after the box's own pages.](../img/edge-manage-settings.png)
 

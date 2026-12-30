@@ -7,8 +7,9 @@ use super::test_box::TestBox;
 use crate::edge::EdgeStatus;
 
 /// What nginx's `losos-manage` server sends, with the edge's `token`.
-fn edge(token: &str) -> [(String, String); 2] {
-    [("X-Losos-Via-Edge", "1"), ("X-Losos-Edge", token)]
+fn edge(token: &str) -> [(String, String); 3] {
+    let by = ("X-Losos-Edge-By", "eva");
+    [("X-Losos-Via-Edge", "1"), ("X-Losos-Edge", token), by]
         .map(|(name, value)| (name.to_string(), value.to_string()))
 }
 
@@ -60,6 +61,13 @@ async fn a_managing_edge_reaches_its_sections_by_field_and_no_others() {
     assert_ne!(found["appRemove"], 403, "{answer}");
     assert_eq!(found["picturesSettingsSet"], 403, "{answer}");
     assert_eq!(found["edgePath"], 403, "{answer}");
+
+    // The box wrote down who asked for the one it let in.
+    let log = std::fs::read(here.dir().join("gateway-log.json")).unwrap();
+    let log: Value = serde_json::from_slice(&log).unwrap();
+    let entry = &log["changes"][0];
+    let made = json!([entry["gateway"], entry["by"], entry["outcome"]]);
+    assert_eq!(made, json!([url, "eva", "rejected"]), "{log}");
 
     let (status, _) = here.ask(&edge("another-token"), read).await;
     assert_eq!(status, 401);

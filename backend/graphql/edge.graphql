@@ -1,6 +1,8 @@
 extend type Query {
   "The edges in reach, the one in use and whether sharing is paused."
   edgeStatus: Edge! @route(is: "GET /api/edge")
+  "What the local edge gateway changed on this box, newest first."
+  edgeChanges: EdgeChanges! @route(is: "GET /api/edge/changes")
 }
 
 extend type Mutation {
@@ -156,4 +158,27 @@ type EdgePathChosen {
 input EdgePathInput {
   "Send null to forget the edge; leaving it out is refused."
   url: String
+}
+
+type EdgeChanges {
+  changes: [EdgeChange!]!
+}
+
+type EdgeChange {
+  "Seconds since 1970."
+  at: Float!
+  "The gateway's address."
+  gateway: String!
+  "The gateway's admin, `manage-key`, or nothing when the gateway did not say."
+  by: String
+  "`option` or `call`."
+  kind: String!
+  "The option, without `losos.`."
+  name: String
+  "Its Nix literal; nothing for the default."
+  value: String
+  "The route that was called."
+  route: String
+  "ok, rejected or error."
+  outcome: String
 }

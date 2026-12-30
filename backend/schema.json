@@ -2439,6 +2439,11 @@
         "out": "{\"cluster\": \"<name>\"|null, \"path\": <GET /api/edge's path>}",
         "note": "The owner moves the box to another secondary cluster in reach (backend/src/edge.rs, choose_path), or with null lets it settle anew. Kept in $LOSOS_STATE_DIR/edge-cluster. The path is chosen again from the last scan at once and the tunnel units follow; the mesh join runs again against the new cluster. 400 for a name that is not a DNS label or a gateway's host, 409 when no gateway of that cluster answered the last scan, and 409 `{\"error\":\"...\",\"heldByDomain\":true}` while a live custom domain holds the box to its edge (`held`). Admin."
       },
+      "GET /api/edge/changes": {
+        "auth": true,
+        "out": "{\"changes\": [{\"at\": <seconds>, \"gateway\": \"<url>\", \"by\": \"<admin>\"|null, \"kind\": \"option\"|\"call\", ...}]}",
+        "note": "What the local edge gateway changed on this box, newest first, at most 500. An option has name and value, a call has route and outcome. Admin."
+      },
       "GET /api/edge/watch": {
         "auth": true,
         "out": "text/event-stream of edgeResponse",

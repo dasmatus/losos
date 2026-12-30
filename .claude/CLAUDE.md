@@ -69,6 +69,7 @@ search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
 and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
 Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps
 their sockets, files and clocks), `backend/visibility` (private, internal or public),
+`backend/gateway-core` (the edge gateway's own administrators, `no_std`, read by the registrar),
 `backend/people-core` and `backend/sign-in-core`
 (the people, group, section and LosOS Login rules, `no_std`), `backend/volumes`,
 `backend/db` (the tables of the box's services on Turso's embedded engine,

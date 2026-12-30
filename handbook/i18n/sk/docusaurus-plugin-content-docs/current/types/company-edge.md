@@ -99,6 +99,9 @@ pripojí neskôr.
    `http://<edge>.local:8443/manage/`, a prihláste sa kľúčom. **Nastavenia** držia
    hodnoty pre všetky zariadenia. **Zariadenia** ukazujú, ako ďaleko je každé z
    nich, a vedú k hodnotám a aplikáciám jedného zariadenia.
+4. V časti **Administrátori** pridajte každého, kto sa o edge gateway stará. Potom
+   sa každý prihlasuje vlastným menom, heslom a overovacou aplikáciou a každé
+   zariadenie zaznamenáva, kto čo zmenil.
 
 ![Nastavenia, ktoré edge gateway drží pre svoje zariadenia, v skupinách podľa stránok zariadenia.](@site/docs/img/edge-manage-settings-sk.png)
 

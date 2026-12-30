@@ -105,6 +105,9 @@ jede Box übernimmt sie, auch eine, die aus war oder später beitritt.
    `http://<edge>.local:8443/manage/`, und melde dich mit dem Schlüssel an.
    **Einstellungen** hält die Werte für alle Boxen. **Boxen** zeigt, wie weit jede
    Box ist, und führt zu den Werten und Apps einer einzelnen Box.
+4. Füge unter **Administratoren** jede Person hinzu, die das Gateway betreut. Sie
+   melden sich dann mit eigenem Namen, Passwort und eigener Authenticator-App an,
+   und jede Box zeichnet auf, wer was geändert hat.
 
 ![Die Einstellungen, die ein Edge-Gateway für seine Boxen hält, in Gruppen nach den Seiten der Box.](@site/docs/img/edge-manage-settings-de.png)
 

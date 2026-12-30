@@ -4,8 +4,6 @@ import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
 import { ShellBody } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
-import { MonoInput } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/progress";
 import {
   Sidebar,
   SidebarContent,
@@ -19,32 +17,28 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toast";
-import { FieldError } from "@/components/ui/field";
-import { Label } from "@/components/ui/label";
-import { boxes } from "@/graph/manage/boxes";
 import {
-  ApiError,
-  dropToken,
   getToken,
-  isWellFormedToken,
   routeThrough,
-  saveToken,
   subscribeAuth,
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { BoxApps } from "@/store/box-apps";
-import { Group, PaneHeader, StackRow } from "@/screens/settings/rows";
+import { PaneHeader } from "@/screens/settings/rows";
 import { useStatistics } from "@/statistics/use-statistics";
 import { StatisticsView } from "@/statistics/view";
+import { AdminsPage } from "./admins";
 import { BoxList } from "./box-list";
 import { BoxSettings, FleetSettings } from "./fleet/pages";
 import { edgeStatistics } from "./edge-statistics";
-import { ArrowLeft, ChartLine, Server, SlidersHorizontal } from "@keyline-icons/react";
+import { signOut } from "./session";
+import { SignIn } from "./sign-in";
+import { ArrowLeft, ChartLine, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
 
 /* An edge gateway's page for the boxes that joined it (served by the gateway
- * at /manage/, edge/registrar/src/server/manage.rs), opened with its manage
- * key. Settings holds one value of each option for all the boxes
+ * at /manage/, edge/registrar/src/server/manage.rs), opened by one
+ * of its admins or with its manage key (sign-in.tsx). Settings holds one value of each option for all the boxes
  * (src/manage/fleet/), Boxes how far each box is, and a box's own page its
  * apps, whose /api/ calls are relayed into that box, and the values set for it
  * alone (lib/api.ts routeThrough). Statistics is what the gateway's
@@ -74,11 +68,12 @@ function Shell() {
             <Route path="/" element={<BoxList />} />
             <Route path="/boxes/:id" element={<BoxView />} />
             <Route path="/settings" element={<FleetSettings />} />
+            <Route path="/admins" element={<AdminsPage />} />
             <Route path="/statistics" element={<EdgeStatistics />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         ) : (
-          <KeyForm />
+          <SignIn />
         )}
       </ShellBody>
     </div>
@@ -117,13 +112,14 @@ function ManageSidebar({ signedIn }: { signedIn: boolean }) {
           <SidebarMenu>
             <NavItem to="/" active={pathname === "/" || pathname.startsWith("/boxes/")} icon={Server} label={t("manage.boxes.title")} />
             <NavItem to="/settings" active={pathname === "/settings"} icon={SlidersHorizontal} label={t("fleet.nav")} />
+            <NavItem to="/admins" active={pathname === "/admins"} icon={Users} label={t("admins.title")} />
             <NavItem to="/statistics" active={pathname === "/statistics"} icon={ChartLine} label={t("statistics.title")} />
           </SidebarMenu>
         </SidebarContent>
       )}
       {signedIn && (
         <SidebarFooter>
-          <Button size="sm" variant="ghost" className="w-full justify-start" onClick={dropToken}>
+          <Button size="sm" variant="ghost" className="w-full justify-start" onClick={signOut}>
             {t("manage.signOut")}
           </Button>
         </SidebarFooter>
@@ -147,68 +143,6 @@ function NavItem({ to, active, icon, label }: { to: string; active: boolean; ico
         <span>{label}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
-  );
-}
-
-// ── The key ───────────────────────────────────────────────────────────────
-
-function KeyForm() {
-  const t = useT();
-  const id = React.useId();
-  const [key, setKey] = React.useState("");
-  const [problem, setProblem] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const candidate = key.trim();
-    if (!isWellFormedToken(candidate)) {
-      setProblem(t("manage.key.shape"));
-      return;
-    }
-    setBusy(true);
-    try {
-      await boxes({ token: candidate });
-      saveToken(candidate);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) setProblem(t("manage.key.wrong"));
-      else if (error instanceof ApiError && error.status === 404) setProblem(t("manage.key.off"));
-      else setProblem(t("manage.key.failed", { message: error instanceof Error ? error.message : "" }));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={(event) => void submit(event)} noValidate>
-      <PaneHeader title={t("manage.key.title")} summary={t("manage.key.summary")} />
-      <Group>
-        <StackRow last>
-          <Label htmlFor={id} className="mb-1.5 block">{t("manage.key.label")}</Label>
-          <div className="flex flex-wrap gap-2">
-            <MonoInput
-              id={id}
-              value={key}
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={problem !== null}
-              onChange={(event) => {
-                setKey(event.target.value);
-                setProblem(null);
-              }}
-              className="min-w-0 flex-1"
-            />
-            <Button type="submit" disabled={busy || key.trim() === ""}>
-              {busy && <Spinner size={14} label={t("manage.key.submit")} />}
-              {t("manage.key.submit")}
-            </Button>
-          </div>
-          {problem !== null && (
-            <FieldError className="mt-2">{problem}</FieldError>
-          )}
-        </StackRow>
-      </Group>
-    </form>
   );
 }
 

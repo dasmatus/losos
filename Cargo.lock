@@ -7040,6 +7040,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-gateway-core"
+version = "0.9.1"
+dependencies = [
+ "losos-fields",
+ "losos-people-core",
+ "losos-sign-in-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-graph"
 version = "0.9.1"
 dependencies = [
@@ -7572,8 +7583,11 @@ dependencies = [
  "losos-access",
  "losos-edge-graph",
  "losos-fields",
+ "losos-gateway-core",
  "losos-graph",
  "losos-jobs",
+ "losos-people-core",
+ "losos-sign-in-core",
  "losos-states",
  "losos-t3-core",
  "md-5",

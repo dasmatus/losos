@@ -11,7 +11,7 @@ use axum::Router;
 use losos_edge_graph::{BadSchema, ManageGraph};
 use losos_graph::{Asked, Schema};
 
-use super::{boxes, fleet, gateway, off, plain, statistics, unauthorized, AppState};
+use super::{admins, boxes, fleet, gateway, off, plain, statistics, unauthorized, AppState};
 use crate::server::graph::inside::{Inside, Sign};
 
 /// The JSON routes, and the schema over them.
@@ -37,6 +37,7 @@ impl ManageApi {
         let routes = Router::new()
             .route("/manage/api/boxes", get(boxes))
             .route("/manage/api/statistics", get(statistics))
+            .merge(admins::AdminRoutes::routes())
             .merge(fleet::Fleet::routes())
             .merge(gateway::routes());
         let api = ManageApi {

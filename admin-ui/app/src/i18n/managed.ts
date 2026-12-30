@@ -1,5 +1,6 @@
 import { defineMessages } from "./define";
 import fleet from "./fleet";
+import gatewayAdmins from "./gateway-admins";
 
 /* A box that joined a local edge gateway (src/lib/managed.ts): the sidebar's
  * fold, the strip on each page the gateway sets, and the row on Mesh that
@@ -67,4 +68,4 @@ const box = defineMessages({
   },
 });
 
-export default { ...box, ...fleet };
+export default { ...box, ...fleet, ...gatewayAdmins };

@@ -36,6 +36,13 @@ const options = { ...document, available: true, stray: [], excluded: {}, options
 /** The options the gateway sets; the others stay the box's own. */
 const managed = new Set(document.options.filter((one: { managed?: boolean }) => one.managed === true).map((one: { name: string }) => one.name));
 
+/** What the gateway changed, as lososd wrote it down. */
+const changes = [
+  { at: 1_790_000_300, gateway: url, by: 'eva', kind: 'option', name: 'hardening.usbguard', value: 'true' },
+  { at: 1_790_000_200, gateway: url, by: 'manage-key', kind: 'option', name: 'hostName', value: null },
+  { at: 1_790_000_100, gateway: url, by: null, kind: 'call', route: 'POST /api/apps/compose', outcome: 'rejected' },
+];
+
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -76,6 +83,7 @@ async function open(path: string, { joined = true, admin = true }: { joined?: bo
   await page.route('**/api/options', (route) => json(route, 200, options));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/edge', (route) => json(route, 200, edge()));
+  await page.route('**/api/edge/changes', (route) => (admin ? json(route, 200, { changes }) : json(route, 403, {})));
   await page.route('**/api/edge/path', (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}');
     posts.push(body);
@@ -127,6 +135,18 @@ await check("the box's own link out of the home network stays open", async () =>
   assert.equal(await page.getByLabel('Called').first().isDisabled(), true);
   const outside = page.getByRole('switch', { name: /Reachable from outside/ });
   assert.equal(await outside.isDisabled(), false);
+  await context.close();
+});
+
+await check('the Mesh page lists what the gateway changed, and who did it', async () => {
+  const { page, context, errors } = await open('/settings/mesh');
+  const list = page.getByTestId('gateway-changes');
+  await list.waitFor();
+  const text = await list.innerText();
+  assert.match(text, /later: true\s+eva, /);
+  assert.match(text, /called: default\s+With the manage key, /);
+  assert.match(text, /POST \/api\/apps\/compose \(refused\)\s+Administrator not named, /);
+  assert.deepEqual(errors, []);
   await context.close();
 });
 

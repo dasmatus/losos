@@ -33,8 +33,9 @@
 #      its own administrator (409); options that stay the box's own are
 #      refused from the edge and write nothing;
 #   7. a value set while the box was away reaches it once it is back;
-#   8. the page has its policy;
-#   9. an edge outside the box's network may not manage it, even one the box
+#   8. a named admin signs in, and the box lists what they changed;
+#   9. the page has its policy;
+#  10. an edge outside the box's network may not manage it, even one the box
 #      found through an advert on its own LAN, was connected to by its
 #      administrator and tunnels through: `far` sits on a second network
 #      behind `edge` (which routes), and every call it relays is refused.
@@ -218,9 +219,7 @@ pkgs.testers.nixosTest {
       edge_url = "${edgeUrl}"
       far_url = "${farUrl}"
     ''
-    + lib.concatMapStrings builtins.readFile [
-      ./edge-manage/join.py
-      ./edge-manage/settings.py
-      ./edge-manage/outside.py
+    + lib.concatMapStrings (part: builtins.readFile (./edge-manage + "/${part}.py")) [
+      "join" "settings" "admins" "outside"
     ];
 }
