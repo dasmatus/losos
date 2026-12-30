@@ -27,7 +27,8 @@ import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
 import { chatDocument } from "./document";
 import { Composer } from "./composer";
-import { failed, ImageViewer, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
+import { ImageViewer } from "./image-viewer";
+import { failed, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
 import { NewRoomDialog } from "./new-room";
 import { RoomDialogs } from "./room-dialogs";
 import { readShare, ShareDialog } from "./cloud";
@@ -560,9 +561,7 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
           </>
         )}
       </section>
-      {thread !== null && (
-        <ThreadPanel client={client} room={room} root={thread} me={me} actions={actions} onClose={() => onOpen(room.roomId)} />
-      )}
+      {thread !== null && <ThreadPanel client={client} room={room} root={thread} me={me} actions={actions} onClose={() => onOpen(room.roomId)} />}
       <ImageViewer url={image} onClose={() => setImage(null)} />
     </>
   );

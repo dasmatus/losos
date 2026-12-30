@@ -3,13 +3,18 @@
  * here rather than in the steps, so going Back never resets them. */
 
 import * as React from "react";
-import { flushSync } from "react-dom";
-import { wipe } from "./cells";
 import { clearProgress, readProgress, resumedKey, saveProgress } from "./progress";
 import type { Credentials, DesktopSignIn } from "./StepDesktop";
 import { nextStep, previousStep, type StepId } from "./steps";
 import { useActiveSteps } from "./useActiveSteps";
 import type { SetupQuery } from "./useSetupState";
+import { useWipe } from "./useWipe";
+
+/* How long the cells stay over the last step while it finds out whether it
+ * can sign the owner in at once. */
+enum Hold {
+  Ms = 900,
+}
 
 export function useSetupRun(setup: SetupQuery, onDone: (() => void) | undefined) {
   const [resumed] = React.useState(readProgress);
@@ -42,25 +47,23 @@ export function useSetupRun(setup: SetupQuery, onDone: (() => void) | undefined)
     else saveProgress({ step, account, login, keyShown: adminKey !== null, signedIn });
   }, [step, account, login, adminKey, signedIn, finished]);
 
-  const canvas = React.useRef<HTMLCanvasElement>(null);
-  const moving = React.useRef(false);
-  const clearing = React.useRef(new AbortController());
+  const { canvas, change, arrive } = useWipe();
+  /* The last step says when it has something to show: until then the cells
+   * stay, so an owner signed in at once never sees the page that waits. */
+  const settled = React.useRef<() => void>(() => {});
+  const lastStepReady = (): Promise<void> =>
+    new Promise((done) => {
+      settled.current = done;
+      window.setTimeout(done, Hold.Ms);
+    });
   const move = (to: StepId, settle: () => void = () => {}): void => {
+    const swap = (): void => {
+      settle();
+      setStep(to);
+    };
     // Already on the way elsewhere: what the claim answered is still kept,
     // or a Back pressed while it was sent would lose the spare key.
-    if (moving.current) return settle();
-    moving.current = true;
-    clearing.current.abort();
-    clearing.current = new AbortController();
-    const swap = (): void => {
-      moving.current = false;
-      flushSync(() => {
-        settle();
-        setStep(to);
-      });
-      window.scrollTo(0, 0);
-    };
-    void wipe(canvas.current, swap, clearing.current.signal);
+    change(swap, settle, to === "finish" && signedIn === null ? lastStepReady : undefined);
   };
 
   const previous = previousStep(step, steps);
@@ -92,11 +95,14 @@ export function useSetupRun(setup: SetupQuery, onDone: (() => void) | undefined)
   };
   const onSignedIn = React.useCallback((how: DesktopSignIn) => {
     credentials.current = null;
-    setSignedIn(how);
-  }, []);
+    // The desktop comes the way a step does, from under the cells.
+    arrive(() => setSignedIn(how));
+    settled.current();
+  }, [arrive]);
+  const onWaiting = React.useCallback(() => settled.current(), []);
 
   return {
     canvas, step, steps, finished, goBack, goForward,
-    answers: { account, login, adminKey, signedIn, credentials: readCredentials, onPasswordSet, onSignedIn },
+    answers: { account, login, adminKey, signedIn, credentials: readCredentials, onPasswordSet, onSignedIn, onWaiting },
   };
 }

@@ -1,15 +1,9 @@
-import * as React from "react";
-
-import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
-import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { copyText } from "@/screens/wizard/copy";
 import { Row, RowText, RowValue } from "./rows";
 import type { SwarmNode, SwarmStatus } from "./swarm-api";
 
-/* Rows and fallbacks shared by the Docker Swarm section: the unavailable
- * status, the error sentence, a copyable token row and one Swarm node. */
+/* What the Docker Swarm section shares: the status of a daemon that does
+ * not answer, and the row of one node. */
 
 export function swarmDown(): SwarmStatus {
   return {
@@ -22,40 +16,6 @@ export function swarmDown(): SwarmStatus {
     managerToken: null,
     nodes: [],
   };
-}
-
-export function said(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-export function TokenRow({
-  label,
-  value,
-  action,
-}: {
-  label: string;
-  value: string;
-  action: MessageKey;
-}) {
-  const t = useT();
-  const ref = React.useRef<HTMLElement>(null);
-  const copy = async () => {
-    if (await copyText(value, ref.current)) toast.done(t("swarm.copied"));
-    else toast.error(t("swarm.copyFailed"), undefined, { help: "index" });
-  };
-  return (
-    <Row data-testid="swarm-token">
-      <RowText title={label} />
-      <div className="flex min-w-0 items-center gap-2">
-        <code ref={ref} className="min-w-0 truncate font-mono text-[12.5px] text-ink" title={value}>
-          {value}
-        </code>
-        <Button size="sm" variant="secondary" onClick={() => void copy()}>
-          {t(action)}
-        </Button>
-      </div>
-    </Row>
-  );
 }
 
 export function NodeRow({ node, last }: { node: SwarmNode; last: boolean }) {
@@ -73,4 +33,8 @@ export function NodeRow({ node, last }: { node: SwarmNode; last: boolean }) {
       </RowValue>
     </Row>
   );
+}
+
+export function said(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

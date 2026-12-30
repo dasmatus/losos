@@ -14,6 +14,7 @@ import { Arrow } from "./arrow";
 import { Card, Group } from "./card";
 import type { Overlay } from "./drags";
 import { Gestures } from "./gestures";
+import { hovered } from "./hover";
 import { useCanvasKeys } from "./keys";
 import { SelectionOverlay } from "./overlay";
 import { SelectionBar } from "./quick";
@@ -104,14 +105,15 @@ export function Stage() {
           svg.current?.focus({ preventScroll: true });
           g.down(e.nativeEvent);
         }}
-        onPointerMove={(e) => g.move(e.nativeEvent)}
+        onPointerMove={(e) => {
+          g.move(e.nativeEvent);
+          if (g.drag) return;
+          const target = e.target as Element;
+          const p = g.toCanvas(e.nativeEvent);
+          setHover((last) => hovered(store(), target, p, last));
+        }}
         onPointerUp={(e) => g.up(e.nativeEvent)}
         onPointerCancel={(e) => g.up(e.nativeEvent)}
-        onPointerOver={(e) => {
-          if (g.drag) return;
-          const el = (e.target as Element).closest("[data-node],[data-of]");
-          setHover(el?.getAttribute("data-node") ?? el?.getAttribute("data-of") ?? null);
-        }}
         onPointerLeave={() => {
           live()?.point(null);
           if (!g.drag) setHover(null);

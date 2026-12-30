@@ -20,7 +20,7 @@
 let
   cfg = config.losos.docker;
   inherit (config.lososInternal.swarmNet) enable account;
-  atBoot = cfg.mesh || config.losos.cluster.enable;
+  atBoot = cfg.mesh || config.lososInternal.swarmSide.live;
   # WireGuard on UDP, the public key on TCP. The same on every box: the
   # swarmnet plugin asks the others there.
   port = 4790;
@@ -65,7 +65,7 @@ in
   options.lososInternal.swarmNet = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = cfg.enable && (config.losos.cluster.enable || config.losos.backend.package != null);
+      default = cfg.enable && (config.lososInternal.swarmSide.live || config.losos.backend.package != null);
       internal = true;
       description = "Whether the mesh's daemon has lososd beside it, which finds the data path's peers. An edge has no lososd.";
     };
@@ -147,6 +147,7 @@ in
       script = ''
         set -euo pipefail
         ${private}
+        ${builtins.readFile ./daemon-namespace.sh}
         ${builtins.readFile ./swarm-link.sh}
       '';
       serviceConfig = sandbox // {

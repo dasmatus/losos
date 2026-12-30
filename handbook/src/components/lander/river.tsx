@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import Translate from '@docusaurus/Translate';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {Actions} from '@site/src/components/home';
+import {useIsoDownload} from '@site/src/components/home/iso';
 import {captions} from './captions';
 import coho from './coho.webp';
 import {Leap} from './leap';
@@ -32,8 +33,8 @@ function Opening(): ReactNode {
         </Translate>
       </p>
       <Actions
-        primary={{to: '/start/install', label: <Translate id="losos.home.cta.install">Install LosOS</Translate>}}
-        secondary={{to: '/welcome', label: <Translate id="losos.home.cta.handbook">Read the handbook</Translate>}}
+        primary={useIsoDownload()}
+        secondary={{to: '/start/install', label: <Translate id="losos.home.cta.guide">How to install it</Translate>}}
         hint={
           <Translate id="losos.home.fine">
             Free software under the AGPL. Runs on 64-bit Intel and AMD

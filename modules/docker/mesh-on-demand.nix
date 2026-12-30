@@ -19,7 +19,7 @@
 }:
 let
   cfg = config.losos.docker;
-  onDemand = cfg.enable && !(cfg.mesh || config.losos.cluster.enable);
+  onDemand = cfg.enable && !(cfg.mesh || config.lososInternal.swarmSide.live);
   open = pkgs.writeShellScript "losos-mesh-ports-open" ''
     for t in ${pkgs.iptables}/bin/iptables ${pkgs.iptables}/bin/ip6tables; do
       $t -w -F losos-mesh-in 2>/dev/null || continue
