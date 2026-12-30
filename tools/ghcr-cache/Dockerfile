@@ -5,7 +5,7 @@
 
 FROM rust:1-bookworm AS build
 RUN cargo install --locked --root /out \
-    --git https://github.com/losos-project/common --rev @REV@ losos-ghcr-cache
+    --git https://github.com/losos-project/common --rev 4e869c304551c742fc5f7673eb09088f91427a60 losos-ghcr-cache
 
 # The web UI's typeface, made the way nix/slop-sans/default.nix makes it.
 FROM python:3.13-slim-bookworm AS font
