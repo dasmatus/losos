@@ -58,16 +58,16 @@ export function App() {
     <LiquidGlassProvider blur={optics.blur} variant={optics.variant} refraction={0}>
       <main
         className={cn(
-          "min-h-dvh pt-[env(safe-area-inset-top,0px)]",
+          "flex min-h-dvh flex-col pt-[env(safe-area-inset-top,0px)]",
           apple && "bg-linear-to-br from-accent/25 via-transparent to-crit/15",
         )}
       >
         {/* macOS draws its own title bar over the top of the window
             (titleBarStyle Overlay); this strip keeps content clear of it
             and lets the window be dragged by it. */}
-        {apple && <div data-tauri-drag-region className="h-7 w-full" />}
+        {apple && <div data-tauri-drag-region className="h-7 w-full shrink-0" />}
         {/* Windows and Linux: the app puts the window's buttons in this row. */}
-        <div data-tauri-drag-region className="hidden h-10 w-full [[data-losos-app=page]_&]:block" />
+        <div data-tauri-drag-region className="hidden h-10 w-full shrink-0 [[data-losos-app=page]_&]:block" />
         {body}
       </main>
     </LiquidGlassProvider>

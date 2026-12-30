@@ -59,9 +59,12 @@ build="$WORK/build"
 flatpak build-init "$build" us.dasmat.losos.companion \
   "org.freedesktop.Sdk//$runtime" "org.freedesktop.Platform//$runtime" stable
 mkdir -p "$build/files/bin" "$build/files/share/applications" \
-  "$build/files/share/metainfo" "$build/files/share/icons/hicolor"
+  "$build/files/share/metainfo" "$build/files/share/icons/hicolor" "$build/files/libexec"
 mv "$downloads/squashfs-root" "$build/files/appimage"
 install -m 755 "$PACKAGING/flatpak/losos-app" "$build/files/bin/losos-app"
+# The runtime has libsecret but not its command, and without it no token is kept.
+install -m 755 "$(command -v secret-tool)" "$build/files/libexec/secret-tool"
+install -m 755 "$PACKAGING/flatpak/secret-tool" "$build/files/bin/secret-tool"
 install -m 644 "$PACKAGING/flatpak/us.dasmat.losos.companion.desktop" \
   "$build/files/share/applications/us.dasmat.losos.companion.desktop"
 install -m 644 "$PACKAGING/flatpak/us.dasmat.losos.companion.metainfo.xml" \

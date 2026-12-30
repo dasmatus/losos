@@ -140,11 +140,16 @@ impl Box {
 
 /// The web view: asks the gate for a tunnel, then speaks TLS trusting only
 /// the gate's certificate for the box, as the app tells it to.
-pub(crate) async fn through_gate(gate: &Gate, port: u16, gate_leaf: &[u8]) -> String {
+pub(crate) async fn through_gate(
+    gate: &Gate,
+    host: &'static str,
+    port: u16,
+    gate_leaf: &[u8],
+) -> String {
     let proxy = gate.proxy_url();
     let address = proxy.trim_start_matches("http://");
     let mut tcp = TcpStream::connect(address).await.unwrap();
-    let ask = format!("CONNECT 127.0.0.1:{port} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+    let ask = format!("CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n");
     tcp.write_all(ask.as_bytes()).await.unwrap();
     let mut head = Vec::new();
     while !head.ends_with(b"\r\n\r\n") {
@@ -160,7 +165,7 @@ pub(crate) async fn through_gate(gate: &Gate, port: u16, gate_leaf: &[u8]) -> St
     }
     let connector = Authority::client(&[CertificateDer::from(gate_leaf.to_vec())]);
     let tls = connector
-        .connect(ServerName::try_from("127.0.0.1").unwrap(), tcp)
+        .connect(ServerName::try_from(host).unwrap(), tcp)
         .await
         .unwrap();
     Box::exchange(tls).await
