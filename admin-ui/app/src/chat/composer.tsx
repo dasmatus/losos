@@ -228,7 +228,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
       }}
     >
       {banner !== null && (
-        <div className="mb-2 flex items-center gap-2 rounded-control bg-sunk px-3 py-1.5 text-[12.5px] text-muted">
+        <div className="mb-2 flex items-center gap-2 rounded-control bg-sunk px-3 py-1.5 text-[12.5px] text-ink">
           <span className="min-w-0 flex-1 truncate">
             <span className="font-medium text-ink">{banner}</span>
             {replyTo !== null && editing === null && <> · <Masked text={plainBody(replyTo.getContent())} still /></>}

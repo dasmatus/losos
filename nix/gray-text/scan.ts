@@ -29,6 +29,8 @@ export class GrayText {
       rest += body.slice(from, tag.start);
       const opening = body.slice(tag.start, tag.end + 1);
       const inner = new Tags(body).body(tag);
+      // `<Masked text={…} />` draws words this file does not hold.
+      if (tag.closed && /^[A-Z][^]*?\s(?!className|size|strokeWidth)[a-z]\w*=/.test(opening.slice(1)) && !this.#icon.test(tag.name) && !this.#ownColour.test(opening)) return true;
       if (!this.#ownColour.test(opening) && this.#says(inner, glyph)) return true;
       from = tag.closed ? tag.end + 1 : tag.end + 1 + inner.length + tag.name.length + 3;
       rest += "\u0000";
@@ -49,7 +51,8 @@ export class GrayText {
     const found: Finding[] = [];
     for (const match of source.matchAll(this.#gray)) {
       const line = source.lastIndexOf("\n", match.index) + 1;
-      if (/^\s*(\/\/|\*|\/\*)/.test(source.slice(line, match.index))) continue;
+      const before = source.slice(line, match.index);
+      if (/^\s*(\/\/|\*|\/\*)/.test(before) || /\bdisabled(?: === true)? && "[^"]*$/.test(before)) continue;
       const tag = tags.findLast((one) => one.start < match.index && match.index < one.end);
       // A list of classes outside an element: `text-glyph` is what it
       // says when only an icon is drawn with it.

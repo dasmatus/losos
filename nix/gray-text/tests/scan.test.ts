@@ -14,6 +14,12 @@ test("words in gray are found", () => {
   expect(Case.count(`<p className={cn("text-[12px]", on ? "text-ink" : "text-muted")}>Files</p>`)).toBe(1);
 });
 
+test("words drawn by a component of their own are found", () => {
+  expect(Case.count(`<p className="text-muted"><Masked text={said} /></p>`)).toBe(1);
+  expect(Case.count(`<span className="text-muted">{on ? <JobPlace job={job} /> : null}</span>`)).toBe(1);
+  expect(Case.count(`<span className="text-muted"><Chevron /></span>`)).toBe(0);
+});
+
 test("an icon may be gray", () => {
   expect(Case.count(`<KeylineIcon icon={Rss} className="text-muted" />`)).toBe(0);
   expect(Case.count(`<button aria-label={t("a.b")} className="text-muted"><KeylineIcon icon={X} /></button>`)).toBe(0);
@@ -27,6 +33,7 @@ test("a child with a colour of its own is not gray", () => {
 
 test("placeholders and controls that are off may be gray", () => {
   expect(Case.count(`<input className="placeholder:text-faint disabled:text-faint" />`)).toBe(0);
+  expect(Case.count(`<div className={cn("p-1", disabled === true && "bg-sunk text-faint")}>{t("a.b")}</div>`)).toBe(0);
 });
 
 test("a list of classes says text-glyph for an icon", () => {

@@ -1,6 +1,5 @@
 //! What a joined computer says for itself.
 
-use crate::guard::retry_after_secs;
 use crate::http::guesses::Guesses;
 use crate::http::identity::Identity;
 use crate::http::reply::Reply;
@@ -22,22 +21,10 @@ impl LoginDevices {
     fn device_call(api: &Api, req: &HttpRequest) -> Result<(String, String), Box<HttpResponse>> {
         let remote = Identity::remote_addr(req);
         if let Err(wait) = api.throttle.check(&remote, Instant::now()) {
-            let mut resp = Reply::err(
-                StatusCode::TOO_MANY_REQUESTS,
-                "too many failed attempts; slow down",
-            );
-            resp.headers_mut().insert(
-                actix_web::http::header::RETRY_AFTER,
-                retry_after_secs(wait).to_string().parse().expect("digits"),
-            );
-            return Err(Box::new(resp));
+            return Err(Box::new(Reply::slow_down(wait)));
         }
-        let token = req
-            .headers()
-            .get("authorization")
-            .and_then(|v| v.to_str().ok())
-            .and_then(Identity::bearer_credentials)
-            .filter(|t| crate::directory::is_directory_token(t));
+        let token =
+            Identity::bearer(req).filter(|token| crate::directory::is_directory_token(token));
         let now = i64::try_from(crate::login::now()).unwrap_or(i64::MAX);
         if let Some(computer) = token.and_then(|t| api.directory.check(t, now)) {
             api.throttle.record_success(&remote);

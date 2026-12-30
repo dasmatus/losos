@@ -83,3 +83,19 @@ fn output_with_no_error_line_gives_the_last_line_that_says_something() {
     assert_eq!(reason(alone), alone);
     assert_eq!(reason(""), "");
 }
+
+#[test]
+fn a_syntax_error_names_the_file() {
+    let said = [
+        "       error: syntax error, unexpected end of file",
+        "       at /nix/store/abc-source/modules/overrides.nix:1:1:",
+        "Command 'nix build' returned non-zero exit status 1.",
+    ]
+    .map(ToString::to_string);
+    assert_eq!(
+        Reason::new(&said).sentence(),
+        "error: syntax error, unexpected end of file \
+        at /nix/store/abc-source/modules/overrides.nix:1:1"
+    );
+    assert_eq!(Reason::new(&said[2..]).sentence(), said[2]);
+}

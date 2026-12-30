@@ -111,7 +111,7 @@ export function IncomingTable({
                   {s.unsynced && <Badge variant="warn">{t("mesh.shared.unsynced", { box: s.remote })}</Badge>}
                 </span>
               </TableCell>
-              <TableCell className="max-w-64 text-muted max-md:hidden">
+              <TableCell className="max-w-64 text-ink max-md:hidden">
                 <Owner share={s} />
               </TableCell>
               <TableCell className="numeric text-right text-ink max-lg:hidden">{s.folder ? "" : formatBytes(s.size)}</TableCell>

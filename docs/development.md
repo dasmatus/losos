@@ -164,14 +164,19 @@ drawn in `text-ink`, and an explanation goes in a `<Hint>` tooltip
 counts in `nix/gray-text.json` may only fall.
 
 Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
-clippy's default, counting neither blank lines nor comments) are denied.
+clippy's default, counting neither blank lines nor comments) are denied by
+`cargo losos-rules --clippy`, which passes its other arguments to
+`cargo clippy`. No `Cargo.toml` sets them, and `clippy.toml` may hold only
+`doc-valid-idents`.
 No `allow` or `expect` attribute turns them off: a function over 100 lines
 is split by purpose and every warning is fixed in the code.
 
 ## The code rules clippy cannot check
 
-`cargo losos-rules` (`tools/cargo-losos-rules`, a workspace member; from
-the root, `cargo run -p cargo-losos-rules -- losos-rules`) reads the
+`cargo losos-rules` comes from
+[losos-project/common](https://github.com/losos-project/common/tree/main/crates/cargo-losos-rules),
+at the commit `flake.lock` pins, so LosOS Desktop has the same rules. devenv
+and `nix develop` put it on the PATH. It reads the
 members from `cargo metadata` and checks every `.rs` file in them:
 
 - every function is a method of an `impl` or `trait` block; `main`,
@@ -206,7 +211,7 @@ runs no pre-commit.
 
 ```sh
 cargo test   --manifest-path backend/Cargo.toml
-cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+cargo losos-rules --clippy --manifest-path backend/Cargo.toml --all-targets
 ```
 
 Same for the other crates in [`crates.json`](../crates.json). Every one of

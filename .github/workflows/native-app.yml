@@ -110,8 +110,8 @@ jobs:
         with: { name: playwright-videos-native, dir: "${{ runner.temp }}/videos" }
       - name: rustfmt
         run: cargo fmt --manifest-path "$MANIFEST" -- --check
-      - name: clippy
-        run: cargo clippy --manifest-path "$MANIFEST" --locked --all-targets -- -D warnings
+      - uses: ./.github/actions/losos-rules
+        with: { args: "--manifest-path ${{ env.MANIFEST }} --locked --all-targets" }
       - name: tests
         run: cargo test --manifest-path "$MANIFEST" --locked
       - name: the single-file executable

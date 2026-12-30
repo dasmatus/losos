@@ -614,7 +614,7 @@ function RunPage({ id }: { id: number }) {
                   <StateIcon state={j.state} size={16} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] text-ink">{j.name}</span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ink">
                       <JobPlace job={j} />
                     </span>
                   </span>

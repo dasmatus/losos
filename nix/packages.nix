@@ -499,10 +499,10 @@ images
       CARGO_PROFILE_RELEASE_LTO = "fat";
       CARGO_PROFILE_RELEASE_PANIC = "abort";
     };
-    doCheck = false;
-    meta.mainProgram = "speedrun";
+    doCheck = false; meta.mainProgram = "speedrun";
   };
-  losos-ghcr-cache = buildRustPackage { pname = "losos-ghcr-cache"; inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs; buildAndTestSubdir = "tools/ghcr-cache"; doCheck = false; meta.mainProgram = "losos-ghcr-cache"; };
+  losos-cache-stats-page = import ./cache-stats-page.nix { inherit pkgs bunDeps; inherit (adminUiAssets) fonts; };
+  inherit (import ./shared-programs.nix { inherit pkgs; }) cargo-losos-rules losos-ghcr-cache;
   # Paired boxes, Docker's volumes on them, and copies of services' tables.
   inherit (import ./hivemind-packages.nix { inherit pkgs buildRustPackage rustWorkspace; })
     losos-hivemind losos-volumes losos-db losos-copy-db;

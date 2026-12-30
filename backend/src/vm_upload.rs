@@ -14,6 +14,7 @@ use actix_web::web;
 use anyhow::Context;
 use edge_pipe::EdgePipe;
 use futures_core::Stream;
+use losos_wire_core::upload::Upload;
 use std::pin::Pin;
 
 /// What the edge answered.
@@ -27,20 +28,7 @@ pub(crate) struct Answer {
 impl Answer {
     /// The stored image's own words from the edge, or its refusal.
     pub(crate) fn stored(&self) -> Result<serde_json::Value, Refused> {
-        let not_taken = || Refused::new(502, "the edge did not take the image".to_string());
-        let status = match self.status {
-            200..=299 => return serde_json::from_str(&self.body).map_err(|_| not_taken()),
-            408 | 409 | 413 | 415 => self.status,
-            400 | 404 => 400,
-            other => {
-                tracing::error!(status = other, "the edge refused an image upload");
-                return Err(not_taken());
-            }
-        };
-        Err(Refused::new(
-            status,
-            crate::market::Refused::public_message(&self.body),
-        ))
+        Upload::stored(self.status, &self.body)
     }
 
     /// Send the browser's upload into `pipe`. An answer from the edge,
