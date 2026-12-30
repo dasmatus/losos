@@ -1,0 +1,43 @@
+# What a list of pull requests tells about each one, and their stacks: a
+# pull request whose base is another open one's head branch is on top of it.
+
+type PullCounts {
+  open: Int!
+  closed: Int!
+}
+
+type PullOverview {
+  "The checks on its head commit; null when it has none."
+  checks: CheckCounts
+  comments: Int!
+  "`changes_requested`, `approved` or `requested`; null when nobody was asked or decided."
+  review: String
+  "Linked issues of the repository's own project; null for a visitor."
+  linked_issues: Int
+  "Null when it is in no stack."
+  stack: StackPlace
+}
+
+"A commit's checks, counted by how they ended. A cancelled one did not fail."
+type CheckCounts {
+  "`failure`, `pending`, `cancelled`, `success` or `skipped`."
+  state: String!
+  total: Int!
+  success: Int!
+  failure: Int!
+  pending: Int!
+  cancelled: Int!
+  skipped: Int!
+}
+
+"`place` of `size`, the lowest being 1."
+type StackPlace {
+  place: Int!
+  size: Int!
+}
+
+type StackedPull {
+  number: Int!
+  title: String!
+  place: Int!
+}

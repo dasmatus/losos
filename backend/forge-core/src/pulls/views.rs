@@ -91,6 +91,8 @@ impl Views<'_> {
             "binary": file.binary(),
             "patch": file.patch(),
             "too_large": file.too_large(),
+            "content_changed": !file.same_content(),
+            "mode_change": file.mode_change(),
         })
     }
 

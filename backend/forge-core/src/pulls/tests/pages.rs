@@ -101,6 +101,7 @@ fn a_page_keeps_the_issues_fields_first() {
         .worktree(Value::Null)
         .comments(2)
         .review_comments(1)
+        .changed_files(4)
         .permission(Permission::Admin)
         .done();
     let doc = page.json(json!({ "number": 7 }));
@@ -130,6 +131,7 @@ fn a_page_keeps_the_issues_fields_first() {
             "worktree",
             "comments",
             "review_comments",
+            "changed_files",
             "can_merge",
             "permission"
         ]

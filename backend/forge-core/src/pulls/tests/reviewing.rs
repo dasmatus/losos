@@ -68,6 +68,8 @@ fn line_comments_sit_on_the_diff() {
         .binary(false)
         .patch(Some("@@ -0,0 +1 @@\n+one\n".into()))
         .too_large(false)
+        .same_content(false)
+        .mode_change(None)
         .done()];
     let review = |comments: &str| -> NewReview {
         serde_json::from_str(&alloc::format!(
