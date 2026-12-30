@@ -27,7 +27,9 @@ async function written(minify: Bun.BuildConfig["minify"]): Promise<string[]> {
 const whole = ['<g id="tail(170 30)"></g>', '<g id="head(30 4)"></g>', '<g id="middle(4 166 wide) by 4."></g>'];
 try {
   await Bun.write(`${folder}/text.tsx`, source);
-  await Bun.$`ln -s ${import.meta.dir}/../../../node_modules ${folder}/node_modules`;
+  // Beside the app in the Nix check, at the root of the repository elsewhere.
+  const modules = Bun.resolveSync("react/package.json", import.meta.dir).replace(/\/react\/package\.json$/, "");
+  await Bun.$`ln -s ${modules} ${folder}/node_modules`;
   assert.deepEqual(await written(production.minify), whole, "the production build loses text");
   assert.notDeepEqual(await written(true), whole, "Bun keeps the text now: build.ts can minify syntax again");
 } finally {
