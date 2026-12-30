@@ -24,6 +24,7 @@
 @import '../../../admin-ui/app/src/styles/dialog.css';
 
 @source '../../../admin-ui/app/src/components/ui';
+@source '../../../admin-ui/app/src/components/{get-app,store-badge}.tsx';
 @source '../../../admin-ui/app/src/components/hint.tsx';
 @source '../../../admin-ui/app/src/components/hint-tip.tsx';
 @source '../../../admin-ui/app/src/palette/{window,list,option,button}.tsx';

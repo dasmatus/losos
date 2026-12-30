@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "license": "EUPL-1.2",
+  "license": "AGPL-3.0-or-later",
   "description": "LosOS admin UI: the box's admin SPA, built by Bun into static files served by the front Nginx vhost, and the LosOS app frontend.",
   "scripts": {
     "dev": "bun dev.ts",

@@ -7762,7 +7762,7 @@ dependencies = [
  "losos-edge-path",
  "losos-sheets-core",
  "serde_json",
- "tear-pbt 0.1.0 (git+https://github.com/anomalyco/tear?rev=0ec1fd441f5b0ab795ccaf195c20804da3d31a1a)",
+ "tear-pbt",
 ]
 
 [[package]]
@@ -13525,7 +13525,7 @@ version = "0.9.0"
 dependencies = [
  "losos-fields",
  "speedrun-core",
- "tear-pbt 0.1.0 (git+https://github.com/anomalyco/tear?rev=75c3f47dec1b02584140ee106148832420140ce3)",
+ "tear-pbt",
 ]
 
 [[package]]
@@ -14428,30 +14428,11 @@ dependencies = [
 [[package]]
 name = "tear-pbt"
 version = "0.1.0"
-source = "git+https://github.com/anomalyco/tear?rev=0ec1fd441f5b0ab795ccaf195c20804da3d31a1a#0ec1fd441f5b0ab795ccaf195c20804da3d31a1a"
-dependencies = [
- "serde_json",
- "tear-pbt-core 0.1.0 (git+https://github.com/anomalyco/tear?rev=0ec1fd441f5b0ab795ccaf195c20804da3d31a1a)",
- "tear-pbt-macros 0.1.0 (git+https://github.com/anomalyco/tear?rev=0ec1fd441f5b0ab795ccaf195c20804da3d31a1a)",
-]
-
-[[package]]
-name = "tear-pbt"
-version = "0.1.0"
 source = "git+https://github.com/anomalyco/tear?rev=75c3f47dec1b02584140ee106148832420140ce3#75c3f47dec1b02584140ee106148832420140ce3"
 dependencies = [
  "serde_json",
- "tear-pbt-core 0.1.0 (git+https://github.com/anomalyco/tear?rev=75c3f47dec1b02584140ee106148832420140ce3)",
- "tear-pbt-macros 0.1.0 (git+https://github.com/anomalyco/tear?rev=75c3f47dec1b02584140ee106148832420140ce3)",
-]
-
-[[package]]
-name = "tear-pbt-core"
-version = "0.1.0"
-source = "git+https://github.com/anomalyco/tear?rev=0ec1fd441f5b0ab795ccaf195c20804da3d31a1a#0ec1fd441f5b0ab795ccaf195c20804da3d31a1a"
-dependencies = [
- "serde",
- "serde_json",
+ "tear-pbt-core",
+ "tear-pbt-macros",
 ]
 
 [[package]]
@@ -14461,16 +14442,6 @@ source = "git+https://github.com/anomalyco/tear?rev=75c3f47dec1b02584140ee106148
 dependencies = [
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "tear-pbt-macros"
-version = "0.1.0"
-source = "git+https://github.com/anomalyco/tear?rev=0ec1fd441f5b0ab795ccaf195c20804da3d31a1a#0ec1fd441f5b0ab795ccaf195c20804da3d31a1a"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]

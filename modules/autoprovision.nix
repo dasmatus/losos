@@ -68,14 +68,6 @@ in
         LOSOS_MESH_CONFIG_BOX = cfg.box;
         LOSOS_MESH_TRUSTED_KEYS = lib.concatStringsSep " " cfg.trustedKeys;
         LOSOS_MESH_KEY_FILE = "%d/mesh-config-key";
-      }
-      # A box in the mesh also joins its Swarm over the same hivemind:
-      # the paired boxes hand each other the join tokens, signed with the
-      # same key (backend/src/docker/hive.rs).
-      // lib.optionalAttrs config.losos.cluster.enable {
-        LOSOS_SWARM_HIVEMIND = "/run/losos-hivemind/control.sock";
-        # Its node's losos.sharing label: shared work goes only where it is 1.
-        LOSOS_SWARM_SHARING = if config.losos.sharingMyStorage then "1" else "0";
       };
 
       # The key this box signs its copy in the folder with. Not rotatable:

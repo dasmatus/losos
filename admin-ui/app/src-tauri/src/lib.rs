@@ -29,6 +29,7 @@ mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod pem;
 mod place;
+mod sandbox;
 mod saved;
 mod setup;
 mod signing;
@@ -85,8 +86,7 @@ async fn hosts(state: State<'_, Shared>) -> Result<Vec<Host>, Failure> {
 }
 
 /// Boxes announcing themselves on this network that are not saved yet.
-/// Only a list: each still goes through probe, the certificate check and
-/// `LosOS` Login.
+/// Only a list: each still goes through probe, certificate and sign-in.
 #[tauri::command]
 async fn discover(state: State<'_, Shared>) -> Result<Vec<Found>, Failure> {
     let client = state.client.clone();

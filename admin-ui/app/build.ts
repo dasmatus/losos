@@ -133,8 +133,7 @@ export function copiedFiles(): [string, string][] {
   return [...list, ...fontFiles()];
 }
 
-/* The default pages' sources and their table, beside the bundle under
- * pages/, for the `pages` plugin (pages.ts says why). */
+/* The default pages' sources and their table, under pages/ (pages.ts says why). */
 async function pageSources() {
   const { registry, sources } = await compilePages(root);
   await Bun.write(`${dist}/pages/blocks.json`, registry);
@@ -163,8 +162,9 @@ export function pages(): string[] {
   return list.map((p) => `${root}/${p}`);
 }
 
-/* The React Compiler keeps what a component drew until what it read changes. */
-export const production = { splitting: true, minify: true, reactCompiler: true, naming, define: { "process.env.NODE_ENV": '"production"' } };
+/* The React Compiler keeps what a component drew until what it read changes.
+ * With it on, Bun 1.4's syntax minifier cuts text (tests/minified-text.unit.ts). */
+export const production = { splitting: true, minify: { whitespace: true, identifiers: true }, reactCompiler: true, naming, define: { "process.env.NODE_ENV": '"production"' } };
 
 async function main() {
   // Tailwind scans the class list this writes (src/styles/index.css).

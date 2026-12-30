@@ -39,8 +39,8 @@ pub enum MeshNotReady {
     /// The node name is empty or a [`StockName`], which the edge refuses for
     /// the second box that joins.
     #[error(
-        "joining the mesh needs a name of this box's own: every box starts as \
-         \"{}\", and the edge turns away a second box by the same name. \
+        "sharing with other boxes needs a name of this box's own: every box starts as \
+         \"{}\", and a second box by the same name is turned away. \
          Rename it in Network first",
         StockName::Current.as_str()
     )]
@@ -66,16 +66,21 @@ impl MeshName {
             .map_or_else(|| StockName::Current.as_str().to_string(), unquote)
     }
 
-    /// The mesh half of an Apply: `Ok` unless `text` joins the mesh under a
-    /// name the edge cannot enrol.
+    /// `Ok` unless `text` joins the mesh, or starts sharing with the network
+    /// where `before` did not, under a name that says nothing.
     ///
     /// # Errors
     /// [`MeshNotReady::StockName`].
-    pub fn check(text: &str) -> Result<(), MeshNotReady> {
-        if !Overrides::new(text).settings().cluster_enable().on() {
+    pub fn check(before: &str, text: &str) -> Result<(), MeshNotReady> {
+        let want = Overrides::new(text).settings();
+        let shared = Overrides::new(before).settings().sharing_locally().on();
+        let name = if want.cluster_enable().on() {
+            Self::of(text)
+        } else if want.sharing_locally().on() && !shared {
+            want.host_name().clone()
+        } else {
             return Ok(());
-        }
-        let name = Self::of(text);
+        };
         if name.is_empty() || StockName::is(&name) {
             return Err(MeshNotReady::StockName);
         }

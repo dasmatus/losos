@@ -89,12 +89,15 @@ impl Scene<'_> {
         frame.document(&body)
     }
 
-    /// The last step's card, over the desktop.
+    /// The last step's card, over the desktop, and the cells that clear off
+    /// both when they have just `arrived`.
     pub(crate) fn dock(
         messages: &Messages,
         progress: &Progress,
         how: Signed,
         no_tpm: bool,
+        host: &str,
+        arrived: bool,
     ) -> Html {
         let steps = Steps::new(how == Signed::PlainHttp, how != Signed::Person);
         let scene = Scene {
@@ -104,11 +107,11 @@ impl Scene<'_> {
             no_tpm,
         };
         let finish = Finish::new(messages, progress);
-        scene
-            .wizard(finish.home(how, Step::Passkey))
+        let card = scene
+            .wizard(finish.home(how, Step::Passkey, host))
             .class("wizard-dock")
-            .attr("data-docked", "true")
-            .into()
+            .attr("data-docked", "true");
+        Html::from(card).with(arrived.then(Cells::wipe).unwrap_or_default())
     }
 
     fn wizard(&self, body: Html) -> El {

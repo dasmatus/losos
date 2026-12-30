@@ -18,6 +18,6 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
         .then(() => followPins())
         .catch(() => null);
   }, [me, visitor]);
-  const value = React.useMemo(() => ({ home: home.data, reloadHome: home.reload }), [home.data, home.reload]);
+  const value = React.useMemo(() => ({ home: home.data, loading: home.loading, reloadHome: home.reload }), [home.data, home.loading, home.reload]);
   return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
 }
