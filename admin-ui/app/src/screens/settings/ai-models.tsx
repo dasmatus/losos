@@ -715,14 +715,14 @@ function ModelRow({
       </div>
       <div className="flex items-center gap-3">
         <Progress value={fill} label={t("panes.market.ai.memoryLabel")} className={cn("max-w-48", !enough && "opacity-70")} />
-        <span className="numeric text-[12px] text-muted">
+        <span className="numeric text-[12px] text-ink">
           {t("panes.market.ai.memory", { need: gib(model.needMib), lent: gib(model.lentMib) })}
         </span>
       </div>
       {open && !running && (
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <div>
-            <label htmlFor={limitId} className="mb-1 block text-[12.5px] text-muted">
+            <label htmlFor={limitId} className="mb-1 block text-[12.5px] text-ink">
               {t("panes.market.ai.limit")}
             </label>
             <Input
@@ -737,7 +737,7 @@ function ModelRow({
             />
           </div>
           <div>
-            <label htmlFor={topUpId} className="mb-1 block text-[12.5px] text-muted">
+            <label htmlFor={topUpId} className="mb-1 block text-[12.5px] text-ink">
               {t("panes.market.ai.topUp")}
             </label>
             <Input
@@ -882,11 +882,11 @@ function ChatBox({
         )}
         {shown.map((turn, i) => (
           <StackRow key={`${turn.meter}-${i}`}>
-            <p className="text-[13px] text-muted">{turn.ask}</p>
+            <p className="text-[13px] text-ink">{turn.ask}</p>
             {turn.answer ? (
               <>
                 <p className="text-sm whitespace-pre-wrap text-ink">{turn.answer.content}</p>
-                <p className="numeric text-[12px] text-faint">
+                <p className="numeric text-[12px] text-ink">
                   {t("panes.market.ai.chat.cost", {
                     cost: formatE6(turn.answer.costE6),
                     in: turn.answer.tokensIn,
@@ -895,7 +895,7 @@ function ChatBox({
                 </p>
               </>
             ) : (
-              <p className="flex items-center gap-2 text-[13px] text-muted">
+              <p className="flex items-center gap-2 text-[13px] text-ink">
                 <Spinner size={14} />
                 {t("panes.market.ai.chat.waiting")}
               </p>
@@ -915,7 +915,7 @@ function ChatBox({
           />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <label htmlFor={maxId} className="text-[12.5px] text-muted">
+              <label htmlFor={maxId} className="text-[12.5px] text-ink">
                 {t("panes.market.ai.chat.maxTokens")}
               </label>
               <Input
@@ -932,7 +932,7 @@ function ChatBox({
             </Button>
           </div>
           {meter.group != null && meter.group !== "ready" && (
-            <p className="text-[12.5px] text-muted">{t("panes.market.ai.chat.notReady")}</p>
+            <p className="text-[12.5px] text-ink">{t("panes.market.ai.chat.notReady")}</p>
           )}
         </StackRow>
       </Group>

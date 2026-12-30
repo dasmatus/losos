@@ -4,6 +4,7 @@ import { Menu } from "@base-ui/react/menu";
 import { Toolbar } from "@base-ui/react/toolbar";
 import { KeylineIcon } from "@/lib/icon";
 
+import { Explained } from "@/components/hint";
 import { AskAiDialog, useAssistant, type AskContext } from "@/components/ask-ai";
 import { Button } from "@/components/ui/button";
 import { popupMotion } from "@/components/ui/motion";
@@ -320,7 +321,7 @@ function Action({
       </TooltipTrigger>
       <TooltipContent side="top" data-quick-popup="">
         {action.label}
-        {keys !== undefined && <span className="ml-2 text-faint">{keyCaps(keys).join(" ")}</span>}
+        {keys !== undefined && <span className="ml-2">{keyCaps(keys).join(" ")}</span>}
       </TooltipContent>
     </Tooltip>
   );
@@ -562,8 +563,7 @@ function PromptField({ prompt, onBack, onDone }: { prompt: QuickPrompt; onBack: 
               data-suggestion={s.id}
             >
               {s.icon !== undefined && <KeylineIcon icon={s.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0 text-muted" />}
-              <span className="min-w-0 truncate">{s.label}</span>
-              {s.detail !== undefined && s.detail !== "" && <span className="ml-auto min-w-0 shrink truncate text-[12px] text-muted">{s.detail}</span>}
+              <Explained text={s.detail} focusable={false}><span className="min-w-0 truncate">{s.label}</span></Explained>
             </li>
           ))}
         </ul>

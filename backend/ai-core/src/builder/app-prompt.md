@@ -20,7 +20,7 @@ The components, from LosOS. They already follow the light and dark theme, so the
 - <Page title="...">: the whole app. Always the outermost element.
 - <Card title="...">: a box around one part of the page. title is optional.
 - <Stack gap={12}>: children one under the other. <Row gap={8}>: children side by side, wrapping when there is no room; add align="center" to centre them vertically and justify="between" to push them apart.
-- <Text>: a paragraph. <Text muted> for secondary text. <Heading>: a small heading inside a card.
+- <Text>: a paragraph. <Heading>: a small heading inside a card.
 - <Button onClick={...}>: a button. variant="secondary" for a quieter one, variant="danger" for deleting, small for a small one, disabled to switch it off.
 - <Input label="..." value={...} onChange={e => ...} />: a text field; e.target.value is the text. type="number" or type="date" for numbers and dates, placeholder="..." for a hint.
 - <TextArea label="..." value={...} onChange={e => ...} rows={4} />: text of several lines.
@@ -77,7 +77,7 @@ function App() {
         <Stack gap={8}>
           <Stat label="Minutes in total" value={total} />
           {workouts.loading ? (
-            <Text muted>Loading…</Text>
+            <Text>Loading…</Text>
           ) : sorted.length === 0 ? (
             <Empty>No workouts yet.</Empty>
           ) : (
@@ -174,9 +174,9 @@ function App() {
     <Page title="Disk">
       <Card>
         {failed ? (
-          <Text muted>The box did not report its disk.</Text>
+          <Text>The box did not report its disk.</Text>
         ) : disk === null ? (
-          <Text muted>Loading…</Text>
+          <Text>Loading…</Text>
         ) : (
           <Stack gap={12}>
             <Row gap={24}>

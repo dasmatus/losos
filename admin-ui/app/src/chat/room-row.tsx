@@ -98,7 +98,7 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13.5px]", counts.total > 0 ? "font-semibold" : "font-medium")}>{roomName(room)}</span>
           {shown !== "" && (
-            <span className={cn("block truncate text-[12px]", typers.length > 0 ? "text-accent" : "text-muted")}>
+            <span className={cn("block truncate text-[12px]", typers.length > 0 ? "text-accent" : "text-ink")}>
               {typers.length > 0 ? shown : <PreviewLine text={shown} />}
             </span>
           )}

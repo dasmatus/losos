@@ -19,7 +19,7 @@ function GiphyPicture({ gif }: { gif: GifContent }) {
   return (
     <figure data-slot="chat-gif" data-gif-provider="giphy" className="flex w-fit max-w-full flex-col gap-0.5">
       <img src={giphyPicture(gif.id)} alt={gif.title} width={width} height={height} loading="lazy" crossOrigin="anonymous" referrerPolicy="no-referrer" className="h-auto max-w-full rounded-card bg-sunk" />
-      <figcaption className="text-[11.5px] text-muted">{gif.user === "" ? t("gifs.via") : t("gifs.by", { user: gif.user })}</figcaption>
+      <figcaption className="text-[11.5px] text-ink">{gif.user === "" ? t("gifs.via") : t("gifs.by", { user: gif.user })}</figcaption>
     </figure>
   );
 }

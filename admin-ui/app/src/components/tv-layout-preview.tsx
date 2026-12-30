@@ -11,7 +11,7 @@ export function TvLayoutPreview({ className }: { className?: string }) {
     <div
       className={cn(
         "rounded-control border border-line bg-sunk p-2.5",
-        "text-[10px] leading-tight text-muted",
+        "text-[10px] leading-tight text-ink",
         className,
       )}
       data-testid="tv-layout-preview"

@@ -83,7 +83,7 @@ impl Store<'_> {
             .attr("data-testid", "box-app")
             .attr("data-release", release)
             .child(
-                Table::cell("w-full max-w-56 truncate font-medium text-ink max-sm:max-w-32")
+                Table::cell("w-full max-w-56 truncate font-medium max-sm:max-w-32")
                     .text(text("title").unwrap_or(release)),
             )
             .child(
@@ -91,7 +91,7 @@ impl Store<'_> {
                     .attr_opt("title", more.as_deref())
                     .child(ui::badge(tone, &m.t(&format!("install.phase.{phase}")))),
             )
-            .child(Table::cell("text-muted max-md:hidden").text(text("runAs").unwrap_or_default()))
+            .child(Table::cell("max-md:hidden").text(text("runAs").unwrap_or_default()))
             .child(Table::actions(buttons))
     }
 

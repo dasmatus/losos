@@ -43,7 +43,7 @@ export function AgentPanel(p: AgentPanelProps) {
     <CallPanel
       title={own ? t("calls.agent") : (p.name ?? "")}
       status={
-        <p className="text-[13px] text-muted" data-agent-status="">
+        <p className="text-[13px] text-ink" data-agent-status="">
           {t(p.direct === true && p.phase === "listening" ? "calls.agentPhase.listeningDirect" : `calls.agentPhase.${p.phase}`)}
         </p>
       }
@@ -56,7 +56,7 @@ export function AgentPanel(p: AgentPanelProps) {
       <ol ref={log} aria-live="polite" data-agent-captions="" className="flex max-h-56 flex-col gap-2 overflow-y-auto text-[14px]">
         {p.captions.length === 0 ? <li className="text-ink">{t("calls.agentHint")}</li> : null}
         {p.captions.map((c, i) => (
-          <li key={i} data-agent-caption={c.agent ? "agent" : "person"} className={c.agent ? "text-ink" : "text-muted"}>
+          <li key={i} data-agent-caption={c.agent ? "agent" : "person"} className="text-ink">
             <span className="font-medium">{c.who}:</span> {c.text}
           </li>
         ))}
@@ -65,7 +65,7 @@ export function AgentPanel(p: AgentPanelProps) {
       <label className="flex items-start justify-between gap-4">
         <span>
           <span className="block text-[14px] font-medium text-ink">{t("calls.agentGrounded")}</span>
-          <span className="block text-[13px] text-muted">{t(p.direct === true ? "calls.agentGroundedDirect" : "calls.agentGroundedDetail")}</span>
+          <span className="block text-[13px] text-ink">{t(p.direct === true ? "calls.agentGroundedDirect" : "calls.agentGroundedDetail")}</span>
         </span>
         <Switch aria-label={t("calls.agentGrounded")} isSelected={p.grounded} onChange={p.onGrounded} />
       </label>

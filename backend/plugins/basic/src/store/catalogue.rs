@@ -137,7 +137,6 @@ impl Store<'_> {
         let m = self.messages();
         let mut table = Table::of(&[
             (&m.t("store.col.name"), ""),
-            (&m.t("store.col.description"), "max-md:hidden"),
             (&m.t(from.title()), "max-sm:hidden"),
         ])
         .with_actions(&m.t("store.col.actions"));

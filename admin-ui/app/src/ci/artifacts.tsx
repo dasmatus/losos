@@ -51,7 +51,7 @@ export function Artifacts({ run, artifacts, jobs }: { run: number; artifacts: Ci
             <li key={a.name} className="flex items-center gap-3 border-t border-hair px-4 py-2 first:border-t-0">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13.5px] text-ink">{a.name}</span>
-                <span className="block text-[12px] text-muted">
+                <span className="block text-[12px] text-ink">
                   {t("ci.artifacts.from", { job: jobName(a.job), size: formatBytes(a.size) })}
                 </span>
               </span>

@@ -62,7 +62,7 @@
   padding-left: 1.5em;
   overflow: hidden;
   font-style: normal;
-  color: var(--muted);
+  color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

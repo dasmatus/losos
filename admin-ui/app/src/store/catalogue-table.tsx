@@ -1,4 +1,4 @@
-import { Hint } from "@/components/hint";
+import { Explained } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
@@ -9,7 +9,7 @@ import type { StoreInstalled, StoreItem } from "./types";
 import type { Installer } from "./use-installer";
 
 /* The one table every catalogue of the Store is drawn with: what a thing is
- * called, what it does, who it comes from, and Install or Remove. */
+ * called, who it comes from, and Install or Remove. */
 
 export interface CatalogueTableProps {
   items: readonly StoreItem[];
@@ -30,7 +30,6 @@ export function CatalogueTable({ items, from, fromLabel, installer, blocked = fa
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead>{t("store.col.name")}</TableHead>
-          <TableHead className="max-md:hidden">{t("store.col.description")}</TableHead>
           <TableHead className="max-sm:hidden">{fromLabel}</TableHead>
           <TableHead>
             <span className="sr-only">{t("store.col.actions")}</span>
@@ -40,12 +39,10 @@ export function CatalogueTable({ items, from, fromLabel, installer, blocked = fa
       <TableBody>
         {items.map((item) => (
           <TableRow key={item.id} data-testid="store-item" data-item-id={item.id} data-kind={item.kind}>
-            <TableCell className="max-w-56 text-muted max-md:w-full max-md:max-w-0">
+            <TableCell className="w-full max-w-0">
               <ItemName item={item} />
-              <span className="block truncate md:hidden">{item.summary}</span>
             </TableCell>
-            <TableCell className="w-full max-w-80 truncate text-muted max-md:hidden">{item.summary}</TableCell>
-            <TableCell className="max-w-52 text-muted max-sm:hidden">
+            <TableCell className="max-w-52 max-sm:hidden">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate">{item[from]}</span>
                 {item.verified === true && <Verified />}
@@ -61,10 +58,13 @@ export function CatalogueTable({ items, from, fromLabel, installer, blocked = fa
   );
 }
 
-/** The name, which says what the thing does where its column does not fit. */
+/** The name, whose tooltip says what the thing does. */
 function ItemName({ item }: { item: StoreItem }) {
-  const name = <span className="block truncate font-medium text-ink">{item.name}</span>;
-  return item.summary === "" ? name : <Hint text={item.summary}>{name}</Hint>;
+  return (
+    <Explained text={item.summary}>
+      <span className="block w-fit max-w-full truncate font-medium text-ink">{item.name}</span>
+    </Explained>
+  );
 }
 
 function Verified() {

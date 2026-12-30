@@ -48,9 +48,9 @@ export function Made({
               >
                 <span className="flex items-baseline gap-2">
                   <span className="min-w-0 flex-1 truncate text-[14px]">{line.title}</span>
-                  <span className="shrink-0 text-[12px] text-muted">{ago(line.at, locale)}</span>
+                  <span className="shrink-0 text-[12px] text-ink">{ago(line.at, locale)}</span>
                 </span>
-                {line.detail !== "" && <span className="block truncate text-[13px] text-muted">{line.detail}</span>}
+                {line.detail !== "" && <span className="block truncate text-[13px] text-ink">{line.detail}</span>}
               </a>
             </li>
           ))}

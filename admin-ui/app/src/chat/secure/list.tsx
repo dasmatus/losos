@@ -79,7 +79,7 @@ export function SuperDuperSecureList({ current = null }: { current?: SuperDuperR
           <p role="status" className="px-2 py-1 text-[12.5px] text-warn">{t("superDuperSecureMessaging.unreachable")}</p>
         )}
         {chats === null && !unreachable && (
-          <p className="flex items-center gap-2 px-2 py-1 text-[12.5px] text-muted">
+          <p className="flex items-center gap-2 px-2 py-1 text-[12.5px] text-ink">
             <Spinner size={14} />
             {t("superDuperSecureMessaging.loading")}
           </p>

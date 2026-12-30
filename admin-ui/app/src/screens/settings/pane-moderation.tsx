@@ -190,12 +190,12 @@ function ReportRow({
     <StackRow last={last} className="gap-2" data-testid="moderation-report" data-reason={report.reason} data-state={report.state}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <Badge variant={REASON_BADGE[report.reason]}>{t(`moderation.reason.${report.reason}`)}</Badge>
-        <span className="text-[13px] text-muted">
+        <span className="text-[13px] text-ink">
           {t(`moderation.app.${report.app}`)} · {t(thingOf(report))}
         </span>
-        <span className="numeric ml-auto text-[12.5px] text-faint">{when(report.at)}</span>
+        <span className="numeric ml-auto text-[12.5px] text-ink">{when(report.at)}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ink">
         <span className="inline-flex items-center gap-1.5">
           <PersonAvatar person={personOf(view, report.by)} size="xs" />
           {t("moderation.report.by", { name: nameOf(view, report.by) })}
@@ -254,7 +254,7 @@ function ReportRow({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-          <span className="text-[12.5px] text-muted">
+          <span className="text-[12.5px] text-ink">
             {t("moderation.state.by", {
               state: t(`moderation.state.${report.state === "hidden" ? "hidden" : report.state === "dismissed" ? "dismissed" : "resolved"}`),
               name: nameOf(view, report.handledBy ?? ""),
@@ -285,7 +285,7 @@ function PeopleSection({ view, data, disabled }: { view: ModerationView; data: M
               <PersonPopover who={person} picture><PersonAvatar person={person} size="md" showRole /></PersonPopover>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm leading-snug text-ink"><PersonPopover who={person}>{person.displayName}</PersonPopover></p>
-                <p className="truncate text-[12.5px] leading-snug text-muted">@{person.name}</p>
+                <p className="truncate text-[12.5px] leading-snug text-ink">@{person.name}</p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                 {person.suspended !== null && (
@@ -525,9 +525,9 @@ function LogSection({ view }: { view: ModerationView }) {
             <TableBody>
               {view.log.map((entry, i) => (
                 <TableRow key={`${entry.at}-${i}`} data-testid="moderation-log-line" data-action={entry.action}>
-                  <TableCell className="numeric whitespace-nowrap text-muted">{when(entry.at)}</TableCell>
+                  <TableCell className="numeric whitespace-nowrap text-ink">{when(entry.at)}</TableCell>
                   <TableCell className="whitespace-nowrap text-ink">{who(entry.by)}</TableCell>
-                  <TableCell className="whitespace-normal text-muted">
+                  <TableCell className="whitespace-normal text-ink">
                     <LogLine entry={entry} view={view} />
                   </TableCell>
                 </TableRow>

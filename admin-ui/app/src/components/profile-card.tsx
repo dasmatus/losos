@@ -86,7 +86,7 @@ export function ProfileCard({
                 <RoleBadge person={profile} className="shrink-0" data-testid="profile-card-role" />
               )}
             </div>
-            <p className="truncate text-[13px] leading-snug text-muted" data-testid="profile-card-handle">
+            <p className="truncate text-[13px] leading-snug text-ink" data-testid="profile-card-handle">
               {handle ?? `@${profile.name}`}
               {(profile.pronouns ?? "").length > 0 && ` · ${profile.pronouns}`}
             </p>

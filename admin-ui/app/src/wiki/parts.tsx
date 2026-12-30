@@ -122,7 +122,7 @@ function TreeNode({
               "flex min-w-0 flex-1 items-center gap-2 rounded-control py-1.5 pr-2 text-left text-[13px] outline-none transition-colors duration-150",
               "focus-visible:ring-2 focus-visible:ring-accent/40",
               node.children.length > 0 && "pl-1",
-              isCurrent ? "bg-accent-wash font-medium text-ink" : "text-muted hover:bg-sunk hover:text-ink",
+              isCurrent ? "bg-accent-wash font-medium" : "hover:bg-sunk",
             )}
             data-page={node.name}
           >
@@ -130,7 +130,7 @@ function TreeNode({
             <span className="truncate">{node.title}</span>
           </a>
         ) : (
-          <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 pl-1 text-[13px] text-muted">
+          <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 pl-1 text-[13px] text-ink">
             <KeylineIcon icon={Folder} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
             <span className="truncate">{node.title}</span>
           </span>
@@ -176,7 +176,7 @@ export function WikiArticle({
         <h1 className="min-w-0 flex-1 text-[19px] font-semibold tracking-tight break-words">{page.title}</h1>
         {actions}
         {page.updated !== null && (
-          <p className="w-full text-[12.5px] text-muted" title={whenFull(page.updated.date)}>
+          <p className="w-full text-[12.5px] text-ink" title={whenFull(page.updated.date)}>
             {t("wiki.page.updated", { who: page.updated.author, when: when(page.updated.date) })}
           </p>
         )}
@@ -194,17 +194,17 @@ export function WikiArticle({
       </div>
       {page.footer !== null && (
         <footer className="border-t border-hair px-5 py-3" data-wiki-footer>
-          <Markdown source={md(page.footer, page.footer_page ?? "")} className="text-[12.5px] text-muted" />
+          <Markdown source={md(page.footer, page.footer_page ?? "")} className="text-[12.5px] text-ink" />
         </footer>
       )}
       {history && page.history.length > 0 && (
         <section className="border-t border-hair px-5 py-3" aria-label={t("wiki.page.history")} data-wiki-history>
-          <h2 className="pb-2 text-[13px] font-semibold text-muted">{t("wiki.page.history")}</h2>
+          <h2 className="pb-2 text-[13px] font-semibold text-ink">{t("wiki.page.history")}</h2>
           <ol className="flex flex-col gap-1">
             {page.history.map((c) => (
               <li key={c.sha} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
                 <span className="text-ink">{c.subject}</span>
-                <span className="text-muted" title={whenFull(c.date)}>
+                <span className="text-ink" title={whenFull(c.date)}>
                   {t("wiki.page.change", { who: c.author, when: when(c.date) })}
                 </span>
               </li>
@@ -291,7 +291,7 @@ export function WikiEditor({
         </TabsContent>
         <TabsContent value="preview" className="min-h-72 rounded-control border border-line px-4 py-3">
           {text.trim() === "" ? (
-            <p className="text-[13px] text-muted">{t("wiki.edit.nothing")}</p>
+            <p className="text-[13px] text-ink">{t("wiki.edit.nothing")}</p>
           ) : (
             <Markdown source={wikiLinks(text, `/wikis/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, target, (file) => git.wikiFile(owner, repo, file))} />
           )}

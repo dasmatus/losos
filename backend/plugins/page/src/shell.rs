@@ -122,7 +122,7 @@ fn attr_value(tag: &str, name: &str) -> Option<String> {
 /// Who is signed in, as the top bar shows them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
 #[fields(
-    get(label, tip, initial, accent, page_accent, picture, account, subtitle),
+    get(label, tip, initial, accent, page_accent, picture, account),
     with(label, tip),
     build
 )]
@@ -143,8 +143,6 @@ pub struct Person {
     banner: Option<String>,
     /// Whether "Your account" is in their menu.
     account: bool,
-    /// The second line under the name in the sidebar's foot: the sign-in name.
-    subtitle: Option<String>,
 }
 
 impl Person {
@@ -417,7 +415,7 @@ fn choice_row(
                 .child(el("span").class("flex-1").text(label))
                 .child(
                     el("span")
-                        .class("max-w-[8rem] truncate text-[12px] text-muted")
+                        .class("max-w-[8rem] truncate text-[12px] text-ink")
                         .text(current),
                 )
                 .child(icon(
@@ -477,7 +475,7 @@ pub(crate) fn display_menu(f: &Frame<'_>) -> Html {
                 .attr("aria-label", &m.t("ui.display.label"))
                 .attr("title", &m.t("ui.display.label"))
                 .class(SUMMARY)
-                .class("inline-flex size-[34px] cursor-pointer items-center justify-center rounded-control text-faint hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
+                .class("inline-flex size-[34px] cursor-pointer items-center justify-center rounded-control text-glyph hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
                 .child(icon(icons::PAINT_BOARD, 18, "")),
         )
         .child(
@@ -494,14 +492,14 @@ pub(crate) fn display_menu(f: &Frame<'_>) -> Html {
 
 // ── The sidebar ─────────────────────────────────────────────────────────
 
-pub(crate) const SIDEBAR_ICON_BUTTON: &str = "flex size-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
+pub(crate) const SIDEBAR_ICON_BUTTON: &str = "flex size-8 shrink-0 items-center justify-center rounded-control text-glyph transition-colors duration-150 hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
 
 const MENU_BUTTON: &str = "peer/menu-button flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-control px-2 py-1.5 text-left text-[13px] whitespace-nowrap outline-none transition-[background-color,color,width,padding] duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 [&>span:last-child]:truncate group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0 group-has-data-[slot=sidebar-menu-action]/menu-item:pr-8";
 const ON: &str = "bg-accent font-medium text-surface";
 const OFF: &str = "text-ink hover:bg-surface active:bg-surface";
 const GLYPH: &str = "flex size-[21px] shrink-0 items-center justify-center rounded-[6px] transition-colors duration-150";
 const GLYPH_ON: &str = "bg-accent-wash text-accent";
-const GLYPH_OFF: &str = "bg-surface text-muted";
+const GLYPH_OFF: &str = "bg-surface text-glyph";
 
 fn glyph(name: &str, on: bool) -> Html {
     el("span")
@@ -540,7 +538,7 @@ fn pinned(f: &Frame<'_>, pins: &[NavEntry], rail: bool) -> Html {
         Html::from(
             el("a")
                 .attr("href", &edit)
-                .class("mx-1 rounded-control border border-dashed border-line px-2.5 py-2 text-left text-[12.5px] leading-snug text-muted no-underline transition-colors duration-150 hover:border-accent/45 hover:text-ink")
+                .class("mx-1 rounded-control border border-dashed border-line px-2.5 py-2 text-left text-[12.5px] leading-snug text-ink no-underline transition-colors duration-150 hover:border-accent/45")
                 .text(&m.t("pins.empty")),
         )
     } else {
@@ -586,7 +584,7 @@ fn pinned(f: &Frame<'_>, pins: &[NavEntry], rail: bool) -> Html {
                 .child(
                     el("div")
                         .attr("data-slot", "sidebar-group-label")
-                        .class("px-2 pt-1 text-[11.5px] font-medium tracking-wide text-faint group-data-[collapsible=icon]/sidebar:sr-only flex-1 pb-1")
+                        .class("px-2 pt-1 text-[11.5px] font-medium tracking-wide text-ink group-data-[collapsible=icon]/sidebar:sr-only flex-1 pb-1")
                         .text(&m.t("pins.title")),
                 )
                 .child(
@@ -594,7 +592,7 @@ fn pinned(f: &Frame<'_>, pins: &[NavEntry], rail: bool) -> Html {
                         .attr("href", &edit)
                         .attr("aria-label", &m.t("pins.edit"))
                         .attr("title", &m.t("pins.edit"))
-                        .class("mr-1 flex size-6 items-center justify-center rounded-[6px] text-faint transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none")
+                        .class("mr-1 flex size-6 items-center justify-center rounded-[6px] text-glyph transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none")
                         .child(icon(icons::PENCIL_EDIT_02, 13, "")),
                 ),
         )
@@ -635,7 +633,7 @@ fn menu_item(f: &Frame<'_>, entry: &NavEntry, side: &str, rail: bool) -> Html {
     .when(target.is_none(), |b| {
         b.child(
             el("span")
-                .class("ml-auto flex text-muted group-data-[collapsible=icon]/sidebar:hidden")
+                .class("ml-auto flex text-glyph group-data-[collapsible=icon]/sidebar:hidden")
                 .child(icon(
                     icons::ARROW_RIGHT_01,
                     14,
@@ -674,7 +672,7 @@ fn menu_item(f: &Frame<'_>, entry: &NavEntry, side: &str, rail: bool) -> Html {
                 .attr("for", &id)
                 .attr("data-slot", "sidebar-menu-action")
                 .attr("aria-hidden", "true")
-                .class("absolute top-1 right-1 flex size-6 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink peer-data-[active=true]/menu-button:text-surface peer-data-[active=true]/menu-button:hover:bg-accent-wash peer-data-[active=true]/menu-button:hover:text-accent group-data-[collapsible=icon]/sidebar:hidden")
+                .class("absolute top-1 right-1 flex size-6 cursor-pointer items-center justify-center rounded-[6px] text-glyph transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink peer-data-[active=true]/menu-button:text-surface peer-data-[active=true]/menu-button:hover:bg-accent-wash peer-data-[active=true]/menu-button:hover:text-accent group-data-[collapsible=icon]/sidebar:hidden")
                 .child(icon(
                     icons::ARROW_RIGHT_01,
                     14,
@@ -718,7 +716,7 @@ fn sub_item(entry: &NavEntry) -> Html {
 
 // ── The phone ───────────────────────────────────────────────────────────
 
-const TAB: &str = "group/tab flex h-14 w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-control text-muted transition-[color,scale] duration-150 ease-snap active:scale-[0.97] data-active:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+const TAB: &str = "group/tab flex h-14 w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-control text-ink transition-[color,scale] duration-150 ease-snap active:scale-[0.97] data-active:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
 
 fn tab_glyph(name: &str) -> Html {
     el("span")
@@ -847,7 +845,7 @@ fn sheet(f: &Frame<'_>) -> Html {
                         .attr("for", "basic-more")
                         .attr("data-slot", "drawer-close")
                         .attr("aria-label", &m.t("ui.dismiss"))
-                        .class("absolute top-6 right-3 flex size-8 cursor-pointer items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface hover:text-ink")
+                        .class("absolute top-6 right-3 flex size-8 cursor-pointer items-center justify-center rounded-control text-glyph transition-colors duration-150 hover:bg-surface hover:text-ink")
                         .child(icon(icons::CANCEL_01, 16, "")),
                 ),
         )

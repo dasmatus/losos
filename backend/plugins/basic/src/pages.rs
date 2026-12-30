@@ -12,7 +12,7 @@ use alloc::vec::Vec;
 use core::fmt::Write as _;
 use desk::Desk;
 use losos_page::fold::Fold;
-use losos_page::html::{el, Html};
+use losos_page::html::{el, El, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::icons;
 use losos_page::shell;
@@ -214,8 +214,8 @@ fn applying(m: &Messages, status: &Status) -> Html {
         .child(
             el("div")
                 .attr("data-slot", "alert-description")
-                .class("col-start-2 grid min-w-0 gap-1 text-[13px] text-muted [&_p]:leading-snug [&>*]:min-w-0")
-                .when(!status.message().is_empty(), |d| d.child(el("p").class("w-full truncate text-[12px] text-muted").text(status.message())))
+                .class("col-start-2 grid min-w-0 gap-1 text-[13px] text-ink [&_p]:leading-snug [&>*]:min-w-0")
+                .when(!status.message().is_empty(), |d| d.child(el("p").class("w-full truncate text-[12px] text-ink").text(status.message())))
                 .child(ui::progress_sweep(&m.t("home.applying.short"), "mt-1.5")),
         )
         .into()
@@ -238,9 +238,9 @@ fn storage_strip(m: &Messages, lending: &str, storage: Option<&Value>) -> Html {
         .attr("aria-hidden", "true")
         .class("flex h-2.5 w-full overflow-hidden rounded-full bg-sunk");
     let mut legend = el("div").class("flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]");
-    let key = |swatch: &str, name: String, value: Option<String>| -> Html {
+    let key = |swatch: &str, name: String, value: Option<String>| -> El {
         el("span")
-            .class("inline-flex items-center gap-1.5 text-muted")
+            .class("inline-flex items-center gap-1.5 text-ink")
             .child(
                 el("span")
                     .attr("aria-hidden", "true")
@@ -248,8 +248,16 @@ fn storage_strip(m: &Messages, lending: &str, storage: Option<&Value>) -> Html {
                     .class(swatch),
             )
             .text(&name)
-            .child(value.map(|v| Html::from(el("span").class("numeric text-faint").text(&v))))
-            .into()
+            .child(value.map(|v| Html::from(el("span").class("numeric").text(&v))))
+    };
+    let stays = m.t(match lending {
+        "lent" => "home.storage.sharing",
+        "waiting" => "home.storage.waiting",
+        _ => "home.storage.local",
+    });
+    let here = |value: Option<String>| -> Html {
+        let name = m.t("home.storage.onThisBox");
+        ui::hint(key("bg-accent", name, value), &stays, "home-storage-hint")
     };
     if let Some((used, lent, total)) = measured {
         let used_pct = format::percent(used, total);
@@ -267,11 +275,7 @@ fn storage_strip(m: &Messages, lending: &str, storage: Option<&Value>) -> Html {
                     .class(&format!("w-[{lent_pct}%]")),
             );
         }
-        legend = legend.child(key(
-            "bg-accent",
-            m.t("home.storage.onThisBox"),
-            Some(format::bytes_1000(m, used)),
-        ));
+        legend = legend.child(here(Some(format::bytes_1000(m, used))));
         if lending == "lent" {
             legend = legend.child(key(
                 "hatched-solid",
@@ -292,21 +296,15 @@ fn storage_strip(m: &Messages, lending: &str, storage: Option<&Value>) -> Html {
         if lending == "lent" {
             track = track.child(el("div").class("hatched-solid h-full w-14 shrink-0"));
         }
-        legend = legend.child(key("bg-accent", m.t("home.storage.onThisBox"), None));
+        legend = legend.child(here(None));
         if lending == "lent" {
             legend = legend.child(key("hatched-solid", m.t("home.storage.lent"), None));
         }
     }
-    let line = match lending {
-        "lent" => "home.storage.sharing",
-        "waiting" => "home.storage.waiting",
-        _ => "home.storage.local",
-    };
     el("div")
         .class("flex w-full min-w-0 flex-col gap-2")
         .child(track)
         .child(legend)
-        .child(el("p").class("text-[12px] text-faint").text(&m.t(line)))
         .into()
 }
 
@@ -330,19 +328,14 @@ fn apply_bar(m: &Messages) -> Html {
         .class(BAR)
         .class("animate-rise items-center gap-3")
         .child(
-            el("div")
-                .class("min-w-0 flex-1")
-                .child(
-                    el("p")
-                        .attr("data-basic-count", "")
-                        .attr("aria-live", "polite")
-                        .class("text-[13.5px] leading-snug font-medium"),
-                )
-                .child(
-                    el("p")
-                        .class("mt-0.5 text-[12.5px] leading-snug text-muted")
-                        .text(&m.t("settings.applyBar.valid")),
-                ),
+            el("div").class("min-w-0 flex-1").child(ui::hint(
+                el("p")
+                    .attr("data-basic-count", "")
+                    .attr("aria-live", "polite")
+                    .class("text-[13.5px] leading-snug font-medium"),
+                &m.t("settings.applyBar.valid"),
+                "apply-bar-hint",
+            )),
         )
         .child(
             ui::button(Variant::Ghost, Size::Sm)
@@ -671,7 +664,7 @@ fn capacity_meter(m: &Messages, storage: Option<&Value>) -> Html {
     );
     let key = |swatch: &str, name: String, value: String| -> Html {
         el("li")
-            .class("flex items-center gap-2 text-[12.5px] text-muted")
+            .class("flex items-center gap-2 text-[12.5px] text-ink")
             .child(
                 el("span")
                     .attr("aria-hidden", "true")
@@ -679,7 +672,7 @@ fn capacity_meter(m: &Messages, storage: Option<&Value>) -> Html {
                     .class(swatch),
             )
             .text(&name)
-            .child(el("span").class("numeric text-ink").text(&value))
+            .child(el("span").class("numeric").text(&value))
             .into()
     };
     let used_pct = format::percent(used, total);
@@ -730,7 +723,7 @@ fn total_line(m: &Messages, total: &str) -> Html {
     let text = m.t("settings.capacity.total");
     let (before, after) = text.split_once("{total}").unwrap_or((text.as_str(), ""));
     el("li")
-        .class("ml-auto text-[12.5px] text-muted")
+        .class("ml-auto text-[12.5px] text-ink")
         .text(before)
         .child(el("span").class("numeric").text(total))
         .text(after)
@@ -878,9 +871,9 @@ pub fn search(ctx: &Ctx, q: &str) -> Html {
                 .class("relative flex min-h-[42px] items-center gap-3 px-3.5 py-2 text-sm text-ink no-underline transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash focus-visible:outline-none animate-rise")
                 .class(stagger(n))
                 .class("after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-3.5 after:h-px after:bg-hair after:content-[''] last:after:hidden")
-                .child(el("span").class("text-muted").child(ui::icon(glyph, 18, "")))
+                .child(el("span").class("text-glyph").child(ui::icon(glyph, 18, "")))
                 .child(el("span").class("flex-1").text(label))
-                .child(el("span").class("text-faint").child(ui::icon(icons::ARROW_RIGHT_01, 16, "")))
+                .child(el("span").class("text-glyph").child(ui::icon(icons::ARROW_RIGHT_01, 16, "")))
         })))
     };
     el("div")
@@ -1110,7 +1103,7 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
     let live = d["status"] == "live";
     let record = |mark: bool, name: &str, kind: &str, value: &str| {
         Html::from_iter([
-            el("dt").class("text-muted").text(kind),
+            el("dt").class("text-ink").text(kind),
             el("dd").class("break-all text-ink select-all").text(name),
             el("dd")
                 .class("break-all text-ink select-all")
@@ -1118,7 +1111,7 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
                 .text(" ")
                 .child(
                     el("span")
-                        .class(if mark { "text-ok" } else { "text-muted" })
+                        .class(if mark { "text-ok" } else { "text-ink" })
                         .text(&m.t(if mark {
                             "panes.network.domains.seen"
                         } else {

@@ -138,12 +138,12 @@
 .toaster [data-sonner-toast][data-styled='true'] [data-description] {
   font-size: 12.5px;
   line-height: 1.35;
-  color: var(--muted);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 .toaster [data-sonner-toast][data-styled='true'] [data-close-button] {
-  color: var(--muted);
+  color: var(--ink);
   background: var(--surface);
   border-color: var(--line);
 }
@@ -559,17 +559,17 @@ html:root[data-person-accent="green"] {
 }
 .tv-sub {
   margin: 0.15em 0 0;
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(20px, 1.45vw, 56px);
 }
 .tv-label {
   margin: clamp(8px, 1.4vh, 28px) 0 clamp(12px, 1.2vh, 24px);
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(18px, 1.2vw, 42px);
   font-weight: 600;
 }
 .tv-kicker {
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(16px, 1.05vw, 36px);
   font-weight: 600;
 }
@@ -629,7 +629,7 @@ html:root[data-person-accent="green"] {
   line-height: 1.15;
 }
 .tv-tile-note {
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(18px, 1.15vw, 42px);
 }
 .tv-panel {
@@ -699,7 +699,7 @@ html:root[data-person-accent="green"] {
 }
 .tv-showing {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(18px, 1.1vw, 38px);
 }
 .tv-app-note {
@@ -747,7 +747,7 @@ html:root[data-person-accent="green"] {
   font-weight: 600;
 }
 .tv-row-detail {
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(18px, 1.15vw, 42px);
   text-align: end;
 }
@@ -843,7 +843,7 @@ html:root[data-person-accent="green"] {
   text-align: start;
 }
 .tv-card-key {
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(15px, 0.95vw, 34px);
   font-weight: 600;
 }
@@ -853,7 +853,7 @@ html:root[data-person-accent="green"] {
 }
 .tv-card-meta,
 .tv-card-labels {
-  color: var(--muted);
+  color: var(--ink);
   font-size: clamp(15px, 0.95vw, 34px);
 }
 .tv-root [data-tv-item]:focus {
