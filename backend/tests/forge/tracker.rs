@@ -3,6 +3,8 @@
 
 use super::*;
 
+mod tracker_replaces;
+
 /// The box, its scratch folder and the three people of the tracker.
 #[derive(losos_fields::Fields)]
 #[fields(get)]
@@ -159,4 +161,7 @@ fn issues_are_tracked_and_closed_by_commits_and_pull_requests() {
     tracker.pull_closes(&work);
     tracker.sub_issue();
     tracker.eva_is_kept_out();
+    tracker.pull_replaces(&work);
+    tracker.only_its_author_replaces(&work);
+    tracker.code_owners(&work);
 }

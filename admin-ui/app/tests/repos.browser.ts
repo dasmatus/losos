@@ -22,7 +22,7 @@ declare global {
 
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
-import { fixtureBase, fixtureEva, fixtureHead, fixtureMe, fixturePatch, fixtureRepo, fixtureRoom } from './repos-fixtures.ts';
+import { fixtureBase, fixtureEva, fixtureHead, fixtureMe, fixturePatch, fixtureRepo, fixtureReviewers, fixtureRoom } from './repos-fixtures.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -63,9 +63,7 @@ function model() {
       mergeable: true,
       conflicts: [] as string[],
       fast_forward: true,
-      reviewers: [
-        { login: 'losos-reviewer', is_bot: true, state: 'requested', previous: null, requested: true },
-      ],
+      reviewers: fixtureReviewers(),
       worktree: { id: 1, owner: { login: 'eva' }, computer: 'laptop', name: 'garden', head: fixtureHead(), updated_at: '2026-10-21T08:30:00Z' },
       comments: 0,
       review_comments: 1,
@@ -305,6 +303,8 @@ await check('a pull request: reviewers, the AI reviewer at work, checks, worktre
   const { page, settle } = await open('/notshared/notes/pulls/3');
   await page.locator('[data-pull-title]', { hasText: 'Plant earlier' }).waitFor();
   await page.locator('[data-reviewer="losos-reviewer"]').getByText('Bot').waitFor();
+  await page.locator('[data-reviewer="jana"] [data-code-owner]', { hasText: 'Code owner' }).waitFor();
+  assert.equal(await page.locator('[data-code-owner]').count(), 1, 'only Jana owns the files');
   await page.locator('[data-bot-status="reviewing"]', { hasText: '1 of 2 files' }).waitFor();
   await page.locator('[data-checks]').getByText('mesh-ci/test').waitFor();
   await page.locator('[data-worktree-badge]', { hasText: 'garden on laptop' }).waitFor();

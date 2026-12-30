@@ -1,7 +1,8 @@
 //! The words that tie text to issues: `LOS-12`, `#12` and `owner/repo#12`
 //! name an issue, and a closing word before them (`Fixes LOS-12`,
-//! `closes #3, #4`) says the commit or pull request finishes it. `@eva`
-//! mentions a person. What is inside a fenced code block names nothing.
+//! `closes #3, #4`) says the commit or pull request finishes it. `Replaces
+//! #12` closes pull request 12 too. `@eva` mentions a person. What is inside
+//! a fenced code block names nothing.
 
 use super::Keys;
 use crate::Names;
@@ -9,9 +10,11 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+mod closing;
 mod people;
 mod prose;
 
+use closing::Closing;
 pub use people::People;
 use prose::Prose;
 
@@ -68,30 +71,28 @@ impl Target {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
-#[fields(parts, new)]
+#[fields(get)]
 pub struct Reference {
     target: Target,
     /// A closing word came before it.
     closes: bool,
+    /// The closing word was `Replaces`, which closes a pull request as well.
+    replaces: bool,
 }
 
 impl Reference {
-    fn is_closing(word: &str) -> bool {
-        matches!(
-            word,
-            "close"
-                | "closes"
-                | "closed"
-                | "closing"
-                | "fix"
-                | "fixes"
-                | "fixed"
-                | "fixing"
-                | "resolve"
-                | "resolves"
-                | "resolved"
-                | "resolving"
-        )
+    fn said(target: Target, closing: Option<Closing>) -> Self {
+        Reference {
+            target,
+            closes: closing.is_some(),
+            replaces: closing == Some(Closing::Replaces),
+        }
+    }
+
+    /// Named again: what either place says counts.
+    fn join(&mut self, again: &Reference) {
+        self.closes |= again.closes;
+        self.replaces |= again.replaces;
     }
 
     /// What keeps a list going after a closing word: `Fixes #1, #2 and #3`.
@@ -105,35 +106,33 @@ impl Reference {
     pub fn all_in(text: &str) -> Vec<Reference> {
         let mut out: Vec<Reference> = Vec::new();
         for line in Prose::lines(text) {
-            let mut closing = false;
+            let mut closing = None;
             for raw in line.split_whitespace() {
                 // `Fixes:` and `fixes,` are the word too.
                 let word = Prose::bare(raw);
                 if word.is_empty() {
                     continue;
                 }
-                if Self::is_closing(&word.to_ascii_lowercase()) {
-                    closing = true;
+                if let Some(said) = Closing::of_word(&word.to_ascii_lowercase()) {
+                    closing = Some(said);
                     continue;
                 }
                 if let Some(target) = Target::of_word(word) {
-                    match out.iter_mut().find(|r| r.target == target) {
-                        Some(r) => r.closes |= closing,
-                        None => out.push(Reference {
-                            target,
-                            closes: closing,
-                        }),
+                    let found = Self::said(target, closing);
+                    match out.iter_mut().find(|r| r.target == found.target) {
+                        Some(named) => named.join(&found),
+                        None => out.push(found),
                     }
                     // A list goes on while the reference ends in a comma.
-                    if !raw.ends_with(',') {
-                        closing = closing && raw == word;
+                    if !raw.ends_with(',') && raw != word {
+                        closing = None;
                     }
                     continue;
                 }
                 if Self::is_joiner(&word.to_ascii_lowercase()) {
                     continue;
                 }
-                closing = false;
+                closing = None;
             }
         }
         out
@@ -146,10 +145,7 @@ impl Reference {
         let mut refs = Self::all_in(&format!("{title}\n\n{body}"));
         if let Some(target) = branch.and_then(Target::of_branch) {
             if !refs.iter().any(|r| r.target == target) {
-                refs.push(Reference {
-                    target,
-                    closes: false,
-                });
+                refs.push(Self::said(target, None));
             }
         }
         refs

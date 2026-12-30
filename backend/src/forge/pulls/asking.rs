@@ -41,6 +41,8 @@ impl Asking {
             body.body(),
             Some((body.head(), body.base())),
         )?;
+        pulls.keep_replacements(&pull, user)?;
+        pulls.ask_owners(&pull, Some(user));
         pulls.notify("opened", &pull, user.login());
         Ok(HttpResponse::Created().json(pulls.json(&pull, permission)?))
     }
@@ -72,11 +74,14 @@ impl Asking {
             body.body().as_deref(),
             body.base().as_deref(),
         )?;
+        let now = asked.again()?;
+        pulls.keep_replacements(&now, user)?;
+        if body.base().is_some() {
+            pulls.ask_owners(&now, Some(user));
+        }
         match body.turn(pull)? {
             Some(Turn::Close) => {
-                let ends = pulls.ends(pull)?;
-                state.store().set_closed(pull.id(), true, ends.both())?;
-                pulls.notify("closed", pull, user.login());
+                pulls.close(pull, user)?;
             }
             Some(Turn::Reopen) => {
                 let head_there = match pull.head_branch().as_deref() {
@@ -87,6 +92,7 @@ impl Asking {
                     return Err(Refusal::head_gone().into());
                 }
                 state.store().set_closed(pull.id(), false, None)?;
+                pulls.ask_owners(pull, Some(user));
                 pulls.notify("reopened", pull, user.login());
             }
             None => {}
