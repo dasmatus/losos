@@ -639,7 +639,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `secure-boot.nix` (iso only): the medium's `EFI/BOOT/BOOTX64.EFI` is a
   signable UKI (ukify: kernel + initrd + cmdline) in place of GRUB, with
   the squashfs's SHA-256 on the signed cmdline and a stage-1 unit that
-  checks it. `losos-sign-iso` (`nix/sign-iso.ts`) signs the finished
+  checks it. `losos-sign-iso` (common's `tools/sign-iso`) signs the finished
   ISO in place via the El Torito EFI image; CI and the release job run it
   with the secret from the `secure-boot` environment (main and `v*` tags only),
   `nix/tests/secure-boot.nix` under OVMF with a throwaway key. The
