@@ -17,6 +17,7 @@ const totals = {
   uptime: 7_500, cached: 41, total: 2_690, cache_info: 400, narinfo_hit: 750, narinfo_miss: 250, narinfo_error: 5, narinfo_upstream: 1_250,
   nar_hit: 30, nar_miss: 1, nar_error: 0, not_found: 4, pull_ok: 900, pull_fail: 6, pull_refused: 2,
   repository: 'ghcr.io/example/nix-cache', minutes: [[10, 0], [0, 0], [1_030, 5]],
+  since: Date.UTC(2026, 11, 24, 12) / 1000,
 };
 
 async function open(answers: (page: Page) => Promise<void>, width = 1280) {
@@ -38,6 +39,8 @@ await check('the page draws the totals, without grey text', async () => {
   const upstream = page.getByText('On cache.nixos.org').locator('xpath=ancestor::*[contains(., "1,250")][1]');
   await upstream.waitFor();
   await page.getByText('2,690', { exact: true }).waitFor();
+  await page.getByText(/Counted since .*24/).waitFor();
+  assert.equal(await page.getByText('Missing', { exact: true }).count(), 2, 'one name for both kinds of missing');
   assert.equal(await page.locator('svg[role="img"] g').count(), 3, 'one bar for each minute sent');
   assert.equal(await page.locator('header img').evaluate((image: HTMLImageElement) => image.naturalWidth > 0), true);
   const grey = await greyText(page);

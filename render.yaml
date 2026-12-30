@@ -4,7 +4,8 @@
 # nixConfig); the appliance and installer keep their own local copy
 # (modules/cache.nix). It stores nothing: it looks a path up in GHCR
 # and sends the download itself to GHCR's storage, because this plan's 0.1
-# of a CPU cannot carry it.
+# of a CPU cannot carry it. Its totals live in a Key Value instance, because
+# this plan has no disk and starts over at every deploy.
 services:
   - type: web
     name: losos-ghcr-cache
@@ -34,3 +35,18 @@ services:
         value: ghcr.io/dasmatus/losos/nix-cache
       - key: LOSOS_GHCR_CACHE_REDIRECT
         value: "1"
+      # The plan stops a service nobody asked for 15 minutes, and the next
+      # build waits a minute for it. The proxy asks itself from 08:00 to 20:00
+      # in Bratislava in winter, 09:00 to 21:00 in summer. The hours are UTC.
+      # All day would use up the free hours the whole workspace shares.
+      - key: LOSOS_GHCR_CACHE_KEEPALIVE_URL
+        value: https://proxy.losos.dasmat.us/stats.json
+      - key: LOSOS_GHCR_CACHE_KEEPALIVE_HOURS
+        value: "7-19"
+      # A workspace has one free Key Value, so this one is shared. The proxy's
+      # keys all begin with losos-ghcr-cache:
+      - key: LOSOS_GHCR_CACHE_STORE_URL
+        fromService:
+          type: keyvalue
+          name: karticky-cache-imbv
+          property: connectionString
