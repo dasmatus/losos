@@ -68,6 +68,7 @@ export const server = Bun.serve({
   async fetch(req) {
     const pathname = new URL(req.url).pathname;
     if (pathname === "/api/profiles") return json(200, { people: [] });
+    if (pathname === "/auth/api/state") return json(200, { status: "OK", data: { username: "matus" } });
     if (pathname.startsWith("/api/")) return json(404, { error: "not found" });
     if (pathname === "/favicon.ico") return csp(null, 204);
     const rel = pathname === "/" ? "tests/fixtures/chat-composer/index.html" : pathname;
