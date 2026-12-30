@@ -2,12 +2,13 @@ import * as React from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { adminRemove, admins } from "@/graph/manage/admins";
+import { adminRemove } from "@/graph/manage/admins";
 import type { GatewayAdmin, GatewayAdmins } from "@/graph/manage/admins-types";
-import { isAbort } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { usePageRead } from "@/screens/settings/box-read";
 import { Group, PaneHeader, PaneSection, Row, RowText } from "@/screens/settings/rows";
 import { AdminDialog, RemoveDialog, type Editing } from "./admin-dialogs";
+import { adminsRead } from "./reads";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "";
@@ -16,20 +17,10 @@ function messageOf(error: unknown): string {
 /** Who may sign in to this gateway by name. */
 export function AdminsPage() {
   const t = useT();
-  const [answer, setAnswer] = React.useState<GatewayAdmins | null>(null);
-  const [failed, setFailed] = React.useState<string | null>(null);
+  const { state, put } = usePageRead(adminsRead);
+  const setAnswer = (answer: GatewayAdmins) => put({ kind: "ready", answer });
   const [editing, setEditing] = React.useState<Editing | null>(null);
   const [leaving, setLeaving] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    admins({ signal: controller.signal })
-      .then(setAnswer)
-      .catch((error: unknown) => {
-        if (!isAbort(error)) setFailed(messageOf(error));
-      });
-    return () => controller.abort();
-  }, []);
 
   const remove = async (name: string) => {
     setLeaving(null);
@@ -44,25 +35,25 @@ export function AdminsPage() {
   return (
     <>
       <PaneHeader title={t("admins.title")} summary={t("admins.summary")} />
-      {failed !== null && (
+      {state.kind === "failed" && (
         <Alert variant="crit">
-          <AlertDescription>{t("manage.key.failed", { message: failed })}</AlertDescription>
+          <AlertDescription>{t("manage.key.failed", { message: state.message })}</AlertDescription>
         </Alert>
       )}
-      {answer !== null && (
+      {state.kind === "ready" && (
         <PaneSection>
           <Group>
-            {answer.admins.map((admin) => (
+            {state.answer.admins.map((admin) => (
               <AdminRow
                 key={admin.name}
                 admin={admin}
-                you={answer.you === admin.name}
+                you={state.answer.you === admin.name}
                 onPassword={() => setEditing({ name: admin.name })}
                 onRemove={() => setLeaving(admin.name)}
               />
             ))}
             <Row last>
-              <RowText title={t(answer.admins.length === 0 ? "admins.none" : "admins.another")} hint={t("admins.hint")} />
+              <RowText title={t(state.answer.admins.length === 0 ? "admins.none" : "admins.another")} hint={t("admins.hint")} />
               <Button size="sm" onClick={() => setEditing({ name: null })}>
                 {t("admins.add")}
               </Button>

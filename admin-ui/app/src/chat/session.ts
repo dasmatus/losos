@@ -24,8 +24,11 @@ import {
 } from "matrix-js-sdk";
 import { whoami } from "@/graph/box/account";
 import { chatPeople, chatSession, chatStatus } from "@/graph/box/chat";
-import { getTag, signInUrl } from "@/lib/api";
+import { getMe, getTag, signInUrl } from "@/lib/api";
+import { remembered } from "@/offline/remembered";
+import { Ahead, First } from "./ahead";
 import { Handover } from "./handover";
+import { cryptoPrefix, deviceHasKeys, dropCryptoStore, keptDevice, type SessionReply, storeDevice, storeToken } from "./kept-device";
 import { boxNames, rememberBots } from "./model";
 import { botsAllowed } from "./bot-filter";
 import { SecretKeys } from "./secret-keys";
@@ -42,99 +45,9 @@ export interface ChatView {
   federation?: boolean | null;
 }
 
-interface SessionReply {
-  userId: string;
-  accessToken: string;
-  deviceId: string;
-  homeserver: string;
-}
-
 interface MeReply {
   name: string | null;
   displayName: string | null;
-}
-
-
-const deviceKey = (name: string): string => `losos-chat-device:${name}`;
-
-function storedDevice(name: string): string | null {
-  try {
-    return localStorage.getItem(deviceKey(name));
-  } catch {
-    return null;
-  }
-}
-
-function storeDevice(name: string, device: string | null): void {
-  try {
-    if (device === null) localStorage.removeItem(deviceKey(name));
-    else localStorage.setItem(deviceKey(name), device);
-  } catch {
-    /* a private window: the next load is a new device */
-  }
-}
-
-const tokenKey = (name: string): string => `losos-chat-token:${name}`;
-
-function storeToken(name: string, token: string | null): void {
-  try {
-    if (token === null) localStorage.removeItem(tokenKey(name));
-    else localStorage.setItem(tokenKey(name), token);
-  } catch {
-    /* a private window: the next load asks for a token again */
-  }
-}
-
-/** The device this page had, with its own token, while the homeserver
- *  (and nginx's question to LosOS Login) still takes that token. */
-async function keptSession(name: string, device: string): Promise<SessionReply | null> {
-  let token: string | null;
-  try {
-    token = localStorage.getItem(tokenKey(name));
-  } catch {
-    return null;
-  }
-  if (token === null) return null;
-  const response = await fetch("/_matrix/client/v3/account/whoami", {
-    credentials: "same-origin",
-    headers: { Authorization: `Bearer ${token}` },
-  }).catch(() => null);
-  if (response === null || !response.ok) return null;
-  const body = (await response.json().catch(() => ({}))) as { user_id?: unknown; device_id?: unknown };
-  if (typeof body.user_id !== "string" || body.device_id !== device) return null;
-  return { userId: body.user_id, accessToken: token, deviceId: device, homeserver: "/" };
-}
-
-/** The IndexedDB prefix of one device's end-to-end keys. */
-const cryptoPrefix = (userId: string, deviceId: string): string => `losos-chat:${userId}:${deviceId}`;
-
-async function dropCryptoStore(prefix: string): Promise<void> {
-  if (typeof indexedDB.databases !== "function") return;
-  const all = await indexedDB.databases();
-  await Promise.all(
-    all
-      .map((db) => db.name ?? "")
-      .filter((name) => name.startsWith(prefix))
-      .map(
-        (name) =>
-          new Promise<void>((resolve) => {
-            const ask = indexedDB.deleteDatabase(name);
-            ask.onsuccess = ask.onerror = ask.onblocked = () => resolve();
-          }),
-      ),
-  );
-}
-
-/** Whether the homeserver still holds this device's identity keys. */
-async function deviceHasKeys(session: SessionReply): Promise<boolean> {
-  const response = await fetch("/_matrix/client/v3/keys/query", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ device_keys: { [session.userId]: [session.deviceId] } }),
-  });
-  if (!response.ok) return false;
-  const body = (await response.json()) as { device_keys?: Record<string, Record<string, unknown>> };
-  return body.device_keys?.[session.userId]?.[session.deviceId] !== undefined;
 }
 
 function deviceName(): string {
@@ -166,25 +79,49 @@ export interface Signed {
   keys: SecretKeys;
 }
 
+/** Everyone's name on this box, for people the homeserver names only by ID. */
+async function nameEveryone(): Promise<void> {
+  for (const person of await boxPeople().catch(() => [])) boxNames.set(person.userId, person.displayName);
+}
+
+/** Assistants only while the box's AI switch lets LosOS Tag run. */
+async function assistants(): Promise<Parameters<typeof rememberBots>[0]> {
+  const view = await botsAllowed()
+    .then((on) => (on ? getTag() : null))
+    .catch(() => null);
+  return view?.assistants ?? [];
+}
+
 /** Sign this page in: who LosOS Login says this is, a device for them, and
- *  a running client with end-to-end encryption. */
+ *  a running client with end-to-end encryption. What can be asked before the
+ *  last answer is in goes out together. */
 export async function signIn(): Promise<Signed> {
-  const me = await orRefused(whoami<MeReply>({ anonymous: true }));
+  // Before the box has said who this is: who it was here last.
+  const seen = getMe()?.name ?? remembered()?.user ?? null;
+  const early = seen === null ? null : keptDevice(seen);
+  const [named, bots] = [nameEveryone(), assistants()];
+  const [me, view] = await Promise.all([
+    orRefused(whoami<MeReply>({ anonymous: true })),
+    orRefused(chatStatus<ChatView>({ anonymous: true })),
+  ]);
   if (me.name === null) throw new ChatRefused("notForYou", "spare key");
-  const view = await orRefused(chatStatus<ChatView>({ anonymous: true }));
   if (!view.available) throw new ChatRefused(view.reason === "off" ? "off" : "starting");
 
-  const had = storedDevice(me.name);
-  let session = (had !== null ? await keptSession(me.name, had) : null) ?? (await askSession(had));
-  if (had !== null && session.deviceId === had && !(await deviceHasKeys(session))) {
+  const kept = me.name === seen ? early : keptDevice(me.name);
+  let session = (await kept?.session) ?? null;
+  const known = session !== null && (await kept?.hasKeys) === true;
+  if (session === null) session = await askSession(kept?.id ?? null);
+  if (kept !== null && session.deviceId === kept.id && !known && !(await deviceHasKeys(session))) {
     // The homeserver forgot this device's keys; so does the page.
-    await dropCryptoStore(cryptoPrefix(session.userId, had));
+    await dropCryptoStore(cryptoPrefix(session.userId, kept.id));
     session = await askSession(null);
   }
   storeDevice(me.name, session.deviceId);
   storeToken(me.name, session.accessToken);
 
   const keys = new SecretKeys();
+  const first = known && kept !== null ? kept.ahead : new Ahead(session.accessToken);
+  if (!known) first.ask(session.userId);
   const client = createClient({
     baseUrl: window.location.origin,
     accessToken: session.accessToken,
@@ -192,29 +129,20 @@ export async function signIn(): Promise<Signed> {
     deviceId: session.deviceId,
     timelineSupport: true,
     useAuthorizationHeader: true,
-    // nginx asks LosOS Login about every homeserver request, so the sign-in
-    // cookie has to travel with them; the SDK's own fetch leaves it out.
-    fetchFn: (input, init) => fetch(input, { ...init, credentials: "same-origin" }),
+    fetchFn: (input, init) => first.fetch(input, init),
     cryptoCallbacks: {
       getSecretStorageKey: ({ keys: wanted }) => keys.get(Object.keys(wanted)),
       cacheSecretStorageKey: (keyId, _info, key) => keys.set(keyId, key),
     },
   });
-  // Everyone's name on this box, for people the homeserver names only by ID.
-  await boxPeople()
-    .then((people) => {
-      for (const p of people) boxNames.set(p.userId, p.displayName);
-    })
-    .catch(() => undefined);
-  // Assistants only while the box's AI switch lets LosOS Tag run.
-  await botsAllowed()
-    .then((on) => (on ? getTag() : { assistants: [] }))
-    .then((view) => (client.getDomain() ? rememberBots(view.assistants, client.getDomain() ?? "") : undefined))
-    .catch(() => undefined);
-  await client.initRustCrypto({
-    useIndexedDB: true,
-    cryptoDatabasePrefix: cryptoPrefix(session.userId, session.deviceId),
-  });
+  await Promise.all([
+    named,
+    client.initRustCrypto({
+      useIndexedDB: true,
+      cryptoDatabasePrefix: cryptoPrefix(session.userId, session.deviceId),
+    }),
+  ]);
+  rememberBots(await bots, client.getDomain() ?? "");
   return { client, view, name: me.name, displayName: me.displayName ?? me.name, keys };
 }
 
@@ -230,7 +158,7 @@ export function start(client: MatrixClient): Promise<void> {
       }
     };
     client.on(ClientEvent.Sync, onSync);
-    client.startClient({ initialSyncLimit: 30, lazyLoadMembers: true }).catch(reject);
+    client.startClient({ initialSyncLimit: First.Limit, lazyLoadMembers: true }).catch(reject);
   });
 }
 

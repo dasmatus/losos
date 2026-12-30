@@ -43,11 +43,6 @@ export default defineMessages({
   },
 
   // ── The gateway itself ────────────────────────────────────────────────
-  "manage.gateway.loading": {
-    en: "Loading this edge gateway…",
-    sk: "Načítavam túto edge bránu…",
-    de: "Lade dieses Edge-Gateway…",
-  },
   "manage.gateway.title": { en: "This edge gateway", sk: "Táto edge brána", de: "Dieses Edge-Gateway" },
   "manage.gateway.name": { en: "Name", sk: "Názov", de: "Name" },
   "manage.gateway.noShell": {
@@ -326,11 +321,6 @@ export default defineMessages({
     en: "The boxes this edge gateway routes. A box takes its settings from here once an administrator connects it to the gateway on its Mesh page.",
     sk: "Zariadenia, ktoré tento edge gateway smeruje. Zariadenie odtiaľto preberá nastavenia, keď ho správca pripojí k edge gateway na jeho stránke Mesh.",
     de: "Die Boxen, die dieses Edge-Gateway weiterleitet. Eine Box übernimmt ihre Einstellungen von hier, sobald ein Administrator sie auf ihrer Mesh-Seite mit dem Gateway verbindet.",
-  },
-  "manage.boxes.loading": {
-    en: "Loading the boxes…",
-    sk: "Načítavam zariadenia…",
-    de: "Lade die Boxen…",
   },
   "manage.boxes.failed": {
     en: "Could not load the boxes: {message}",

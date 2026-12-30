@@ -11,17 +11,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { clusterLeave, clusterSet } from "@/graph/manage/cluster";
 import type { GatewayCluster } from "@/graph/manage/cluster-types";
-import { boxForget, gateway, uplinkClear, uplinkSet } from "@/graph/manage/gateway";
-import type { Gateway, GatewayHub, GatewayMainRow, GatewayPassport, GatewayUplink } from "@/graph/manage/gateway-types";
+import { boxForget, uplinkClear, uplinkSet } from "@/graph/manage/gateway";
+import type { GatewayHub, GatewayMainRow, GatewayPassport, GatewayUplink } from "@/graph/manage/gateway-types";
 import { settingsDraft } from "@/graph/manage/settings";
 import type { EdgeMarketSettingsInput, EdgeSettings, EdgeSettingsInput, GatewayEdge } from "@/graph/manage/settings-types";
-import { ApiError, claimGateway, isAbort } from "@/lib/api";
+import { ApiError, claimGateway } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
 import { Alert as AlertIcon } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
 import { FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
+import { usePageRead } from "@/screens/settings/box-read";
+import { gatewayRead } from "./reads";
 import { HintedLabel } from "./hinted-label";
 
 /* The gateway's own settings (edge/registrar/src/server/manage/gateway.rs).
@@ -29,42 +31,14 @@ import { HintedLabel } from "./hinted-label";
  * its owner sets it up: who owns it (their signed settings), the hub it
  * relays through, and the boxes that enrolled on first contact. */
 
-type State =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string }
-  | { kind: "ready"; settings: Gateway };
-
 function message(error: unknown): string {
   return error instanceof Error ? error.message : "";
 }
 
 export function GatewaySection() {
   const t = useT();
-  const [state, setState] = React.useState<State>({ kind: "loading" });
-  const [round, setRound] = React.useState(0);
-  const reload = React.useCallback(() => setRound((n) => n + 1), []);
+  const { state, refresh: reload } = usePageRead(gatewayRead);
 
-  React.useEffect(() => {
-    const controller = new AbortController();
-    gateway({ signal: controller.signal })
-      .then((settings) => setState({ kind: "ready", settings }))
-      .catch((error: unknown) => {
-        if (isAbort(error)) return;
-        setState({ kind: "failed", message: message(error) });
-      });
-    return () => controller.abort();
-  }, [round]);
-
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <div className="flex items-center gap-2.5 text-[13px] text-ink">
-          <Spinner size={16} label={t("manage.gateway.loading")} />
-          {t("manage.gateway.loading")}
-        </div>
-      </PaneSection>
-    );
-  }
   if (state.kind === "failed") {
     // An edge older than these routes answers 404: show the boxes only.
     return null;
@@ -83,7 +57,8 @@ export function GatewaySection() {
         <GroupCaption>{t("manage.gateway.noShell")}</GroupCaption>
       </PaneSection>
       {settings.edge !== null && (
-        <EdgeSettingsGroup edge={settings.edge} claimed={settings.passport?.claimed ?? false} />
+        // Its fields start from these settings, so newer ones start it anew.
+        <EdgeSettingsGroup key={JSON.stringify(settings.edge)} edge={settings.edge} claimed={settings.passport?.claimed ?? false} />
       )}
       {settings.uplink !== null && <Uplink uplink={settings.uplink} onChange={reload} />}
       {settings.cluster !== null && <Cluster joined={settings.cluster.joined} onChange={reload} />}

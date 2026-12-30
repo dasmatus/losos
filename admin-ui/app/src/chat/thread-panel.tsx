@@ -2,7 +2,6 @@ import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Direction, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
-import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { Composer } from "./composer";
 import { buildItems, roomName, threadRootOf, useEmitted } from "./model";
@@ -61,12 +60,8 @@ function ThreadView({ client, room, root, me, actions }: { client: MatrixClient;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={box} className="min-h-0 flex-1 overflow-y-auto pb-8" role="log" aria-label={t("chat.thread.label")}>
-        {fetched === null ? (
-          <div className="flex justify-center p-6"><Spinner size={18} label={t("chat.timeline.loading")} /></div>
-        ) : (
-          <ItemList client={client} room={room} items={items} me={me} actions={threadActions} showReceipts={false} />
-        )}
+      <div ref={box} className="min-h-0 flex-1 overflow-y-auto pb-8" role="log" aria-busy={fetched === null} aria-label={t("chat.thread.label")}>
+        <ItemList client={client} room={room} items={items} me={me} actions={threadActions} showReceipts={false} />
       </div>
       {!switched && (
         <Composer
