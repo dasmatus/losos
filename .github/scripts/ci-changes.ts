@@ -34,7 +34,6 @@ const fullPatterns = [
   ".github/workflows/ci.yml",
   ".github/actions/*",
   ".github/scripts/ci-changes.ts",
-  "tools/ghcr-cache/**", "tools/ghcr-cache-core/**",
   "flake.lock",
   "devenv.nix", "devenv.yaml", "devenv.lock",
   "nix/fast-build.nix",
@@ -77,7 +76,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "edge/contracts/solana/*",
     "admin-ui/tui/*",
     "admin-ui/lab/*", "admin-ui/app/pin-gate/*", "admin-ui/app/src-tauri/*",
-    "tools/speedrun/*", "tools/cargo-losos-rules/*", "nix/cargo-rules.json", "nix/rule-debt/cargo/*",
+    "tools/speedrun/*", "clippy.toml", "nix/cargo-rules.json", "nix/rule-debt/cargo/*",
     "modules/overrides.nix", "nix/tests/cloud-old-tables/*",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from
