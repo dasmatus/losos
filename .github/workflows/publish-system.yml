@@ -54,10 +54,14 @@ concurrency:
 permissions:
   contents: read
 
+# A container job would run its steps with `sh`.
+defaults: { run: { shell: "bash -e {0}" } }
+
 jobs:
   publish:
     name: "nixos: publish the install system closure to GHCR"
     runs-on: ubuntu-latest
+    container: { image: "ghcr.io/losos-project/common:latest", options: --privileged }
     environment: rust-binaries
     permissions:
       contents: read
@@ -93,6 +97,7 @@ jobs:
   inputs:
     name: "nixos: publish what CI builds with (${{ matrix.id }})"
     runs-on: ubuntu-latest
+    container: { image: "ghcr.io/losos-project/common:latest", options: --privileged }
     environment: rust-binaries
     permissions:
       contents: read
