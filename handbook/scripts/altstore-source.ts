@@ -12,14 +12,7 @@
  *   GITHUB_REPOSITORY  owner/name (default dasmatus/losos)
  *   GH_TOKEN           optional, raises the API's rate limit */
 
-export type Asset = { name: string; size: number; browser_download_url: string };
-export type Release = {
-  tag_name: string;
-  draft: boolean;
-  published_at: string | null;
-  body: string | null;
-  assets: Asset[];
-};
+import {releases, type Release} from './releases';
 
 export type Version = {
   version: string;
@@ -94,23 +87,6 @@ export function buildSource(releases: Release[], repo: string): Source {
     ],
     news: [],
   };
-}
-
-async function releases(repo: string, token: string | undefined): Promise<Release[]> {
-  const all: Release[] = [];
-  for (let page = 1; ; page++) {
-    const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
-      headers: {
-        accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-      },
-    });
-    if (!response.ok) throw new Error(`GitHub answered ${response.status} for the release list`);
-    const batch = (await response.json()) as Release[];
-    all.push(...batch);
-    if (batch.length < 100) return all;
-  }
 }
 
 if (import.meta.main) {

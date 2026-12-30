@@ -99,11 +99,8 @@ pub struct RoutesOpts {
 /// needed), so there is no tunnel handle here.
 ///
 /// The `mesh_*` fields are the `/cluster/join` half and are all
-/// optional. `modules/edge.nix` only appends their flags under
-/// `lib.optionals cfg.cluster.enable`, so an edge with
-/// `losos.edgeGateway.cluster.enable = false` parses exactly the arguments it always
-/// did and the join route answers 503 — the master-proxy half is untouched by
-/// the mesh existing.
+/// optional: without `losos.edgeGateway.cluster.enable` the edge gets none
+/// of their flags and the join route answers 503.
 #[derive(Debug, Clone, losos_fields::Fields)]
 #[fields(
     get(
@@ -115,6 +112,7 @@ pub struct RoutesOpts {
         tenants_file,
         mesh_agent_token_file,
         mesh_server_addr,
+        lan_swarm_file,
         engine_socket,
         jobs_file,
         compute_windows_file,
@@ -148,6 +146,7 @@ pub struct RoutesOpts {
         heartbeat_ttl,
         engine_socket,
         jobs_file,
+        lan_swarm_file,
         market,
         onramp,
         inference,
@@ -193,10 +192,10 @@ pub struct ServeOpts {
     /// read at request time rather than at boot so a rotated file needs no
     /// restart. `None` disables the join route.
     mesh_agent_token_file: Option<String>,
-    /// `https://<advertiseAddr>:2377` — the Docker Swarm manager endpoint the
-    /// appliance joins. Managers listen on port 2377; pointing at another port
-    /// fails at join time with no hint about which one was meant.
+    /// `<advertiseAddr>:2377`, the Swarm manager the appliance joins.
     mesh_server_addr: Option<String>,
+    /// The Swarm open to this network (`server::lan_swarm`), if it is.
+    lan_swarm_file: Option<String>,
     /// The mesh Docker's socket (`crate::engine`), `--engine-socket`.
     engine_socket: Option<std::path::PathBuf>,
     /// What rented jobs may ask for (`losos_jobs::Rules`); none without it.

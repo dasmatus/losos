@@ -1,80 +1,48 @@
 //! Narinfo text: the one unsigned line, rewritten; everything signed kept.
 
-use alloc::{
-    format,
-    string::{String, ToString},
-    vec::Vec,
-};
+use alloc::string::String;
 
 use crate::route::Route;
 
-/// Narinfo parsing as methods, so the rules stay testable without files.
-pub struct NarInfo;
+/// A narinfo as its publisher signed it.
+#[derive(Clone, Copy, Debug)]
+pub struct NarInfo<'text> {
+    text: &'text str,
+    nar_name: &'text str,
+}
 
-impl NarInfo {
-    /// The NAR name the single `URL:` line names, or none when the text
-    /// does not hold exactly one usable URL line.
+impl<'text> NarInfo<'text> {
+    /// Reads a narinfo. None unless exactly one `URL:` line names one
+    /// usable NAR file.
     #[must_use]
-    pub fn nar_name(text: &str) -> Option<String> {
-        let mut found: Option<String> = None;
-        for line in text.lines() {
-            let Some(url) = line.strip_prefix("URL: ") else {
-                continue;
-            };
-            if found.is_some() {
-                return None;
-            }
-            let basename = url.trim().rsplit('/').next().unwrap_or_default();
-            let basename = basename.split(['?', '#']).next().unwrap_or_default();
-            if basename.is_empty() {
-                return None;
-            }
-            found = Some(basename.to_string());
-        }
-        found
-    }
-
-    /// The narinfo with its `URL:` rewritten to this cache's layout.
-    #[must_use]
-    pub fn rewrite(text: &str, hash: &str) -> Option<String> {
-        let nar_name = Self::nar_name(text)?;
-        if !Route::is_nar_name(&nar_name) {
+    pub fn parse(text: &'text str) -> Option<NarInfo<'text>> {
+        let mut urls = text.lines().filter_map(|line| line.strip_prefix("URL: "));
+        let url = urls.next()?;
+        if urls.next().is_some() {
             return None;
         }
-        let rewritten: Vec<String> = text
-            .lines()
-            .map(|line| {
-                if line.starts_with("URL: ") {
-                    format!("URL: nar/{hash}/{nar_name}")
-                } else {
-                    line.to_string()
-                }
-            })
-            .collect();
-        let mut output = rewritten.join("\n");
-        output.push('\n');
-        Some(output)
+        let file = url.trim().rsplit('/').next()?;
+        let nar_name = file.split(['?', '#']).next()?;
+        Route::is_nar_name(nar_name).then_some(NarInfo { text, nar_name })
     }
 
-    /// Whether bytes start a narinfo (`StorePath:` is its first line).
     #[must_use]
-    pub fn is_narinfo(bytes: &[u8]) -> bool {
-        bytes.starts_with(b"StorePath:")
+    pub fn nar_name(&self) -> &'text str {
+        self.nar_name
     }
 
-    /// A layer's staging filename: its title's basename, else its digest
-    /// hex. Path pieces never survive: only the last component is kept.
+    /// The same text with its `URL:` in this cache's layout.
     #[must_use]
-    pub fn layer_filename(title: Option<&str>, digest: &str) -> Option<String> {
-        if let Some(titled) = title.and_then(|value| value.rsplit('/').next()) {
-            if !titled.is_empty() && titled != "." && titled != ".." && !titled.contains('\\') {
-                return Some(titled.to_string());
+    pub fn served_as(&self, hash: &str) -> String {
+        let mut served = String::with_capacity(self.text.len() + hash.len());
+        for line in self.text.lines() {
+            if line.starts_with("URL: ") {
+                served.extend(["URL: nar/", hash, "/", self.nar_name]);
+            } else {
+                served.push_str(line);
             }
+            served.push('\n');
         }
-        let hex = digest.rsplit(':').next().unwrap_or_default();
-        if !hex.is_empty() && hex.chars().all(|digit| digit.is_ascii_hexdigit()) {
-            return Some(hex.to_string());
-        }
-        None
+        served
     }
 }

@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Whether an edge answered since each kind of sharing was last turned on;
-/// only then can an outage pause it. Two keys of `state.json`.
+/// Whether an edge answered since sharing was last turned on; only then can
+/// an outage pause it. A key of `state.json`.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields,
 )]
@@ -16,11 +16,4 @@ pub struct EdgeSeen {
         skip_serializing_if = "core::ops::Not::not"
     )]
     sharing: bool,
-    /// A local edge gateway, since `losos.sharingLocally` was last turned on.
-    #[serde(
-        rename = "local_sharing_edge_seen",
-        default,
-        skip_serializing_if = "core::ops::Not::not"
-    )]
-    local: bool,
 }

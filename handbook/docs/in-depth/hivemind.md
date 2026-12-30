@@ -124,6 +124,10 @@ by the signatures what to take.
 
 ## In the admin pages
 
+Hivemind runs while the box shares something: with this network, with the mesh,
+or the mesh's configuration ([Autoprovision](autoprovision.md)). A box that
+shares nothing keeps the copies it has and serves none of them.
+
 **Mesh** has a **Hive** section. It lists the boxes this one is paired
 with and the address each one's link answers on, and it marks the box the
 edge has this box's people on while it is busy. It also says whether this
@@ -131,5 +135,8 @@ box stands in for others, which it does only while it shares its storage.
 Under the list, **Show a code** shows this box's pairing code, and the
 form beside it pairs with a box that shows one: type that box's name, such
 as `other-box.local`, and its code. Only administrators see the section.
+On a network with no edge gateway, paired boxes that share also form one
+[Docker Swarm](docker.md#sharing-switch), so pair only boxes you trust with
+each other's services.
 
 ![The Hive section on the Mesh page showing this box marked Can stand in, paired boxes attic.local and garage.local with garage.local marked Serving this box's people, Show a code, and the pairing form.](../img/mesh-hive.png)

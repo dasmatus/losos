@@ -36,3 +36,16 @@ fn bad_lines_are_refused() {
     };
     assert_eq!(session.path, [] as [String; 0]);
 }
+
+#[test]
+fn a_word_and_its_topic_are_read() {
+    assert_eq!(
+        Command::parse("say\tab12\tbeef"),
+        Ok(Command::Say {
+            topic: "ab12".into(),
+            body: vec![0xbe, 0xef],
+        })
+    );
+    assert!(Command::parse("say\tnot hex\tbeef").is_err());
+    assert!(Command::parse("hear\t../x").is_err());
+}

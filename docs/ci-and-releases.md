@@ -372,14 +372,26 @@ Setup:
    will reject the signatures and fall back to building from source.
 
 The `setup-nix` action trusts the hosted Render proxy in
-`/etc/nix/nix.conf` and, separately, starts `losos-ghcr-cache` on
-`127.0.0.1:8787` for `publish-cache` to materialise its cache copy from.
-The installer ISO and installed appliance run the same service from their
-system configuration, on loopback. Wherever it runs, it pulls only the
-requested store-path artifact, caches the NAR on local disk, and rewrites
-only the unsigned `URL` field in narinfo; Nix still verifies the signed
-store path, NAR hash and references. `cache.nixos.org` remains enabled for
-upstream paths. The separate `LOSOS_PROXY_URL` deployment is still used by
+`/etc/nix/nix.conf`, with `fallback = true`, so a job builds a path itself
+when the proxy is down. The installer ISO and installed appliance run the
+same service from their system configuration, on loopback. Wherever it
+runs, it stores nothing:
+
+- For a narinfo it reads the path's manifest and narinfo from GHCR, never
+  the NAR, and rewrites only the unsigned `URL` field. Nix still verifies
+  the signed store path, NAR hash and references. A path GHCR does not have
+  is a 404, which Nix takes as final. When GHCR does not answer, the proxy
+  says 503 and Nix asks again.
+- For a NAR the hosted proxy (`LOSOS_GHCR_CACHE_REDIRECT=1`) answers with a
+  redirect to GHCR's storage, signed for a few minutes. Nix downloads from
+  there, so no download passes through Render's 0.15 of a CPU. On a box the
+  proxy streams the NAR, because the box's nginx keeps the copy.
+
+`nix-cache-info` says `Priority: 45`. `cache.nixos.org` says 40, and Nix
+asks the lowest number first, so the proxy is asked only for what
+`cache.nixos.org` does not have. `/stats` shows how many of those paths it
+had. A path that was never published counts as missing; a registry that did
+not answer is counted apart. The separate `LOSOS_PROXY_URL` deployment is still used by
 non-cache features such as update downloads, but it is not part of the
 binary-cache path.
 
@@ -390,6 +402,14 @@ the eight `publish-cache` packages are a subset of it, while the paths only
 the system has (the hardening-config kernel and its modules, the initrd,
 the generated unit and config derivations) are in no other cache, so
 without this workflow a fresh install compiles them on the target machine.
+Its `inputs` jobs publish what CI builds with, through each package's
+`inputDerivation`, which refers to everything the package is built from: the
+vendored crates and Rust toolchains of `losos-ctl` and the two static
+binaries, the shell of `nix develop .#ci`, and the browsers and models of the
+page tests. No built package refers to those, so without the jobs one pull
+request looks up about 700 crates several times and is told each time that
+the cache does not have them. They publish the installer medium's system and
+initrd the same way.
 A weekly scheduled run backfills the closure if a push run was cancelled
 before it published. What still builds on the box is only what depends on
 the box: the derivations carrying its `install-target.nix` and
