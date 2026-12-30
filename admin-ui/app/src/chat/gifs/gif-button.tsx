@@ -9,10 +9,10 @@ import type { MatrixClient } from "matrix-js-sdk";
 import { ArrowUpRight, ImagePlay } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SearchInput } from "@/components/ui/search-input";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { useChatGifs } from "./config";
@@ -26,7 +26,7 @@ function TenorTab() {
   const [words, setWords] = React.useState("");
   return (
     <div className="flex flex-col gap-2 p-2">
-      <Input type="search" value={words} aria-label={t("gifs.tenor.open")} placeholder={t("gifs.tenor.open")} onChange={(event) => setWords(event.currentTarget.value)} />
+      <SearchInput value={words} aria-label={t("gifs.tenor.open")} placeholder={t("gifs.tenor.open")} onChange={(event) => setWords(event.currentTarget.value)} />
       <Hint forward text={t("gifs.tenor.hint")}>
         <a href={tenorSearch(words)} target="_blank" rel="noreferrer noopener" data-slot="tenor-open" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           <KeylineIcon icon={ArrowUpRight} className="size-4" />

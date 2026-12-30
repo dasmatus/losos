@@ -4,13 +4,12 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { Plus } from "@keyline-icons/react";
-import { listStoreSkills } from "./api";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
 import { useShop } from "./shop";
 import { SkillReposDialog } from "./skill-repos-dialog";
 import { useSkillRepos } from "./skill-repos";
-import { useCatalogue, type LoadCatalogue } from "./use-catalogue";
+import { skillsRead, useCatalogue } from "./use-catalogue";
 import { useInstaller } from "./use-installer";
 import { useStoreActions } from "./use-store-actions";
 
@@ -23,8 +22,7 @@ export function SkillsPage() {
   const repos = useSkillRepos();
   const [adding, setAdding] = React.useState(false);
   const sources = repos.sources.join(",");
-  const load = React.useCallback<LoadCatalogue>((options) => listStoreSkills({ ...options, sources }), [sources]);
-  const catalogue = useCatalogue(shop.active ? load : null);
+  const catalogue = useCatalogue(React.useMemo(() => skillsRead(sources), [sources]));
   const installer = useInstaller();
   useStoreActions(catalogue.items, installer, [
     { id: "store-add-repository", title: t("storeSkills.add"), icon: Plus, hidden: shop.disabled, run: () => setAdding(true) },

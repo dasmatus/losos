@@ -1,12 +1,10 @@
 import * as React from "react";
 import { PageHeader } from "@/components/page-header";
 import { useT } from "@/lib/i18n-react";
-import { listStoreMcps, listStoreServices } from "./api";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
 import { GateNotice, GateReading } from "./gate";
-import { useShop } from "./shop";
-import { useCatalogue } from "./use-catalogue";
+import { mcpsRead, servicesRead, useCatalogue } from "./use-catalogue";
 import { useInstaller } from "./use-installer";
 import { useStoreActions } from "./use-store-actions";
 import type { StoreViewMeta } from "./views";
@@ -16,8 +14,7 @@ import type { StoreViewMeta } from "./views";
 
 export function McpPage({ view }: { view: StoreViewMeta }) {
   const t = useT();
-  const shop = useShop();
-  const catalogue = useCatalogue(shop.active ? listStoreMcps : null);
+  const catalogue = useCatalogue(mcpsRead);
   const installer = useInstaller();
   const gate = catalogue.answer?.gate;
   const blocked = GateReading.closed(gate);
@@ -39,8 +36,7 @@ export function McpPage({ view }: { view: StoreViewMeta }) {
 /** Every service, or the ones of the view's category. */
 export function ServicesPage({ view }: { view: StoreViewMeta }) {
   const t = useT();
-  const shop = useShop();
-  const catalogue = useCatalogue(shop.active && shop.admin ? listStoreServices : null);
+  const catalogue = useCatalogue(servicesRead);
   const installer = useInstaller(catalogue.answer?.runAs ?? undefined);
   const category = view.serviceCategory;
   const items = React.useMemo(

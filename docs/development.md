@@ -157,14 +157,19 @@ the files that broke a rule when it was added, with their counts: a count may
 fall but never rise, and `bun nix/check-rules.ts --update` lowers it after a cleanup.
 
 Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
-clippy's default, counting neither blank lines nor comments) are denied.
+clippy's default, counting neither blank lines nor comments) are denied by
+`cargo losos-rules --clippy`, which passes its other arguments to
+`cargo clippy`. No `Cargo.toml` sets them, and `clippy.toml` may hold only
+`doc-valid-idents`.
 No `allow` or `expect` attribute turns them off: a function over 100 lines
 is split by purpose and every warning is fixed in the code.
 
 ## The code rules clippy cannot check
 
-`cargo losos-rules` (`tools/cargo-losos-rules`, a workspace member; from
-the root, `cargo run -p cargo-losos-rules -- losos-rules`) reads the
+`cargo losos-rules` comes from
+[losos-project/common](https://github.com/losos-project/common/tree/main/crates/cargo-losos-rules),
+at the commit `flake.lock` pins, so LosOS Desktop has the same rules. devenv
+and `nix develop` put it on the PATH. It reads the
 members from `cargo metadata` and checks every `.rs` file in them:
 
 - every function is a method of an `impl` or `trait` block; `main`,
@@ -199,7 +204,7 @@ runs no pre-commit.
 
 ```sh
 cargo test   --manifest-path backend/Cargo.toml
-cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+cargo losos-rules --clippy --manifest-path backend/Cargo.toml --all-targets
 ```
 
 Same for the other crates in [`crates.json`](../crates.json). Every one of
@@ -287,6 +292,21 @@ With the React Compiler on, Bun 1.4's syntax minifier loses the end of a text
 with a fixed value in it: `translate(${x} ${30})` becomes `translate(${x} `.
 Bun 1.5.0 keeps it. `tests/minified-text.unit.ts` fails once the Bun here does
 too, and `minify: true` can then come back in `build.ts`.
+
+A page has no loading screen. `src/kept/` holds what the pages have read, in
+memory, by name. `useKept("mail", readMail)` returns the answer, and while
+there is none React does not draw the page: the one before it stays on screen
+and keeps working. A second visit draws the kept answer at once and asks the
+box again behind it. The read function returns its errors as part of its
+answer, and the name says everything it depends on. A card that may be slow
+uses `useKeptCard`, which holds the page for a second at most and then draws
+without it. Both suspend, so use them in a page the router opens, never in a
+dialog or a menu: there, `lastKept` gives the last answer without waiting. A
+page exports `readAhead` with what it reads first, and `src/lib/screens.ts`
+fetches its code and calls that when a pointer rests on its link. After five
+seconds with no answer the page says that the box is not answering, and opens
+when it does. `tests/no-waiting.browser.ts` walks the pages with a slow box
+and fails on any frame with a spinner, a placeholder or an empty page.
 
 `nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`
 (`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright

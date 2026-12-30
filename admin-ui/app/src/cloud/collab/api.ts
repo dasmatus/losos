@@ -31,8 +31,6 @@ export function editHref(file: number, share?: string): string {
 }
 
 export const collab = {
-  doc: (file: number, share?: string, signal?: AbortSignal) =>
-    graph.document<DocMeta>({ file, share }, { signal }),
   /** The y-sync WebSocket's address, without the room. */
   server: (): string => `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/cloud/api/collab`,
   params: (file: number, share?: string): Record<string, string> =>
@@ -45,10 +43,8 @@ export const mesh = {
   share: (fileId: number, to: string, perm: Perm) => graph.shareCreate<Outgoing>({ input: { fileId, to, perm } }),
   setPerm: (id: string, perm: Perm) => graph.shareUpdate({ id, input: { perm } }),
   unshare: (id: string) => graph.shareRemove({ id }),
-  incoming: (signal?: AbortSignal) => graph.sharesReceived<Incoming[]>({ signal }),
   accept: (id: string) => graph.shareAccept<Incoming>({ id }),
   decline: (id: string) => graph.shareDecline<Incoming>({ id }),
-  list: (id: string, folder?: number, signal?: AbortSignal) => graph.shareFolder({ id, folder }, { signal }),
   fileUrl: (id: string, file: number): string =>
     `/cloud/api/mesh/incoming/${encodeURIComponent(id)}/files/${file}`,
 };

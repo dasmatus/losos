@@ -1,25 +1,27 @@
-import * as React from "react";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useT } from "@/lib/i18n-react";
 import { PageColumn } from "@/components/app-shell";
 import { GitError } from "./api";
-import { ErrorAlert, Loading, NotFound } from "./parts";
+import { startReading } from "./ahead";
+import { ErrorAlert, NotFound } from "./parts";
 import { BranchesView, CommitsView } from "./history";
 import { CodeView } from "./code";
 import { CompareView } from "./compare";
 import { PullView } from "./pull";
 import { PullsView } from "./pulls";
 import { RepoList } from "./repos";
-import { useLoad } from "./store";
 import { SettingsView } from "./settings";
-import { tracker } from "./tracker/api";
-import { IssuesRoot } from "./tracker/screen";
-import { useTracker } from "./tracker/store";
+import { ask } from "./questions";
+import { TrackerProvider } from "./tracker/provider";
+import { IssuesRoot, RepoProject } from "./tracker/routes";
+import { useRead } from "./use-read";
 import { WorktreesView } from "./worktrees";
-import { gp, reposPathname } from "./paths";
-import { useGitSignedOut } from "./session";
+import { reposPathname } from "./paths";
+import { Readership, useGitSignedOut } from "./session";
+import { readSession, SessionKey } from "./who";
+import { useKept } from "@/kept/use-kept";
 import { GitRepoNav } from "./nav";
 
 /* LosOS Repos at /git/: the person's repositories in the browser. The list
@@ -43,8 +45,20 @@ import { GitRepoNav } from "./nav";
  * so the main sidebar can draw them. Routes below are nested under
  * `<Route path="/repos/*">`; every link is `/git`-prefixed (paths.ts `gp`). */
 export function GitApp() {
-  return <GitShell />;
+  const { pathname, search } = useLocation();
+  startReading(pathname + search);
+  const session = useKept(SessionKey.Who, readSession).value;
+  return (
+    <Readership session={session}>
+      <TrackerProvider>
+        <GitShell />
+      </TrackerProvider>
+    </Readership>
+  );
 }
+
+/** What the screen needs before it can draw (lib/screens.ts). */
+export const readAhead = startReading;
 
 function GitShell() {
   const signedOut = useGitSignedOut();
@@ -86,25 +100,18 @@ function GitShell() {
 function RepoIssues() {
   const t = useT();
   const { owner = "", repo = "" } = useParams();
-  const { reloadHome } = useTracker();
-  const project = useLoad((signal) => tracker.repoProject(owner, repo, signal), [owner, repo]);
-  React.useEffect(() => {
-    if (project.data !== null) reloadHome();
-  }, [project.data, reloadHome]);
-  if (project.data !== null) return <Navigate to={gp(`/issues/p/${project.data.key}`)} replace />;
-  if (project.error !== null) {
-    return project.error instanceof GitError && project.error.status === 404 ? (
-      <Empty className="mt-10">
-        <EmptyHeader>
-          <EmptyTitle>{t("tracker.repo.none")}</EmptyTitle>
-          <EmptyDescription>{t("tracker.repo.noneBody")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    ) : (
-      <ErrorAlert error={project.error} />
-    );
-  }
-  return <Loading rows={4} />;
+  const project = useRead(ask.repoProject(owner, repo));
+  if (project.data !== null) return <RepoProject projectKey={project.data.key} />;
+  return project.error instanceof GitError && project.error.status === 404 ? (
+    <Empty className="mt-10">
+      <EmptyHeader>
+        <EmptyTitle>{t("tracker.repo.none")}</EmptyTitle>
+        <EmptyDescription>{t("tracker.repo.noneBody")}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  ) : (
+    <ErrorAlert error={project.error} />
+  );
 }
 
 function SignedOut() {

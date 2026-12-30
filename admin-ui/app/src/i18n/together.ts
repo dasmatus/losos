@@ -9,6 +9,8 @@ export default defineMessages({
 
   "together.picker.title": { en: "Choose from LosOS Cloud", sk: "Vybrať z LosOS Cloud", de: "Aus LosOS Cloud wählen" },
   "together.picker.home": { en: "Files", sk: "Súbory", de: "Dateien" },
+  "together.tryAgain": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
+  "together.picker.where": { en: "Folder path", sk: "Cesta k priečinku", de: "Ordnerpfad" },
   "together.picker.up": { en: "Up one folder", sk: "O priečinok vyššie", de: "Einen Ordner höher" },
   "together.picker.loading": { en: "Loading the folder", sk: "Načítava sa priečinok", de: "Ordner wird geladen" },
   "together.picker.failed": {

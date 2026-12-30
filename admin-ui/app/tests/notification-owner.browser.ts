@@ -53,6 +53,9 @@ await check('another person on this browser sees none of it', async () => {
 
 await check('a person whose name comes late still gets their own', async () => {
   const page = await signedIn('eva', 1500);
+  // The shell opens before the name is known; the last person's stay hidden.
+  assert.deepEqual(await listed(page), []);
+  await page.locator('[data-notification-entry]').first().waitFor();
   assert.deepEqual(await listed(page), ['For Eva']);
   await page.close();
 });

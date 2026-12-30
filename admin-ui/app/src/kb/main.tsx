@@ -7,6 +7,7 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { OwnDocument } from "@/kept/own-document";
 import { applyFavicon } from "@/lib/logo";
 import { applyStoredTheme } from "@/lib/theme";
 import "sonner/dist/styles.css";
@@ -21,6 +22,8 @@ if (container === null) throw new Error("#kb is missing from kb/index.html");
 
 createRoot(container).render(
   <StrictMode>
-    <KbRoot />
+    <OwnDocument>
+      <KbRoot />
+    </OwnDocument>
   </StrictMode>,
 );

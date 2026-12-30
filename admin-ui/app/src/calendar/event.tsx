@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import {
   calendarInvite,
   deleteCalendarEvent,
@@ -667,10 +668,9 @@ export function EventEditor({
             <FieldLabel htmlFor={id("guests")}>{t("calendar.field.guests")}</FieldLabel>
             <PeopleField id={id("guests")} value={form.guests} onChange={(v) => set("guests", v)} want="email" multiple placeholder={t("calendar.field.guestsHint")} />
             {newGuests.length > 0 && mail && (
-              <label className="mt-1 flex items-center gap-2 text-[13px] text-muted">
-                <input type="checkbox" checked={form.invite} onChange={(e) => set("invite", e.target.checked)} className="size-4 accent-accent" />
+              <CheckboxLabel className="mt-1" checked={form.invite} onChange={(e) => set("invite", e.target.checked)}>
                 {t("calendar.field.sendInvites", { count: newGuests.length })}
-              </label>
+              </CheckboxLabel>
             )}
           </Field>
           {chat && (

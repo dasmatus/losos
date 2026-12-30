@@ -149,9 +149,6 @@
       "long-doc-comment": 1,
       "constant": 1
     },
-    "admin-ui/app/src/cloud/collab/editor.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/cloud/collab/faces.tsx": {
       "constant": 1
     },
@@ -193,9 +190,6 @@
     },
     "admin-ui/app/src/cloud/office/paper/commands.ts": {
       "constant": 2
-    },
-    "admin-ui/app/src/cloud/office/paper/editor.tsx": {
-      "constant": 1
     },
     "admin-ui/app/src/cloud/office/paper/fields.tsx": {
       "constant": 4
@@ -270,9 +264,6 @@
       "constant": 5
     },
     "admin-ui/app/src/components/report-dialog.tsx": {
-      "constant": 1
-    },
-    "admin-ui/app/src/components/rich-composer.tsx": {
       "constant": 1
     },
     "admin-ui/app/src/components/send-check.tsx": {
@@ -625,7 +616,7 @@
       "constant": 3
     },
     "admin-ui/app/src/screens/settings/pane-logs.tsx": {
-      "constant": 5
+      "constant": 1
     },
     "admin-ui/app/src/screens/settings/pane-look.tsx": {
       "constant": 1
@@ -674,7 +665,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/settings/use-settings-form.ts": {
-      "constant": 4
+      "constant": 3
     },
     "admin-ui/app/src/screens/settings/use-storage.ts": {
       "constant": 1
@@ -708,9 +699,6 @@
     },
     "admin-ui/app/src/statistics/types.ts": {
       "constant": 2
-    },
-    "admin-ui/app/src/statistics/use-statistics.ts": {
-      "constant": 1
     },
     "admin-ui/app/src/statistics/view.tsx": {
       "constant": 5

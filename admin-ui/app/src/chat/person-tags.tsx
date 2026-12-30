@@ -9,14 +9,14 @@ import * as React from "react";
 
 import { KeylineIcon } from "@/lib/icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Badge, BadgeRemove } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { getContact, saveContact, setContactTags, type Contact } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
-import { Plus, X } from "@keyline-icons/react";
+import { Plus } from "@keyline-icons/react";
 
 /** Someone a chat picker offers, and their contact when they have one. */
 export interface TagPerson {
@@ -116,16 +116,12 @@ export function TagPersonDialog({
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {tags.map((tag) => (
-                  <Badge key={tag} variant="secondary" className="gap-1 pr-1">
+                  <Badge key={tag} variant="secondary" className="gap-1">
                     {tag}
-                    <button
-                      type="button"
+                    <BadgeRemove
                       aria-label={t("chat.tags.remove", { tag })}
-                      className="rounded-full p-0.5 text-muted hover:bg-sunk hover:text-ink"
                       onClick={() => setTags((current) => current.filter((existing) => existing !== tag))}
-                    >
-                      <KeylineIcon icon={X} size={12} strokeWidth={1.5} aria-hidden="true" />
-                    </button>
+                    />
                   </Badge>
                 ))}
               </div>

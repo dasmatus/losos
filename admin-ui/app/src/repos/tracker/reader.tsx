@@ -3,8 +3,6 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { useAiRoute } from "@/ai/use-ai-route";
 import { gp } from "../paths";
-import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
-import { useMentions } from "@/components/mention-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,13 +16,16 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
+import { RowButton } from "@/components/ui/row-button";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { when, whenFull } from "../format";
 import { Markdown } from "../markdown";
 import { ErrorAlert, failed, Person } from "../parts";
-import { useLoad } from "../store";
+import { ask } from "../questions";
+import { useRead, useReadCard } from "../use-read";
 import { closed, tracker, type Fields, type IssueDetail, type Priority, type RelationKind } from "./api";
 import {
   Assignee,
@@ -42,10 +43,13 @@ import {
   EstimateMenu,
 } from "./parts";
 import { canHandTo, contactHref } from "@/lib/intents";
+import { CommentBox } from "./comment-box";
+import { Description } from "./description";
 import { issueHandOvers, issueLink, PinButton } from "./pin";
+import { ReaderBar } from "./reader-bar";
 import { useIssueKeys, useNameOf, useTracker } from "./store";
 import { KeylineIcon } from "@/lib/icon";
-import { ArrowLeft, Bell, BellOff, Calendar, CircleUser, Copy, Delete, GitCommitHorizontal, GitPullRequest, Link as LinkIcon, Mail, Message, MoreHorizontal, Pen, WandSparkles } from "@keyline-icons/react";
+import { Bell, BellOff, Calendar, CircleUser, Copy, Delete, GitCommitHorizontal, GitPullRequest, Link as LinkIcon, Mail, Message, MoreHorizontal, WandSparkles } from "@keyline-icons/react";
 
 /* The open issue: its title and description, everything one can set on it
  * as a row of buttons that each open their menu, what is under it and what
@@ -56,7 +60,6 @@ type MenuName = "state" | "priority" | "assignee" | "labels";
 
 export function Reader({
   issueKey,
-  round,
   onBack,
   onChanged,
   onOpen,
@@ -65,7 +68,6 @@ export function Reader({
   onMenu,
 }: {
   issueKey: string;
-  round: number;
   onBack: () => void;
   onChanged: () => void;
   onOpen: (key: string) => void;
@@ -74,17 +76,14 @@ export function Reader({
   onMenu: (m: MenuName | null) => void;
 }) {
   const t = useT();
-  const loaded = useLoad((signal) => tracker.issue(issueKey, signal), [issueKey, round]);
-  const [issue, setIssue] = React.useState<IssueDetail | null>(null);
-  React.useEffect(() => {
-    if (loaded.data !== null) setIssue(loaded.data);
-  }, [loaded.data]);
-
-  if (issue === null || issue.key !== issueKey) {
+  const read = useRead(ask.issue(issueKey));
+  useReadCard(ask.markdown());
+  const issue = read.data;
+  if (issue === null) {
     return (
       <div className="flex flex-1 flex-col">
         <ReaderBar issueKey={issueKey} onBack={onBack} />
-        <div className="m-auto p-6">{loaded.error !== null ? <ErrorAlert error={loaded.error} /> : <Spinner />}</div>
+        <div className="m-auto p-6"><ErrorAlert error={read.error} /></div>
       </div>
     );
   }
@@ -97,11 +96,11 @@ export function Reader({
       menu={menu}
       onMenu={onMenu}
       onSaved={(next) => {
-        setIssue(next);
+        read.put(() => next);
         onChanged();
       }}
       reload={() => {
-        loaded.reload();
+        read.reload();
         onChanged();
       }}
       onDeleted={() => {
@@ -110,19 +109,6 @@ export function Reader({
         toast.done(t("tracker.done.deleted", { key: issue.key }));
       }}
     />
-  );
-}
-
-function ReaderBar({ issueKey, onBack, children }: { issueKey: string; onBack: () => void; children?: React.ReactNode }) {
-  const t = useT();
-  return (
-    <div className="flex items-center gap-1.5 border-b border-hair px-3 py-2">
-      <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label={t("tracker.reader.back")} title={t("tracker.reader.back")}>
-        <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      </Button>
-      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{issueKey}</span>
-      {children}
-    </div>
   );
 }
 
@@ -287,11 +273,11 @@ function Open({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-5 px-5 py-4">
           {issue.parent != null && (
-            <button type="button" onClick={() => issue.parent != null && onOpen(issue.parent.key)} className="flex items-center gap-1.5 self-start text-[12.5px] text-muted hover:text-ink">
+            <Button variant="ghost" size="inline" className="max-w-full gap-1.5 self-start text-[12.5px]" onClick={() => issue.parent != null && onOpen(issue.parent.key)}>
               <StateIcon category={issue.parent.state.category} />
               <span className="font-mono">{issue.parent.key}</span>
               <span className="truncate">{issue.parent.title}</span>
-            </button>
+            </Button>
           )}
           <Title issue={issue} write={write} onSave={(title) => void save({ title })} />
 
@@ -409,7 +395,7 @@ function Open({
           <Timeline issue={issue} keys={keys} onChanged={reload} />
         </div>
       </div>
-      <Composer issue={issue} onSent={reload} />
+      <CommentBox key={issue.key} issue={issue} onSent={reload} />
     </div>
   );
 }
@@ -520,115 +506,6 @@ function Title({ issue, write, onSave }: { issue: IssueDetail; write: boolean; o
   );
 }
 
-/** A text box that offers people and files after an @. */
-function MentionBox({
-  value,
-  onChange,
-  onSubmit,
-  onCancel,
-  placeholder,
-  label,
-  rows = 3,
-  autoFocus = false,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  onSubmit: () => void;
-  onCancel?: () => void;
-  placeholder?: string;
-  label: string;
-  rows?: number;
-  autoFocus?: boolean;
-}) {
-  const area = React.useRef<MentionFieldHandle>(null);
-  const mentions = useMentions(area, onChange);
-  return (
-    <>
-      <MentionField
-        ref={area}
-        value={value}
-        rows={rows}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        aria-label={label}
-        onChange={(next) => {
-          onChange(next);
-          mentions.sync();
-        }}
-        onSelect={mentions.sync}
-        onKeyDown={(e) => {
-          if (mentions.onKeyDown(e)) {
-            e.preventDefault();
-            return;
-          }
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            onSubmit();
-          }
-          if (e.key === "Escape" && onCancel !== undefined) onCancel();
-        }}
-      />
-      {mentions.picker}
-    </>
-  );
-}
-
-function Description({ issue, write, keys, onSave }: { issue: IssueDetail; write: boolean; keys: ReadonlySet<string>; onSave: (body: string) => Promise<void> }) {
-  const t = useT();
-  const [editing, setEditing] = React.useState(false);
-  const [text, setText] = React.useState(issue.body);
-  const [busy, setBusy] = React.useState(false);
-  const submit = async () => {
-    setBusy(true);
-    await onSave(text);
-    setBusy(false);
-    setEditing(false);
-  };
-  if (editing) {
-    return (
-      <div className="flex flex-col gap-2">
-        <MentionBox value={text} onChange={setText} onSubmit={() => void submit()} onCancel={() => setEditing(false)} rows={8} autoFocus label={t("tracker.field.description")} />
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
-            {t("git.cancel")}
-          </Button>
-          <Button size="sm" onClick={() => void submit()} disabled={busy}>
-            {t("tracker.save")}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="group relative" data-description>
-      {issue.body.trim() === "" ? (
-        write ? (
-          <button type="button" onClick={() => setEditing(true)} className="text-[13.5px] text-faint hover:text-muted">
-            {t("tracker.description.add")}
-          </button>
-        ) : null
-      ) : (
-        <Markdown source={issue.body} issueKeys={keys} />
-      )}
-      {write && issue.body.trim() !== "" && (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => {
-            setText(issue.body);
-            setEditing(true);
-          }}
-          className="absolute -top-1 right-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          aria-label={t("tracker.description.edit")}
-          title={t("tracker.description.edit")}
-        >
-          <KeylineIcon icon={Pen} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </Button>
-      )}
-    </div>
-  );
-}
-
 /** The box's model on this issue: steps to split it into, or what the
  *  talk so far comes to. It suggests; the person picks what to make. */
 function AiHelp({ issue, write, onMade }: { issue: IssueDetail; write: boolean; onMade: () => void }) {
@@ -691,15 +568,13 @@ function AiHelp({ issue, write, onMade }: { issue: IssueDetail; write: boolean; 
             <p className="text-[13px] text-muted">{t("tracker.ai.nothing")}</p>
           ) : (
             steps.map((s, i) => (
-              <label key={i} className="flex items-start gap-2 text-[13.5px]">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-[var(--color-accent)]"
-                  checked={picked.has(i)}
-                  onChange={() => setPicked((p) => (p.has(i) ? new Set([...p].filter((x) => x !== i)) : new Set([...p, i])))}
-                />
+              <CheckboxLabel
+                key={i}
+                checked={picked.has(i)}
+                onChange={() => setPicked((p) => (p.has(i) ? new Set([...p].filter((x) => x !== i)) : new Set([...p, i])))}
+              >
                 {s}
-              </label>
+              </CheckboxLabel>
             ))
           )}
           <div className="mt-1 flex justify-end gap-2">
@@ -757,12 +632,12 @@ function SubIssues({ issue, write, onOpen, onCreate, onMade }: { issue: IssueDet
       <ul className="flex flex-col">
         {issue.children.map((c) => (
           <li key={c.key}>
-            <button type="button" onClick={() => onOpen(c.key)} className="flex w-full items-center gap-2 rounded-control px-1.5 py-1 text-left text-[13.5px] hover:bg-sunk">
+            <RowButton className="px-1.5 py-1" onClick={() => onOpen(c.key)}>
               <StateIcon category={c.state.category} />
               <span className="font-mono text-[12px] text-muted">{c.key}</span>
               <span className={cn("min-w-0 flex-1 truncate", closed(c.state.category) && "text-muted")}>{c.title}</span>
               <Assignee login={c.assignee} />
-            </button>
+            </RowButton>
           </li>
         ))}
       </ul>
@@ -819,11 +694,11 @@ function Relations({ issue, write, onOpen, onChanged }: { issue: IssueDetail; wr
         {issue.relations.map((r) => (
           <li key={r.id} className="group flex items-center gap-2 rounded-control px-1.5 py-1 text-[13.5px] hover:bg-sunk">
             <span className={cn("w-28 shrink-0 text-[12px]", r.kind === "blocked_by" ? "text-warn" : "text-muted")}>{t(RELATION_NAME[r.kind])}</span>
-            <button type="button" onClick={() => onOpen(r.issue.key)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+            <RowButton className="flex-1 p-0 hover:bg-transparent" onClick={() => onOpen(r.issue.key)}>
               <StateIcon category={r.issue.state.category} />
               <span className="font-mono text-[12px] text-muted">{r.issue.key}</span>
               <span className="min-w-0 flex-1 truncate">{r.issue.title}</span>
-            </button>
+            </RowButton>
             {write && (
               <Button
                 variant="ghost"
@@ -1003,40 +878,4 @@ function describe(a: IssueDetail["activity"][number], t: ReturnType<typeof useT>
 function priorityNamed(word: string): Priority {
   const i = ["none", "urgent", "high", "medium", "low"].indexOf(word);
   return (i < 0 ? 0 : i) as Priority;
-}
-
-function Composer({ issue, onSent }: { issue: IssueDetail; onSent: () => void }) {
-  const t = useT();
-  const [text, setText] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const send = async () => {
-    if (text.trim() === "") return;
-    setBusy(true);
-    try {
-      await tracker.comment(issue.key, text);
-      setText("");
-      onSent();
-    } catch (e) {
-      failed(t("tracker.error.change"), e);
-    }
-    setBusy(false);
-  };
-  return (
-    <form
-      className="flex flex-col gap-2 border-t border-line bg-surface px-4 py-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send();
-      }}
-      data-composer
-    >
-      <MentionBox value={text} onChange={setText} onSubmit={() => void send()} placeholder={t("tracker.comment.placeholder")} label={t("tracker.comment.label")} rows={2} />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] text-faint">{t("tracker.comment.hint")}</span>
-        <Button type="submit" size="sm" disabled={busy || text.trim() === ""}>
-          {t("tracker.comment.send")}
-        </Button>
-      </div>
-    </form>
-  );
 }

@@ -16,8 +16,3 @@ export function Skeleton({ className, ...props }: React.ComponentPropsWithoutRef
     />
   );
 }
-
-/** A skeleton sized to a line of text. `w` is any Tailwind width class. */
-export function SkeletonLine({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
-  return <Skeleton className={cn("h-3.5 w-full", className)} {...props} />;
-}

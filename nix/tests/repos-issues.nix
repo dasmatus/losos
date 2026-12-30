@@ -45,7 +45,7 @@ let
       }
     }
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
-    exec ${pkgs.bun}/bin/bun ${./issue-shots.ts} "$@"
+    ${pkgs.bun}/bin/bun ${./issue-shots.ts} "$@" && exec ${pkgs.bun}/bin/bun ${./issue-bar/shots.ts} "$@"
   '';
 
   # LosOS Cloud's boards as backend/src/cloud/boards.rs keeps them, its

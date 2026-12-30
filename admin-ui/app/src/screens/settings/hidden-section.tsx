@@ -3,9 +3,10 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { getHidden, isAbort, type HiddenAddresses } from "@/lib/api";
+import { getHidden, type HiddenAddresses } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { partRead, usePartRead } from "./box-read";
 import { Group, GroupCaption, PaneSection, Row, RowText } from "./rows";
 import { BoolRow, type Slot } from "./site-settings";
 import { Copy } from "@keyline-icons/react";
@@ -68,36 +69,27 @@ function running(slot: Slot | null): boolean {
   return slot !== null && slot.option.current === true;
 }
 
-export function HiddenSection({ tor, i2p, locked }: { tor: Slot | null; i2p: Slot | null; locked: boolean }) {
+export const hiddenRead = partRead<HiddenAddresses>("hidden addresses", {
+  ask: () => getHidden(),
+  // A box without the route has no addresses to show.
+  refused: () => ({ box: { tor: null, i2p: null }, edge: { tor: null, i2p: null } }),
+});
+
+export function HiddenSection({ tor, i2p }: { tor: Slot | null; i2p: Slot | null }) {
   const t = useT();
   const torId = React.useId();
   const i2pId = React.useId();
-  const [addresses, setAddresses] = React.useState<HiddenAddresses | null>(null);
+  const { state: addresses, refresh } = usePartRead(hiddenRead);
 
   const waiting =
-    addresses === null ||
-    (running(tor) && addresses.box.tor === null) ||
-    (running(i2p) && addresses.box.i2p === null);
+    addresses !== null &&
+    ((running(tor) && addresses.box.tor === null) || (running(i2p) && addresses.box.i2p === null));
 
   React.useEffect(() => {
-    if (locked) return;
-    const ctl = new AbortController();
-    let timer: number | undefined;
-    const ask = () => {
-      getHidden({ signal: ctl.signal })
-        .then(setAddresses)
-        .catch((e: unknown) => {
-          // A box without the route has no addresses to show.
-          if (!isAbort(e)) setAddresses({ box: { tor: null, i2p: null }, edge: { tor: null, i2p: null } });
-        });
-    };
-    ask();
-    if (waiting) timer = window.setInterval(ask, HIDDEN_RECHECK_MS);
-    return () => {
-      ctl.abort();
-      if (timer !== undefined) window.clearInterval(timer);
-    };
-  }, [locked, waiting]);
+    if (!waiting) return;
+    const timer = window.setInterval(refresh, HIDDEN_RECHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh, waiting]);
 
   const own: { net: Net; slot: Slot | null }[] = [
     { net: "tor", slot: tor },

@@ -744,8 +744,8 @@
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
-      # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
+      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // {
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
@@ -829,8 +829,7 @@
         # .ics import, published feeds and an invitation answered in Mail
         # (nix/tests/calendar.nix).
         losos-calendar = import ./nix/tests/calendar.nix { inherit pkgs; };
-        # Calls from chat: three people in real browsers through the box's
-        # SFU, whose copy of every frame is ciphertext (nix/tests/calls.nix).
+        # Calls: three people in real browsers through the box's SFU, whose copy is ciphertext.
         losos-calls = import ./nix/tests/calls.nix { inherit pkgs; };
         # A call answered on any page of the box, and the bell's list.
         losos-calls-anywhere = import ./nix/tests/calls-anywhere.nix { inherit pkgs; };
@@ -843,7 +842,6 @@
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
         # The mesh's configuration mirror, signed: two boxes, one open mirror.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
-        losos-rebuild-output = import ./nix/tests/rebuild-output.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
@@ -854,6 +852,7 @@
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         losos-search-actions = import ./nix/tests/search-actions.nix { inherit pkgs; };
+        losos-no-waiting = import ./nix/tests/no-waiting.nix { inherit pkgs; };
         losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
         losos-password-rules = import ./nix/tests/password-rules.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone, with and without JavaScript.

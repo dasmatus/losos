@@ -1,16 +1,14 @@
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
-import { git, type AiReview, type Pull, type Repo } from "../api";
-import { useLoad } from "../store";
+import { type AiReview, type Pull, type Repo } from "../api";
+import { ask } from "../questions";
+import { useReadAside } from "../use-read";
 
 /** How far the AI reviewer has got with this pull request, as one line, or
  *  null. While it works it asks again every few seconds. */
 export function useBotProgress(repo: Repo, pr: Pull, isBot: boolean): { state: AiReview["state"]; line: string } | null {
   const t = useT();
-  const status = useLoad(
-    (signal) => (isBot ? git.aiReview(repo.owner.login, repo.name, pr.number, signal).catch(() => null) : Promise.resolve(null)),
-    [repo.owner.login, repo.name, pr.number, pr.head.sha, isBot],
-  );
+  const status = useReadAside(isBot ? ask.aiReview(repo.owner.login, repo.name, pr.number) : null);
   const busy = status.data?.state === "queued" || status.data?.state === "reviewing";
   const { reload } = status;
   React.useEffect(() => {

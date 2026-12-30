@@ -10,7 +10,8 @@ import { ShieldCheck, X } from "@keyline-icons/react";
 import { git, type Pull, type Repo, type Reviewer } from "../api";
 import { short } from "../format";
 import { failed, Person } from "../parts";
-import { useLoad } from "../store";
+import { ask, asksReviewers } from "../questions";
+import { useReadCard } from "../use-read";
 import { useBotProgress } from "./bot";
 
 /* Who reviews this pull request and how far each got, and a picker to ask
@@ -18,18 +19,18 @@ import { useBotProgress } from "./bot";
 export function Reviewers({ repo, pr, reload }: { repo: Repo; pr: Pull; reload: () => void }) {
   const t = useT();
   const o = repo.owner.login;
-  const writer = pr.permission === "write" || pr.permission === "admin";
-  const collaborators = useLoad((signal) => (writer ? git.collaborators(o, repo.name, signal).catch(() => []) : Promise.resolve([])), [o, repo.name, writer]);
-  const ai = useLoad((signal) => git.aiReviewSetting(o, repo.name, signal).catch(() => null), [o, repo.name]);
+  const writer = asksReviewers(pr);
+  const collaborators = useReadCard(ask.reviewers(o, repo.name, writer));
+  const ai = useReadCard(ask.aiReviewer(o, repo.name));
   const taken = new Set([pr.user.login, ...pr.reviewers.filter((r) => r.requested).map((r) => r.login)]);
   const candidates: { login: string; label: string }[] = [
     { login: o, label: o },
-    ...(collaborators.data ?? []).map((c) => ({ login: c.login, label: c.full_name || c.login })),
-    ...(ai.data?.enabled === true && ai.data.available ? [{ login: ai.data.reviewer.login, label: ai.data.reviewer.full_name || ai.data.reviewer.login }] : []),
+    ...(collaborators ?? []).map((c) => ({ login: c.login, label: c.full_name || c.login })),
+    ...(ai?.enabled === true && ai.available ? [{ login: ai.reviewer.login, label: ai.reviewer.full_name || ai.reviewer.login }] : []),
   ].filter((c, i, all) => !taken.has(c.login) && all.findIndex((x) => x.login === c.login) === i);
   const open = pr.state === "open";
   const nameOf = (login: string): string | undefined =>
-    login === ai.data?.reviewer.login ? ai.data.reviewer.full_name || undefined : collaborators.data?.find((c) => c.login === login)?.full_name || undefined;
+    login === ai?.reviewer.login ? ai.reviewer.full_name || undefined : collaborators?.find((c) => c.login === login)?.full_name || undefined;
   const title = <h3 className="self-start text-[13px] font-semibold">{t("git.reviewer.title")}</h3>;
   return (
     <section className="flex flex-col gap-3" data-reviewers>

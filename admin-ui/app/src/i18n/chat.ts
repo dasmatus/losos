@@ -173,9 +173,9 @@ export default defineMessages({
   "chat.composer.recording": { en: "Recording…", sk: "Nahráva sa…", de: "Aufnahme läuft…" },
   "chat.composer.voiceName": { en: "Voice message", sk: "Hlasová správa", de: "Sprachnachricht" },
   "chat.composer.noMic": {
-    en: "The browser gave chat no microphone.",
-    sk: "Prehliadač chatu nesprístupnil mikrofón.",
-    de: "Der Browser hat dem Chat kein Mikrofon freigegeben.",
+    en: "The browser did not allow the microphone.",
+    sk: "Prehliadač nepovolil mikrofón.",
+    de: "Der Browser hat das Mikrofon nicht freigegeben.",
   },
   "chat.composer.editing": { en: "Editing your message", sk: "Upravujete svoju správu", de: "Du bearbeitest deine Nachricht" },
   "chat.composer.replyingTo": { en: "Replying to {name}", sk: "Odpoveď pre {name}", de: "Antwort an {name}" },

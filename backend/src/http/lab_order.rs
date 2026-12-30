@@ -1,11 +1,11 @@
 //! Ordering the parts of a diagram.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// Ordering the parts of a diagram.
 pub(in crate::http) struct LabOrder;
@@ -66,12 +66,12 @@ impl LabOrder {
     ) -> HttpResponse {
         Guard::guarded(&api, &req, "/api/lab/order/pay", true, || {
             let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-            let op = Asked::field_str(&doc, "order_id")
-                .zip(Asked::field_str(&doc, "tx"))
+            let op = Field::text(&doc, "order_id")
+                .zip(Field::text(&doc, "tx"))
                 .map(|(order_id, tx)| crate::market::Op::HardwarePay {
                     order_id,
                     tx,
-                    network: Asked::field_str(&doc, "network"),
+                    network: Field::text(&doc, "network"),
                 });
             match op {
                 Some(op) => Reply::run(&api, |b| {

@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Disclosure } from "@/components/ui/disclosure";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import type { OfficeFailure } from "./api";
@@ -41,12 +42,11 @@ export function OfficeErrorDialog({
           {t(`office.error.${error.reason}` as MessageKey, { ext: error.extension })}
         </p>
         {detail !== "" && (
-          <details className="mt-3 text-[13px] text-muted">
-            <summary className="cursor-pointer">{t("office.error.details")}</summary>
+          <Disclosure title={t("office.error.details")} className="mt-3">
             <pre data-import-detail className="mt-2 whitespace-pre-wrap break-words rounded-card bg-ground p-2 font-mono text-xs">
               {detail}
             </pre>
-          </details>
+          </Disclosure>
         )}
       </DialogBody>
       <DialogFooter>

@@ -1,11 +1,14 @@
 import * as React from "react";
 import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
-import { KeylineIcon } from "@/lib/icon";
 
 import { ShellBody, ShellDocument, ShellFrame } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GitSession } from "@/repos/session";
+import { fillsWindow, inCloud } from "@/cloud/address";
+import { UploadsPanel } from "@/cloud/uploads";
+import { Usage } from "@/cloud/usage";
+import { NotFound } from "@/screens/not-found";
 import { MeshNotice } from "@/components/mesh-notice";
 import { remembered, subscribeRemembered } from "@/offline/remembered";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
@@ -18,13 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { HelpLink } from "@/components/ui/help-link";
 import type { HandbookEntry } from "@/lib/handbook";
@@ -59,83 +55,24 @@ import { seededShuffle } from "@/lib/shuffle";
 import type { SettingsPaneId } from "@/screens/settings/panes";
 import { paneFromPath } from "@/lib/routes";
 import { useT } from "@/lib/i18n-react";
+import {
+  AppEditorScreen, AppScreen, Calendar, Chat, ChatVouch, Ci, Cloud, Contacts, Diagrams, fetchScreensWhenIdle, Git, Home, Mail,
+  Office, PageEditorDock, Person, prepareScreen, Reminders, Settings, Sheets, Tour, TvView, WidgetBoard, Wikis, Wizard,
+} from "@/lib/screens";
+import { usePreparedLinks } from "@/lib/heading-to";
+import { useCloudLinks } from "@/lib/cloud-links";
+import { PageBoundary } from "@/kept/page-boundary";
+import { Ground } from "@/kept/no-page";
 import { useTvLayout } from "@/components/ui/tv-toggle";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { cn } from "@/lib/utils";
 import { CallsHolder } from "@/chat/calls-holder";
 import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
-import { Compass, Search } from "@keyline-icons/react";
+import { Search } from "@keyline-icons/react";
 import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
 import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
-
-/* Screens load on demand.
- *
- * The shell — gate, chrome, sign-in — is all a returning owner needs for the
- * first paint, and the unlock dialog is what most visits start on. The wizard
- * runs once in the life of a box and settings is five panes of forms; neither
- * should be parsed and compiled on the main thread before the page can show
- * anything. Each is its own chunk, fetched when its route is first reached. */
-const Wizard = React.lazy(() => import("@/screens/Wizard"));
-const Home = React.lazy(() => import("@/screens/Home"));
-const Settings = React.lazy(() => import("@/screens/Settings"));
-const PageEditorDock = React.lazy(() =>
-  import("@/pages/editor").then((m) => ({ default: m.PageEditorDock })),
-);
-/* Documents (losos.office.folder) and the editor, on boxes that edit a
- * folder of documents. */
-const Office = React.lazy(() => import("@/screens/Office"));
-/* LosOS Sheets: the CSR grid page (src/screens/Sheets.tsx). */
-const Sheets = React.lazy(() => import("@/screens/Sheets"));
-const AppScreen = React.lazy(() => import("@/apps/screens").then((m) => ({ default: m.AppScreen })));
-const AppEditorScreen = React.lazy(() =>
-  import("@/apps/screens").then((m) => ({ default: m.AppEditorScreen })),
-);
-/* The first-run tour (src/tour/): its own chunk, fetched only when it opens,
- * which on most visits is never. */
-const Tour = React.lazy(() => import("@/tour/tour"));
-/* LosOS Mail (src/mail/): only on the shared side, so most boxes never
- * fetch it. */
-const Mail = React.lazy(() => import("@/mail/app"));
-/* LosOS Wiki (src/wikis/): the box's directory of wikis and the editor of
- * LosOS Repos's spaces. */
-const Wikis = React.lazy(() => import("@/wikis/app"));
-/* LosOS Contacts (src/contacts/) and a person's profile page. */
-const Contacts = React.lazy(() => import("@/contacts/app"));
-const Person = React.lazy(() => import("@/people/page/screen"));
-/* LosOS Calendar (src/calendar/): LosOS Cloud's calendars, with
- * subscriptions and invitations. Its reminders are a small chunk of their
- * own the shell holds, so they show on every screen. */
-const Calendar = React.lazy(() => import("@/calendar/app"));
-const Reminders = React.lazy(() => import("@/calendar/reminders"));
-/* LosOS Chat (src/chat/), the same: on the shared side only, and the only
- * screen that brings matrix-js-sdk and its crypto. */
-const Chat = React.lazy(() => import("@/chat/app"));
-/* Another box asks who the person is, for its LosOS Repos (src/chat/vouch.tsx). */
-const ChatVouch = React.lazy(() => import("@/chat/vouch"));
-/* Mesh CI (src/ci/): on the shared side too, beside LosOS Repos. */
-const Ci = React.lazy(() => import("@/ci/app"));
-/* LosOS Repos (src/repos/): a screen of this shell at /git, its own chunk.
- * Public repositories read without an account; the screen keeps its own
- * auth against /repos/api/graphql. */
-const Git = React.lazy(() => import("@/repos/app").then((m) => ({ default: m.GitApp })));
-/* LosOS Diagrams (src/lab/): its own chunk with the Rust core. */
-const Diagrams = React.lazy(() => import("@/lab/app"));
-const WidgetBoard = React.lazy(() =>
-  import("@/widgets/board").then((m) => ({ default: m.WidgetBoard })),
-);
-/* The television (src/tv/). Only a set, or a desk that asked for one,
- * fetches it. */
-const TvView = React.lazy(() => import("@/tv/view"));
-
-function ScreenFallback() {
-  return (
-    <div className="grid min-h-48 place-items-center text-muted">
-      <Spinner />
-    </div>
-  );
-}
 
 /* The shell: sign-in gate, navigation, routes.
  *
@@ -165,10 +102,10 @@ export default function App() {
 
 /* Which of the three things this page can be.
  *
- * "unknown" is a real state and not a loading spinner's excuse: until lososd
- * has answered, showing either the wizard or the key prompt would be a guess,
- * and both guesses are bad. A returning owner flashed the setup wizard thinks
- * the box has been wiped. */
+ * "unknown" is only a browser nobody has signed in from: until lososd has
+ * answered, showing either the wizard or the key prompt would be a guess, and
+ * both guesses are bad. Where someone was signed in before, the shell opens
+ * for them at once, and closes again if the box says their session is over. */
 type Gate = "unknown" | "setup" | "signin" | "open";
 
 /* Whether anyone can sign in by name yet; false on a box set up before
@@ -190,7 +127,8 @@ function useGate(): Gate {
     let live = true;
     void (async () => {
       try {
-        await loadMe({ signal: controller.signal });
+        const person = await loadMe({ signal: controller.signal });
+        if (live && person !== null) void prepareScreen(window.location.pathname + window.location.search);
       } catch {
         /* no answer: the claim state below decides what to show, unless
          * someone was signed in here before (offline mode). */
@@ -220,7 +158,11 @@ function useGate(): Gate {
   }, []);
 
   if (signedIn) return "open";
-  if (claimed === null || (claimed && !asked)) return "unknown";
+  // The box has not said otherwise yet: a 401 forgets who is remembered, and
+  // every answer a page shows still needs the session itself.
+  if (!asked && claimed !== false && who !== null) return "open";
+  // Setup too waits for that answer: once begun, only the wizard ends it.
+  if (claimed === null || !asked) return "unknown";
   // Offline mode: the box cannot be reached, and this browser remembers who
   // was signed in on it. The shell opens for them instead of a sign-in
   // dialog that cannot reach LosOS Login; the offline banner says so.
@@ -234,85 +176,93 @@ function useGate(): Gate {
  *  beside it, and so the provider is the only conditional. */
 function ShellInner({
   editing,
+  at,
   hash,
   signedIn,
   held,
   gitScreen,
 }: {
   editing: boolean;
+  at: string;
   hash: string;
   signedIn: boolean;
   held: boolean;
   gitScreen: boolean;
 }) {
-  return editing ? (
+  // An open document has the window to itself.
+  const alone = editing || fillsWindow(at);
+  const page = editing ? (
     <ShellDocument>
-      <React.Suspense fallback={<ScreenFallback />}>
-        <Office hash={hash} />
-      </React.Suspense>
+      <Office hash={hash} />
     </ShellDocument>
   ) : (
-    <>
-      {signedIn && !held && <MeshNotice />}
-      <OfflineBanner />
-      <InstallOffer />
-      <React.Suspense fallback={<ScreenFallback />}>
-        <CallsHolder>
-          {held && !gitScreen ? (
-            <Settings pane="account" />
-          ) : (
-            <Routes>
-              <Route
-                path="/"
-                element={
-                  <Home
-                    widgets={
-                      <React.Suspense fallback={null}>
-                        <WidgetBoard />
-                      </React.Suspense>
-                    }
-                    showThemeSwitch={false}
-                  />
+    <CallsHolder>
+      {held && !gitScreen ? (
+        <Settings pane="account" />
+      ) : (
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <Home
+                widgets={
+                  <React.Suspense fallback={null}>
+                    <WidgetBoard />
+                  </React.Suspense>
                 }
+                showThemeSwitch={false}
               />
-              <Route path="/storage" element={<SettingsRoute pane="storage" />} />
-              <Route path="/mesh" element={<SettingsRoute pane="mesh" />} />
-              <Route path="/machines" element={<SettingsRoute pane="machines" />} />
-              <Route path="/apps" element={<SettingsRoute pane="apps" />} />
-              <Route path="/office" element={<Office hash={hash} />} />
-              <Route path="/sheets" element={<Sheets />} />
-              <Route path="/apps/new" element={<AppEditorScreen />} />
-              <Route path="/apps/:id" element={<AppScreen />} />
-              <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
-              {/* nginx answers /mail with 404 off the shared side
-                  (modules/containers.nix); the screen says so too if the box
-                  leaves it while the page is open. */}
-              <Route path="/mail" element={<Mail />} />
-              {/* nginx answers /contacts with 404 off the shared side too. */}
-              <Route path="/contacts" element={<Contacts />} />
-              <Route path="/people/:name" element={<Person />} />
-              {/* nginx answers /calendar with 404 without LosOS Cloud too. */}
-              <Route path="/calendar" element={<Calendar />} />
-              {/* nginx serves /chat/ only on the shared side, under chat's
-                  own policy (modules/chat.nix); off it, /chat/ goes home. */}
-              <Route path="/chat/vouch" element={<ChatVouch />} />
-              <Route path="/chat/*" element={<Chat />} />
-              {/* The same for Mesh CI. LosOS Repos's checks link a run's job as
-                  /ci/runs/<id>#job-<job>. */}
-              <Route path="/ci" element={<Ci />} />
-              <Route path="/ci/runs/:id" element={<Ci />} />
-              {/* LosOS Repos folded into this shell at /git. Public URLs are
-                  unchanged; deep links under /git/* land here. */}
-              <Route path="/repos/*" element={<Git />} />
-              <Route path="/diagrams/*" element={<Diagrams />} />
-              <Route path="/wikis/*" element={<Wikis />} />
-              <Route path="/settings" element={<SettingsRoute />} />
-              <Route path="/settings/:pane" element={<SettingsRoute />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          )}
-        </CallsHolder>
-      </React.Suspense>
+            }
+          />
+          <Route path="/storage" element={<SettingsRoute pane="storage" />} />
+          <Route path="/mesh" element={<SettingsRoute pane="mesh" />} />
+          <Route path="/machines" element={<SettingsRoute pane="machines" />} />
+          <Route path="/apps" element={<SettingsRoute pane="apps" />} />
+          <Route path="/office" element={<Office hash={hash} />} />
+          <Route path="/sheets" element={<Sheets />} />
+          <Route path="/apps/new" element={<AppEditorScreen />} />
+          <Route path="/apps/:id" element={<AppScreen />} />
+          <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
+          {/* nginx answers /mail with 404 off the shared side
+              (modules/containers.nix); the screen says so too if the box
+              leaves it while the page is open. */}
+          <Route path="/mail" element={<Mail />} />
+          {/* nginx answers /contacts with 404 off the shared side too. */}
+          <Route path="/contacts" element={<Contacts />} />
+          <Route path="/people/:name" element={<Person />} />
+          {/* nginx answers /calendar with 404 without LosOS Cloud too. */}
+          <Route path="/calendar" element={<Calendar />} />
+          {/* nginx serves /chat/ only on the shared side, under chat's
+              own policy (modules/chat.nix); off it, /chat/ goes home. */}
+          <Route path="/chat/vouch" element={<ChatVouch />} />
+          <Route path="/chat/*" element={<Chat />} />
+          {/* The same for Mesh CI. LosOS Repos's checks link a run's job as
+              /ci/runs/<id>#job-<job>. */}
+          <Route path="/ci" element={<Ci />} />
+          <Route path="/ci/runs/:id" element={<Ci />} />
+          {/* LosOS Repos folded into this shell at /git. Public URLs are
+              unchanged; deep links under /git/* land here. */}
+          <Route path="/repos/*" element={<Git />} />
+          <Route path="/cloud/*" element={<Cloud />} />
+          <Route path="/diagrams/*" element={<Diagrams />} />
+          <Route path="/wikis/*" element={<Wikis />} />
+          <Route path="/settings" element={<SettingsRoute />} />
+          <Route path="/settings/:pane" element={<SettingsRoute />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      )}
+    </CallsHolder>
+  );
+  return (
+    <>
+      {!alone && signedIn && !held && <MeshNotice />}
+      {!alone && <OfflineBanner />}
+      {!alone && <InstallOffer />}
+      {/* One boundary around whatever the page is, so moving to a document
+          waits on the page before it as any other move does. */}
+      <PageBoundary at={at}>
+        <React.Suspense fallback={<Ground />}>{page}</React.Suspense>
+      </PageBoundary>
     </>
   );
 }
@@ -411,6 +361,9 @@ function Shell() {
    * says why instead of failing pane by pane. */
   const me = useMe();
   const held = signedIn && (me?.locked?.length ?? 0) > 0;
+  usePreparedLinks(signedIn && !held && !inSetup);
+  useCloudLinks();
+  React.useEffect(() => (me === null ? undefined : fetchScreensWhenIdle(me.shared ?? [])), [me]);
   const tourOpen = useTourOpen(signedIn && !held && !inSetup);
   // An administrator editing a page (src/pages/editor.tsx): the page keeps
   // drawing beside the panel, so it gives the panel its room.
@@ -434,11 +387,7 @@ function Shell() {
   const wizard = inSetup && !gitScreen ? (
     <div className={cn(leaving && "wizard-leave")} inert={leaving}>
       <React.Suspense
-        fallback={
-          <div className="grid min-h-dvh place-items-center bg-ground text-ink">
-            <Spinner label="Loading setup" />
-          </div>
-        }
+        fallback={<Ground className="grid min-h-dvh place-items-center bg-ground text-ink" />}
       >
         <Wizard onDone={leaveSetup} onPreview={setPreview} />
       </React.Suspense>
@@ -446,14 +395,12 @@ function Shell() {
   ) : null;
 
   if (!gitScreen && inSetup && !preview) {
-    // The same three places as below, so the wizard stays mounted when the
-    // desktop arrives in the first.
+    // The same session and three places as below, so the wizard stays mounted
+    // when the desktop arrives in the first.
     return (
-      <>
-        {null}
-        {wizard}
-        <Toaster />
-      </>
+      <GitSession on={false}>
+        <>{null}{wizard}<Toaster /></>
+      </GitSession>
     );
   }
 
@@ -462,13 +409,11 @@ function Shell() {
    * whole window is the 10-foot view. While the box has not yet said
    * whether it is claimed, stay on the blank screen: painting the home
    * tiles and then tearing them down for the wizard is the flash the
-   * desk's spinner exists to avoid. */
+   * desk's plain ground exists to avoid. */
   if (!gitScreen && !inSetup && television) {
     if (gate === "unknown") {
       return (
-        <div className="tv-root tv-waiting" data-testid="tv-asking">
-          <p className="tv-sub">{t("shell.asking")}</p>
-        </div>
+        <div className="tv-root tv-waiting" data-testid="tv-asking" />
       );
     }
     return (
@@ -483,10 +428,7 @@ function Shell() {
 
   if (!gitScreen && gate === "unknown") {
     return (
-      <div className="grid min-h-dvh place-items-center bg-ground text-ink">
-        <Spinner />
-        <span className="sr-only">{t("shell.asking")}</span>
-      </div>
+      <Ground className="grid min-h-dvh place-items-center bg-ground text-ink" />
     );
   }
 
@@ -495,10 +437,13 @@ function Shell() {
   const editing =
     signedIn && !held && location.pathname.startsWith("/office") && location.hash.length > 1;
   /* Diagrams and Chat take the window's height, as a document does. */
-  const filling = editing || (signedIn && !held && /^\/(diagrams|chat(?!\/vouch))(\/|$)/.test(location.pathname));
+  const filling = editing || (signedIn && !held && (fillsWindow(location.pathname) || /^\/(diagrams|chat(?!\/vouch))(\/|$)/.test(location.pathname)));
 
   const stage = inSetup && !gitScreen ? (leaving ? "live" : "preview") : undefined;
 
+  const page = <ShellInner editing={editing} at={location.pathname} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />;
+
+  const sidebar = <AppSidebar footer={signedIn && !held && inCloud(location.pathname) ? <Usage /> : undefined} />;
   const shell = (
     <>
     <BottomNavHost.Provider value={stage === undefined ? null : stageElement}>
@@ -518,13 +463,13 @@ function Shell() {
 
       {apple ? (
         <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
-          <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
-            <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
+          <ShellBody sidebar={sidebar} fill={filling || undefined}>
+            {page}
           </ShellBody>
         </LiquidGlassProvider>
       ) : (
-        <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
-          <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
+        <ShellBody sidebar={sidebar} fill={filling || undefined}>
+          {page}
         </ShellBody>
       )}
 
@@ -542,6 +487,7 @@ function Shell() {
         </React.Suspense>
       )}
       {signedIn && <ReportDialogHost />}
+      {signedIn && <UploadsPanel />}
       {editingPage && (
         <React.Suspense fallback={null}>
           <PageEditorDock target={pageEditor} />
@@ -553,17 +499,11 @@ function Shell() {
     <Toaster />
     </>
   );
-  // LosOS Repos's places and sign-in live in the shell sidebar, so its session
-  // has to wrap the sidebar as well as the screen.
-  return gitScreen ? <GitSession>{shell}</GitSession> : shell;
+  // LosOS Repos's sign-in is in the shell's sidebar, so its session wraps the
+  // whole shell, on every screen: coming and going would draw the shell anew.
+  return <GitSession on={gitScreen}>{shell}</GitSession>;
 }
 
-// ── Chrome ────────────────────────────────────────────────────────────────
-
-// ── Placeholders ──────────────────────────────────────────────────────────
-
-/* Delete these as the real screens land. Kept deliberately plain: they exist
- * to prove the routing and the palette, not to suggest a layout. */
 function SettingsRoute({ pane }: { pane?: SettingsPaneId }) {
   const { pathname } = useLocation();
   // The route's own pane, else the one the path names (lib/routes.ts), so
@@ -571,21 +511,6 @@ function SettingsRoute({ pane }: { pane?: SettingsPaneId }) {
   // entry under Settings in the sidebar.
   const selected = pane ?? paneFromPath(pathname) ?? undefined;
   return <Settings pane={selected} />;
-}
-
-function NotFound() {
-  const t = useT();
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <KeylineIcon icon={Compass} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle>{t("shell.notFound.title")}</EmptyTitle>
-        <EmptyDescription>{t("shell.notFound.body")}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
 }
 
 // ── Sign-in ───────────────────────────────────────────────────────────────
@@ -900,13 +825,9 @@ function SignInDialog({ open }: { open: boolean }) {
             </Field>
           )}
           {mode !== "first" && (
-            <button
-              type="button"
-              className="mt-1 self-start text-[13px] text-accent underline-offset-2 hover:underline"
-              onClick={() => switchTo(mode === "key" ? "signin" : "key")}
-            >
+            <Button variant="link" size="inline" className="mt-1 self-start" onClick={() => switchTo(mode === "key" ? "signin" : "key")}>
               {t(mode === "key" ? "shell.signIn.useSignIn" : "shell.signIn.useKey")}
-            </button>
+            </Button>
           )}
         </DialogBody>
         <DialogFooter>

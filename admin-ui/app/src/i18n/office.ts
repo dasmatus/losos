@@ -3,7 +3,6 @@ import { defineMessages } from "./define";
 /* Office documents: the editor (src/cloud/office/) and Documents (src/screens/Office.tsx). */
 export default defineMessages({
   "office.back": { en: "Back to files", sk: "Späť na súbory", de: "Zurück zu den Dateien" },
-  "office.opening": { en: "Opening {name}", sk: "Otvára sa {name}", de: "{name} wird geöffnet" },
   "office.openingPlain": { en: "Opening the document", sk: "Otvára sa dokument", de: "Das Dokument wird geöffnet" },
   "office.readOnly": { en: "Read only", sk: "Len na čítanie", de: "Nur lesen" },
   "office.saved": { en: "Saved to the box", sk: "Uložené v zariadení", de: "Auf der Box gespeichert" },
@@ -126,7 +125,6 @@ export default defineMessages({
     sk: "Dokumenty v priečinku LosOS Office na tomto zariadení. Otvorte dokument a upravujte ho tu, sami alebo s ďalšími.",
     de: "Die Dokumente im LosOS-Office-Ordner dieser Box. Öffne eines, um es hier zu bearbeiten, allein oder mit anderen.",
   },
-  "office.files.loading": { en: "Loading the documents", sk: "Načítavajú sa dokumenty", de: "Die Dokumente werden geladen" },
   "office.files.name": { en: "Name", sk: "Názov", de: "Name" },
   "office.files.modified": { en: "Changed", sk: "Zmenené", de: "Geändert" },
   "office.files.size": { en: "Size", sk: "Veľkosť", de: "Größe" },

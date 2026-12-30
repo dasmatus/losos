@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   ApiError,
   getMarket,
-  isAbort,
   isUnauthorized,
   postMarketClose,
   postMarketListing,
@@ -16,6 +15,8 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { intlTag, t, type MessageKey } from "@/lib/i18n";
+import { failed, partRead, usePartRead, warm } from "./box-read";
+import { llmRead } from "./llm-read";
 
 /* The status a purchase raises until the order is paid; the "payment
  * received" confirmation settles it (pane-market.tsx raises it). */
@@ -34,13 +35,13 @@ export const ORDER_STATUS = "market-order";
  * float it will then send. */
 
 export type MarketState =
-  | { kind: "loading" }
   | { kind: "unavailable"; reason?: "noOfficialEdge" | null }
   | { kind: "failed"; message: string }
   | { kind: "ready"; listings: MarketShelfListing[]; account: MarketAccount };
 
 export interface MarketData {
-  state: MarketState;
+  /** Null while the edge has not answered. */
+  state: MarketState | null;
   /** True while an action is in flight. */
   busy: boolean;
   refresh: () => void;
@@ -92,43 +93,29 @@ function statusesOf(account: MarketAccount): Map<string, MarketOrder["status"]> 
   return new Map(account.purchases.map((order) => [order.id, order.status]));
 }
 
-export function useMarket(enabled: boolean): MarketData {
-  const [state, setState] = React.useState<MarketState>({ kind: "loading" });
+export const marketRead = partRead<MarketState>("market", {
+  ask: async (last) => {
+    const reply = await getMarket();
+    if (!reply.available) return { kind: "unavailable", reason: reply.reason };
+    // The same page shows the models, which only a USDC edge sells.
+    if (last === undefined && reply.account.usdc != null) warm(llmRead(null));
+    // A machine needs an image and a name, so it is bought on the Machines
+    // pane (machines.ts), not off this shelf.
+    return { kind: "ready", listings: reply.listings.filter((listing) => listing.kind !== "vm"), account: reply.account };
+  },
+  refused: failed,
+});
+
+export function useMarket(): MarketData {
+  const { state, refresh } = usePartRead(marketRead);
   const [busy, setBusy] = React.useState(false);
-  const [tick, setTick] = React.useState(0);
   const seen = React.useRef<Map<string, MarketOrder["status"]> | null>(null);
 
   React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await getMarket({ signal: controller.signal });
-        if (controller.signal.aborted) return;
-        if (reply.available) {
-          if (seen.current !== null) announcePaid(seen.current, reply.account);
-          seen.current = statusesOf(reply.account);
-        }
-        setState(
-          reply.available
-            ? {
-                kind: "ready",
-                // A machine needs an image and a name, so it is bought on
-                // the Machines pane (machines.ts), not off this shelf.
-                listings: reply.listings.filter((listing) => listing.kind !== "vm"),
-                account: reply.account,
-              }
-            : { kind: "unavailable", reason: reply.reason },
-        );
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
-
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+    if (state?.kind !== "ready") return;
+    if (seen.current !== null) announcePaid(seen.current, state.account);
+    seen.current = statusesOf(state.account);
+  }, [state]);
 
   /* One in-flight action at a time: each one changes money or what is for
    * sale, and a double click must not become two orders. A refusal or a
@@ -176,8 +163,8 @@ export function useMarket(enabled: boolean): MarketData {
       )) !== null,
     order: (id, quantity) => act(() => postMarketOrder(id, quantity)),
     release: async () => {
-      const ready = state.kind === "ready" ? (state.account.payouts?.ready ?? 0) : 0;
-      const currency = state.kind === "ready" ? state.account.currency : "eur";
+      const ready = state?.kind === "ready" ? (state.account.payouts?.ready ?? 0) : 0;
+      const currency = state?.kind === "ready" ? state.account.currency : "eur";
       return (
         (await act(
           () => postMarketRelease(),

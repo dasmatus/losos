@@ -252,7 +252,7 @@ das macht es selbst, solange dein Computer mit AltServer im selben Netz ist.
 
 Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
 Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in
-der Weboberfläche der Box, bevor du **Sie stimmen überein** wählst.
+der Weboberfläche der Box, bevor du **Ja, denselben** wählst.
 
 **Dateien mit diesem Gerät abgleichen** steht auch auf dem Handy in der
 Seitenleiste.
