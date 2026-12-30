@@ -84,7 +84,7 @@ export function ReportDialogHost() {
       <DialogBody className="flex flex-col gap-4 text-[13.5px]" data-testid="report-dialog">
         <section className="flex flex-col gap-2 rounded-card border border-line bg-sunk p-3">
           <h3 className="font-medium text-ink">{t("report.child.title")}</h3>
-          <p className="text-muted">{t("report.child.dont")}</p>
+          <p className="text-ink">{t("report.child.dont")}</p>
           <ul className="flex flex-col gap-1">
             <li>{t("report.child.danger")}</li>
             <li>{t("report.child.hotline")}</li>

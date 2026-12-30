@@ -33,7 +33,7 @@ export function ShareFacts({ share }: { share: StoreShare }) {
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="text-muted">{label}</dt>
+      <dt className="text-ink">{label}</dt>
       <dd className="min-w-0 text-ink">{children}</dd>
     </>
   );

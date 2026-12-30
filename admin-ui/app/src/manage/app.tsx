@@ -280,7 +280,7 @@ function BoxList() {
         <Group>
           {state.kind === "loading" && (
             <StackRow last>
-              <div className="flex items-center gap-2.5 text-[13px] text-muted">
+              <div className="flex items-center gap-2.5 text-[13px] text-ink">
                 <Spinner size={16} label={t("manage.boxes.loading")} />
                 {t("manage.boxes.loading")}
               </div>
@@ -301,7 +301,7 @@ function BoxList() {
           )}
           {state.kind === "ready" && state.boxes.length === 0 && (
             <StackRow last>
-              <p className="text-[13px] text-muted">{t("manage.boxes.empty")}</p>
+              <p className="text-[13px] text-ink">{t("manage.boxes.empty")}</p>
             </StackRow>
           )}
           {state.kind === "ready" &&
@@ -424,7 +424,7 @@ function BoxParts() {
         </PaneSection>
       ) : form.options === null ? (
         <PaneSection>
-          <div className="flex items-center gap-2.5 text-[13px] text-muted">
+          <div className="flex items-center gap-2.5 text-[13px] text-ink">
             <Spinner size={16} label={t("manage.site.loading")} />
             {t("manage.site.loading")}
           </div>

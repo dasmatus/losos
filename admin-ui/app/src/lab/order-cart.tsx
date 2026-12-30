@@ -1,6 +1,7 @@
 /* The cart step of the order dialog: one row per item the edge sells, with
  * a stepper, its line total and the order's total. */
 
+import { Explained } from "@/components/hint";
 import { KeylineIcon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
@@ -66,9 +67,10 @@ export function OrderCart({
         {lines.map(({ item, quantity }) => (
           <li key={item.sku} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-3.5 py-3 min-[520px]:grid-cols-[minmax(0,1fr)_auto_6.5rem]">
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold">{item.name}</div>
-              {item.detail && <div className="text-[12.5px] leading-snug text-muted">{item.detail}</div>}
-              <div className="text-[12.5px] text-muted tabular-nums">{money(item.unit_amount, catalogue.currency, locale)}</div>
+              <Explained text={item.detail}>
+                <div className="w-fit max-w-full text-[14px] font-semibold">{item.name}</div>
+              </Explained>
+              <div className="text-[12.5px] text-ink tabular-nums">{money(item.unit_amount, catalogue.currency, locale)}</div>
             </div>
             <Stepper
               item={item}

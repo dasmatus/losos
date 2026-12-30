@@ -318,19 +318,18 @@ fn offline_page(lang: Lang, host: Option<&str>, status: &str) -> String {
 <meta name="robots" content="noindex">
 <title>{title}</title>
 <style>
-:root {{ color-scheme: light dark; --ground: #f3f5f7; --surface: #ffffff; --ink: #18212a; --muted: #5c6a77; --line: #dce1e6; --accent: #0e6e7d; --accent-ink: #ffffff; }}
-@media (prefers-color-scheme: dark) {{ :root {{ --ground: #0a0e12; --surface: #141b22; --ink: #e2e8ee; --muted: #94a2b0; --line: #212c36; --accent: #48b3c0; --accent-ink: #0a0e12; }} }}
+:root {{ color-scheme: light dark; --ground: #f3f5f7; --surface: #ffffff; --ink: #18212a; --line: #dce1e6; --accent: #0e6e7d; --accent-ink: #ffffff; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --ground: #0a0e12; --surface: #141b22; --ink: #e2e8ee; --line: #212c36; --accent: #48b3c0; --accent-ink: #0a0e12; }} }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--ground); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }}
 main {{ width: 100%; max-width: 30rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 32px 28px; }}
 svg {{ display: block; margin-bottom: 20px; color: var(--accent); }}
 h1 {{ font-size: 1.3rem; line-height: 1.3; font-weight: 600; margin: 0 0 12px; }}
 p {{ margin: 0 0 12px; }}
-.why {{ color: var(--muted); }}
 strong {{ font-weight: 600; overflow-wrap: anywhere; }}
 a {{ display: inline-block; margin-top: 12px; padding: 9px 16px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 500; }}
 a:focus-visible {{ outline: 2px solid var(--accent); outline-offset: 3px; }}
-footer {{ margin-top: 24px; font-size: 0.8rem; color: var(--muted); }}
+footer {{ margin-top: 24px; font-size: 0.8rem; color: var(--ink); }}
 </style>
 </head>
 <body>

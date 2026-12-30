@@ -32,7 +32,7 @@ export default function SidebarNotes({ pathname, search, here }: { pathname: str
 
   if (vault !== null && vault.byPath.size > 0) return <VaultRows root={root} vault={vault} search={here ? search : ""} />;
   if (vault === null && !asked) return null;
-  return <p className="ml-[18px] border-l border-line py-1 pl-4 text-[13px] text-muted">{t("notes.empty.title")}</p>;
+  return <p className="ml-[18px] border-l border-line py-1 pl-4 text-[13px] text-ink">{t("notes.empty.title")}</p>;
 }
 
 function VaultRows({ root, vault, search }: { root: string; vault: Vault; search: string }) {

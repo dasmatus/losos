@@ -57,7 +57,7 @@ impl ProblemRow<'_> {
                             )
                             .child(
                                 el("p")
-                                    .class("text-[12.5px] leading-snug text-muted")
+                                    .class("text-[12.5px] leading-snug text-ink")
                                     .text(&times),
                             ),
                     )
@@ -71,7 +71,7 @@ impl ProblemRow<'_> {
             .child(
                 el("div")
                     .class(
-                        "flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted",
+                        "flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-ink",
                     )
                     .child(label)
                     .child(sent),

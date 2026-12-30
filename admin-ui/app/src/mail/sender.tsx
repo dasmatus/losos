@@ -37,7 +37,7 @@ export function Sender({
         </PersonPopover>
       )}
       <span className="min-w-0">
-        <span className="text-muted">{t("mail.from")} </span>
+        <span className="text-ink">{t("mail.from")} </span>
         {from.map((address, i) => (
           <span key={address.email}>
             {i > 0 && ", "}

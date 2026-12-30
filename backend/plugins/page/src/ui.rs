@@ -54,7 +54,7 @@ pub fn button_classes(variant: Variant, size: Size) -> String {
     let v = match variant {
         Variant::Primary => "bg-accent text-surface hover:opacity-90",
         Variant::Secondary => "border border-line bg-surface text-ink hover:bg-sunk",
-        Variant::Ghost => "text-muted hover:bg-sunk hover:text-ink",
+        Variant::Ghost => "text-ink hover:bg-sunk",
         Variant::Outline => "border border-accent bg-transparent text-accent hover:bg-accent-wash",
         Variant::Destructive => "bg-crit text-surface hover:opacity-90",
         Variant::Link => "text-accent underline-offset-4 hover:underline active:scale-100",
@@ -106,9 +106,9 @@ pub enum Tone {
 #[must_use]
 pub fn badge(tone: Tone, text: &str) -> Html {
     let t = match tone {
-        Tone::Neutral => "bg-sunk text-muted",
+        Tone::Neutral => "bg-sunk text-ink",
         Tone::Default => "bg-accent text-surface",
-        Tone::Outline => "border border-line text-muted",
+        Tone::Outline => "border border-line text-ink",
         Tone::Local => "bg-accent-wash text-accent",
         Tone::Mesh => "hatched text-accent",
         Tone::Ok => "bg-ok/12 text-ok",
@@ -317,7 +317,7 @@ pub fn row_text(title: &str, detail: Option<&str>, for_id: Option<&str>) -> Html
         .child(detail.map(|d| {
             Html::from(
                 el("p")
-                    .class("mt-0.5 text-[12.5px] leading-snug text-muted")
+                    .class("mt-0.5 text-[12.5px] leading-snug text-ink")
                     .text(d),
             )
         }))
@@ -327,7 +327,7 @@ pub fn row_text(title: &str, detail: Option<&str>, for_id: Option<&str>) -> Html
 #[must_use]
 pub fn row_value(text: &str) -> Html {
     el("span")
-        .class("numeric shrink-0 text-[13px] text-muted tabular-nums")
+        .class("numeric shrink-0 text-[13px] text-ink tabular-nums")
         .text(text)
         .into()
 }
@@ -618,7 +618,7 @@ pub fn log_view(text: &str) -> Html {
     el("div")
         .attr("data-slot", "log-view")
         .attr("aria-live", "polite")
-        .class("numeric max-h-40 overflow-auto rounded-control bg-sunk px-3 py-2 text-[12.5px] leading-relaxed break-words whitespace-pre-wrap text-muted")
+        .class("numeric max-h-40 overflow-auto rounded-control bg-sunk px-3 py-2 text-[12.5px] leading-relaxed break-words whitespace-pre-wrap text-ink")
         .text(text)
         .into()
 }
@@ -674,7 +674,7 @@ pub fn toasts(dismiss: &str, label: &str, list: &[Toast]) -> Html {
                         .attr("for", &id)
                         .attr("aria-label", dismiss)
                         .attr("title", dismiss)
-                        .class("absolute top-0 left-0 z-10 flex size-5 -translate-x-[35%] -translate-y-[35%] cursor-pointer items-center justify-center rounded-full border border-line bg-surface p-0 text-muted transition-[background-color,color] duration-150 hover:bg-sunk hover:text-ink")
+                        .class("absolute top-0 left-0 z-10 flex size-5 -translate-x-[35%] -translate-y-[35%] cursor-pointer items-center justify-center rounded-full border border-line bg-surface p-0 text-glyph hover:text-ink transition-[background-color,color] duration-150 hover:bg-sunk")
                         .child(icon(crate::icons::CANCEL_01, 12, "")),
                 )
         }))

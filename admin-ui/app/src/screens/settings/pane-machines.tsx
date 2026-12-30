@@ -495,7 +495,7 @@ function MachineRow({
             order.currency,
           )}`}
         />
-        <span className="shrink-0 text-[13px] text-muted">{state}</span>
+        <span className="shrink-0 text-[13px] text-ink">{state}</span>
       </div>
       {status !== undefined && status.replicas.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={t("machines.mine.replicaList")}>
@@ -504,7 +504,7 @@ function MachineRow({
               <Badge variant="outline" className="numeric gap-1.5">
                 <StatusDot state={STATUS_DOT[replica.status] ?? "idle"} />
                 <span>{replica.name}</span>
-                <span className="text-faint">{replicaWord(replica.status, t)}</span>
+                <span>{replicaWord(replica.status, t)}</span>
               </Badge>
             </li>
           ))}
@@ -574,7 +574,7 @@ function HostSection({
         {account.seller_ready && (
           <StackRow last={own.length === 0}>
             {account.can_host_vms !== true ? (
-              <p className="text-[13px] text-muted">{t("machines.host.notHosting")}</p>
+              <p className="text-[13px] text-ink">{t("machines.host.notHosting")}</p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <div>
@@ -639,7 +639,7 @@ function HostSection({
                 />
                 <HoldNote order={o} />
               </div>
-              <span className="text-[13px] text-muted">{t(`panes.market.status.${o.status}` as MessageKey)}</span>
+              <span className="text-[13px] text-ink">{t(`panes.market.status.${o.status}` as MessageKey)}</span>
             </Row>
           ))}
         </Group>

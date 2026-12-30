@@ -200,16 +200,16 @@ export function EntryTable({
                   </div>
                 </TableCell>
                 {showFolder && (
-                  <TableCell className="max-md:hidden text-muted">
-                    <Link to={folderHref(parentOf(entry.path))} className="hover:text-ink hover:underline">
+                  <TableCell className="max-md:hidden text-ink">
+                    <Link to={folderHref(parentOf(entry.path))} className="hover:underline">
                       {parentOf(entry.path) === "" ? t("cloud.nav.files") : parentOf(entry.path)}
                     </Link>
                   </TableCell>
                 )}
-                <TableCell className="numeric text-right text-muted max-sm:hidden">
+                <TableCell className="numeric text-right text-ink max-sm:hidden">
                   {entry.dir ? "" : formatBytes(entry.size)}
                 </TableCell>
-                <TableCell className="text-muted max-sm:hidden" title={formatFull(entry.mtime)}>
+                <TableCell className="text-ink max-sm:hidden" title={formatFull(entry.mtime)}>
                   {formatWhen(entry.mtime)}
                 </TableCell>
               </TableRow>

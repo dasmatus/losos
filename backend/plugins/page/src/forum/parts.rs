@@ -83,7 +83,7 @@ impl Pieces {
     pub(super) fn crumbs(parts: &[(&str, Option<String>)]) -> Html {
         let mut nav = el("nav")
             .attr("aria-label", "breadcrumb")
-            .class("mb-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted");
+            .class("mb-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink");
         for (i, (label, href)) in parts.iter().enumerate() {
             if i > 0 {
                 nav = nav.child(el("span").attr("aria-hidden", "true").text("›"));
@@ -136,7 +136,7 @@ impl Pieces {
                 out.push(
                     el("p")
                         .attr("data-forum-sign-in", "")
-                        .class("mb-4 text-[13px] text-muted")
+                        .class("mb-4 text-[13px] text-ink")
                         .child(
                             ui::link_button(href, Variant::Outline, Size::Sm)
                                 .text(&Words::t(m, "forum.signIn")),
@@ -166,7 +166,7 @@ impl Pieces {
             el("a")
                 .attr("href", href)
                 .attr_opt("aria-current", (href == here).then_some("page"))
-                .class("rounded-control px-3 py-1.5 text-[13px] font-medium text-muted transition-colors hover:bg-sunk hover:text-ink aria-[current=page]:bg-accent-wash aria-[current=page]:text-accent")
+                .class("rounded-control px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-sunk aria-[current=page]:bg-accent-wash aria-[current=page]:text-accent")
                 .text(&Words::t(m, key))
         };
         el("nav")

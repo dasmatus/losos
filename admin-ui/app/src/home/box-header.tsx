@@ -29,7 +29,7 @@ export function HomeHeader({
         >
           {hostName}
         </h1>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-ink">
           <span className="inline-flex items-center gap-1.5">
             <StatusDot state={healthDot(health)} />
             {t(healthWord(health))}

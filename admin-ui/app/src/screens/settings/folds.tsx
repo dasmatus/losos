@@ -103,7 +103,7 @@ export function PaneFolds({ children, className }: { children: React.ReactNode; 
 
 /** A count beside a section's title. */
 export function SectionBadge({ children }: { children: React.ReactNode }) {
-  return <span className="numeric ml-2 text-faint">{children}</span>;
+  return <span className="numeric ml-2 text-ink">{children}</span>;
 }
 
 /** One fold: the section's title as the trigger, its groups as the panel. */

@@ -113,7 +113,7 @@ export function TabsTrigger({ value, className, onClick, ...props }: TabsTrigger
       className={cn(
         "rounded-[4px] px-3 py-1.5 text-[13px] font-medium",
         "transition-colors duration-150",
-        selected ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink",
+        selected && "bg-surface text-ink shadow-card",
         className,
       )}
       {...props}

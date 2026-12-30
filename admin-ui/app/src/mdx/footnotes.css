@@ -6,7 +6,7 @@
 
 :where(.mdx-document, .note-body) .footnotes {
   font-size: 0.9em;
-  color: var(--muted);
+  color: var(--ink);
   position: relative;
   margin-top: 2em;
   padding-top: 0.6em;
@@ -27,7 +27,7 @@
 
 /* The editor (paper/footnotes.ts): each note numbered by the citations
  * that name it, the first under the rule. */
-.paper-footnote { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.5em; position: relative; padding-top: 0.2em; }
+.paper-footnote { font-size: 0.85em; color: var(--ink); display: flex; gap: 0.5em; position: relative; padding-top: 0.2em; }
 :not(.paper-footnote) + .paper-footnote { margin-top: 2em; padding-top: 0.6em; }
 .paper-footnote-label { user-select: none; }
 .paper-footnote[data-numbers] > .paper-footnote-label { display: none; }

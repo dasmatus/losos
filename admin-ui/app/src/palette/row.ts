@@ -13,11 +13,11 @@ export interface PaletteRow {
   id: string;
   group: string;
   title: string;
-  /** A second, quieter line: the path of a file, a repository's description. */
+  /** What the row is, in a tooltip on its title: a repository's description. */
   detail?: string | null;
-  /** Beside the title, quieter still: where a text match is. */
+  /** Beside the title: where a file or a text match is, an issue's state. */
   location?: string;
-  /** In place of the detail: text with what matched marked, as alternating
+  /** Under the title: text with what matched marked, as alternating
    *  plain and matched runs. */
   snippet?: readonly string[];
   icon: IconComponent;

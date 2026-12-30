@@ -130,7 +130,7 @@ impl Store<'_> {
         }
         let rows = facts.into_iter().flat_map(|(name, value)| {
             [
-                el("dt").class("text-muted").text(&name),
+                el("dt").class("text-ink").text(&name),
                 el("dd").class("min-w-0 text-ink").text(&value),
             ]
         });

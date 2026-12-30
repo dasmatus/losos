@@ -7,6 +7,22 @@ use alloc::{format, string::ToString};
 // ── The board: categories ───────────────────────────────────────────────
 
 impl Views {
+    /// A category's link, with what it is for as a hint on it.
+    fn category_name(cat: &CategoryView) -> Html {
+        let link = el("a")
+            .attr("href", &Links::category(&cat.slug))
+            .class("text-sm font-medium text-ink hover:text-accent")
+            .text(&cat.name);
+        if cat.description.is_empty() {
+            return link.into();
+        }
+        ui::hint(
+            link,
+            &cat.description,
+            &format!("category-{}-about", cat.slug),
+        )
+    }
+
     #[must_use]
     pub fn index(m: &Messages, c: &Context<'_>, categories: &[CategoryView]) -> Html {
         let mut rows = ui::group().attr("data-forum-categories", "");
@@ -28,7 +44,7 @@ impl Views {
             let last = cat.last.as_ref().map(|(id, title, who, when)| {
                 Html::from(
                     el("p")
-                        .class("mt-0.5 truncate text-[12.5px] text-muted")
+                        .class("mt-0.5 truncate text-[12.5px] text-ink")
                         .text(&format!("{} ", Words::t(m, "forum.last")))
                         .child(Links::link(&Links::topic(*id), title))
                         .text(&format!(" · {who} · {when}")),
@@ -48,13 +64,7 @@ impl Views {
                             .child(
                                 el("div")
                                     .class("min-w-0 flex-1")
-                                    .child(
-                                        el("a")
-                                            .attr("href", &Links::category(&cat.slug))
-                                            .class("text-sm font-medium text-ink hover:text-accent")
-                                            .text(&cat.name),
-                                    )
-                                    .child(el("p").class("text-[12.5px] leading-snug text-muted").text(&cat.description))
+                                    .child(Self::category_name(cat))
                                     .child(last),
                             ),
                     )

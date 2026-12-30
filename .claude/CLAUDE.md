@@ -642,7 +642,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `secure-boot.nix` (iso only): the medium's `EFI/BOOT/BOOTX64.EFI` is a
   signable UKI (ukify: kernel + initrd + cmdline) in place of GRUB, with
   the squashfs's SHA-256 on the signed cmdline and a stage-1 unit that
-  checks it. `losos-sign-iso` (`nix/sign-iso.ts`) signs the finished
+  checks it. `losos-sign-iso` (common's `tools/sign-iso`) signs the finished
   ISO in place via the El Torito EFI image; CI and the release job run it
   with the secret from the `secure-boot` environment (main and `v*` tags only),
   `nix/tests/secure-boot.nix` under OVMF with a throwaway key. The
@@ -1047,8 +1047,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     `nix/tree-rules.json`.
 30. A list of old violations is never raised by hand.
     `nix/check-baselines.ts` compares each with main's; a renamed file keeps
-    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29 and this
+    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29, 31 and this
     in one go, and CI's `pins` job blocks a merge on it.
+31. No gray text on a screen (`nix/check-gray.ts`): words are `text-ink`, an
+    explanation is a `<Hint>` (`ui::hint` in the no-JS pages), an icon is
+    `text-glyph`. `nix/gray-text.json` may only fall.
 
 ## Rationalizations to reject
 
