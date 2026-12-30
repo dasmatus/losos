@@ -43,9 +43,10 @@ import { canHandTo, contactHref } from "@/lib/intents";
 import { CommentBox } from "./comment-box";
 import { Description } from "./description";
 import { issueHandOvers, issueLink, PinButton } from "./pin";
+import { ReaderBar } from "./reader-bar";
 import { useIssueKeys, useNameOf, useTracker } from "./store";
 import { KeylineIcon } from "@/lib/icon";
-import { ArrowLeft, Bell, BellOff, Calendar, CircleUser, Copy, Delete, GitCommitHorizontal, GitPullRequest, Link as LinkIcon, Mail, Message, MoreHorizontal, WandSparkles } from "@keyline-icons/react";
+import { Bell, BellOff, Calendar, CircleUser, Copy, Delete, GitCommitHorizontal, GitPullRequest, Link as LinkIcon, Mail, Message, MoreHorizontal, WandSparkles } from "@keyline-icons/react";
 
 /* The open issue: its title and description, everything one can set on it
  * as a row of buttons that each open their menu, what is under it and what
@@ -110,19 +111,6 @@ export function Reader({
         toast.done(t("tracker.done.deleted", { key: issue.key }));
       }}
     />
-  );
-}
-
-function ReaderBar({ issueKey, onBack, children }: { issueKey: string; onBack: () => void; children?: React.ReactNode }) {
-  const t = useT();
-  return (
-    <div className="flex items-center gap-1.5 border-b border-hair px-3 py-2">
-      <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label={t("tracker.reader.back")} title={t("tracker.reader.back")}>
-        <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      </Button>
-      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{issueKey}</span>
-      {children}
-    </div>
   );
 }
 

@@ -162,7 +162,7 @@
     "admin-ui/app/src/repos/tracker/board.tsx": 257,
     "admin-ui/app/src/repos/tracker/list.tsx": 255,
     "admin-ui/app/src/repos/tracker/parts.tsx": 437,
-    "admin-ui/app/src/repos/tracker/reader.tsx": 897,
+    "admin-ui/app/src/repos/tracker/reader.tsx": 885,
     "admin-ui/app/src/repos/tracker/screen.tsx": 970,
     "admin-ui/app/src/screens/Home.tsx": 613,
     "admin-ui/app/src/screens/Settings.tsx": 239,
