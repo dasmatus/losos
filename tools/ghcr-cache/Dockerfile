@@ -1,10 +1,11 @@
-# GHCR-backed Nix cache proxy (tools/ghcr-cache) for Render.
-# Binds 0.0.0.0:$PORT (Render sets PORT) and writes nothing to disk.
+# The Nix cache proxy for Render: losos-ghcr-cache from losos-project/common,
+# with LosOS's repository and stats page. Binds 0.0.0.0:$PORT (Render sets
+# PORT) and writes nothing to disk. A new commit here deploys the proxy again
+# and starts its totals at zero, so it moves apart from flake.lock's.
 
 FROM rust:1-bookworm AS build
-WORKDIR /src
-COPY . .
-RUN cargo build --release -p losos-ghcr-cache --locked
+RUN cargo install --locked --root /out \
+    --git https://github.com/losos-project/common --rev 4e869c304551c742fc5f7673eb09088f91427a60 losos-ghcr-cache
 
 # The web UI's typeface, made the way nix/slop-sans/default.nix makes it.
 FROM python:3.13-slim-bookworm AS font
@@ -40,10 +41,11 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --no-create-home cache
-COPY --from=build /src/target/release/losos-ghcr-cache /usr/local/bin/losos-ghcr-cache
+COPY --from=build /out/bin/losos-ghcr-cache /usr/local/bin/losos-ghcr-cache
 COPY --from=page /built/page /usr/local/share/losos-ghcr-cache
 USER cache
-ENV LOSOS_GHCR_CACHE_HOST=0.0.0.0 \
+ENV LOSOS_GHCR_CACHE=ghcr.io/dasmatus/losos/nix-cache \
+    LOSOS_GHCR_CACHE_HOST=0.0.0.0 \
     LOSOS_GHCR_CACHE_REDIRECT=1 \
     LOSOS_GHCR_CACHE_PAGE=/usr/local/share/losos-ghcr-cache
 EXPOSE 10000

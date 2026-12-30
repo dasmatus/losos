@@ -49,7 +49,7 @@ jobs:
             # The workspace (Cargo.toml) less the desktop app, whose WebKitGTK
             # this runner lacks; native-app.yml checks that one.
             cargo fmt --all
-            cargo clippy --fix --allow-dirty --allow-staged --workspace --exclude losos-app --all-targets -- -D warnings
+            cargo losos-rules --clippy --fix --allow-dirty --allow-staged --workspace --exclude losos-app --all-targets
           '
 
       - name: Commit fixes to the selected branch

@@ -149,7 +149,7 @@ pruning happens on whichever request comes next).
 
 ```sh
 cargo test            # drives the real router through the wrapper, on an in-memory store
-cargo clippy --all-targets -- -D warnings
+cargo losos-rules --clippy --manifest-path edge/vercel/Cargo.toml --all-targets
 cargo fmt --check
 ```
 

@@ -32,9 +32,6 @@ members = [
   "edge/graph",
   "edge/registrar",
   "edge/vercel",
-  "tools/cargo-losos-rules",
-  "tools/ghcr-cache",
-  "tools/ghcr-cache-core",
   "tools/speedrun/speedrun",
   "tools/speedrun/speedrun-core",
   "tools/speedrun/speedrun-tests",
@@ -67,9 +64,6 @@ default-members = [
   "edge/graph",
   "edge/registrar",
   "edge/vercel",
-  "tools/cargo-losos-rules",
-  "tools/ghcr-cache",
-  "tools/ghcr-cache-core",
   "tools/speedrun/speedrun",
   "tools/speedrun/speedrun-core",
   "tools/speedrun/speedrun-tests",
@@ -112,15 +106,10 @@ thiserror = { version = "2", default-features = false }
 # `[lints] workspace = true` once it passes them, and until then forbids
 # unsafe_code under its own [lints.rust]; nix/check-crates.ts refuses a
 # member that does neither (docs/decisions/0003-one-cargo-workspace.md).
+# Clippy's are in no manifest: `cargo losos-rules --clippy` holds them.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"
-
-[workspace.lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
 
 # rPGP's main branch, pinned by rev: every pgp release (through 0.22.1)
 # still pins ml-dsa 0.0.4 (CVE-2026-24850) and rsa 0.9 (RUSTSEC-2023-0071);
@@ -156,7 +145,5 @@ losos-yaml-help-core = { opt-level = "z" }
 losos-formula-help-core = { opt-level = "z", strip = true }
 losos-sheets-core = { opt-level = "z", strip = true }
 rhai = { opt-level = "z" }
-ghcr-cache-core = { opt-level = "z", strip = true }
-losos-ghcr-cache = { opt-level = "s", strip = true }
 speedrun = { opt-level = 3, strip = true }
 speedrun-core = { opt-level = 3, strip = true }
