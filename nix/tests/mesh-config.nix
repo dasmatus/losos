@@ -26,6 +26,7 @@ let
       losos = {
         hostName = name;
         tpm.enable = false;
+        sharingLocally = true; # what runs hivemind
         hivemind.package = lososPkgs.losos-hivemind;
       };
       networking.hostName = name;

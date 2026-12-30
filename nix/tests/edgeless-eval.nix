@@ -11,8 +11,11 @@
   stock,
   iso,
   stockIso,
-  # install-edgeless with the disk sealed to an edge's Tang key.
-  edgeTang,
+  # Those two systems with modules added.
+  extendEdgeless,
+  extendStock,
+  # nixosConfigurations.edge-gateway.
+  gateway,
 }:
 
 let
@@ -20,6 +23,22 @@ let
   l = edgeless.losos;
   services = edgeless.systemd.services;
   env = services.lososd.environment;
+  # install-edgeless with the disk sealed to an edge's Tang key.
+  edgeTang =
+    (extendEdgeless {
+      modules = [
+        {
+          losos.tpm.enable = lib.mkForce true;
+          losos.tpm.tang = [
+            {
+              url = "https://register.example/tang/box";
+              thumbprint = "x3ZDsT7uAzTcJiJ9qZ7f0wJ8Kq0pEJ2O5b5b7l7XyZk";
+              edge = true;
+            }
+          ];
+        }
+      ];
+    }).config;
   failing = c: builtins.filter (a: !a.assertion) c.assertions;
 in
 assert must l.edgeless "install-edgeless does not set losos.edgeless";
@@ -35,7 +54,7 @@ assert must (
 ) "install-edgeless shares storage through the edge (losos.sharingMyStorage)";
 assert must (
   !l.sharingLocally
-) "install-edgeless shares with a local gateway (losos.sharingLocally)";
+) "install-edgeless shares with its network before anyone asked (losos.sharingLocally)";
 assert must (!l.inference.lend.enable) "install-edgeless lends inference to an edge";
 assert must l.cloud.mesh.enable
   "install-edgeless has the box-to-box link off (losos.cloud.mesh.enable)";
@@ -60,6 +79,15 @@ assert must (failing edgeless == [ ]) "install-edgeless has failing assertions";
 assert must (lib.any (a: lib.hasInfix "losos.edgeless" a.message) (
   failing edgeTang
 )) "install-edgeless with an edge Tang key evaluates without the edgeless assertion firing";
+assert import ./sharing-eval.nix {
+  inherit
+    lib
+    must
+    extendStock
+    extendEdgeless
+    gateway
+    ;
+};
 # The stock box is untouched.
 assert must (!stock.losos.edgeless) "the stock install is edgeless";
 assert must (

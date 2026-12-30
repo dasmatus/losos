@@ -18,7 +18,9 @@
 #     the same way, in light and dark, on a desktop and a phone, in Slovak
 #     and German, with no page error, no Content-Security-Policy violation
 #     beyond the one every load logs (Sonner's stylesheet) and no sideways
-#     scroll on a phone.
+#     scroll on a phone;
+#   * on plain http the last step sends the owner to the encrypted page,
+#     where LosOS Login takes the password (setup-desktop-http.ts).
 #
 # The pictures and the frames of both motions are in result/shots/:
 # `nix build .#checks.x86_64-linux.losos-setup-desktop`.
@@ -49,6 +51,7 @@ let
     fileset = pkgs.lib.fileset.unions [
       ./setup-desktop-browser.ts
       ./setup-desktop-camera.ts
+      ./setup-desktop-http.ts
     ];
   };
 in
@@ -102,6 +105,7 @@ pkgs.testers.nixosTest {
     SHOTS = f"{OUT}/shots"
     os.makedirs(SHOTS, exist_ok=True)
     PORT = 18443
+    PLAIN = 18080
     # Every load logs Sonner's refused stylesheet; anything else is new.
     SONNER = "style-src-elem"
 
@@ -111,6 +115,17 @@ pkgs.testers.nixosTest {
     box.wait_for_open_port(443)
     box.wait_until_succeeds("curl -fsS localhost:8082/api/health")
     box.forward_port(host_port=PORT, guest_port=443)
+    box.forward_port(host_port=PLAIN, guest_port=80)
+
+    def browse(script, plan):
+        run = subprocess.run(
+            ["${pkgs.bun}/bin/bun", f"${driver}/{script}", json.dumps(plan)],
+            env=env, capture_output=True, text=True, timeout=5400,
+        )
+        print(run.stdout)
+        print(run.stderr)
+        assert run.returncode == 0, f"{script} failed"
+        return json.loads(run.stdout.strip().splitlines()[-1])
 
     with subtest("nobody owns the box and LosOS Login waits for its first person"):
         claim = json.loads(box.succeed("curl -fsS localhost:8082/api/setup/claim"))
@@ -127,14 +142,7 @@ pkgs.testers.nixosTest {
             "LOSOS_PLAYWRIGHT": "${pkgs.playwright-driver}/index.mjs",
         })
         plan = {"origin": "https://mattbox.local", "map": f"127.0.0.1:{PORT}", "password": PASSWORD, "out": SHOTS}
-        run = subprocess.run(
-            ["${pkgs.bun}/bin/bun", "${driver}/setup-desktop-browser.ts", json.dumps(plan)],
-            env=env, capture_output=True, text=True, timeout=5400,
-        )
-        print(run.stdout)
-        print(run.stderr)
-        assert run.returncode == 0, "the browser run failed"
-        seen = json.loads(run.stdout.strip().splitlines()[-1])
+        seen = browse("setup-desktop-browser.ts", plan)
 
     with subtest("the claim made the owner, and LosOS Login knows them"):
         box.succeed("systemctl is-active losos-login.service")
@@ -169,5 +177,11 @@ pkgs.testers.nixosTest {
             assert v["errors"] == [], v
             assert all(x.startswith(SONNER) for x in v["violations"]), v
             assert v["pageWidth"] <= v["width"], v
+
+    with subtest("over plain http the last step goes to the encrypted page to sign in"):
+        plan = {"http": f"127.0.0.1:{PLAIN}", "https": f"127.0.0.1:{PORT}", "token": seen["token"], "password": PASSWORD, "out": SHOTS}
+        over = browse("setup-desktop-http.ts", plan)
+        assert "over https only" in over["card"], over
+        assert over["me"] == "matus" and over["token"] is None, over
   '';
 }

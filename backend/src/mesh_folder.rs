@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::Context as _;
-use losos_mesh_core::folder::{Answer, Carried, FolderKeys};
+use losos_mesh_core::folder::{Answer, Carried, FolderKeys, Word};
 pub use losos_mesh_core::MeshCopy;
 
 use crate::autoprovision::MirrorPath;
@@ -117,14 +117,41 @@ impl MeshFolder {
         ))
     }
 
-    /// One command on the control socket, and what hivemind answered.
+    /// Have hivemind tell every paired box that asks `text`, as this box's
+    /// own word about the folder.
+    /// # Errors
+    /// When hivemind refuses or does not answer.
+    pub fn say(&self, text: &str) -> anyhow::Result<()> {
+        let body = Carried::pack(text.as_bytes());
+        self.send("say", &self.keys.topic_line("say", &[&body]))?;
+        Ok(())
+    }
+
+    /// What every paired box that answers says itself about the folder.
+    /// # Errors
+    /// When hivemind refuses or does not answer.
+    pub fn hear(&self) -> anyhow::Result<Vec<Word>> {
+        Ok(
+            match self.send("hear", &self.keys.topic_line("hear", &[]))? {
+                Answer::Done(heard) => Word::all(&heard),
+                Answer::Missing => Vec::new(),
+            },
+        )
+    }
+
+    /// One command about the folder, and what hivemind answered.
     fn ask(&self, command: &str, words: &[&str]) -> anyhow::Result<Answer> {
+        self.send(command, &self.keys.line(command, words))
+    }
+
+    /// One line on the control socket, and what hivemind answered.
+    fn send(&self, command: &str, line: &str) -> anyhow::Result<Answer> {
         let mut stream = UnixStream::connect(&self.socket).map_err(|e| {
             crate::config_repo::NotUp::new(format!("hivemind does not answer on its socket ({e})"))
         })?;
         // A gather dials every paired box; each one waits at most a few seconds.
         stream.set_read_timeout(Some(Duration::from_secs(120)))?;
-        stream.write_all(self.keys.line(command, words).as_bytes())?;
+        stream.write_all(line.as_bytes())?;
         let mut reply = String::new();
         BufReader::new(stream)
             .read_line(&mut reply)

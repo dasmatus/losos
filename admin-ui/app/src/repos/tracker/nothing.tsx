@@ -1,10 +1,9 @@
-import { Link } from "react-router-dom";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
-import { ListTodo, Plus } from "@keyline-icons/react";
-import { gp } from "../paths";
+import { ListTodo } from "@keyline-icons/react";
+import { NewBoardLink } from "./new-board";
 import type { Scope } from "./screen";
 import { useTracker } from "./store";
 
@@ -33,10 +32,7 @@ export function Nothing({ scope, filtered, onCreate }: { scope: Scope; filtered:
         <EmptyDescription>{noProjects ? t("tracker.empty.noProjectsBody") : t("tracker.empty.body")}</EmptyDescription>
       </EmptyHeader>
       {noProjects ? (
-        <Link to={gp("/issues/new-project?board")} className={buttonVariants({ variant: "primary" })}>
-          <KeylineIcon icon={Plus} aria-hidden="true" />
-          {t("tracker.board.new")}
-        </Link>
+        <NewBoardLink />
       ) : (
         <Button variant="secondary" onClick={onCreate}>
           {t("tracker.new")}

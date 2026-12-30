@@ -9,6 +9,7 @@
  * fires either, and only makes a shortcut: the banner then offers to trust
  * the box first ("trust"). Each dismissal is remembered in this browser. */
 
+import { AppDevice, thisDevice } from "@/lib/app-stores";
 import { inLososApp } from "@/lib/desktop-app";
 import { certificateRefused, subscribeCertificate } from "./trust";
 
@@ -54,18 +55,12 @@ function installed(): boolean {
   return standalone || iosStandalone || inLososApp();
 }
 
-/** iOS or iPadOS, including an iPad that calls itself a Mac but has touch. */
-export function isIos(nav: Pick<Navigator, "userAgent" | "platform" | "maxTouchPoints"> = navigator): boolean {
-  if (/iPhone|iPad|iPod/.test(nav.userAgent)) return true;
-  return nav.platform === "MacIntel" && nav.maxTouchPoints > 1;
-}
-
 function compute(): InstallOffer {
   // Before `installed()`: a shortcut window of an untrusted box is one too.
   if (certificateRefused()) return dismissed(Dismissed.Trust) ? "none" : "trust";
   if (dismissed(Dismissed.Install) || installed()) return "none";
   if (deferred !== null) return "prompt";
-  if (isIos()) return "ios";
+  if (thisDevice() === AppDevice.Apple) return "ios";
   return "none";
 }
 
