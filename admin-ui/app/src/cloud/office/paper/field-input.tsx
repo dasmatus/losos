@@ -5,6 +5,7 @@ import * as React from "react";
 import { CodeLineSoon } from "@/components/code-line-soon";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { texHelp } from "@/lib/formula-help/language";
@@ -25,7 +26,7 @@ export function FieldInput({ field, value, onChange }: { field: Field; value: un
   if (field.kind === "flag") {
     return (
       <span className="flex items-center gap-1.5">
-        <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} data-field={field.name} />
+        <Checkbox id={id} checked={value === true} onChange={(e) => onChange(e.target.checked)} data-field={field.name} />
         {label}
       </span>
     );

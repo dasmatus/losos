@@ -56,6 +56,8 @@ export const buttonVariants = cva(
         icon: "size-9 p-0",
         "icon-xs": "size-6 p-0",
         "icon-sm": "size-8 p-0",
+        /** Text in a line of prose or a list: no box, the line's own size. */
+        inline: "h-auto gap-1 p-0 text-[length:inherit]",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

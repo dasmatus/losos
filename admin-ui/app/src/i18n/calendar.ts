@@ -27,7 +27,6 @@ export default defineMessages({
     sk: "Kalendár sa nenačítal: {detail}",
     de: "Der Kalender wurde nicht geladen: {detail}",
   },
-  "calendar.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
 
   // ── the screen ──
   "calendar.new": { en: "New event", sk: "Nová udalosť", de: "Neuer Termin" },

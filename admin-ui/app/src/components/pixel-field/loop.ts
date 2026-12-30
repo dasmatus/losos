@@ -71,7 +71,7 @@ export function runPixelField(canvas: HTMLCanvasElement, strength: number, still
   const watcher = new MutationObserver(recolour);
   watcher.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["data-theme", "data-person-accent"],
+    attributeFilter: ["data-theme", "data-person-accent", "data-person-pixels"],
   });
   return () => {
     window.clearTimeout(timer);
