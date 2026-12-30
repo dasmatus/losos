@@ -110,8 +110,8 @@ kľúčom. Náhradným kľúčom sa otvorí aj zariadenie bez LosOS Login.
 
 Pri prvom otvorení sa nad prehľadom spustí krátka prehliadka. Každý krok
 ukazuje malý pohyblivý obrázok stránky s položkou bočného panela, kde daná
-funkcia je. Každé zariadenie má šesť krokov: aplikácie LosOS Cloud,
-pridávanie ďalších, úložisko, požičiavanie zariadenia v noci, nočnú
+funkcia je. Každé zariadenie má šesť krokov: prehľad,
+pridávanie aplikácií, úložisko, požičiavanie zariadenia v noci, nočnú
 aktualizáciu a to, kde prehliadku znova nájdete. Prehliadka zistí, čo ešte
 zariadenie má, a za každú takú vec pridá krok: Office, LosOS Repos,
 požičiavanie pamäte modelom AI, názov, na ktorý mu možno platiť, chat
@@ -129,4 +129,4 @@ prehliadku znova nájdu. Pamätá sa pre každého zvlášť, takže keď ju jed
 preskočí, ďalšiemu zostane. Bez JavaScriptu otvorí **Spustiť prehliadku**
 v ponuke pod vaším menom tie isté kroky ako zoznam odkazov.
 
-![Prvý krok prehliadky nad prehľadom: obrázok stránky so šiestimi aplikáciami LosOS Cloud, „1 z 6“ a tlačidlá Preskočiť prehliadku a Ďalej.](@site/docs/img/tour-sk.png)
+![Prvý krok prehliadky nad prehľadom: obrázok stránky s pozdravom, nedávnymi súbormi, rýchlou správou, otvorenými pull requestmi a pridelenými úlohami, „1 z 6“ a tlačidlá Preskočiť prehliadku a Ďalej.](@site/docs/img/tour-sk.png)

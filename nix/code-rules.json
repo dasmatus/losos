@@ -724,17 +724,11 @@
     "admin-ui/app/src/tour/clock.ts": {
       "constant": 1
     },
-    "admin-ui/app/src/tour/more-scenes.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/tour/motion.ts": {
       "constant": 4
     },
     "admin-ui/app/src/tour/parts.tsx": {
       "constant": 1
-    },
-    "admin-ui/app/src/tour/scenes.tsx": {
-      "constant": 7
     },
     "admin-ui/app/src/tour/store.ts": {
       "constant": 1
