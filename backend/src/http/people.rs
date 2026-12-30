@@ -15,5 +15,6 @@ pub(super) mod remove;
 pub(super) mod reports;
 pub(super) mod roles;
 pub(super) mod rules;
+pub(super) mod shared;
 pub(super) mod standing;
 pub(super) mod vouch;

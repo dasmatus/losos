@@ -1,5 +1,7 @@
 //! Every option, the site and the configuration's repository.
 
+use crate::edge::{GatewayAdmin, What};
+use crate::gateway_log::GatewayLog;
 use crate::http::guard::Guard;
 use crate::http::reply::Reply;
 use crate::http::Api;
@@ -34,6 +36,19 @@ impl ConfigRoutes {
             Principal::Edge => Scope::Gateway,
             _ => Scope::Apps,
         }
+    }
+
+    /// Each option the gateway set, with the admin it names under `by`.
+    fn logged(
+        changes: Vec<(String, Option<String>)>,
+        body: &[u8],
+    ) -> Vec<(Option<GatewayAdmin>, What)> {
+        let sent = serde_json::from_slice::<serde_json::Value>(body).unwrap_or_default();
+        let entry = |(name, value): (String, Option<String>)| {
+            let by = sent["by"][&name].as_str().and_then(GatewayAdmin::named);
+            (by, What::Option { name, value })
+        };
+        changes.into_iter().map(entry).collect()
     }
 
     /// `GET /api/site`: the settings the apps section, or the gateway this box
@@ -78,9 +93,13 @@ impl ConfigRoutes {
                     }
                 }
             }
-            Reply::run(&api, |l| {
+            let reply = Reply::run(&api, |l| {
                 crate::losos::cmd_site_set(l, &changes, Self::scope(who))
-            })
+            });
+            if matches!(who, Principal::Edge) && reply.status().is_success() {
+                GatewayLog::add(&api.backend, Self::logged(changes, &body));
+            }
+            reply
         })
         .await
     }

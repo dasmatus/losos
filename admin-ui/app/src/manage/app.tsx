@@ -19,27 +19,32 @@ import {
 import { Toaster } from "@/components/ui/toast";
 import { Ground } from "@/kept/no-page";
 import { PageBoundary } from "@/kept/page-boundary";
-import { forgetAll } from "@/kept/use-kept";
-import { dropToken, getToken, subscribeAuth } from "@/lib/api";
+import { getToken, subscribeAuth } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { start, usePageRead } from "@/screens/settings/box-read";
 import { PaneHeader } from "@/screens/settings/rows";
 import { StatisticsView } from "@/statistics/view";
+import { AdminsPage } from "./admins";
 import { BackToBoxes } from "./back-to-boxes";
 import { BoxList } from "./box-list";
 import { BoxView } from "./box-view";
 import { everyBoxRead, FleetSettings } from "./fleet/pages";
-import { KeyForm } from "./key-form";
-import { boxesRead, edgeStatistics } from "./reads";
-import { ChartLine, Server, SlidersHorizontal } from "@keyline-icons/react";
+import { PeoplePage } from "./people/page";
+import { peopleRead } from "./people/read";
+import { adminsRead, boxesRead, edgeStatistics } from "./reads";
+import { signOut } from "./session";
+import { forgetPerson, SignIn, signInRead } from "./sign-in";
+import { ChartLine, Key, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
 
 /* An edge gateway's page for the boxes that joined it (served by the gateway
- * at /manage/, edge/registrar/src/server/manage.rs), opened with its manage
- * key. Settings holds one value of each option for all the boxes
- * (src/manage/fleet/), Boxes how far each box is, and a box's own page its
- * apps, whose /api/ calls are relayed into that box (lib/box-via.ts), and the
- * values set for it alone. Statistics is what the gateway's Traefik counted (edge/registrar/src/stats.rs). */
+ * at /manage/, edge/registrar/src/server/manage.rs), opened by one of its
+ * admins or with its manage key (sign-in.tsx). Settings holds one value of
+ * each option for all the boxes (src/manage/fleet/), People everyone who may
+ * sign in to them (src/manage/people/), Boxes how far each box is, and a
+ * box's own page its apps, whose /api/ calls are relayed into that box
+ * (lib/box-via.ts), and the values set for it alone. Statistics is what the
+ * gateway's Traefik counted (edge/registrar/src/stats.rs). */
 
 export function ManageRoot() {
   return (
@@ -57,10 +62,10 @@ function useSignedIn(): boolean {
 function Shell() {
   const signedIn = useSignedIn();
   const { pathname } = useLocation();
-  // The key form stays until the page behind it can be drawn.
+  // The sign-in form stays until the page behind it can be drawn.
   const drawn = React.useDeferredValue(signedIn);
   React.useEffect(() => {
-    if (!drawn) forgetAll();
+    if (drawn) return forgetPerson;
   }, [drawn]);
   return (
     <div className="losos-shell min-h-dvh text-ink">
@@ -73,11 +78,13 @@ function Shell() {
                 <Route path="/" element={<BoxList />} />
                 <Route path="/boxes/:id" element={<BoxView />} />
                 <Route path="/settings" element={<FleetSettings />} />
+                <Route path="/people" element={<PeoplePage />} />
+                <Route path="/admins" element={<AdminsPage />} />
                 <Route path="/statistics" element={<EdgeStatistics />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             ) : (
-              <KeyForm />
+              <SignIn />
             )}
           </React.Suspense>
         </PageBoundary>
@@ -118,13 +125,15 @@ function ManageSidebar({ signedIn }: { signedIn: boolean }) {
           <SidebarMenu>
             <NavItem to="/" active={pathname === "/" || pathname.startsWith("/boxes/")} icon={Server} label={t("manage.boxes.title")} ahead={() => start(boxesRead)} />
             <NavItem to="/settings" active={pathname === "/settings"} icon={SlidersHorizontal} label={t("fleet.nav")} ahead={() => start(everyBoxRead)} />
+            <NavItem to="/people" active={pathname === "/people"} icon={Users} label={t("gatewayPeople.title")} ahead={() => start(peopleRead)} />
+            <NavItem to="/admins" active={pathname === "/admins"} icon={Key} label={t("admins.title")} ahead={() => start(adminsRead)} />
             <NavItem to="/statistics" active={pathname === "/statistics"} icon={ChartLine} label={t("statistics.title")} ahead={() => start(edgeStatistics)} />
           </SidebarMenu>
         </SidebarContent>
       )}
       {signedIn && (
         <SidebarFooter>
-          <Button size="sm" variant="ghost" className="w-full justify-start" onClick={dropToken}>
+          <Button size="sm" variant="ghost" className="w-full justify-start" onPointerEnter={() => start(signInRead)} onClick={signOut}>
             {t("manage.signOut")}
           </Button>
         </SidebarFooter>

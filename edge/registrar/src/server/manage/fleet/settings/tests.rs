@@ -29,6 +29,7 @@ fn a_shared_value_reaches_every_box_that_differs() {
             None,
             change(&json!({ "chat.enable": "false" }), &[]),
             &known,
+            "eva",
         )
         .unwrap();
     let behind = settings.behind("reception", &offered(Some("true")));
@@ -39,14 +40,19 @@ fn a_shared_value_reaches_every_box_that_differs() {
 
     // Back to the default is a value of its own.
     settings
-        .change(None, change(&json!({ "chat.enable": null }), &[]), &known)
+        .change(
+            None,
+            change(&json!({ "chat.enable": null }), &[]),
+            &known,
+            "eva",
+        )
         .unwrap();
     let behind = settings.behind("reception", &offered(Some("true")));
     assert_eq!(Value::Object(behind), json!({ "chat.enable": null }));
 
     // No longer decided, each box keeps what it has.
     settings
-        .change(None, change(&json!({}), &["chat.enable"]), &known)
+        .change(None, change(&json!({}), &["chat.enable"]), &known, "eva")
         .unwrap();
     assert_eq!(settings, Settings::default());
 }
@@ -60,13 +66,14 @@ fn a_box_can_have_a_value_of_its_own() {
             None,
             change(&json!({ "chat.enable": "false" }), &[]),
             &known,
+            "eva",
         )
         .unwrap();
     let own = change(
         &json!({ "chat.enable": "true", "hostName": "\"lab\"" }),
         &[],
     );
-    settings.change(Some("lab"), own, &known).unwrap();
+    settings.change(Some("lab"), own, &known, "eva").unwrap();
     assert!(settings.has_own("lab"));
     let behind = settings.behind("lab", &offered(Some("true")));
     assert_eq!(Value::Object(behind), json!({ "hostName": "\"lab\"" }));
@@ -83,7 +90,7 @@ fn a_box_can_have_a_value_of_its_own() {
 fn an_option_an_older_box_lacks_is_not_sent_to_it() {
     let mut settings = Settings::default();
     let own = change(&json!({ "cloud.trashDays": "30" }), &[]);
-    settings.change(None, own, &offered(None)).unwrap();
+    settings.change(None, own, &offered(None), "eva").unwrap();
     assert!(settings.behind("old", &offered(None)[..2]).is_empty());
 }
 
@@ -98,7 +105,9 @@ fn a_change_no_box_could_take_is_refused_whole() {
         json!({ "chat.enable": "true\n}" }),
         json!({ "chat.enable": "true", "nope": "1" }),
     ] {
-        assert!(settings.change(None, change(&set, &[]), &known).is_err());
+        assert!(settings
+            .change(None, change(&set, &[]), &known, "eva")
+            .is_err());
     }
     assert_eq!(settings, Settings::default());
 }
@@ -115,9 +124,32 @@ fn the_page_sees_where_the_boxes_do_not_agree() {
     assert_eq!(rows[1]["set"], "\"box\"");
 
     let decide = change(&json!({ "chat.enable": "true" }), &[]);
-    settings.change(None, decide, &on).unwrap();
+    settings.change(None, decide, &on, "eva").unwrap();
     let rows = settings.shared_rows(&[&on, &off]);
     assert_eq!(rows[0]["mixed"], false);
     assert_eq!(rows[0]["decided"], true);
     assert_eq!(rows[0]["set"], "true");
+}
+
+#[test]
+fn the_box_is_told_who_decided_the_value_it_gets() {
+    let known = offered(None);
+    let mut settings = Settings::default();
+    let shared = change(
+        &json!({ "chat.enable": "false", "cloud.trashDays": "30" }),
+        &[],
+    );
+    settings.change(None, shared, &known, "eva").unwrap();
+    let own = change(&json!({ "chat.enable": "true" }), &[]);
+    settings.change(Some("lab"), own, &known, "adam").unwrap();
+    let told = |settings: &Settings, id| {
+        let behind = settings.behind(id, &known);
+        Value::Object(settings.deciders(id, &behind))
+    };
+    let lab = json!({ "chat.enable": "adam", "cloud.trashDays": "eva" });
+    assert_eq!(told(&settings, "lab"), lab);
+    let clear = change(&json!({}), &["chat.enable"]);
+    settings.change(Some("lab"), clear, &known, "adam").unwrap();
+    let shared = json!({ "chat.enable": "eva", "cloud.trashDays": "eva" });
+    assert_eq!(told(&settings, "lab"), shared);
 }

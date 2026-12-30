@@ -17,7 +17,7 @@ use crate::refused::Refused;
 
 /// Everyone who may sign in, by sign-in name.
 #[derive(Debug, Default, Serialize, Deserialize, losos_fields::Fields)]
-#[fields(get(users), edit)]
+#[fields(get(users, shared), edit)]
 pub struct Document {
     #[serde(default)]
     users: BTreeMap<String, Record>,
@@ -25,6 +25,20 @@ pub struct Document {
     /// does not take over its sign-ins.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     removed: BTreeMap<String, u64>,
+    /// What this box last took over from the edge gateway it joined.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shared: Option<TakenOver>,
+}
+
+/// Which gateway, and the digest of the set it sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
+pub struct TakenOver {
+    gateway: String,
+    digest: String,
+    /// The custom roles that came with it, by id.
+    #[serde(default)]
+    roles: Vec<String>,
 }
 
 impl Document {

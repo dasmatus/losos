@@ -24,6 +24,12 @@ impl DisplayName {
         }
         Ok(DisplayName(name.to_string()))
     }
+
+    /// The name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl Document {

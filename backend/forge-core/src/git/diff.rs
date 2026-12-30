@@ -1,6 +1,7 @@
 //! What differs between two commits.
 
 mod counts;
+mod modes;
 mod names;
 mod patches;
 
@@ -8,6 +9,7 @@ use super::words::Words;
 use alloc::string::String;
 use alloc::vec::Vec;
 use counts::Counts;
+pub use modes::ModeChange;
 use patches::Patches;
 
 /// One file of a diff.
@@ -27,6 +29,9 @@ pub struct FileDiff {
     /// for one too large to show.
     patch: Option<String>,
     too_large: bool,
+    /// Both sides hold the same bytes: only the name or the mode changed.
+    same_content: bool,
+    mode_change: Option<ModeChange>,
 }
 
 /// How much of a diff's patches a page is given.
@@ -84,6 +89,7 @@ impl DiffPart {
 
 impl FileDiff {
     /// Every file that differs, with its patch, from git's three answers.
+    /// One with the same content, name and mode as before is left out.
     #[must_use]
     pub fn from_git(names: &str, counts: &str, patch: &str) -> Vec<FileDiff> {
         let mut files = Self::parse_names(names);
@@ -91,9 +97,16 @@ impl FileDiff {
             count.put(file);
         }
         Patches::split(patch).put(&mut files);
+        files.retain(Self::changes_something);
         files
+    }
+
+    fn changes_something(&self) -> bool {
+        !self.same_content || self.mode_change.is_some() || self.status != "modified"
     }
 }
 
+#[cfg(test)]
+mod kinds_tests;
 #[cfg(test)]
 mod tests;

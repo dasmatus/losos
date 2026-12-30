@@ -514,9 +514,6 @@
     "admin-ui/app/src/repos/api.ts": {
       "constant": 1
     },
-    "admin-ui/app/src/repos/diff.tsx": {
-      "constant": 2
-    },
     "admin-ui/app/src/repos/markdown-html.tsx": {
       "constant": 5
     },
@@ -631,7 +628,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/settings/pane-users.tsx": {
-      "constant": 17
+      "constant": 15
     },
     "admin-ui/app/src/screens/settings/panes.ts": {
       "constant": 3

@@ -1,5 +1,7 @@
 /* What the edge's manage page reads before it draws (src/kept/): the edge's
  * own answers, and through its relay those of one box. */
+import { admins } from "@/graph/manage/admins";
+import type { GatewayAdmins } from "@/graph/manage/admins-types";
 import { boxes, statistics } from "@/graph/manage/boxes";
 import type { ManagedBox } from "@/graph/manage/boxes-types";
 import { fleet } from "@/graph/manage/fleet";
@@ -29,6 +31,13 @@ export type GatewayState = Failed | { kind: "ready"; settings: Gateway };
 
 export const gatewayRead = pageRead<GatewayState>("edge gateway", {
   ask: async () => ({ kind: "ready", settings: await gateway() }),
+  refused: (error, last) => (last?.kind === "ready" ? last : failed(error)),
+});
+
+export type AdminsState = Failed | { kind: "ready"; answer: GatewayAdmins };
+
+export const adminsRead = pageRead<AdminsState>("edge admins", {
+  ask: async () => ({ kind: "ready", answer: await admins() }),
   refused: (error, last) => (last?.kind === "ready" ? last : failed(error)),
 });
 

@@ -45,7 +45,9 @@ Bedient die Edge auch Boxen anderer Leute, liste die zusammengehörenden in
   nicht, welche Namen es gibt.
 
 Die Boxen kopieren ihre Konten nicht untereinander. Wer sein Konto nur auf
-einer Box hat, kann sich nicht anmelden, solange diese aus ist.
+einer Box hat, kann sich nicht anmelden, solange diese aus ist. Wer auf der
+[Seite „Personen“ des Edge-Gateways](./edge-web-ui.md#people) hinzugefügt wurde,
+hat ein Konto auf jeder Box, die ihm beigetreten ist.
 
 ## Was die Edge erfährt
 

@@ -15,7 +15,7 @@ use axum::{Json, Router};
 use miette::{Context, IntoDiagnostic, Result};
 use serde_json::{json, Value};
 
-use super::{off, plain, unauthorized, AppState, Manage};
+use super::{off, plain, unauthorized, AppState, Manage, Who};
 use crate::action::Action;
 use crate::fsutil;
 
@@ -73,24 +73,26 @@ impl Fleet {
             )
     }
 
+    /// Send the keeper to the boxes now.
+    pub(super) fn wake(&self) {
+        self.changed.notify_one();
+    }
+
     fn with_seen<T>(&self, read: impl FnOnce(&mut BTreeMap<String, Seen>) -> T) -> T {
         read(&mut self.seen.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
-    fn manage(st: &AppState, headers: &HeaderMap) -> Result<Arc<Manage>, Response> {
+    fn manage(st: &AppState, headers: &HeaderMap) -> Result<(Arc<Manage>, Who), Response> {
         let manage = st.manage.clone().ok_or_else(off)?;
-        if manage.signed_in(headers) {
-            Ok(manage)
-        } else {
-            Err(unauthorized())
-        }
+        let who = manage.who(headers).ok_or_else(unauthorized)?;
+        Ok((manage, who))
     }
 
     /// `GET /manage/api/fleet`: every option of the boxes with its shared
     /// value, and how far each box is.
     async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
         match Self::manage(&st, &headers) {
-            Ok(manage) => Json(manage.fleet.document(&st, &manage).await).into_response(),
+            Ok((manage, _)) => Json(manage.fleet.document(&st, &manage).await).into_response(),
             Err(refused) => refused,
         }
     }
@@ -120,7 +122,7 @@ impl Fleet {
         headers: HeaderMap,
     ) -> Response {
         match Self::manage(&st, &headers) {
-            Ok(manage) => manage.fleet.box_document(&id).await,
+            Ok((manage, _)) => manage.fleet.box_document(&id).await,
             Err(refused) => refused,
         }
     }
@@ -144,7 +146,7 @@ impl Fleet {
         Json(change): Json<Change>,
     ) -> Response {
         match Self::manage(&st, &headers) {
-            Ok(manage) => match manage.fleet.take(None, change).await {
+            Ok((manage, who)) => match manage.fleet.take(None, change, &who).await {
                 Ok(()) => Json(manage.fleet.document(&st, &manage).await).into_response(),
                 Err(refused) => refused,
             },
@@ -160,7 +162,7 @@ impl Fleet {
         Json(change): Json<Change>,
     ) -> Response {
         match Self::manage(&st, &headers) {
-            Ok(manage) => match manage.fleet.take(Some(&id), change).await {
+            Ok((manage, who)) => match manage.fleet.take(Some(&id), change, &who).await {
                 Ok(()) => manage.fleet.box_document(&id).await,
                 Err(refused) => refused,
             },
@@ -169,7 +171,7 @@ impl Fleet {
     }
 
     /// Check a change, write it down, and send the keeper out with it.
-    async fn take(&self, only: Option<&str>, change: Change) -> Result<(), Response> {
+    async fn take(&self, only: Option<&str>, change: Change, who: &Who) -> Result<(), Response> {
         let known = self.with_seen(|seen| {
             if let Some(id) = only {
                 return seen.get(id).map(|seen| seen.options().to_vec());
@@ -181,7 +183,7 @@ impl Fleet {
             known.ok_or_else(|| plain(StatusCode::NOT_FOUND, "that box has not answered yet"))?;
         let mut settings = self.settings.lock().await;
         let mut next = settings.clone();
-        next.change(only, change, &known)
+        next.change(only, change, &known, who.name())
             .map_err(|why| plain(StatusCode::BAD_REQUEST, &why))?;
         let text = serde_json::to_vec_pretty(&next).unwrap_or_default();
         if let Err(error) = fsutil::atomic_write(&self.file, &text, Self::mode()).await {

@@ -102,6 +102,14 @@ impl Presets {
         Ok(id)
     }
 
+    /// Put the edge gateway's roles in place of those it sent `before`.
+    pub(crate) fn take_shared(&self, before: &[String], shared: &SavedRoles) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut saved = self.read()?;
+        saved.take_shared(before, shared);
+        self.write(&saved)
+    }
+
     /// Forget a custom role.
     pub(crate) fn remove(&self, id: &str) -> anyhow::Result<()> {
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);

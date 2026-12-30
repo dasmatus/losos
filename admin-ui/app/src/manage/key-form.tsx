@@ -9,7 +9,7 @@ import { ApiError, isWellFormedToken, saveToken } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { Group, PaneHeader, StackRow } from "@/screens/settings/rows";
 
-/** The edge's manage key, asked for before anything else. */
+/** The gateway's manage key, which opens the page without a name. */
 export function KeyForm() {
   const t = useT();
   const id = React.useId();

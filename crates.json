@@ -166,6 +166,12 @@
       "why": "`#[derive(Fields)]`, the getters, setters and builders of a struct whose fields are private. Every other crate uses it."
     },
     {
+      "path": "backend/gateway-core",
+      "fmt": true,
+      "test": true,
+      "why": "The admins of an edge gateway, their second factor and their sign-in, no_std. edge/registrar reads it by path."
+    },
+    {
       "path": "backend/graph",
       "fmt": true,
       "test": true,

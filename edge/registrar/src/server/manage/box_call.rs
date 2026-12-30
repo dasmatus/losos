@@ -4,7 +4,7 @@ use axum::body::Bytes;
 use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 
-use super::{box_token, plain, AppState, Manage, BOX_HOST};
+use super::{box_token, plain, AppState, Manage, Who, BOX_HOST};
 use crate::action::Action;
 
 /// A box this edge manages now, and how to reach it.
@@ -90,6 +90,7 @@ impl<'a> ManagedBox<'a> {
         path: &str,
         kind: Option<&HeaderValue>,
         body: Bytes,
+        who: Option<&Who>,
     ) -> Result<Answer, Response> {
         let Ok(_permit) = self.manage.relays.try_acquire() else {
             return Err(plain(StatusCode::SERVICE_UNAVAILABLE, "busy; retry later"));
@@ -103,6 +104,10 @@ impl<'a> ManagedBox<'a> {
             .header("X-Losos-Edge", &self.token);
         if let Some(kind) = kind {
             request = request.header(header::CONTENT_TYPE, kind);
+        }
+        // The box writes the name in its log of what this gateway changed.
+        if let Some(who) = who {
+            request = request.header("X-Losos-Edge-By", who.name());
         }
         if !body.is_empty() {
             request = request.body(body);

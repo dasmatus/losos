@@ -16,7 +16,7 @@ mod words;
 
 pub use change::FileChange;
 pub use commit::Commit;
-pub use diff::{DiffPart, FileDiff, PatchLimit};
+pub use diff::{DiffPart, FileDiff, ModeChange, PatchLimit};
 pub use environment::Environment;
 pub use grep::Grep;
 pub use merge::{Ancestry, MergeTree};

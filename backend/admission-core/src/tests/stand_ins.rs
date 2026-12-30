@@ -26,12 +26,17 @@ impl Presented for Request<'_> {
 }
 
 /// A box with the people anna (administrator), eva (chat) and gus (guest).
-pub(super) struct Home(SectionTable);
+pub(super) struct Home(SectionTable, Option<&'static str>);
 
 impl Home {
     pub(super) fn new() -> Self {
         let table = include_str!("../../../sections.json");
-        Self(SectionTable::parse(table).unwrap())
+        Self(SectionTable::parse(table).unwrap(), None)
+    }
+
+    /// The same box, joined to an edge gateway.
+    pub(super) fn joined() -> Self {
+        Self(Self::new().0, Some("https://gw"))
     }
 
     pub(super) fn someone(name: &str, groups: &[&str]) -> Person {
@@ -90,6 +95,10 @@ impl House for Home {
 
     fn agent_refusal(&self, _: &str, method: &str, _: &str, _: Option<&str>) -> Option<String> {
         (method != "GET").then(|| "not granted".to_string())
+    }
+
+    fn gateway(&self) -> Option<String> {
+        self.1.map(ToString::to_string)
     }
 
     fn muted(&self, person: &str) -> Option<Value> {

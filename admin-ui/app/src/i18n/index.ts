@@ -38,7 +38,7 @@ import getApp from "./get-app";
 import git from "./repos";
 import tracker from "./tracker";
 import trackerForm from "./tracker-form";
-import gitReview from "./repos-review";
+import gitReview from "./repos-more";
 import home from "./home";
 import homeDesk from "./home-desk";
 import inference from "./inference";
@@ -147,8 +147,7 @@ export const MESSAGES = {
   ...diagramsErrors,
   ...diagramsOrder,
   ...diagramsProps,
-  ...tour,
-  ...tourPeople,
+  ...tour, ...tourPeople,
   ...pages,
   ...pagesDesk,
   ...palette,

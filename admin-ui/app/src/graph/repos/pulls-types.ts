@@ -37,6 +37,8 @@ export interface Pull {
   worktree: PullWorktree | null;
   comments: number;
   review_comments: number;
+  /** How many files it changes. */
+  changed_files: number;
   can_merge: boolean;
   permission: string;
   /** The commit a merge made, in the merge's own answer. */
@@ -67,6 +69,10 @@ export interface FileDiff {
   binary: boolean;
   patch: string | null;
   too_large: boolean;
+  /** Whether its bytes changed, not only its name or its mode. */
+  content_changed: boolean;
+  /** `executable` or `not_executable`, when its mode changed. */
+  mode_change: string | null;
 }
 
 export interface Compare {

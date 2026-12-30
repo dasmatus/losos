@@ -43,6 +43,7 @@ pub mod internal;
 pub mod matrix;
 #[cfg(test)]
 mod path_tests;
+mod pictures;
 pub mod pulls;
 pub mod reviewer;
 pub mod seed;

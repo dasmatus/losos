@@ -69,6 +69,7 @@ impl Graph {
             include_str!("schema/code.graphql"),
             include_str!("schema/projects.graphql"),
             include_str!("schema/pulls.graphql"),
+            include_str!("schema/pull-lists.graphql"),
             include_str!("schema/repo-issues.graphql"),
             include_str!("schema/repos.graphql"),
             include_str!("schema/reviews.graphql"),

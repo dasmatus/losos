@@ -9,7 +9,7 @@ use serde::Serialize;
 #[fields(
     get,
     set(closed, is_pull, merged, labels, assignees),
-    with(closed, head_sha, base_sha),
+    with(number, closed, head_branch, base_branch, head_sha, base_sha),
     build
 )]
 pub struct Issue {

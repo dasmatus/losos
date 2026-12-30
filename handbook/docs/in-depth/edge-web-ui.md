@@ -8,8 +8,8 @@ mdx:
 # Edge web page
 
 A local edge gateway has a web page at `/manage/` for the people who run it.
-It holds one set of settings for all boxes that joined the gateway, shows how
-far each box is with them, and installs or removes apps on a box. The official
+It holds one set of settings and one list of people for all boxes that joined the
+gateway, shows how far each box is with them, and installs or removes apps on a box. The official
 LosOS edges do not serve this page, and a box refuses to be managed by one.
 
 A box joins when an administrator connects it to the gateway on the box's Mesh
@@ -37,19 +37,43 @@ The page answers at the edge's address on the local network, the one boxes
 find it by, for example `http://<edge>.local:8443/manage/`.
 
 Scripts can do the same with GraphQL at `POST /manage/api/graphql`, with the
-manage key as a Bearer token: read the boxes, the statistics and the settings,
-change the settings for all boxes (`fleetSet`) or for one (`fleetBoxSet`), set
+manage key or a session as a Bearer token: read the boxes, the statistics and the settings,
+change the settings for all boxes (`fleetSet`) or for one (`fleetBoxSet`), read
+and change the people and the sign-in rules (`people`, `personAdd`), set
 the uplink and the cluster, and forget a box. Apps on a box and the signed
 settings file go through the JSON routes that the page itself calls.
 
 ## Signing in
 
-The page asks for the manage key and checks it with the edge before it goes
-on. It keeps the key in the browser tab only, so closing the tab signs out.
-**Sign out** in the sidebar does the same at once.
+An administrator of the gateway signs in with a name, a password and the
+six-digit code of an authenticator app. The first sign-in shows a QR code for
+the app. A session ends after two hours without use, after twelve hours in any
+case, when the gateway restarts, and with **Sign out** in the sidebar. The page
+keeps the session in the browser tab only, so closing the tab signs out too.
+
+After thirty wrong passwords or codes within two minutes, the gateway refuses
+that name for five minutes.
+
+**Use the manage key** opens the page without a name. A new gateway has no
+administrators, so its page asks for the key.
 
 If the edge says it does not know the key, the key was mistyped or changed.
 If it says the edge does not manage boxes, `losos.edgeGateway.manage.enable` is off.
+
+## Administrators
+
+**Administrators** lists who may sign in by name.
+
+- **Add administrator** takes a name and a password. Give both to the person;
+  they set up the app themselves at the first sign-in.
+- **New password** also signs the person out. Tick **Set up the authenticator
+  app again** when they lost the phone with the app.
+- **Remove** signs the person out and takes their name off the list.
+
+There is one kind of administrator. Each of them can change every setting and
+every other administrator. The list is in `/var/lib/losos-registrar/admins.json`
+on the gateway, with the passwords as argon2id hashes. It belongs to this
+gateway alone: the [people of the boxes](#people) are a separate list.
 
 ## Settings for all boxes
 
@@ -80,6 +104,46 @@ Some options stay with the box, and the page does not show them: where updates
 come from, encryption and the files of its keys, its sign-in service, its own
 connection to the gateway, addresses of outside services, and folders on its
 disk.
+
+## People
+
+**People** holds the people who may sign in to the boxes, and the rules for
+signing in. Each change goes to every box at once, also to one that is off now
+or joins later.
+
+- **Add a person** takes a name, a password and a role, as on a box.
+- **Access**, **New password** and **Remove** work as on a box, on all boxes.
+- **Suspend** stops a person from signing in anywhere until you end it.
+- **Reset two-factor** makes a person set up their authenticator app and
+  passkeys again on every box.
+- Custom roles, the two-factor rule, how long a password lasts and the rules for
+  new passwords are the same on every box. Until you save them here, each box
+  keeps its own.
+
+A box that joins keeps the accounts it has. They are listed under **On one box
+only**. **Put on every box** makes such an account one of the gateway's: the
+person signs in everywhere with the password they have now. If another box has an
+account with the same name, it becomes the same account and takes the same
+password, so check first that both belong to the same person. To remove an account
+that one box has, put it on every box and then remove it.
+
+Four things stay with each box:
+
+- The person who claimed a box keeps their account there, whatever changes at the
+  gateway.
+- A person's name, picture and profile page are set on each box.
+- Authenticator apps and passkeys are set up on each box.
+- A moderator of a box can still mute or suspend someone on that box.
+
+A person can change their password on any box. The box gives the gateway the
+argon2id hash of the new password, and the gateway sends it to the other boxes.
+So the boxes of one gateway trust each other with sign-in: an administrator who
+controls one box can set a password that works on all of them. Join only boxes of
+one household or one company to a gateway.
+
+The list is in `/var/lib/losos-registrar/people.json` on the gateway, readable by
+the registrar only. The gateway's administrators are a separate list and cannot
+sign in to a box with that account.
 
 ## The list of boxes
 
@@ -164,7 +228,7 @@ boxes. **Use the shared value** takes it back.
 ## On a box that joined
 
 An administrator of the box finds the pages whose options the gateway sets under
-**Managed by the edge** in the sidebar. They show the current values and cannot
+**Managed by the edge** in the sidebar, Users among them. They show the current values and cannot
 change them. A line above each names the gateway and leads to its page. A change
 sent past the page is refused with status 409.
 
@@ -190,10 +254,23 @@ A gateway manages a box only if all of this is true, and the box checks it:
 The gateway cannot:
 
 - open anyone's files, in LosOS Cloud, LosOS Repos or anywhere else;
-- read a password, a second factor or the recovery key;
-- add, change or remove people;
+- read a second factor or the recovery key, or a password: it gets the argon2id
+  hash of the passwords of the people it keeps, never the password;
+- change or remove the account of the person who claimed the box;
 - erase the box, or change its backups;
 - keep a box that leaves.
 
 A changed page on the edge gets no more access, because the box checks every
 call itself. The box writes each change the gateway makes into its audit log.
+
+## Who changed what
+
+The Mesh page of a box lists the last 500 changes from its gateway under
+**Changed by the edge gateway**: each option with its new value, each call that
+installs or removes an app, the time, and the name of the gateway's administrator
+who did it. A change made with the manage key says so. The list stays after the
+box leaves the gateway.
+
+The box keeps the list itself, in `/var/lib/losos/gateway-log.json`, and gives
+the gateway no way to read or edit it. The name in an entry is the one the
+gateway sent, so the list is as reliable as the gateway is.
