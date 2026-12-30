@@ -75,6 +75,8 @@ its own network; the service's files are then in that account's folder. A
 side that is off cannot be chosen, and the box refuses it too. When a side
 goes off later, its services stop and start again when it comes back.
 A service runs on that account's own [Docker](../in-depth/docker.md).
+A service with a web page gets a port from `losos.apps.ports` like an app,
+and you open it from [Apps and services](#installed-apps).
 Add-ons always run as `notshared`.
 
 Add-ons come from the community, so they install and run only while the box
@@ -101,7 +103,7 @@ Press **Apply** to use them, like every other setting. The box sets them
 again each time the app starts, so a change made inside an app does not
 last. Each account's own settings stay in the app.
 
-## Installed apps
+## Apps and services \{#installed-apps}
 
 Every app on the box runs as a stack on the Docker of the account it belongs
 to, and never as root. An update that does not work goes back to the version
@@ -115,11 +117,21 @@ runs as `notshared`, the owner's side of the disk.
   default, and only your local network can reach it. The port opens as
   soon as the app runs and closes when it stops.
 
-**Installed apps** on the Store's first page lists each app with its state and
-the account it runs as. **Open** goes to the
-app's port on the address you are using. **Remove** asks first, then takes
-the app off the box. Its data folder stays, so an install under the same
-name finds the data again. The list is hidden while nothing is installed.
+**Apps and services** on the Store's first page lists each app and each
+service from the Store with its state and the account it runs as.
+
+- The state is **Installing**, **Starting**, **Running**, **Not working** or
+  **Stopped**, and the list follows it without a reload. Point at **Not
+  working** to read why.
+- **Open** goes to its page, on its own port of the address you are using.
+  It is there while the app or the service runs and has a page.
+- The pin puts it under **Pinned** in the sidebar ([Pins](admin-pages#pins)).
+- **Remove** takes it off the box. An app asks first. The data folder stays,
+  so an install under the same name finds the data again. Only an
+  administrator can remove a service.
+
+The list is hidden while there is nothing in it. The **Installed** page and
+the box's search show the same state and page.
 
 :::note[Apps from older boxes]
 A box that once installed Helm charts lists them here too. They keep
@@ -177,5 +189,5 @@ gone. With LosOS Repos off, the box keeps the versions itself.
 Apps can also come as a Compose file in the
 [LosOS app format](../in-depth/app-format), one you write or one a program
 sends for you. They run as `notshared`, show in
-**Installed apps**, and have **Open** and **Remove** but no **Change**, since
+**Apps and services**, and have **Open** and **Remove** but no **Change**, since
 they have no properties.

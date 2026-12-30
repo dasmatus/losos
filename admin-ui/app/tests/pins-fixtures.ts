@@ -1,6 +1,8 @@
 /* The box the pin checks (pins.browser.ts) stub: its settings, apps,
  * LosOS Cloud folders, repositories and tracker, and the pins it holds. */
 
+import { deployedApp } from './deployed-fixtures.ts';
+
 export const SETTINGS = {
   sharingMyStorage: false,
   hostName: 'mattbox',
@@ -22,22 +24,7 @@ export const PINNED: Pin[] = [
   { kind: 'app', release: 'jellyfin' },
 ];
 
-export const APPS = {
-  available: true,
-  apps: [
-    {
-      release: 'jellyfin',
-      kind: 'compose',
-      title: null,
-      runAs: 'notshared',
-      frontPort: 30001,
-      appPort: 8096,
-      phase: 'running',
-      message: null,
-      updatedAt: 0,
-    },
-  ],
-};
+export const SERVICES = { services: [deployedApp('jellyfin')] };
 
 export const FOLDERS: Record<string, { name: string; path: string; id: number; folder: boolean; size: number }[]> = {
   '/': [
@@ -71,6 +58,7 @@ export const PROJECTS = [{ key: 'WEB', name: 'Website' }];
 export type Pin =
   | { kind: 'tile'; app: string }
   | { kind: 'app'; release: string }
+  | { kind: 'service'; install: string }
   | { kind: 'file'; id: number; path: string; folder: boolean }
   | { kind: 'repo'; owner: string; name: string }
   | { kind: 'issue'; key: string }

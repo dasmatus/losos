@@ -229,7 +229,7 @@ pkgs.testers.nixosTest {
     box.wait_for_unit("lososd.service")
     box.wait_for_unit("nginx.service")
     box.wait_for_unit("losos-mail.service")
-    box.wait_for_open_port(8096)
+    box.wait_for_open_port(8197)
     box.wait_for_open_port(443)
     elsewhere.wait_for_unit("nginx.service")
     elsewhere.wait_for_open_port(443)
@@ -529,7 +529,7 @@ pkgs.testers.nixosTest {
         secret = box.succeed(
             "systemd-creds decrypt --name=mail-master /etc/credstore.encrypted/mail-master -"
         ).strip()
-        jmap = f"curl -sf -u 'matus@{DOMAIN}%losos:{secret}' http://127.0.0.1:8096"
+        jmap = f"curl -sf -u 'matus@{DOMAIN}%losos:{secret}' http://127.0.0.1:8197"
         session = json.loads(box.succeed(f"{jmap}/jmap/session"))
         account = session["primaryAccounts"]["urn:ietf:params:jmap:mail"]
         blob = json.loads(box.succeed(

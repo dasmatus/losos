@@ -142,10 +142,12 @@ impl ServeOpts {
     }
 
     pub(super) fn read_manage(rest: &[String]) -> Option<ManageOpts> {
-        arg(rest, "--manage-key-file").map(|file| ManageOpts {
-            key_file: file.to_string(),
-            ui_dir: arg(rest, "--manage-ui").map(str::to_string),
-            traefik_metrics: arg(rest, "--manage-traefik-metrics").map(str::to_string),
+        arg(rest, "--manage-key-file").map(|file| {
+            ManageOpts::build()
+                .key_file(file.to_string())
+                .ui_dir(arg(rest, "--manage-ui").map(str::to_string))
+                .traefik_metrics(arg(rest, "--manage-traefik-metrics").map(str::to_string))
+                .done()
         })
     }
 }

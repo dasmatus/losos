@@ -8,6 +8,7 @@ export default defineMessages({
   "cacheStats.found": { en: "Lookups found", sk: "Nájdené cesty", de: "Gefundene Pfade" },
   "cacheStats.requests": { en: "Requests", sk: "Požiadavky", de: "Anfragen" },
   "cacheStats.known": { en: "Paths remembered", sk: "Zapamätané cesty", de: "Gemerkte Pfade" },
+  "cacheStats.since": { en: "Counted since {time}", sk: "Počítané od {time}", de: "Gezählt seit {time}" },
   "cacheStats.uptime": { en: "Running for", sk: "Beží", de: "Läuft seit" },
   "cacheStats.hour": {
     en: "Lookups and downloads in the last hour",
@@ -22,7 +23,6 @@ export default defineMessages({
   "cacheStats.mix": { en: "All requests", sk: "Všetky požiadavky", de: "Alle Anfragen" },
   "cacheStats.hit": { en: "Found", sk: "Nájdené", de: "Gefunden" },
   "cacheStats.served": { en: "Served", sk: "Vydané", de: "Ausgeliefert" },
-  "cacheStats.miss": { en: "Not published", sk: "Nezverejnené", de: "Nicht veröffentlicht" },
   "cacheStats.upstream": { en: "On cache.nixos.org", sk: "Na cache.nixos.org", de: "Auf cache.nixos.org" },
   "cacheStats.missing": { en: "Missing", sk: "Chýba", de: "Fehlt" },
   "cacheStats.error": { en: "GHCR did not answer", sk: "GHCR neodpovedal", de: "GHCR antwortete nicht" },

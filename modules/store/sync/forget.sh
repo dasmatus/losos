@@ -25,6 +25,10 @@ for held in "$stacks"/store-*/; do
   [[ "$dry" == 1 ]] || take_down "$name"
   forget "${name#store-}"
 done
+# What was said about the start of something that is gone.
+for f in "$state/deploys"/*.json; do
+  [[ -e "$state/installed/$(basename "$f")" ]] || rm -f "$f"
+done
 # A unit of its own for each service, from before they were stacks. The
 # same record is a stack by now, so only the unit goes.
 for f in "$udir"/losos-store-service-*.service; do
@@ -35,9 +39,14 @@ done
 
 if [[ "$dry" != 1 ]]; then
   systemctl daemon-reload
+  # Only what changed starts again; the rest just has to be up. None is
+  # waited for: one that does not start must not hold back the others.
+  for unit in "${renewed[@]}"; do
+    systemctl restart --no-block "$unit"
+  done
   for file in "${expected[@]}"; do
     [[ "$file" == *.container ]] || continue
-    systemctl restart "${file%.container}.service"
+    systemctl start --no-block "${file%.container}.service"
   done
   # Fetching a service's image can take long, and the next record waits
   # for this script: the deploys go on without it.

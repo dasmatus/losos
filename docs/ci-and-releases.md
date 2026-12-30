@@ -4,10 +4,28 @@ CI is `.github/workflows/ci.yml`. It runs the same commands as the devenv
 scripts, written out directly, because running jobs through `devenv shell`
 was too slow. After a change to one, change the other by hand.
 
-`.github/actions/setup-nix` installs Nix and writes the substituters to
-`/etc/nix/nix.conf` before the daemon starts. Nix ignores `NIX_CONFIG` from
-untrusted clients, and a build that misses the cache compiles from source
-without printing a message.
+The CI jobs that use Nix, and the two that publish to the cache
+(`publish-binaries.yml`, `publish-system.yml`), run in the CI image of
+losos-project/common, `ghcr.io/losos-project/common:latest` (its
+`ci/README.md` says what is in it). Three rules for such a job:
+
+- It needs `options: --privileged`. The image turns Nix's build sandbox off
+  and `setup-nix` turns it back on, because the paths built here are signed
+  and served to boxes. Without the option every build stops with an error.
+  The option also passes `/dev/kvm` in.
+- Everything runs as root and there is no `sudo` and no `apt`. Take a tool
+  from the flake (`nix build --inputs-from . nixpkgs#…`), or add it to the
+  list in `.github/actions/setup-nix/container.sh` when many steps call it.
+- `${{ runner.temp }}` names the host's folder. Use `$RUNNER_TEMP` in a step.
+  A service container is reached by its name, not on `127.0.0.1`.
+
+Some jobs stay on the bare runner: `release-media`, because it clears the
+runner's disk and calls its Docker; `solana-escrow`, because Anza's prebuilt
+compiler needs the runner's rustup and libstdc++; and the bots and the jobs
+that take a few seconds and need no Nix. There `.github/actions/setup-nix` installs Nix.
+On both it writes `.github/actions/setup-nix/nix.conf` into
+`/etc/nix/nix.conf`. Nix ignores `NIX_CONFIG` from untrusted clients, and a
+build that misses the cache compiles from source without printing a message.
 
 ## Jobs
 

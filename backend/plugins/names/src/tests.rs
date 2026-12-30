@@ -19,6 +19,14 @@ fn release_names() {
 }
 
 #[test]
+fn store_installs() {
+    assert!(StoreInstall::is_id("ins-0123456789abcdef"));
+    for bad in ["", "ins-", "0123456789abcdef", "ins-0123456789abcdeg"] {
+        assert!(!StoreInstall::is_id(bad), "{bad}");
+    }
+}
+
+#[test]
 fn repo_parts() {
     for ok in ["matus", "site", "a.b_c-d", "X1"] {
         assert!(repo_part(ok), "{ok}");

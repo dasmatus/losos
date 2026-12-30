@@ -17,7 +17,6 @@ mod settings_entry;
 pub use backdrop::Backdrop;
 use losos_page::shell::{self, Assets, Frame, NavEntry, Person, Prefs};
 pub use me::Me;
-use serde_json::Value;
 
 /// The panes in the script page's order (screens/settings/panes.ts), with
 /// their icon and the section of backend/sections.json each works in.
@@ -142,113 +141,6 @@ pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
     }
     out.extend(me.settings_entry(m, leaf));
     out
-}
-
-/// `GET /api/pins` as the sidebar's links (lib/pins.ts's viewPin). An app
-/// opens on its own port, which only the script page can read off the
-/// address bar, so its pin leads to the Apps pane; an issue shows its key.
-#[must_use]
-pub fn pins(v: &Value, m: &Messages) -> Vec<NavEntry> {
-    let enc = |s: &str| -> String {
-        s.bytes()
-            .map(|b| {
-                if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-                    (b as char).to_string()
-                } else {
-                    format!("%{b:02X}")
-                }
-            })
-            .collect()
-    };
-    let text = |p: &Value, k: &str| p[k].as_str().unwrap_or_default().to_string();
-    v["pins"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|p| {
-            let (key, label, glyph, href) = match p["kind"].as_str()? {
-                "tile" => {
-                    let app = text(p, "app");
-                    let (glyph, to) = match app.as_str() {
-                        "files" => (icons::FOLDER_01, "/cloud/files".to_string()),
-                        "photos" => (icons::IMAGE_02, "/cloud/photos".to_string()),
-                        "code" => (icons::GIT_BRANCH, "/repos/".to_string()),
-                        "issues" => (icons::TASK_DONE_01, "/repos/issues".to_string()),
-                        "settings" => (icons::SETTINGS_01, shell::href("/settings")),
-                        _ => return None,
-                    };
-                    (
-                        format!("tile:{app}"),
-                        m.t(&format!("apps.{app}.name")),
-                        glyph,
-                        to,
-                    )
-                }
-                "app" => {
-                    let release = text(p, "release");
-                    (
-                        format!("app:{release}"),
-                        release,
-                        icons::PACKAGE,
-                        shell::href("/apps"),
-                    )
-                }
-                "file" => {
-                    let path = text(p, "path");
-                    let trimmed = path.trim_end_matches('/');
-                    let name = trimmed
-                        .rsplit('/')
-                        .next()
-                        .filter(|n| !n.is_empty())
-                        .unwrap_or(trimmed)
-                        .to_string();
-                    let id = p["id"].as_u64()?;
-                    let glyph = if p["folder"].as_bool() == Some(true) {
-                        icons::FOLDER_01
-                    } else {
-                        icons::FILE_01
-                    };
-                    (
-                        format!("file:{id}"),
-                        name,
-                        glyph,
-                        format!("/cloud/files?fileid={id}"),
-                    )
-                }
-                "repo" => {
-                    let (owner, name) = (text(p, "owner"), text(p, "name"));
-                    (
-                        format!("repo:{owner}/{name}"),
-                        name.clone(),
-                        icons::GIT_BRANCH,
-                        format!("/repos/{}/{}", enc(&owner), enc(&name)),
-                    )
-                }
-                kind @ ("issue" | "project") => {
-                    let key = text(p, "key");
-                    let (glyph, sub) = if kind == "issue" {
-                        (icons::TASK_DONE_01, "")
-                    } else {
-                        (icons::TASK_DAILY_01, "p/")
-                    };
-                    (
-                        format!("{kind}:{key}"),
-                        key.clone(),
-                        glyph,
-                        format!("/repos/issues/{sub}{}", enc(&key)),
-                    )
-                }
-                _ => return None,
-            };
-            Some(
-                NavEntry::default()
-                    .with_key(key)
-                    .with_href(Some(href))
-                    .with_label(label)
-                    .with_glyph(glyph),
-            )
-        })
-        .collect()
 }
 
 /// The phone's tabs (app-sidebar.tsx's TABS): the first four that are there.

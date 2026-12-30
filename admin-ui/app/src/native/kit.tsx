@@ -33,13 +33,18 @@ export function Say({ more, children }: { more?: React.ReactNode; children: Reac
   return (
     <h1 className="first-say">
       {children}
-      {more !== undefined && (
-        <span className="whitespace-nowrap">
-          {"\u00a0"}
-          <HintMark text={more} className="first-more" />
-        </span>
-      )}
+      {more !== undefined && <More text={more} />}
     </h1>
+  );
+}
+
+/** The mark that explains the sentence, on the line of the word before it. */
+function More({ text }: { text: React.ReactNode }) {
+  return (
+    <span className="whitespace-nowrap">
+      {"\u00a0"}
+      <HintMark text={text} className="first-more" />
+    </span>
   );
 }
 
@@ -100,8 +105,9 @@ export function Pick({
 }
 
 /** The gap in the sentence the person fills in. */
-export function NameField(props: React.ComponentProps<"input">) {
-  return <input className="first-name" autoCapitalize="off" autoCorrect="off" spellCheck={false} {...props} />;
+export function NameField({ more, ...props }: React.ComponentProps<"input"> & { more?: React.ReactNode }) {
+  const field = <input className={cn("first-name", more !== undefined && "max-w-[calc(100%-1em)]")} autoCapitalize="off" autoCorrect="off" spellCheck={false} {...props} />;
+  return more === undefined ? field : <span className="whitespace-nowrap">{field}<More text={more} /></span>;
 }
 
 export function Actions({ children }: { children: React.ReactNode }) {

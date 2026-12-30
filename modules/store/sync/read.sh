@@ -4,6 +4,13 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 log() { printf 'losos-store-sync: %s\n' "$*" >&2; }
 
+# A record that is not run says why where the Store's page looks for it. $1
+# is a clean id by now, never a path.
+refuse() {
+  log "refusing $1: $2"
+  report_deploy "$state/deploys/$1.json" failed "The box does not run this: $2"
+}
+
 # A service's stack, off its account's Docker.
 take_down() {
   [[ "$dry" == 1 ]] && return 0
@@ -33,7 +40,7 @@ trusted() {
   fi
 }
 
-mkdir -p "$qdir" "$udir" "$stacks" "$state/credentials" "$state/mcp" "$state/services" "$state/launchers"
+mkdir -p "$qdir" "$udir" "$stacks" "$state/deploys" "$state/credentials" "$state/mcp" "$state/services" "$state/launchers"
 registriesJson=$(jq -nc --arg r "$registries" '$r | split(" ") | map(select(. != ""))')
 
 # The ids come from every shape lososd may write: `store.json` with an

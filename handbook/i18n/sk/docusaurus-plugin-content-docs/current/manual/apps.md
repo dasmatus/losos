@@ -76,7 +76,8 @@ súbory služby sú potom v priečinku tohto účtu. Stranu, ktorá je vypnutá,
 nemôžete zvoliť a box ju tiež odmietne. Keď sa strana neskôr vypne, jej
 služby sa zastavia a znova sa spustia, keď sa vráti. Služba beží na
 vlastnom [Dockeri](../in-depth/docker.md) daného účtu. Doplnky bežia vždy ako
-`notshared`.
+`notshared`. Služba s webovou stránkou dostane port z `losos.apps.ports` ako
+aplikácia a otvoríte ju v časti [Aplikácie a služby](#installed-apps).
 
 Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
 sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edge
@@ -101,7 +102,7 @@ Ako každé iné nastavenie ich použijete tlačidlom **Použiť**. Zariadenie i
 nastaví znova pri každom štarte aplikácie, takže zmena urobená vnútri
 aplikácie nevydrží. Vlastné nastavenia každého účtu zostávajú v aplikácii.
 
-## Nainštalované aplikácie \{#installed-apps}
+## Aplikácie a služby \{#installed-apps}
 
 Každá aplikácia na zariadení beží ako stack na Dockeri účtu, ktorému patrí,
 nikdy ako root. Aktualizácia, ktorá nefunguje, sa sama vráti na
@@ -115,12 +116,22 @@ disku vlastníka.
   30099, a dosiahne ho len vaša lokálna sieť. Port sa otvorí hneď, ako
   aplikácia beží, a zavrie sa, keď sa zastaví.
 
-**Nainštalované aplikácie** na prvej stránke obchodu uvádzajú každú aplikáciu
-s jej stavom a účtom, pod ktorým beží.
-**Otvoriť** prejde na port aplikácie na adrese, ktorú používate.
-**Odstrániť** sa najprv opýta a potom aplikáciu zo zariadenia odstráni. Jej
-priečinok s dátami zostane, takže inštalácia pod rovnakým názvom dáta opäť
-nájde. Kým nie je nič nainštalované, zoznam sa nezobrazuje.
+**Aplikácie a služby** na prvej stránke obchodu uvádzajú každú aplikáciu a
+každú službu z obchodu s jej stavom a účtom, pod ktorým beží.
+
+- Stav je **Inštaluje sa**, **Spúšťa sa**, **Beží**, **Nefunguje** alebo
+  **Zastavené** a zoznam ho sleduje bez obnovenia stránky. Keď ukážete na
+  **Nefunguje**, prečítate si prečo.
+- **Otvoriť** prejde na jej stránku, na vlastnom porte adresy, ktorú
+  používate. Je tam, kým aplikácia alebo služba beží a má stránku.
+- Špendlík ju dá v bočnom paneli pod **Pripnuté**
+  ([Pripnuté položky](admin-pages#pins)).
+- **Odstrániť** ju zo zariadenia odstráni. Pri aplikácii sa najprv opýta.
+  Priečinok s dátami zostane, takže inštalácia pod rovnakým názvom dáta opäť
+  nájde. Službu môže odstrániť iba správca.
+
+Kým v zozname nič nie je, nezobrazuje sa. Rovnaký stav a stránku ukazuje aj
+stránka **Nainštalované** a vyhľadávanie zariadenia.
 
 :::note[Aplikácie zo starších zariadení]
 Zariadenie, ktoré kedysi inštalovalo Helm charty, ich tu tiež uvádza. Bežia
@@ -178,5 +189,5 @@ verzie si drží zariadenie samo.
 Aplikácie môžu prísť aj ako súbor Compose vo
 [formáte aplikácií LosOS](../in-depth/app-format), ktorý napíšete vy alebo
 ktorý za vás pošle nejaký program. Bežia ako
-`notshared`, zobrazia sa v **Nainštalovaných aplikáciách** a majú
+`notshared`, zobrazia sa v **Aplikáciách a službách** a majú
 **Otvoriť** a **Odstrániť**, ale nie **Zmeniť**, pretože nemajú vlastnosti.

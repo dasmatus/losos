@@ -8,13 +8,11 @@ import { toast } from "@/components/ui/toast";
 import { FolderPath } from "@/components/folder-path";
 import { SearchInput } from "@/components/ui/search-input";
 import {
-  getApps,
   getCloudFiles,
   getGitRepos,
   isAbort,
   type CloudFilesResponse,
   type GitReposResponse,
-  type InstalledApp,
 } from "@/lib/api";
 import { CATALOGUE, formatBytes } from "@/lib/apps";
 import { searchIssues, type TrackerIssue } from "@/lib/issues";
@@ -28,10 +26,11 @@ import {
   savePins,
   subscribePins,
   toggled,
-  viewPin,
   type Pin,
-  type PinView,
 } from "@/lib/pins";
+import { Pace } from "@/lib/deployed";
+import { pinOf, viewPin } from "@/lib/pin-view";
+import { useDeployed } from "@/lib/use-deployed";
 import { fileTypeIcon } from "@/lib/file-icons";
 import { cn } from "@/lib/utils";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
@@ -112,7 +111,7 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           ) : (
             <ol className="m-0 flex list-none flex-col divide-y divide-hair rounded-card border border-line p-0" data-pins-list>
               {state.pins.map((pin, index) => {
-                const view = viewPin(pin, state.installed, state.names);
+                const view = viewPin(pin, undefined, state.names);
                 if (view === null) return null;
                 const name = view.labelKey !== null ? t(view.labelKey) : view.label;
                 return (
@@ -299,20 +298,8 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 
 function AppsPicker({ open, pins, busy, full, onToggle }: PickerProps) {
   const t = useT();
-  const [installed, setInstalled] = React.useState<InstalledApp[] | null>(null);
-  React.useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await getApps({ signal: controller.signal });
-        setInstalled(reply.available ? reply.apps : []);
-      } catch (error) {
-        if (!isAbort(error)) setInstalled([]);
-      }
-    })();
-    return () => controller.abort();
-  }, [open]);
+  const { rows, failed } = useDeployed(open ? Pace.Page : null);
+  const deployed = rows ?? (failed === null ? null : []);
 
   // The Overview's tiles (lib/apps.ts).
   const tiles = CATALOGUE;
@@ -321,24 +308,17 @@ function AppsPicker({ open, pins, busy, full, onToggle }: PickerProps) {
     <div className="flex flex-col gap-3">
       <div>
         <GroupLabel>{t("pins.apps.installed")}</GroupLabel>
-        {installed === null ? (
+        {deployed === null ? (
           <Loading />
-        ) : installed.length === 0 ? (
+        ) : deployed.length === 0 ? (
           <Note>{t("pins.apps.noneInstalled")}</Note>
         ) : (
           <Rows label={t("pins.apps.installed")}>
-            {installed.map((record) => (
-              <Row key={record.release}>
+            {deployed.map((row) => (
+              <Row key={row.key}>
                 <Glyph icon={Package} />
-                <PinText name={record.release} detail={record.title ?? ""} />
-                <PinToggle
-                  pin={{ kind: "app", release: record.release }}
-                  pins={pins}
-                  name={record.release}
-                  busy={busy}
-                  full={full}
-                  onToggle={onToggle}
-                />
+                <PinText name={row.name} detail={row.name === row.id || row.kind === "service" ? null : row.id} />
+                <PinToggle pin={pinOf(row)} pins={pins} name={row.name} busy={busy} full={full} onToggle={onToggle} />
               </Row>
             ))}
           </Rows>
@@ -568,5 +548,3 @@ function IssuesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
     </div>
   );
 }
-
-export type { PinView };

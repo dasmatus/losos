@@ -3,7 +3,8 @@
 use alloc::vec::Vec;
 
 use losos_page::i18n::Messages;
-use losos_page::nav::{self, Me};
+use losos_page::nav::Me;
+use losos_page::pin_links::PinLinks;
 use losos_page::shell::NavEntry;
 use serde_json::Value;
 
@@ -36,7 +37,7 @@ impl Asked {
         }
         asked.me = known;
         if let (Some(Answer::Json(pins)), false) = (pins, Self::held(said)) {
-            asked.pins = Some(nav::pins(pins, messages));
+            asked.pins = Some(PinLinks::new(messages).of(pins));
         }
         asked
     }
