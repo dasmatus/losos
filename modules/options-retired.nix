@@ -24,6 +24,7 @@ in
     edge.market = market;
     edgeGateway.market = market;
     ai.skypilot = skypilot;
+    cache.ghcr.ephemeral = other "the GHCR cache stores nothing.";
     t3code.machines = other "a box runs one T3 Code machine, for its edge.";
     edge.skypilot = skypilot;
     edge.gateway.skypilot = skypilot;

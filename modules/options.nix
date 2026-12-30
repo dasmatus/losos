@@ -593,16 +593,6 @@ in
       description = "Open `cache.ghcr.port` in the firewall (for a VPS serving the GHCR cache).";
     };
 
-    cache.ghcr.ephemeral = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Keep the GHCR cache staging data on tmpfs (`/run/losos-ghcr-cache`)
-        instead of persistent storage. Useful for a VPS proxy that should be
-        stateless and cheap to discard.
-      '';
-    };
-
     cache.ghcr.socketActivation = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -617,9 +607,9 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Zero-setup VPS mode for the GHCR binary cache proxy: ephemeral tmpfs
-        storage, socket activation (starts when pulled from CI/GitHub Actions
-        or clients), and listens on all interfaces with the firewall opened.
+        Zero-setup VPS mode for the GHCR binary cache proxy: it starts when
+        the first client asks (socket activation) and listens on all
+        interfaces with the firewall opened.
         Put a reverse proxy/TLS in front if exposing it publicly.
       '';
     };
