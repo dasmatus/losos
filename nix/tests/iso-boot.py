@@ -52,12 +52,12 @@ import tempfile
 import time
 import zlib
 
-# Ubuntu's ovmf package. Overridable because other distros put it elsewhere.
-OVMF_DIR = os.environ.get("OVMF_DIR", "/usr/share/OVMF")
+# The FV folder of nixpkgs' OVMFFull.fd. Without keys in its variables it boots anything.
+OVMF_DIR = os.environ.get("OVMF_DIR", "")
 FIRMWARE = {
-    "uefi": ("OVMF_CODE_4M.fd", "OVMF_VARS_4M.fd"),
-    "uefi-sb-ms": ("OVMF_CODE_4M.secboot.fd", "OVMF_VARS_4M.ms.fd"),
-    "uefi-sb": ("OVMF_CODE_4M.secboot.fd", "OVMF_VARS_4M.ms.fd"),
+    "uefi": ("OVMF_CODE.fd", "OVMF_VARS.fd"),
+    "uefi-sb-ms": ("OVMF_CODE.fd", "OVMF_VARS.ms.fd"),
+    "uefi-sb": ("OVMF_CODE.fd", "OVMF_VARS.ms.fd"),
     "bios": None,
 }
 # What OVMF's boot manager prints on the console when its image verification

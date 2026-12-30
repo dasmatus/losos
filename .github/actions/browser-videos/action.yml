@@ -21,7 +21,7 @@ inputs:
     required: false
     default: ""
   log:
-    description: "The Nix build's log, which names a kept build directory."
+    description: "The Nix build's log, which names a kept build directory. A relative path is one in RUNNER_TEMP."
     required: false
     default: ""
 
@@ -37,7 +37,12 @@ runs:
         LOG: ${{ inputs.log }}
       run: |
         set -euo pipefail
+        # The CI image runs as root and has no sudo.
+        as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+        case "$LOG" in ""|/*) ;; *) LOG="$RUNNER_TEMP/$LOG" ;; esac
         out="$RUNNER_TEMP/browser-videos"
+        # `runner.temp` names the host's folder even inside a container.
+        echo "out=$out" >> "$GITHUB_OUTPUT"
         rm -rf "$out"
         mkdir -p "$out"
         if [ -n "$DIR" ] && [ -d "$DIR" ]; then
@@ -49,10 +54,10 @@ runs:
           # quotes it with '). It belongs to the build users: read it as root.
           { grep -oE "keeping build directory ['\"][^'\"]*" "$LOG" || true; } | sed -E "s/.*['\"]//" |
             while read -r kept; do
-              found=$(sudo find "$kept" -maxdepth 3 -type d -name videos 2>/dev/null | head -n 1 || true)
-              if [ -n "$found" ]; then sudo cp -r "$found"/. "$out"/; fi
+              found=$(as_root find "$kept" -maxdepth 3 -type d -name videos 2>/dev/null | head -n 1 || true)
+              if [ -n "$found" ]; then as_root cp -r "$found"/. "$out"/; fi
             done
-          sudo chown -R "$(id -u):$(id -g)" "$out"
+          as_root chown -R "$(id -u):$(id -g)" "$out"
         fi
         rm -rf "$out/.raw"
         count=$(find "$out" -name '*.webm' | wc -l)
@@ -66,7 +71,7 @@ runs:
       if: steps.collect.outputs.count != '0'
       with:
         name: ${{ inputs.name }}
-        path: ${{ runner.temp }}/browser-videos
+        path: ${{ steps.collect.outputs.out }}
         retention-days: 7
         # WebM is compressed already.
         compression-level: 0
@@ -82,7 +87,7 @@ runs:
       if: steps.collect.outputs.count != '0'
       shell: bash
       env:
-        OUT: ${{ runner.temp }}/browser-videos
+        OUT: ${{ steps.collect.outputs.out }}
         NAME: ${{ inputs.name }}
         ZIP_URL: ${{ steps.zip.outputs.artifact-url }}
         FAIL_URL: ${{ steps.failed.outputs.artifact-url }}
