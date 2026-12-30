@@ -5,6 +5,8 @@ use crate::io_backend::Paths;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod lost_files;
+
 /// A configuration with two commits, in a directory of its own.
 struct Damaged {
     dir: tempfile::TempDir,

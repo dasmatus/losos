@@ -56,6 +56,11 @@ for damage in [
     ": > /etc/nixos/.git/index",
     "cd /etc/nixos/.git/objects && c=$(git rev-parse HEAD) "
     "&& f=${c:0:2}/${c:2} && rm -f $f && : > $f",
+    # `.git` is whole here, and only a file Nix reads was emptied.
+    ": > /etc/nixos/flake.nix",
+    # The same, after a commit recorded the empty file as a change.
+    ": > /etc/nixos/flake.nix && cd /etc/nixos && git add -A && git "
+    "-c user.name=losos -c user.email=lososd@localhost commit -qm 'Uncommitted changes'",
 ]:
     with subtest(f"an Apply repairs the damage and goes through: {damage}"):
         box.succeed(damage)
@@ -66,6 +71,10 @@ for damage in [
         box.succeed(f"{GIT} fsck")
         assert box.succeed(f"{GIT} status --porcelain") == ""
         assert "Change" in box.succeed(f"{GIT} log --format=%s")
+
+with subtest("settings that were emptied are read from the repository"):
+    box.succeed(": > /etc/nixos/modules/overrides.nix")
+    assert get("/api/settings")["hostName"] == name
 
 with subtest("a full disk is not taken for damage, and the history stays"):
     commits = int(box.succeed(f"{GIT} rev-list --count HEAD"))

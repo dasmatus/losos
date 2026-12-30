@@ -1,6 +1,7 @@
 //! Why a rebuild failed, found in what it printed.
 
-use alloc::string::String;
+use alloc::format;
+use alloc::string::{String, ToString};
 
 /// The end of a failed rebuild's output, oldest line first.
 #[derive(losos_fields::Fields)]
@@ -14,19 +15,37 @@ impl<'a> Reason<'a> {
     /// when nothing was printed.
     #[must_use]
     pub fn line(&self) -> &'a str {
+        self.told_at().map_or("", |at| self.0[at].trim())
+    }
+
+    /// [`Reason::line`] and the place Nix names right under it: without the
+    /// file, "syntax error, unexpected end of file" tells nobody what to fix.
+    #[must_use]
+    pub fn sentence(&self) -> String {
+        let below = self.told_at().and_then(|at| self.0.get(at + 1));
+        let place = below
+            .map(|line| line.trim())
+            .filter(|line| line.starts_with("at "));
+        match place {
+            Some(place) => format!("{} {}", self.line(), place.trim_end_matches(':')),
+            None => self.line().to_string(),
+        }
+    }
+
+    /// Where [`Reason::line`] stands.
+    fn told_at(&self) -> Option<usize> {
         self.last(Self::names_units)
             .or_else(|| self.last(Self::is_error))
             .or_else(|| self.last(|line| !Self::is_epilogue(line)))
             .or_else(|| self.last(|_| true))
-            .unwrap_or_default()
     }
 
-    /// The last line that says something and that `keep` keeps, trimmed.
-    fn last(&self, keep: fn(&str) -> bool) -> Option<&'a str> {
+    /// The last line that says something and that `keep` keeps.
+    fn last(&self, keep: fn(&str) -> bool) -> Option<usize> {
         self.0
             .iter()
             .map(|line| line.trim())
-            .rfind(|line| !line.is_empty() && keep(line))
+            .rposition(|line| !line.is_empty() && keep(line))
     }
 
     /// The switch prints this, then the whole `systemctl status` of each
