@@ -45,7 +45,7 @@ function ManagerRows({ view }: { view: SwarmStatus }) {
   );
 }
 
-export function SwarmStates({ view }: { view: SwarmStatus | null }) {
+export function SwarmStates({ view, runs }: { view: SwarmStatus | null; runs: boolean }) {
   const t = useT();
   if (view === null) {
     return (
@@ -55,7 +55,7 @@ export function SwarmStates({ view }: { view: SwarmStatus | null }) {
       </Row>
     );
   }
-  const state = view.available ? view.state : "unavailable";
+  const state = view.available ? view.state : runs ? "unavailable" : "alone";
   switch (state) {
     case "unavailable":
       return (

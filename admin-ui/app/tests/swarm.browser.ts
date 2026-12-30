@@ -118,14 +118,16 @@ await check('a manager shows its nodes, and nothing to press or copy', async () 
 });
 
 await check('a worker, a box in no Swarm, a locked one and a silent daemon say so', async () => {
-  const views: [Swarm, string, RegExp][] = [
+  const views: [Swarm, string, RegExp, boolean?][] = [
     [Fixture.worker(), 'worker', /Worker/],
     [Fixture.alone(), 'alone', /Not in a Swarm/],
     [Fixture.locked(), 'locked', /Locked/],
-    [Fixture.down(), 'unavailable', /Docker daemon is not answering/],
+    [Fixture.down(), 'unavailable', /Docker daemon is not answering/, true],
+    // With nothing shared its Docker is off, which is no fault.
+    [Fixture.down(), 'alone', /Not in a Swarm/],
   ];
-  for (const [swarm, state, text] of views) {
-    const { context, section } = await open(swarm);
+  for (const [swarm, state, text, local] of views) {
+    const { context, section } = await open(swarm, { local });
     const row = section.locator(`[data-testid="swarm-status"][data-state="${state}"]`);
     await row.waitFor();
     assert.match(await row.innerText(), text);

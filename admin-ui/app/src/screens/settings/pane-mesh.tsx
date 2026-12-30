@@ -758,7 +758,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
       {!edgeless && <ClusterGroup view={edge} locked={form.locked} />}
       <LocalShareGroup view={edge} form={form} />
       {!edgeless && <ManageGroup view={edge} locked={form.locked} />}
-      <TogetherSections locked={form.locked} />
+      <TogetherSections locked={form.locked} saved={form.saved} />
 
       <PaneSection title={t("panes.mesh.otherBoxes")}>
         <Group>
