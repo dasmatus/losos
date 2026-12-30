@@ -3,6 +3,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { useAiRoute } from "@/ai/use-ai-route";
 import { gp } from "../paths";
+import { HintMark } from "@/components/hint";
 import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
 import { useMentions } from "@/components/mention-picker";
 import { Badge } from "@/components/ui/badge";
@@ -38,8 +39,7 @@ import {
   PriorityMenu,
   StateIcon,
   StateMenu,
-  cycleName,
-  EstimateMenu,
+  cycleName, EstimateMenu,
 } from "./parts";
 import { canHandTo, contactHref } from "@/lib/intents";
 import { issueHandOvers, issueLink, PinButton } from "./pin";
@@ -120,7 +120,7 @@ function ReaderBar({ issueKey, onBack, children }: { issueKey: string; onBack: (
       <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label={t("tracker.reader.back")} title={t("tracker.reader.back")}>
         <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
-      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{issueKey}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-ink">{issueKey}</span>
       {children}
     </div>
   );
@@ -287,7 +287,7 @@ function Open({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-5 px-5 py-4">
           {issue.parent != null && (
-            <button type="button" onClick={() => issue.parent != null && onOpen(issue.parent.key)} className="flex items-center gap-1.5 self-start text-[12.5px] text-muted hover:text-ink">
+            <button type="button" onClick={() => issue.parent != null && onOpen(issue.parent.key)} className="flex items-center gap-1.5 self-start text-[12.5px] text-ink">
               <StateIcon category={issue.parent.state.category} />
               <span className="font-mono">{issue.parent.key}</span>
               <span className="truncate">{issue.parent.title}</span>
@@ -331,7 +331,7 @@ function Open({
                 trigger={
                   <PropButton disabled={!write} data-prop="assignee">
                     {issue.assignee === null ? (
-                      <span className="text-muted">{t("tracker.unassigned")}</span>
+                      <span className="text-ink">{t("tracker.unassigned")}</span>
                     ) : (
                       <Person login={issue.assignee} name={nameOf(issue.assignee)} plain />
                     )}
@@ -347,7 +347,7 @@ function Open({
                 onToggle={(name, on) => void save(on ? { addLabels: [name] } : { removeLabels: [name] })}
                 trigger={
                   <PropButton disabled={!write} data-prop="labels" className="flex-wrap">
-                    {issue.labels.length === 0 ? <span className="text-muted">{t("tracker.labels.add")}</span> : issue.labels.map((l) => <LabelChip key={l.id} label={l} />)}
+                    {issue.labels.length === 0 ? <span className="text-ink">{t("tracker.labels.add")}</span> : issue.labels.map((l) => <LabelChip key={l.id} label={l} />)}
                   </PropButton>
                 }
               />
@@ -363,7 +363,7 @@ function Open({
                     <PropButton disabled={!write}>
                       {(() => {
                         const c = project.cycles.find((x) => x.id === issue.cycleId);
-                        return c === undefined ? <span className="text-muted">{t("tracker.cycle.none")}</span> : cycleName(c, t);
+                        return c === undefined ? <span className="text-ink">{t("tracker.cycle.none")}</span> : cycleName(c, t);
                       })()}
                     </PropButton>
                   }
@@ -382,14 +382,14 @@ function Open({
                 onPick={(n) => void save({ estimate: n })}
                 trigger={
                   <PropButton disabled={!write} data-prop="estimate" className="tabular-nums">
-                    {issue.estimate === null ? <span className="text-muted">{t("tracker.estimate.none")}</span> : t("tracker.estimate.points", { count: issue.estimate })}
+                    {issue.estimate === null ? <span className="text-ink">{t("tracker.estimate.none")}</span> : t("tracker.estimate.points", { count: issue.estimate })}
                   </PropButton>
                 }
               />
             </Prop>
             {issue.repo !== null && (
               <Prop label={t("tracker.field.repo")}>
-                <Link to={gp(`/${issue.repo.owner}/${issue.repo.name}`)} className="font-mono text-[12.5px] text-muted hover:text-ink">
+                <Link to={gp(`/${issue.repo.owner}/${issue.repo.name}`)} className="font-mono text-[12.5px] text-ink">
                   {issue.repo.owner}/{issue.repo.name}#{issue.repo.number}
                 </Link>
               </Prop>
@@ -421,7 +421,7 @@ function order(c: string): number {
 function Prop({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="text-muted">{label}</dt>
+      <dt className="text-ink">{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </>
   );
@@ -445,7 +445,7 @@ function DueField({ due, write, onSave }: { due: string | null; write: boolean; 
   if (due === null && !editing) {
     return (
       <PropButton disabled={!write} onClick={() => setEditing(true)} data-prop="due">
-        <span className="text-muted">{t("tracker.due.none")}</span>
+        <span className="text-ink">{t("tracker.due.none")}</span>
       </PropButton>
     );
   }
@@ -603,7 +603,7 @@ function Description({ issue, write, keys, onSave }: { issue: IssueDetail; write
     <div className="group relative" data-description>
       {issue.body.trim() === "" ? (
         write ? (
-          <button type="button" onClick={() => setEditing(true)} className="text-[13.5px] text-faint hover:text-muted">
+          <button type="button" onClick={() => setEditing(true)} className="text-[13.5px] text-ink hover:text-muted">
             {t("tracker.description.add")}
           </button>
         ) : null
@@ -688,7 +688,7 @@ function AiHelp({ issue, write, onMade }: { issue: IssueDetail; write: boolean; 
       {steps !== null && (
         <div className="flex animate-rise flex-col gap-1.5 rounded-card border border-line bg-sunk p-3" data-ai-steps>
           {steps.length === 0 ? (
-            <p className="text-[13px] text-muted">{t("tracker.ai.nothing")}</p>
+            <p className="text-[13px] text-ink">{t("tracker.ai.nothing")}</p>
           ) : (
             steps.map((s, i) => (
               <label key={i} className="flex items-start gap-2 text-[13.5px]">
@@ -739,7 +739,7 @@ function SubIssues({ issue, write, onOpen, onCreate, onMade }: { issue: IssueDet
         <h3 className="text-[13px] font-medium">{t("tracker.children.title")}</h3>
         {issue.children.length > 0 && (
           <>
-            <span className="text-[12px] text-muted tabular-nums">
+            <span className="text-[12px] text-ink tabular-nums">
               {done}/{issue.children.length}
             </span>
             <span className="h-1 w-20 overflow-hidden rounded-full bg-sunk" aria-hidden="true">
@@ -759,8 +759,8 @@ function SubIssues({ issue, write, onOpen, onCreate, onMade }: { issue: IssueDet
           <li key={c.key}>
             <button type="button" onClick={() => onOpen(c.key)} className="flex w-full items-center gap-2 rounded-control px-1.5 py-1 text-left text-[13.5px] hover:bg-sunk">
               <StateIcon category={c.state.category} />
-              <span className="font-mono text-[12px] text-muted">{c.key}</span>
-              <span className={cn("min-w-0 flex-1 truncate", closed(c.state.category) && "text-muted")}>{c.title}</span>
+              <span className="font-mono text-[12px] text-ink">{c.key}</span>
+              <span className="min-w-0 flex-1 truncate">{c.title}</span>
               <Assignee login={c.assignee} />
             </button>
           </li>
@@ -818,10 +818,10 @@ function Relations({ issue, write, onOpen, onChanged }: { issue: IssueDetail; wr
       <ul className="flex flex-col">
         {issue.relations.map((r) => (
           <li key={r.id} className="group flex items-center gap-2 rounded-control px-1.5 py-1 text-[13.5px] hover:bg-sunk">
-            <span className={cn("w-28 shrink-0 text-[12px]", r.kind === "blocked_by" ? "text-warn" : "text-muted")}>{t(RELATION_NAME[r.kind])}</span>
+            <span className={cn("w-28 shrink-0 text-[12px]", r.kind === "blocked_by" ? "text-warn" : "text-ink")}>{t(RELATION_NAME[r.kind])}</span>
             <button type="button" onClick={() => onOpen(r.issue.key)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
               <StateIcon category={r.issue.state.category} />
-              <span className="font-mono text-[12px] text-muted">{r.issue.key}</span>
+              <span className="font-mono text-[12px] text-ink">{r.issue.key}</span>
               <span className="min-w-0 flex-1 truncate">{r.issue.title}</span>
             </button>
             {write && (
@@ -886,10 +886,10 @@ function Links({ issue }: { issue: IssueDetail }) {
             <li key={l.id}>
               <Link to={gp(to)} className="flex items-center gap-2 rounded-control px-1.5 py-1 text-[13.5px] hover:bg-sunk" data-link-kind={l.kind}>
                 <KeylineIcon icon={l.kind === "pull" ? GitPullRequest : GitCommitHorizontal} size={14} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" aria-hidden="true" />
-                <span className="shrink-0 font-mono text-[12px] text-muted">{l.kind === "pull" ? `#${l.target}` : l.target.slice(0, 7)}</span>
+                <span className="shrink-0 font-mono text-[12px] text-ink">{l.kind === "pull" ? `#${l.target}` : l.target.slice(0, 7)}</span>
                 <span className="min-w-0 flex-1 truncate">{l.title}</span>
                 {l.closes && <Badge variant="ok" className="py-0 text-[11px]">{t("tracker.links.closes")}</Badge>}
-                <span className="shrink-0 text-[12px] text-muted">{when(l.created)}</span>
+                <span className="shrink-0 text-[12px] text-ink">{when(l.created)}</span>
               </Link>
             </li>
           );
@@ -919,7 +919,7 @@ function Timeline({ issue, keys, onChanged }: { issue: IssueDetail; keys: Readon
             <li key={e.id} className="flex animate-rise flex-col gap-1.5 rounded-card border border-line bg-surface px-3 py-2.5" data-comment>
               <div className="flex items-center gap-2 text-[12.5px]">
                 <Person login={e.comment.author} name={nameOf(e.comment.author)} />
-                <span className="text-muted" title={whenFull(e.comment.created)}>
+                <span className="text-ink" title={whenFull(e.comment.created)}>
                   {when(e.comment.created)}
                 </span>
                 <span className="flex-1" />
@@ -945,7 +945,7 @@ function Timeline({ issue, keys, onChanged }: { issue: IssueDetail; keys: Readon
               <Markdown source={e.comment.body} issueKeys={keys} className="text-[13.5px]" />
             </li>
           ) : (
-            <li key={e.id} className="flex items-center gap-2 px-1 text-[12.5px] text-muted" data-activity={e.activity.kind}>
+            <li key={e.id} className="flex items-center gap-2 px-1 text-[12.5px] text-ink" data-activity={e.activity.kind}>
               <Assignee login={e.activity.actor} />
               <span className="min-w-0 flex-1">
                 <span className="font-medium text-ink">{nameOf(e.activity.actor)}</span>{" "}
@@ -1032,7 +1032,7 @@ function Composer({ issue, onSent }: { issue: IssueDetail; onSent: () => void })
     >
       <MentionBox value={text} onChange={setText} onSubmit={() => void send()} placeholder={t("tracker.comment.placeholder")} label={t("tracker.comment.label")} rows={2} />
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] text-faint">{t("tracker.comment.hint")}</span>
+        <HintMark text={t("tracker.comment.hint")} />
         <Button type="submit" size="sm" disabled={busy || text.trim() === ""}>
           {t("tracker.comment.send")}
         </Button>

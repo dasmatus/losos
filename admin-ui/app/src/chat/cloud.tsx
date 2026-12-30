@@ -130,11 +130,11 @@ export function ShareDialog({
               >
                 <Avatar client={client} id={room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={28} />
                 <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{roomName(room)}</span>
-                {busy === room.roomId && <span className="text-[12px] text-muted">{t("chat.share.sending")}</span>}
+                {busy === room.roomId && <span className="text-[12px] text-ink">{t("chat.share.sending")}</span>}
               </button>
             </li>
           ))}
-          {rooms.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noRooms")}</li>}
+          {rooms.length === 0 && <li className="px-2 py-1 text-[12.5px] text-ink">{t("chat.list.noRooms")}</li>}
         </ul>
       </DialogBody>
     </Dialog>

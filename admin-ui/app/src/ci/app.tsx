@@ -79,13 +79,13 @@ const STATE_ICON: Record<CiState, IconComponent> = {
 };
 
 const STATE_TONE: Record<CiState, string> = {
-  queued: "text-muted",
+  queued: "text-glyph",
   running: "text-accent",
   success: "text-ok",
   failure: "text-crit",
   error: "text-crit",
-  cancelled: "text-muted",
-  skipped: "text-muted",
+  cancelled: "text-glyph",
+  skipped: "text-glyph",
 };
 
 const STATE_BADGE: Record<CiState, BadgeProps["variant"]> = {
@@ -283,7 +283,7 @@ function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: 
               <Spinner />
             </div>
           ) : runs.length === 0 ? (
-            <p className="px-5 pb-5 text-[13px] text-muted">{t("ci.runs.empty")}</p>
+            <p className="px-5 pb-5 text-[13px] text-ink">{t("ci.runs.empty")}</p>
           ) : (
             <ul className="divide-y divide-hair border-t border-hair">
               {runs.map((run) => (
@@ -325,9 +325,9 @@ function RunRow({ run }: { run: ListedRun }) {
             <span className="truncate text-[14px] font-medium text-ink">
               {t("ci.run.number", { workflow: run.workflowName, number: run.number })}
             </span>
-            <span className="truncate text-[13px] text-muted">{run.title}</span>
+            <span className="truncate text-[13px] text-ink">{run.title}</span>
           </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink">
             <span>
               {run.owner}/{run.repo}
             </span>
@@ -344,7 +344,7 @@ function RunRow({ run }: { run: ListedRun }) {
               {run.jobs.map((job, i) => (
                 <span
                   key={`${job.name}-${i}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] text-ink"
                 >
                   <StateIcon state={job.state} size={13} />
                   <span className="truncate">{job.name}</span>
@@ -427,7 +427,7 @@ function RunnerCard({ overview, onOverview }: { overview: CiOverview; onOverview
                 aria-hidden="true"
                 className={cn("mt-1.5 size-2 shrink-0 rounded-full", line.ok ? "bg-ok" : "bg-line")}
               />
-              <span className="text-muted">{line.text}</span>
+              <span className="text-ink">{line.text}</span>
             </li>
           ))}
         </ul>
@@ -533,7 +533,7 @@ function RunPage({ id }: { id: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/ci" className="inline-flex w-fit items-center gap-1 text-[13px] text-muted hover:text-ink">
+      <Link to="/ci" className="inline-flex w-fit items-center gap-1 text-[13px] text-ink">
         <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("ci.run.back")}
       </Link>
@@ -544,7 +544,7 @@ function RunPage({ id }: { id: number }) {
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight">
             {t("ci.run.number", { workflow: run.workflowName, number: run.number })}
           </h1>
-          <p className="mt-1 text-[13px] text-muted">{run.title}</p>
+          <p className="mt-1 text-[13px] text-ink">{run.title}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <StateBadge state={run.state} />
@@ -563,7 +563,7 @@ function RunPage({ id }: { id: number }) {
         </div>
       </div>
 
-      <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] text-muted">
+      <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] text-ink">
         <div className="flex items-center gap-1.5">
           <dt className="sr-only">{t("ci.run.repo")}</dt>
           <dd>
@@ -596,7 +596,7 @@ function RunPage({ id }: { id: number }) {
           aria-label={t("ci.run.jobs")}
           className={cn("border-hair md:block md:border-r", column === "log" && "hidden")}
         >
-          <h2 className="px-4 pt-4 pb-2 text-[12px] font-medium tracking-wide text-muted uppercase">
+          <h2 className="px-4 pt-4 pb-2 text-[12px] font-medium tracking-wide text-ink uppercase">
             {t("ci.run.jobs")}
           </h2>
           <ul className="flex flex-col gap-0.5 px-2 pb-3">
@@ -625,7 +625,7 @@ function RunPage({ id }: { id: number }) {
         </section>
         <section className={cn("min-w-0 md:block", column === "jobs" && "hidden")}>
           {job === null ? (
-            <p className="p-5 text-[13px] text-muted">{t("ci.job.pick")}</p>
+            <p className="p-5 text-[13px] text-ink">{t("ci.job.pick")}</p>
           ) : (
             <JobLog key={job.id} job={job} onBack={() => setColumn("jobs")} />
           )}
@@ -740,7 +740,7 @@ const LINE_TONE: Record<LineKind, string> = {
   error: "text-crit",
   warning: "text-warn",
   notice: "text-accent",
-  debug: "text-muted",
+  debug: "text-ink",
   group: "text-ink font-medium",
 };
 
@@ -786,15 +786,15 @@ function JobLog({ job, onBack }: { job: CiJob; onBack: () => void }) {
         <StateIcon state={state} size={16} />
         <h2 className="min-w-0 flex-1 truncate text-[14px] font-medium">{job.name}</h2>
         {job.exitCode !== null && job.exitCode !== 0 && (
-          <span className="text-[12px] text-muted">{t("ci.job.exit", { code: job.exitCode })}</span>
+          <span className="text-[12px] text-ink">{t("ci.job.exit", { code: job.exitCode })}</span>
         )}
         {job.started !== null && job.finished !== null && (
-          <span className="text-[12px] text-muted tabular-nums">{duration(job.finished - job.started, t)}</span>
+          <span className="text-[12px] text-ink tabular-nums">{duration(job.finished - job.started, t)}</span>
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-sunk/50 p-2 font-mono text-[12.5px] leading-[1.55]">
         {steps.length === 0 ? (
-          <p className="p-3 font-sans text-[13px] text-muted">{state === "queued" ? t("ci.job.waiting") : t("ci.job.noLog")}</p>
+          <p className="p-3 font-sans text-[13px] text-ink">{state === "queued" ? t("ci.job.waiting") : t("ci.job.noLog")}</p>
         ) : (
           steps.map((step, i) => {
             const last = i === steps.length - 1;
@@ -809,7 +809,7 @@ function JobLog({ job, onBack }: { job: CiJob; onBack: () => void }) {
                   <StateIcon state={s} size={15} />
                   <span className="min-w-0 flex-1 truncate text-ink">{step.title}</span>
                   {step.seconds !== null && (
-                    <span className="shrink-0 text-[12px] text-muted tabular-nums">{duration(step.seconds, t)}</span>
+                    <span className="shrink-0 text-[12px] text-ink tabular-nums">{duration(step.seconds, t)}</span>
                   )}
                 </summary>
                 {step.lines.length > 0 && (
@@ -836,7 +836,7 @@ function JobLog({ job, onBack }: { job: CiJob; onBack: () => void }) {
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
               {outputs.map(([k, v]) => (
                 <React.Fragment key={k}>
-                  <dt className="font-mono text-muted">{k}</dt>
+                  <dt className="font-mono text-ink">{k}</dt>
                   <dd className="truncate font-mono text-ink">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
                 </React.Fragment>
               ))}
@@ -984,7 +984,7 @@ function DispatchDialog({
           </Field>
           {found !== null &&
             (found.workflows.length === 0 ? (
-              <p className="text-[13px] text-muted">{t("ci.dispatch.none")}</p>
+              <p className="text-[13px] text-ink">{t("ci.dispatch.none")}</p>
             ) : (
               <Field>
                 <FieldLabel htmlFor="ci-dispatch-workflow">{t("ci.dispatch.workflow")}</FieldLabel>

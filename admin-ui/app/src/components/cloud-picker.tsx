@@ -182,7 +182,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                   data-testid={`cloud-picker-tab-${name}`}
                   className={cn(
                     "rounded-control px-2.5 py-1 text-[12.5px] font-medium",
-                    tab === name ? "bg-accent-wash text-ink" : "text-muted hover:bg-sunk hover:text-ink",
+                    tab === name ? "bg-accent-wash" : "hover:bg-sunk",
                   )}
                   onClick={() => setTab(name)}
                 >
@@ -225,9 +225,9 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
               <Spinner label={t("together.picker.loading")} />
             </div>
           )}
-          {listing.state === "error" && <p className="px-3 py-6 text-[13px] text-muted">{t("together.picker.failed")}</p>}
+          {listing.state === "error" && <p className="px-3 py-6 text-[13px] text-ink">{t("together.picker.failed")}</p>}
           {listing.state === "ready" && folders.length === 0 && shownFiles.length === 0 && (
-            <p className="px-3 py-6 text-[13px] text-muted">{emptyCopy}</p>
+            <p className="px-3 py-6 text-[13px] text-ink">{emptyCopy}</p>
           )}
           {listing.state === "ready" && (folders.length > 0 || shownFiles.length > 0) && (
             <div className="flex flex-col gap-2">
@@ -308,7 +308,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                         >
                           <KeylineIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
                           <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                          <span className="shrink-0 text-faint tabular-nums">{formatBytes(e.size)}</span>
+                          <span className="shrink-0 text-ink tabular-nums">{formatBytes(e.size)}</span>
                         </button>
                       </li>
                     );
@@ -320,7 +320,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
         </div>
       </DialogBody>
       <DialogFooter>
-        <span className="mr-auto text-[12px] text-muted" aria-live="polite">
+        <span className="mr-auto text-[12px] text-ink" aria-live="polite">
           {picked.size > 0 ? t("together.picker.picked", { count: picked.size }) : ""}
         </span>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>

@@ -18,7 +18,7 @@ import { when, whenFull } from "./format";
 import { ErrorAlert, failed, Loading, Person, RepoHeader, Sha, WithRepo } from "./parts";
 import { useLoad, useMe } from "./store";
 import { gp } from "./paths";
-import { Hint, HintMark } from "@/components/hint";
+import { Explained, Hint, HintMark } from "@/components/hint";
 
 /* The checkouts that push to a repository. A repository on the box has no
  * worktrees of its own; each `git worktree add` on a computer can name
@@ -105,14 +105,15 @@ function Row({
     <TableRow data-worktree={w.name}>
       <TableCell>
         <div className="flex flex-col gap-0.5">
-          <span className="font-medium text-ink">{w.name}</span>
-          {w.computer !== "" && <span className="text-[12px] text-muted">{t("git.worktrees.computer", { computer: w.computer })}</span>}
+          <Explained text={w.computer !== "" ? t("git.worktrees.computer", { computer: w.computer }) : ""}>
+            <span className="w-fit font-medium text-ink">{w.name}</span>
+          </Explained>
         </div>
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap items-center gap-2">
           {w.branch_exists === false ? (
-            <span className="font-mono text-[12.5px] text-muted line-through">{branch}</span>
+            <span className="font-mono text-[12.5px] text-ink line-through">{branch}</span>
           ) : (
             <Link to={gp(`${base}/tree/?ref=${encodeURIComponent(branch)}`)} className="font-mono text-[12.5px] text-ink hover:underline">
               {branch}
@@ -134,7 +135,7 @@ function Row({
       <TableCell className="max-md:hidden">
         <Person login={w.owner.login} />
       </TableCell>
-      <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={whenFull(w.updated_at)}>
+      <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(w.updated_at)}>
         {when(w.updated_at)}
       </TableCell>
       <TableCell>

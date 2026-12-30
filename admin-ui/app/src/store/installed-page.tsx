@@ -83,9 +83,9 @@ function InstalledRow({ record }: { record: StoreInstalled }) {
   return (
     <TableRow data-testid="store-installed-item" data-item-id={record.itemId} data-kind={record.kind}>
       <TableCell className="w-full max-w-56 truncate font-medium">{record.name}</TableCell>
-      <TableCell className="text-muted max-sm:hidden">{t(kindKey(record.kind))}</TableCell>
-      <TableCell className="text-muted max-md:hidden">{place}</TableCell>
-      <TableCell className="text-muted max-md:hidden">{formatWhen(record.installedAt)}</TableCell>
+      <TableCell className="max-sm:hidden">{t(kindKey(record.kind))}</TableCell>
+      <TableCell className="max-md:hidden">{place}</TableCell>
+      <TableCell className="max-md:hidden">{formatWhen(record.installedAt)}</TableCell>
       <TableCell className="py-1.5 text-right">
         <RemoveButton record={record} />
       </TableCell>

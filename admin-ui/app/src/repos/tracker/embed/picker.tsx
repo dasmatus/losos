@@ -66,7 +66,7 @@ export function Picker({ kind, start, onPick, onClose }: { kind: "issue" | "boar
                 <Input className="h-8" value={choice.title} placeholder={t("office.picker.title")} aria-label={t("office.picker.title")} data-filter="title" onChange={(e) => setChoice({ ...choice, title: e.target.value })} />
               </div>
             )}
-            <div className="flex items-center justify-between pt-1 text-[12px] text-muted" aria-live="polite" data-testid="tracker-picker-count">
+            <div className="flex items-center justify-between pt-1 text-[12px] text-ink" aria-live="polite" data-testid="tracker-picker-count">
               {found.data !== null && (issues.length === 0 ? t("office.picker.none") : t("office.picker.matches", { count: issues.length }))}
             </div>
             <div role="listbox" aria-label={t("office.picker.search")} className="max-h-72 overflow-y-auto rounded-control border border-hair">

@@ -20,7 +20,7 @@ impl Overview {
                     .class("min-w-0 flex-1")
                     .child(el("h1").class("numeric truncate text-[19px] leading-tight font-semibold text-ink").text(&self.host_name))
                     .child(
-                        el("p").class("mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted").child(
+                        el("p").class("mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-ink").child(
                             el("span")
                                 .class("inline-flex items-center gap-1.5")
                                 .child(ui::dot("ok"))
@@ -109,7 +109,7 @@ impl Overview {
                     .class("relative inline-flex")
                     .child(
                         el("span")
-                            .class("flex size-[50px] items-center justify-center rounded-card border border-line bg-sunk text-muted transition-[color,background-color,border-color] duration-150 group-hover:border-accent/45 group-hover:bg-accent-wash group-hover:text-accent group-focus-visible:border-accent/45 group-focus-visible:text-accent group-active:translate-y-px")
+                            .class("flex size-[50px] items-center justify-center rounded-card border border-line bg-sunk text-glyph transition-[color,background-color,border-color] duration-150 group-hover:border-accent/45 group-hover:bg-accent-wash group-hover:text-accent group-focus-visible:border-accent/45 group-focus-visible:text-accent group-active:translate-y-px")
                             .child(ui::icon(glyph, 24, "")),
                     );
                 if let Some((level, _)) = note {
@@ -142,7 +142,7 @@ impl Overview {
                                         .class(match *level {
                                             "crit" => "text-crit",
                                             "warn" => "text-warn",
-                                            _ => "text-muted",
+                                            _ => "text-ink",
                                         })
                                         .text(text),
                                 )

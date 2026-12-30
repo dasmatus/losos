@@ -188,7 +188,7 @@ export function CreateIssue({ draft, onClose, onCreated }: { draft: Draft; onClo
           )}
         </DialogBody>
         <DialogFooter className="items-center">
-          <label className="mr-auto flex items-center gap-2 text-[13px] text-muted">
+          <label className="mr-auto flex items-center gap-2 text-[13px] text-ink">
             <input type="checkbox" checked={more} onChange={(e) => setMore(e.target.checked)} className="accent-[var(--color-accent)]" />
             {t("tracker.create.more")}
           </label>

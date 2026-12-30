@@ -9,7 +9,6 @@ import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, Dial
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { ops } from "../ops";
 import { useDiagram } from "../store";
 import { CloudFail, type CloudEntry, DiagramFiles, joinPath, listFolder, parentOf } from "./cloud";
@@ -106,21 +105,18 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
         </nav>
         <ul className="max-h-[300px] min-h-[120px] overflow-y-auto rounded-card border border-line" data-testid="cloud-list">
           {entries === null ? (
-            <li className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-muted">
+            <li className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink">
               <Spinner size={14} /> {t("dg.cloud.loading")}
             </li>
           ) : entries.length === 0 ? (
-            <li className="px-3 py-2.5 text-[13px] text-muted">{problem ?? t("dg.cloud.emptyFolder")}</li>
+            <li className="px-3 py-2.5 text-[13px] text-ink">{problem ?? t("dg.cloud.emptyFolder")}</li>
           ) : (
             entries.map((e) => (
               <li key={e.path} className="border-b border-hair last:border-b-0">
                 <button
                   type="button"
                   disabled={busy}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] hover:bg-sunk",
-                    !e.dir && mode === "save" && "text-muted",
-                  )}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] hover:bg-sunk"
                   onClick={() => (e.dir ? setFolder(e.path) : mode === "open" ? void open(e) : setName(e.name))}
                 >
                   <KeylineIcon icon={e.dir ? Folder : File} size={16} strokeWidth={1.6} color="currentColor" className="shrink-0 text-muted" />

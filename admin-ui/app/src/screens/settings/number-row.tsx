@@ -69,7 +69,7 @@ export function NumberRow({
               }
             }}
           />
-          {unit !== undefined && <span className="w-9 text-[13px] text-muted">{unit}</span>}
+          {unit !== undefined && <span className="w-9 text-[13px] text-ink">{unit}</span>}
         </span>
         <FieldError id={errorId}>{slot.problem}</FieldError>
       </div>

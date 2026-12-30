@@ -75,7 +75,7 @@ export function ConnectPage() {
         <KeylineIcon icon={icon} size={24} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </span>
       <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{title}</h1>
-      <div className="text-[13.5px] leading-relaxed text-muted">{body}</div>
+      <div className="text-[13.5px] leading-relaxed text-ink">{body}</div>
       {actions !== undefined && <div className="flex w-full flex-col gap-2 pt-2">{actions}</div>}
     </div>
   );
@@ -106,7 +106,7 @@ export function ConnectPage() {
       ) : step.kind === "granted" ? (
         card(CircleCheck, "text-ok", t("cloud.connect.doneTitle"), <p>{t("cloud.connect.doneBody")}</p>)
       ) : step.kind === "declined" ? (
-        card(Alert, "text-muted", t("cloud.connect.declinedTitle"), <p>{t("cloud.connect.declinedBody")}</p>)
+        card(Alert, "text-glyph", t("cloud.connect.declinedTitle"), <p>{t("cloud.connect.declinedBody")}</p>)
       ) : step.kind === "gone" ? (
         card(Alert, "text-warn", t("cloud.connect.goneTitle"), <p>{t("cloud.connect.goneBody")}</p>)
       ) : (

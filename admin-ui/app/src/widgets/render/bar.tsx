@@ -56,15 +56,12 @@ export function BarView({ data }: { data: BarData }) {
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span
-          className={cn(
-            "numeric text-[34px] leading-none font-semibold tracking-tight",
-            data.value === null ? "text-faint" : "text-ink",
-          )}
+          className="numeric text-[34px] leading-none font-semibold tracking-tight text-ink"
         >
           {headline}
         </span>
         {data.max > 0 && (
-          <span className="numeric text-[13px] text-faint">
+          <span className="numeric text-[13px] text-ink">
             {t("widgets.bar.ofMax", { max: applyFormat(max, data.format) })}
           </span>
         )}
@@ -84,7 +81,7 @@ export function BarView({ data }: { data: BarData }) {
       </div>
 
       {(data.fillLabel !== undefined || data.reserveLabel !== undefined) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-ink">
           {data.fillLabel !== undefined && (
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-[2px] bg-accent" aria-hidden="true" />
@@ -101,7 +98,7 @@ export function BarView({ data }: { data: BarData }) {
       )}
 
       {data.caption !== undefined && (
-        <p className="text-[12.5px] leading-snug text-muted">{data.caption}</p>
+        <p className="text-[12.5px] leading-snug text-ink">{data.caption}</p>
       )}
     </div>
   );

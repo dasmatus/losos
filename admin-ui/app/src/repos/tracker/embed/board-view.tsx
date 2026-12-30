@@ -40,17 +40,17 @@ export function BoardView({ props, linked }: { props: Partial<BoardProps>; linke
         <a href={linked ? boardHref(props) : undefined} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-medium text-ink no-underline hover:underline">
           {title}
         </a>
-        {reach === Reach.Shown && <span className="shrink-0 text-[12px] text-muted tabular-nums">{issues.length}</span>}
+        {reach === Reach.Shown && <span className="shrink-0 text-[12px] text-ink tabular-nums">{issues.length}</span>}
       </div>
       {reach !== Reach.Shown || issues.length === 0 ? (
-        <div className="px-2 py-1.5 text-muted">
+        <div className="px-2 py-1.5 text-ink">
           {t(reach === Reach.Loading ? "office.embed.loading" : reach === Reach.Down ? "office.embed.down" : reach === Reach.Hidden ? "office.embed.hidden" : "office.embed.empty")}
         </div>
       ) : props.layout === "board" ? (
         <div className={cn("grid gap-2", columns.length > 1 && "sm:grid-cols-2", columns.length > 2 && "lg:grid-cols-3")}>
           {columns.map((col) => (
             <section key={col.c} className="min-w-0 rounded-control bg-sunk p-1" data-column={col.c}>
-              <h4 className="flex items-center gap-1.5 px-2 py-1 text-[12px] font-medium text-muted">
+              <h4 className="flex items-center gap-1.5 px-2 py-1 text-[12px] font-medium text-ink">
                 <StateIcon category={col.c} />
                 {t(CATEGORY_NAME[col.c])}
                 <span className="tabular-nums">{col.issues.length}</span>

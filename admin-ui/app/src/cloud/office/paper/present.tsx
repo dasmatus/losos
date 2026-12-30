@@ -109,7 +109,7 @@ export function Filmstrip({
             i === current ? "bg-accent-wash" : "hover:bg-sunk",
           )}
         >
-          <span className="w-4 shrink-0 pt-0.5 text-[11px] text-muted tabular-nums">{i + 1}</span>
+          <span className="w-4 shrink-0 pt-0.5 text-[11px] text-ink tabular-nums">{i + 1}</span>
           <span className="paper-thumb">
             <SlideFace slide={s} />
           </span>

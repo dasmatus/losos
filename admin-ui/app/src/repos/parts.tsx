@@ -73,7 +73,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
     <div className="flex flex-col gap-2">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
         <PageTitle className="flex min-w-0 items-center gap-1.5">
-          <Link to={gp("/")} className="truncate font-normal text-muted hover:text-ink">
+          <Link to={gp("/")} className="truncate font-normal text-ink">
             {repo.owner.login}
           </Link>
           <span className="text-faint">/</span>
@@ -111,7 +111,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
 function ContributorNote({ login }: { login: string }) {
   const t = useT();
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted" data-contributor-note>
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink" data-contributor-note>
       <span>
         {t("git.remote.branches", { prefix: `${login}/` })}
       </span>
@@ -137,7 +137,7 @@ export function CloneButton({ url }: { url: string }) {
   const t = useT();
   return (
     <div className="flex items-center rounded-control border border-line bg-surface max-sm:hidden">
-      <code className="max-w-72 truncate px-3 font-mono text-[12px] text-muted" title={url}>
+      <code className="max-w-72 truncate px-3 font-mono text-[12px] text-ink" title={url}>
         {url}
       </code>
       <Button
@@ -185,7 +185,7 @@ export function BranchPicker({
 
 export function Sha({ sha, className }: { sha: string; className?: string }) {
   return (
-    <code className={cn("rounded-sm bg-sunk px-1.5 py-0.5 font-mono text-[12px] text-muted", className)} title={sha}>
+    <code className={cn("rounded-sm bg-sunk px-1.5 py-0.5 font-mono text-[12px] text-ink", className)} title={sha}>
       {sha.slice(0, 7)}
     </code>
   );

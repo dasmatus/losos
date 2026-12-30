@@ -203,13 +203,13 @@ export function MeshShareDialog({
           </form>
 
           <section aria-labelledby={`${id}-with`} className="flex flex-col gap-2">
-            <h3 id={`${id}-with`} className="text-[13px] font-medium text-muted">
+            <h3 id={`${id}-with`} className="text-[13px] font-medium text-ink">
               {t("mesh.share.with")}
             </h3>
             {shares === null ? (
               <Spinner size={16} />
             ) : shares.length === 0 ? (
-              <p className="text-[13px] text-faint">{t("mesh.share.none")}</p>
+              <p className="text-[13px] text-ink">{t("mesh.share.none")}</p>
             ) : (
               <ul className="flex flex-col divide-y divide-hair rounded-control border border-line" data-mesh-shares>
                 {shares.map((s) => {
@@ -253,7 +253,7 @@ export function MeshShareDialog({
         </DialogBody>
       )}
       <DialogFooter className="justify-between">
-        <span className="text-[12px] text-muted">{box !== null && t("mesh.share.mine", { address: box.me })}</span>
+        <span className="text-[12px] text-ink">{box !== null && t("mesh.share.mine", { address: box.me })}</span>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>
           {t("mesh.share.close")}
         </Button>

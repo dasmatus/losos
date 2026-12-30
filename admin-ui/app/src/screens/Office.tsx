@@ -1,6 +1,7 @@
 /* Documents in the box's Office folder (losos.office.folder), native
  * LosOS Office. Legacy formats are imported into native formats. */
 
+import { Explained } from "@/components/hint";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useSiteGo } from "@/lib/site";
@@ -122,17 +123,16 @@ function OfficeFiles() {
               {state.files.map((f) => (
                 <TableRow key={f.id} className="relative">
                   <TableCell className="pl-5">
-                    <a href={`#file=${f.id}`} className="flex min-w-0 items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-accent/40">
-                      <KeylineIcon icon={iconFor(f.name)} size={20} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden="true" />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{f.name}</span>
-                        {f.folder && <span className="block truncate text-xs text-muted">{f.folder}</span>}
-                      </span>
-                      {!f.writable && f.mode === "import" ? <Badge variant="secondary">Import</Badge> : !f.writable ? <Badge variant="secondary">{t("office.readOnly")}</Badge> : null}
-                    </a>
+                    <Explained text={f.folder} focusable={false}>
+                      <a href={`#file=${f.id}`} className="flex min-w-0 items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-accent/40">
+                        <KeylineIcon icon={iconFor(f.name)} size={20} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden="true" />
+                        <span className="min-w-0 truncate font-medium">{f.name}</span>
+                        {!f.writable && f.mode === "import" ? <Badge variant="secondary">Import</Badge> : !f.writable ? <Badge variant="secondary">{t("office.readOnly")}</Badge> : null}
+                      </a>
+                    </Explained>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-muted max-sm:hidden">{when.format(new Date(f.modified))}</TableCell>
-                  <TableCell className="numeric whitespace-nowrap pr-5 text-right text-muted max-sm:hidden">{formatBytes(f.size)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-ink max-sm:hidden">{when.format(new Date(f.modified))}</TableCell>
+                  <TableCell className="numeric whitespace-nowrap pr-5 text-right text-ink max-sm:hidden">{formatBytes(f.size)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

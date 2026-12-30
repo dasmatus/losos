@@ -238,7 +238,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
           </button>
         </div>
       )}
-      {uploading > 0 && <p className="mb-1 text-[12px] text-muted">{t("chat.composer.uploading", { count: uploading })}</p>}
+      {uploading > 0 && <p className="mb-1 text-[12px] text-ink">{t("chat.composer.uploading", { count: uploading })}</p>}
       <div className="flex items-end gap-1">
         <input
           ref={files}

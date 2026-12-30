@@ -47,8 +47,8 @@ export function VoicePanel(p: VoicePanelProps) {
             disabled={p.busy}
             onClick={() => p.onChoose(preset)}
             className={cn(
-              "rounded-card border px-3 py-2 text-left text-[14px] transition-colors disabled:opacity-50",
-              p.voice === preset ? "border-accent bg-accent-wash text-ink" : "border-line text-muted hover:text-ink",
+              "rounded-card border px-3 py-2 text-left text-[14px] text-ink transition-colors disabled:opacity-50",
+              p.voice === preset ? "border-accent bg-accent-wash" : "border-line",
             )}
           >
             <span className="block font-medium">{t(`calls.voice.${preset}`)}</span>

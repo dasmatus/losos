@@ -631,7 +631,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   if (error !== null) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="max-w-md text-sm text-muted">{explain(error)}</p>
+        <p className="max-w-md text-sm text-ink">{explain(error)}</p>
         <Button variant="secondary" onClick={onClose}>
           {t("office.back")}
         </Button>
@@ -663,7 +663,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
           {meta !== null && !readOnly && (
-            <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
+            <p className="truncate text-[12px] leading-tight text-ink" data-testid="office-saved" data-connection={connection} aria-live="polite">
               {status}
             </p>
           )}
@@ -784,7 +784,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             <div ref={mountRef} className="paper-mount" data-testid="paper-editor" />
           </div>
           {sync !== null && sync.problems.length > 0 && (
-            <p className="paper-chrome-bar mx-auto mb-6 max-w-[210mm] text-center text-[12px] text-muted" data-testid="paper-problems">
+            <p className="paper-chrome-bar mx-auto mb-6 max-w-[210mm] text-center text-[12px] text-ink" data-testid="paper-problems">
               {t("paper.problems", { count: sync.problems.length })}
             </p>
           )}
@@ -797,7 +797,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         )}
       </main>
 
-      <footer className="paper-chrome-bar flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair bg-surface px-3 py-1 text-[12px] text-muted" data-testid="paper-status">
+      <footer className="paper-chrome-bar flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair bg-surface px-3 py-1 text-[12px] text-ink" data-testid="paper-status">
         <span data-testid="paper-words">{t("paper.status.words", { count: counts.words })}</span>
         <span data-testid="paper-characters">{t("paper.status.characters", { count: counts.characters })}</span>
         <span data-testid="paper-pages">

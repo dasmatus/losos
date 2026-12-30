@@ -73,7 +73,7 @@ export function SuperDuperSecureList({ current = null }: { current?: SuperDuperR
     <>
       <section className="mt-3 first:mt-1" aria-label={t("superDuperSecureMessaging.title")}>
         <div className="flex items-center justify-between px-2 pb-1">
-          <h2 className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold tracking-wide text-faint uppercase">
+          <h2 className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold tracking-wide text-ink uppercase">
             <KeylineIcon icon={ShieldLock} className="size-3.5" aria-hidden="true" />
             <span className="truncate">{t("superDuperSecureMessaging.section")}</span>
           </h2>
@@ -88,13 +88,13 @@ export function SuperDuperSecureList({ current = null }: { current?: SuperDuperR
         )}
         {chats === null ? (
           unreachable ? null : (
-          <p className="flex items-center gap-2 px-2 py-1 text-[12.5px] text-muted">
+          <p className="flex items-center gap-2 px-2 py-1 text-[12.5px] text-ink">
             <Spinner size={14} />
             {t("superDuperSecureMessaging.loading")}
           </p>
           )
         ) : chats.length === 0 ? (
-          <p className="px-2 py-1 text-[12.5px] text-faint">{t("superDuperSecureMessaging.noChats")}</p>
+          <p className="px-2 py-1 text-[12.5px] text-ink">{t("superDuperSecureMessaging.noChats")}</p>
         ) : (
           <ul className="flex flex-col gap-0.5">
             {chats.map((chat) => {

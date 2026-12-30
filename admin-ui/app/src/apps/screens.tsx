@@ -69,7 +69,7 @@ function BackLink() {
   return (
     <Link
       to="/apps"
-      className="inline-flex items-center gap-1 text-[13px] text-muted transition-colors hover:text-ink"
+      className="inline-flex items-center gap-1 text-[13px] text-ink transition-colors"
     >
       <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("userApps.back")}
@@ -81,7 +81,7 @@ function NotThere({ loaded, retry }: { loaded: Loaded; retry: () => void }) {
   const t = useT();
   if (loaded.state === "loading") return <Spinner label={t("userApps.loading")} className="text-muted" />;
   return (
-    <div className="flex flex-col items-start gap-3 text-[13px] text-muted">
+    <div className="flex flex-col items-start gap-3 text-[13px] text-ink">
       <p>{t(loaded.state === "missing" ? "userApps.notFound" : "userApps.loadFailed")}</p>
       {loaded.state === "failed" && (
         <Button variant="secondary" size="sm" onClick={retry}>
@@ -451,7 +451,7 @@ function AppEditor({ app }: { app?: UserApp }) {
             </CardHeader>
             <div className={cn("h-[38rem] border-t border-hair", (preview ?? shown) === null && "grid place-items-center")}>
               {(preview ?? shown) === null ? (
-                <div className="flex max-w-xs flex-col items-center gap-3 px-6 text-center text-[13px] text-muted">
+                <div className="flex max-w-xs flex-col items-center gap-3 px-6 text-center text-[13px] text-ink">
                   {running ? (
                     <>
                       <Spinner label={t("look.builder.runningShort")} />

@@ -155,7 +155,7 @@ function ShownPicture({ client, content, onOpen }: { client: MatrixClient; conte
   const info = infoOf(content);
   const { url, failed } = useMedia(client, sourceOf(content), info.mimetype, { thumb: 640 });
   const ratio = info.w !== undefined && info.h !== undefined && info.w > 0 ? Math.min(info.h / info.w, 1.5) : 0.66;
-  if (failed) return <p className="text-[13px] text-muted">{t("chat.media.failed")}</p>;
+  if (failed) return <p className="text-[13px] text-ink">{t("chat.media.failed")}</p>;
   return (
     <NudityGuard src={url}>
       <button
@@ -188,7 +188,7 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
       <KeylineIcon icon={File} className="size-5 text-muted" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13.5px] font-medium">{name}</p>
-        <p className="text-[12px] text-muted">{failed ? t("chat.media.failed") : info.size !== undefined ? formatSize(info.size) : info.mimetype}</p>
+        <p className="text-[12px] text-ink">{failed ? t("chat.media.failed") : info.size !== undefined ? formatSize(info.size) : info.mimetype}</p>
       </div>
       <button
         type="button"
@@ -298,17 +298,17 @@ export interface BodyProps {
 /** What a message says or carries. */
 export function MessageBody({ client, event, content, me, onOpenImage }: BodyProps) {
   const t = useT();
-  if (event.isRedacted()) return <p className="text-[13.5px] text-faint italic">{t("chat.message.deleted")}</p>;
+  if (event.isRedacted()) return <p className="text-[13.5px] text-ink italic">{t("chat.message.deleted")}</p>;
   if (event.isDecryptionFailure()) {
     return (
-      <p className="flex items-center gap-1.5 text-[13.5px] text-muted italic">
+      <p className="flex items-center gap-1.5 text-[13.5px] text-ink italic">
         <KeylineIcon icon={Lock} className="size-4" />
         {t("chat.message.undecryptable")}
       </p>
     );
   }
   if (event.getType() === EventType.RoomMessageEncrypted || event.isBeingDecrypted()) {
-    return <p className="text-[13.5px] text-faint italic">{t("chat.message.decrypting")}</p>;
+    return <p className="text-[13.5px] text-ink italic">{t("chat.message.decrypting")}</p>;
   }
   if (event.getType() === EventType.Sticker) return <Picture client={client} event={event} content={content} me={me} onOpen={onOpenImage} />;
   if (event.getType() === OFFICE_COMMENT_EVENT) return <OfficeComment content={content} />;
@@ -344,7 +344,7 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
           </p>
         );
       case "m.notice":
-        return <MarkdownText text={body} me={me} className="text-muted" />;
+        return <MarkdownText text={body} me={me} className="text-ink" />;
       case "m.location": {
         const geo = typeof content["geo_uri"] === "string" ? content["geo_uri"] : "";
         const [lat, lon] = geo.replace(/^geo:/, "").split(/[,;]/);

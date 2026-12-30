@@ -95,7 +95,7 @@ export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProp
               type="button"
               aria-expanded={unfolded}
               onClick={() => toggle(f.path)}
-              className="flex w-full items-center gap-1.5 rounded-control px-1.5 py-1 text-left text-[13px] text-muted hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              className="flex w-full items-center gap-1.5 rounded-control px-1.5 py-1 text-left text-[13px] text-ink hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent"
               data-tree-folder={f.path}
             >
               <KeylineIcon icon={unfolded ? ArrowDown : ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

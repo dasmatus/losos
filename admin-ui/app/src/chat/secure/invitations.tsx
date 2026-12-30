@@ -52,7 +52,7 @@ export function MakeInvitation({ active }: { active: boolean }) {
             </Button>
           </>
         ) : (
-          <p className="flex items-center gap-2 text-[13px] text-muted">
+          <p className="flex items-center gap-2 text-[13px] text-ink">
             <Spinner size={16} />
             {t("superDuperSecureMessaging.loading")}
           </p>
@@ -77,7 +77,7 @@ export function MakeInvitation({ active }: { active: boolean }) {
               </Button>
             </div>
           </div>
-          <p className="text-[12.5px] leading-snug text-muted">{t("superDuperSecureMessaging.invitationOnce")}</p>
+          <p className="text-[12.5px] leading-snug text-ink">{t("superDuperSecureMessaging.invitationOnce")}</p>
         </>
       )}
     </div>

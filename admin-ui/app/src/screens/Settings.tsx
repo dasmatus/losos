@@ -222,7 +222,7 @@ function Notice({
       className={cn(
         "animate-fade-in mb-4 flex items-start gap-2.5 rounded-card border p-3",
         "text-[13px] leading-snug",
-        tone === "crit" ? "border-crit/35 bg-crit/8 text-crit" : "border-line bg-sunk text-muted",
+        tone === "crit" ? "border-crit/35 bg-crit/8 text-crit" : "border-line bg-sunk text-ink",
       )}
     >
       <KeylineIcon

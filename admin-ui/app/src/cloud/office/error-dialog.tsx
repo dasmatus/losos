@@ -41,7 +41,7 @@ export function OfficeErrorDialog({
           {t(`office.error.${error.reason}` as MessageKey, { ext: error.extension })}
         </p>
         {detail !== "" && (
-          <details className="mt-3 text-[13px] text-muted">
+          <details className="mt-3 text-[13px] text-ink">
             <summary className="cursor-pointer">{t("office.error.details")}</summary>
             <pre data-import-detail className="mt-2 whitespace-pre-wrap break-words rounded-card bg-ground p-2 font-mono text-xs">
               {detail}

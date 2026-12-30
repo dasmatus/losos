@@ -103,7 +103,7 @@ export function ThreadPanel({ client, room, root, me, actions, onClose }: Thread
         </Button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[14.5px] font-semibold">{t("chat.thread.one")}</h2>
-          <p className="truncate text-[12px] text-muted">{roomName(room)}</p>
+          <p className="truncate text-[12px] text-ink">{roomName(room)}</p>
         </div>
       </header>
       <ThreadView key={root} client={client} room={room} root={root} me={me} actions={actions} />

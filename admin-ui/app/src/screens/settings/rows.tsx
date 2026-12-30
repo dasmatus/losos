@@ -44,7 +44,7 @@ export function GroupTitle({
   ...props
 }: React.ComponentPropsWithoutRef<"h2"> & { hint?: React.ReactNode }) {
   const heading = (
-    <h2 className={cn("px-1.5 pb-1.5 text-[12.5px] font-medium text-muted", className)} {...props}>
+    <h2 className={cn("px-1.5 pb-1.5 text-[12.5px] font-medium text-ink", className)} {...props}>
       {children}
     </h2>
   );
@@ -131,7 +131,7 @@ export function RowText({ title, detail, hint, htmlFor, className, ...props }: R
     <div className={cn("min-w-0 flex-1", className)} {...props}>
       {hint !== undefined && hint !== null && hint !== false ? <Hint text={hint}>{heading}</Hint> : heading}
       {detail !== undefined && detail !== null && detail !== false && (
-        <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{detail}</p>
+        <p className="mt-0.5 text-[12.5px] leading-snug text-ink">{detail}</p>
       )}
     </div>
   );
@@ -217,7 +217,7 @@ export function SwitchRow({
 export function RowValue({ className, ...props }: React.ComponentPropsWithoutRef<"span">) {
   return (
     <span
-      className={cn("numeric shrink-0 text-[13px] text-muted tabular-nums", className)}
+      className={cn("numeric shrink-0 text-[13px] text-ink tabular-nums", className)}
       {...props}
     />
   );

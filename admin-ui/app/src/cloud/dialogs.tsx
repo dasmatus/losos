@@ -211,8 +211,8 @@ export function MoveDialog({
         <DialogTitle id={`${id}-title`}>
           {t(mode === "copy" ? "cloud.copy.title" : "cloud.move.title", { count: entries.length })}
         </DialogTitle>
-        <nav aria-label={t("cloud.crumbs")} className="flex flex-wrap items-center gap-1 text-[13px] text-muted">
-          <button type="button" className="hover:text-ink" onClick={() => setFolder("")}>
+        <nav aria-label={t("cloud.crumbs")} className="flex flex-wrap items-center gap-1 text-[13px] text-ink">
+          <button type="button" className="hover:underline" onClick={() => setFolder("")}>
             {t("cloud.nav.files")}
           </button>
           {crumbs.map((part, i) => (
@@ -220,7 +220,7 @@ export function MoveDialog({
               <KeylineIcon icon={ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <button
                 type="button"
-                className={cn("hover:text-ink", i === crumbs.length - 1 && "font-medium text-ink")}
+                className={cn("hover:underline", i === crumbs.length - 1 && "font-medium")}
                 onClick={() => setFolder(crumbs.slice(0, i + 1).join("/"))}
               >
                 {part}
@@ -233,7 +233,7 @@ export function MoveDialog({
         {folders === null ? (
           <Spinner />
         ) : folders.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted">{t("cloud.move.noFolders")}</p>
+          <p className="py-6 text-center text-[13px] text-ink">{t("cloud.move.noFolders")}</p>
         ) : (
           <ul className="flex flex-col">
             {folders.map((f) => {
@@ -316,7 +316,7 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
             <KeylineIcon icon={History} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t("cloud.versions.current")}</p>
-              <p className="text-[12.5px] text-muted">
+              <p className="text-[12.5px] text-ink">
                 {formatFull(entry.mtime)} · {formatBytes(entry.size)}
               </p>
             </div>
@@ -327,14 +327,14 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
             <Spinner />
           </div>
         ) : versions.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted">{t("cloud.versions.none")}</p>
+          <p className="py-6 text-center text-[13px] text-ink">{t("cloud.versions.none")}</p>
         ) : (
           <ul>
             {versions.map((v) => (
               <li key={v.mtime} className="flex items-center gap-3 border-b border-hair py-2.5 last:border-b-0">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">{formatFull(v.mtime)}</p>
-                  <p className="text-[12.5px] text-muted">{formatBytes(v.size)}</p>
+                  <p className="text-[12.5px] text-ink">{formatBytes(v.size)}</p>
                 </div>
                 <Button
                   size="icon-sm"

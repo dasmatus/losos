@@ -22,6 +22,7 @@ import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
+import { Hint } from "@/components/hint";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -101,7 +102,7 @@ function Audience({ who }: { who: keyof typeof AUDIENCE }) {
   const t = useT();
   const a = AUDIENCE[who];
   return (
-    <span className="inline-flex items-center gap-1 text-[12px] text-muted" data-audience={who}>
+    <span className="inline-flex items-center gap-1 text-[12px] text-ink" data-audience={who}>
       <KeylineIcon icon={a.icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t(a.label)}
     </span>
@@ -200,8 +201,8 @@ export default function WikisScreen() {
         data-wiki-entry={key}
         className={cn(
           "flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left outline-none transition-colors duration-150",
-          "focus-visible:ring-2 focus-visible:ring-accent/40",
-          current ? "bg-accent-wash text-ink" : "text-muted hover:bg-sunk hover:text-ink",
+          "text-ink focus-visible:ring-2 focus-visible:ring-accent/40",
+          current ? "bg-accent-wash" : "hover:bg-sunk",
         )}
       >
         <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -214,7 +215,7 @@ export default function WikisScreen() {
   );
 
   const groupTitle = (label: string, count: number) => (
-    <h3 className="flex items-center gap-2 px-2 pt-3 pb-1 text-[11.5px] font-semibold tracking-wide text-faint uppercase first:pt-1">
+    <h3 className="flex items-center gap-2 px-2 pt-3 pb-1 text-[11.5px] font-semibold tracking-wide text-ink uppercase first:pt-1">
       <span className="flex-1">{label}</span>
       <span className="tabular-nums">{count}</span>
     </h3>
@@ -282,9 +283,9 @@ export default function WikisScreen() {
             ) : (
               <>
                 {groupTitle(t("wiki.group.spaces"), shownSpaces.length)}
-                {gitDown && <p className="px-2 py-1 text-[12.5px] text-muted">{t("wiki.gitDown")}</p>}
+                {gitDown && <p className="px-2 py-1 text-[12.5px] text-ink">{t("wiki.gitDown")}</p>}
                 {!gitDown && shownSpaces.length === 0 && (
-                  <p className="px-2 py-1 text-[12.5px] text-muted">{words === "" ? t("wiki.noSpaces") : t("wiki.noMatch")}</p>
+                  <p className="px-2 py-1 text-[12.5px] text-ink">{words === "" ? t("wiki.noSpaces") : t("wiki.noMatch")}</p>
                 )}
                 <ul className="flex flex-col gap-px">
                   {shownSpaces.map((s) =>
@@ -294,7 +295,7 @@ export default function WikisScreen() {
                       LibraryBig,
                       s.repo,
                       <span className="flex items-center gap-2">
-                        <span className="text-[12px] text-muted">{t("wiki.pages", { count: s.pages })}</span>
+                        <span className="text-[12px] text-ink">{t("wiki.pages", { count: s.pages })}</span>
                         <Audience who={s.visibility} />
                       </span>,
                       () => pick({ kind: "space", owner: s.owner, repo: s.repo, page: "" }),
@@ -312,7 +313,7 @@ export default function WikisScreen() {
                           Notebook,
                           k.title,
                           <span className="flex items-center gap-2">
-                            <span className="text-[12px] text-muted">{t("wiki.notes", { count: k.notes })}</span>
+                            <span className="text-[12px] text-ink">{t("wiki.notes", { count: k.notes })}</span>
                             <Audience who={k.audience} />
                           </span>,
                           () => pick({ kind: "kb", slug: k.slug }),
@@ -428,7 +429,7 @@ function Results({
           <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("wiki.results", { query: q })}</h2>
-        {found.data !== null && <span className="text-[13px] text-muted tabular-nums">{total}</span>}
+        {found.data !== null && <span className="text-[13px] text-ink tabular-nums">{total}</span>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {found.data === null ? (
@@ -446,8 +447,8 @@ function Results({
                   data-hit={`${h.repo}/${h.page}`}
                 >
                   <span className="block truncate text-[13px] font-medium text-ink">{h.title}</span>
-                  <span className="block truncate text-[12px] text-muted">{h.repo}</span>
-                  {h.text !== null && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
+                  <span className="block truncate text-[12px] text-ink">{h.repo}</span>
+                  {h.text !== null && <span className="line-clamp-2 text-[12px] text-ink">{h.text}</span>}
                 </button>
               </li>
             ))}
@@ -461,12 +462,12 @@ function Results({
                   data-hit={`${h.slug}/${h.path}`}
                 >
                   <span className="block truncate text-[13px] font-medium text-ink">{titleOf(h.path.replace(/\.(note|md|markdown)$/iu, ""))}</span>
-                  <span className="block truncate text-[12px] text-muted">{h.site}</span>
-                  {h.text !== "" && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
+                  <span className="block truncate text-[12px] text-ink">{h.site}</span>
+                  {h.text !== "" && <span className="line-clamp-2 text-[12px] text-ink">{h.text}</span>}
                 </a>
               </li>
             ))}
-            {total === 0 && <li className="px-2 py-2 text-[13px] text-muted">{t("wiki.noResults")}</li>}
+            {total === 0 && <li className="px-2 py-2 text-[13px] text-ink">{t("wiki.noResults")}</li>}
             <li className="mt-2 border-t border-hair pt-2">
               <a
                 href={handbookSearchHref(q, locale)}
@@ -583,12 +584,12 @@ function Space({
           </div>
           {w !== null && (
             <div className="flex flex-col gap-1.5 border-t border-hair px-4 py-3 text-[12.5px]">
-              <span className="text-muted">{owner}</span>
+              <span className="text-ink">{owner}</span>
               <a href={site} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-accent hover:underline" data-wiki-site>
                 <KeylineIcon icon={SquareArrowOutUpRight} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("wiki.space.site")}
               </a>
-              <span className="truncate font-mono text-[11.5px] text-faint" title={w.clone_url}>
+              <span className="truncate font-mono text-[11.5px] text-ink" title={w.clone_url}>
                 git clone {w.clone_url}
               </span>
             </div>
@@ -720,7 +721,7 @@ function KnowledgeBase({ site, slug, hidden, onBack }: { site: KbSite | null; sl
                   href={kbPage(slug, n.path)}
                   target="_blank"
                   rel="noopener"
-                  className="block truncate rounded-control px-2 py-1.5 text-[13px] text-muted hover:bg-sunk hover:text-ink"
+                  className="block truncate rounded-control px-2 py-1.5 text-[13px] text-ink hover:bg-sunk"
                 >
                   {n.title ?? titleOf(n.path.replace(/\.(note|md|markdown)$/iu, ""))}
                 </a>
@@ -754,7 +755,7 @@ function Handbook({ hidden, onBack }: { hidden: boolean; onBack: () => void }) {
                 href={handbookHref(c.entry)}
                 target="_blank"
                 rel="noopener"
-                className="block truncate rounded-control px-2 py-1.5 text-[13px] text-muted hover:bg-sunk hover:text-ink"
+                className="block truncate rounded-control px-2 py-1.5 text-[13px] text-ink hover:bg-sunk"
               >
                 {t(c.label)}
               </a>
@@ -766,17 +767,7 @@ function Handbook({ hidden, onBack }: { hidden: boolean; onBack: () => void }) {
   );
 }
 
-function Overview({
-  icon,
-  title,
-  kind,
-  audience,
-  text,
-  href,
-  open,
-  onBack,
-  children,
-}: {
+function Overview({ icon, title, kind, audience, text, href, open, onBack, children }: {
   icon: IconComponent;
   title: string;
   kind: string;
@@ -801,7 +792,9 @@ function Overview({
             <KeylineIcon icon={icon} size={20} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="text-[19px] leading-tight font-semibold tracking-tight">{title}</h2>
+            <Hint text={text}>
+              <h2 className="w-fit text-[19px] leading-tight font-semibold tracking-tight">{title}</h2>
+            </Hint>
             <span className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">{kind}</Badge>
               <Audience who={audience} />
@@ -812,7 +805,6 @@ function Overview({
             {open}
           </a>
         </div>
-        <p className="max-w-prose text-[13px] text-muted">{text}</p>
         {children}
       </div>
     </div>

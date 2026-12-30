@@ -327,7 +327,7 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
         "flex min-w-0 flex-col overflow-hidden rounded-control border border-line bg-surface",
         "transition-[border-color,box-shadow] duration-150",
         "hover:border-muted/60 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/35",
-        disabled === true && "cursor-not-allowed bg-sunk text-faint",
+        disabled === true && "cursor-not-allowed bg-sunk opacity-60",
         className,
       )}
       data-testid="rich-composer"
@@ -392,7 +392,7 @@ function Tool({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(
-        "inline-flex size-7 items-center justify-center rounded-control text-muted",
+        "inline-flex size-7 items-center justify-center rounded-control text-glyph hover:text-ink",
         "hover:bg-sunk hover:text-ink",
         pressed === true && "bg-sunk text-ink",
         disabled === true && "pointer-events-none opacity-45",

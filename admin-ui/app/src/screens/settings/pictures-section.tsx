@@ -124,7 +124,7 @@ export function PicturesSection({ disabled }: { disabled: boolean }) {
                     disabled={off}
                     onClick={() => void untrust(id)}
                     aria-label={t("pictures.settings.untrust", { name: id })}
-                    className="rounded-full p-0.5 text-muted transition-colors hover:bg-sunk hover:text-ink disabled:opacity-45"
+                    className="rounded-full p-0.5 text-glyph transition-colors hover:bg-sunk hover:text-ink disabled:opacity-45"
                   >
                     <KeylineIcon icon={X} className="size-3" />
                   </button>

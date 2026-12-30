@@ -124,7 +124,7 @@ export function KbRoot() {
           </EmptyHeader>
         </Empty>
       ) : site === null || vault === null ? (
-        <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
+        <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-ink" role="status">
           <Spinner size={16} />
           {t("notes.loading")}
         </div>
@@ -259,13 +259,13 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
     middle = (
       <div className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface px-5 py-4" data-slot="card">
         <header className="flex flex-col gap-1">
-          {folder !== "" && <p className="truncate text-[12.5px] text-muted">{folder.split("/").join(" / ")}</p>}
+          {folder !== "" && <p className="truncate text-[12.5px] text-ink">{folder.split("/").join(" / ")}</p>}
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight" data-note-title>
             {displayName(note)}
           </h1>
         </header>
         {body === null ? (
-          <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
+          <div className="flex min-h-40 items-center gap-2 text-[13px] text-ink" role="status">
             <Spinner size={16} />
             {t("notes.loading")}
           </div>
@@ -374,7 +374,7 @@ function Contents({ vault, current, onOpen }: { vault: Vault; current: string | 
       </div>
       {hits !== null ? (
         <ul className="flex flex-col gap-1" aria-label={t("notes.search.results")} data-search-hits>
-          {hits.length === 0 && <li className="px-1.5 text-[12.5px] text-faint">{t("notes.search.none")}</li>}
+          {hits.length === 0 && <li className="px-1.5 text-[12.5px] text-ink">{t("notes.search.none")}</li>}
           {hits.map((h, i) => (
             <li key={`${h.path}:${h.line}:${i}`}>
               <a
@@ -387,7 +387,7 @@ function Contents({ vault, current, onOpen }: { vault: Vault; current: string | 
                 className="block rounded-control px-1.5 py-1 hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <span className="block truncate text-[13px] font-medium text-ink">{displayName({ path: h.path, title: null })}</span>
-                {h.text !== "" && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
+                {h.text !== "" && <span className="line-clamp-2 text-[12px] text-ink">{h.text}</span>}
               </a>
             </li>
           ))}

@@ -4,6 +4,7 @@
  * (/apps/<id>/edit); "Make an app" above them opens a new one (/apps/new).
  * Deleting one deletes its data with it, so it asks first. */
 
+import { Explained } from "@/components/hint";
 import * as React from "react";
 import { Link } from "react-router-dom";
 
@@ -40,7 +41,6 @@ export function YourApps({ mine, disabled }: { mine: UserApps; disabled: boolean
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{t("store.col.name")}</TableHead>
-              <TableHead className="max-md:hidden">{t("store.col.description")}</TableHead>
               <TableHead>
                 <span className="sr-only">{t("store.col.actions")}</span>
               </TableHead>
@@ -72,12 +72,15 @@ function AppRow({ app, disabled, onDelete }: { app: UserAppSummary; disabled: bo
   const t = useT();
   return (
     <TableRow data-testid="your-app">
-      <TableCell className="max-w-56 max-sm:max-w-40">
-        <Link to={`/apps/${app.id}`} className="block truncate font-medium text-ink hover:underline">
-          {app.name}
-        </Link>
+      <TableCell className="w-full max-w-0">
+        <Explained text={app.summary} focusable={false}>
+          <span className="block w-fit max-w-full truncate">
+            <Link to={`/apps/${app.id}`} className="font-medium text-ink hover:underline">
+              {app.name}
+            </Link>
+          </span>
+        </Explained>
       </TableCell>
-      <TableCell className="w-full max-w-80 truncate text-muted max-md:hidden">{app.summary}</TableCell>
       <TableCell className="py-1.5 text-right">
         <span className="inline-flex items-center gap-1.5">
           <Link to={`/apps/${app.id}/edit`} className={buttonVariants({ size: "sm", variant: "ghost" })}>

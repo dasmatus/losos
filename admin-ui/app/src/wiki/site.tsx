@@ -138,7 +138,7 @@ function Header({ title, home, go, signedIn }: { title: string; home: string; go
 function Loading() {
   const t = useT();
   return (
-    <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
+    <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-ink" role="status">
       <Spinner size={16} />
       {t("wiki.site.loading")}
     </div>
@@ -177,7 +177,7 @@ function Directory({ go }: { go: (url: string) => void }) {
       ) : list.data === null ? (
         <Loading />
       ) : spaces.length === 0 ? (
-        <p className="text-[13.5px] text-muted">{t("wiki.site.none")}</p>
+        <p className="text-[13.5px] text-ink">{t("wiki.site.none")}</p>
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2">
           {spaces.map((s) => (
@@ -202,7 +202,7 @@ function Directory({ go }: { go: (url: string) => void }) {
                     s.repo
                   )}
                 </span>
-                <span className="text-[12px] text-faint">
+                <span className="text-[12px] text-ink">
                   {s.owner} · {t("wiki.pages", { count: s.pages })}
                 </span>
               </a>
@@ -266,7 +266,7 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
           </InputGroup>
         </form>
         <PageTree names={names} current={page.data?.name ?? name} base={base} onOpen={open} label={t("wiki.pagesOf", { space: repo })} />
-        <p className="mt-auto pt-3 text-[12px] text-faint">{owner}</p>
+        <p className="mt-auto pt-3 text-[12px] text-ink">{owner}</p>
       </aside>
       {tree && <button type="button" aria-hidden="true" tabIndex={-1} className="fixed inset-0 z-40 bg-ink/20 lg:hidden" onClick={() => setTree(false)} />}
 
@@ -363,7 +363,7 @@ function Results({
       {hits.data === null ? (
         <Loading />
       ) : list.length === 0 ? (
-        <p className="px-5 py-4 text-[13.5px] text-muted">{t("wiki.noResults")}</p>
+        <p className="px-5 py-4 text-[13.5px] text-ink">{t("wiki.noResults")}</p>
       ) : (
         <ul className="flex flex-col p-2">
           {list.map((h, i) => (
@@ -375,7 +375,7 @@ function Results({
                 data-hit={h.page}
               >
                 <span className="block text-[14px] font-medium text-ink">{h.title}</span>
-                {h.text !== null && <span className="line-clamp-2 text-[13px] text-muted">{h.text}</span>}
+                {h.text !== null && <span className="line-clamp-2 text-[13px] text-ink">{h.text}</span>}
               </button>
             </li>
           ))}

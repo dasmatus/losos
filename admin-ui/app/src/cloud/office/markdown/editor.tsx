@@ -262,7 +262,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   if (error !== null) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="max-w-md text-sm text-muted">{explain(error)}</p>
+        <p className="max-w-md text-sm text-ink">{explain(error)}</p>
         <Button variant="secondary" onClick={onClose}>
           {t("office.back")}
         </Button>
@@ -318,7 +318,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
             <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
           {meta !== null && !readOnly && (
-            <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
+            <p className="truncate text-[12px] leading-tight text-ink" data-testid="office-saved" data-connection={connection} aria-live="polite">
               {status}
             </p>
           )}

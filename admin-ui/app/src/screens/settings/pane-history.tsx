@@ -215,7 +215,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
                       {t(`history.sync.state.${config.sync.state}`)}
                     </Badge>
                     {config.sync.syncedAt !== null && (
-                      <span className="text-[12.5px] text-muted">
+                      <span className="text-[12.5px]">
                         {t("history.sync.lastAt", { when: when(config.sync.syncedAt) })}
                       </span>
                     )}
@@ -225,7 +225,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
                   <>
                     {config.sync.detail}
                     {config.sync.remoteHead !== null && (
-                      <span className="numeric block text-faint">
+                      <span className="numeric block">
                         {t("history.sync.remote", { sha: short(config.sync.remoteHead) })}
                       </span>
                     )}
@@ -247,7 +247,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
               id={channelId}
               slot={channel}
               title={t("history.update.channel")}
-              detail={picked === undefined || picked === null ? undefined : t(picked[2])}
+              hint={picked === undefined || picked === null ? undefined : t(picked[2])}
               choices={CHANNELS.map(([value, label]) => [value, t(label)] as const)}
             />
           )}
@@ -265,7 +265,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
                     {t(`history.update.state.${config.upstream.report.state}`)}
                   </Badge>
                   {config.upstream.report.syncedAt !== null && (
-                    <span className="text-[12.5px] text-muted">
+                    <span className="text-[12.5px]">
                       {t("history.sync.lastAt", { when: when(config.upstream.report.syncedAt) })}
                     </span>
                   )}
@@ -275,7 +275,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
                 <>
                   {config.upstream.report.detail}
                   {config.upstream.report.remoteHead !== null && (
-                    <span className="numeric block text-faint">
+                    <span className="numeric block">
                       {t("history.update.remote", { sha: short(config.upstream.report.remoteHead) })}
                     </span>
                   )}
@@ -302,7 +302,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
         <Group>
           {config.log.length === 0 ? (
             <Row last>
-              <RowText title={<span className="text-muted">{t("history.commits.empty")}</span>} />
+              <RowText title={t("history.commits.empty")} />
             </Row>
           ) : (
             config.log.map((entry, index) => (

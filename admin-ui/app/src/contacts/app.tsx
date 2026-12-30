@@ -46,6 +46,7 @@ import { useLocale, useT } from "@/lib/i18n-react";
 import { chatWithHref, composeMailHref } from "@/lib/intents";
 import { contextMenu, type MenuBuilder, type MenuItem } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
+import { PersonName } from "./person-name";
 import { ContactEditor, labelText } from "./editor";
 import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Search, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
 
@@ -438,7 +439,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
               )}
               {groups.map((g) => (
                 <section key={g.letter} aria-label={g.letter}>
-                  <h2 className="sticky top-0 z-10 border-b border-hair bg-surface/95 px-4 py-1 text-[12px] font-semibold text-muted backdrop-blur-sm">
+                  <h2 className="sticky top-0 z-10 border-b border-hair bg-surface/95 px-4 py-1 text-[12px] font-semibold text-ink backdrop-blur-sm">
                     {g.letter}
                   </h2>
                   <ul>
@@ -455,8 +456,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
                         >
                           <PersonAvatar person={{ name: keyOf(s), displayName: nameOf(s), picture: pictureOf(s) }} size="sm" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{nameOf(s)}</span>
-                            <span className="block truncate text-[12.5px] text-muted" data-private="">{detailOf(s)}</span>
+                            <PersonName name={nameOf(s)} detail={detailOf(s)} />
                           </span>
                         </button>
                       </li>
@@ -558,7 +558,7 @@ function Line({
     <li className="group flex items-start gap-3 py-2">
       <KeylineIcon icon={icon} size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] text-muted">{label}</p>
+        <p className="text-[12px] text-ink">{label}</p>
         {href !== undefined ? (
           <a href={href} className="text-sm break-words text-accent hover:underline" rel="noreferrer" data-private="">
             {value}
@@ -669,8 +669,8 @@ function Person({
             size="xl"
           />
           <h2 className="mt-1 text-[19px] leading-tight font-semibold tracking-tight break-words">{nameOf(someone)}</h2>
-          {c?.nickname !== undefined && c.nickname !== "" && <p className="text-sm text-muted">"{c.nickname}"</p>}
-          {subtitle !== "" && <p className="text-[13px] text-muted">{subtitle}</p>}
+          {c?.nickname !== undefined && c.nickname !== "" && <p className="text-sm text-ink">"{c.nickname}"</p>}
+          {subtitle !== "" && <p className="text-[13px] text-ink">{subtitle}</p>}
           {c?.tags !== undefined && c.tags.length > 0 && (
             <div className="flex flex-wrap justify-center gap-1.5">
               {c.tags.map((tag) => (
@@ -842,14 +842,14 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           )}
         >
           {busy !== null ? (
-            <p className="flex items-center gap-2 text-sm text-muted">
+            <p className="flex items-center gap-2 text-sm text-ink">
               <Spinner size={16} />
               {t("contacts.importing", { file: busy })}
             </p>
           ) : (
             <>
               <KeylineIcon icon={Upload} size={24} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
-              <p className="text-sm text-muted">{t("contacts.importDrop")}</p>
+              <p className="text-sm text-ink">{t("contacts.importDrop")}</p>
               <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
                 {t("contacts.importChoose")}
               </Button>

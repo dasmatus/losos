@@ -36,7 +36,7 @@ function ThreadRow({ thread, active, onOpen }: { thread: ThreadSummary; active: 
         <span className="min-w-0 flex-1 truncate">
           <Masked text={text} still />
         </span>
-        <span className="shrink-0 text-[11.5px] text-muted tabular-nums" aria-label={t("chat.thread.replies", { count: thread.count })}>
+        <span className="shrink-0 text-[11.5px] text-ink tabular-nums" aria-label={t("chat.thread.replies", { count: thread.count })}>
           {thread.count}
         </span>
       </button>

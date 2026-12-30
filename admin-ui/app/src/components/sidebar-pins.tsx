@@ -64,7 +64,7 @@ export function PinnedSection({
           onClick={onEdit}
           className={cn(
             "mx-1 rounded-control border border-dashed border-line px-2.5 py-2 text-left",
-            "text-[12.5px] leading-snug text-muted transition-colors duration-150 hover:border-accent/45 hover:text-ink",
+            "text-[12.5px] leading-snug text-ink transition-colors duration-150 hover:border-accent/45",
           )}
         >
           {t("pins.empty")}

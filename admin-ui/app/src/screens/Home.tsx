@@ -32,6 +32,7 @@ import {
   type Availabilities,
 } from "@/lib/apps";
 import { useT } from "@/lib/i18n-react";
+import { Hint } from "@/components/hint";
 import { cn, setCssVar } from "@/lib/utils";
 import { Page, type BlockMap } from "@/pages/page";
 import { deskBlocks } from "@/home/blocks";
@@ -244,7 +245,7 @@ function ApplyingChange({ status, offer }: { status: StatusResponse; offer: Reac
       </AlertTitle>
       <AlertDescription>
         {status.message !== "" && (
-          <p className="w-full truncate text-[12px] text-muted">{status.message}</p>
+          <p className="w-full truncate text-[12px] text-ink">{status.message}</p>
         )}
         <Progress className="mt-1.5" value={null} label={t("home.applying.short")} />
       </AlertDescription>
@@ -274,6 +275,7 @@ type Lending = "off" | "waiting" | "lent";
 function StorageStrip({ lending, storage }: { lending: Lending; storage: HomeStorage | null }) {
   const t = useT();
   const sharing = lending === "lent";
+  const stays = t(sharing ? "home.storage.sharing" : lending === "waiting" ? "home.storage.waiting" : "home.storage.local");
   const measured = readStorage(storage, sharing);
   const usedPercent = measured === null ? null : measured.usedPercent;
   const lentPercent = measured === null ? null : measured.lentPercent;
@@ -330,23 +332,25 @@ function StorageStrip({ lending, storage }: { lending: Lending; storage: HomeSto
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-        <span className="inline-flex items-center gap-1.5 text-muted">
-          <span className="inline-block size-2.5 shrink-0 rounded-[3px] bg-accent" aria-hidden="true" />
-          {t("home.storage.onThisBox")}
-          {measured !== null && (
-            <span className="numeric text-faint">{formatBytes(measured.usedBytes)}</span>
-          )}
-        </span>
+        <Hint text={stays}>
+          <span className="inline-flex items-center gap-1.5 text-ink">
+            <span className="inline-block size-2.5 shrink-0 rounded-[3px] bg-accent" aria-hidden="true" />
+            {t("home.storage.onThisBox")}
+            {measured !== null && (
+              <span className="numeric">{formatBytes(measured.usedBytes)}</span>
+            )}
+          </span>
+        </Hint>
 
         {sharing && (
-          <span className="inline-flex items-center gap-1.5 text-muted">
+          <span className="inline-flex items-center gap-1.5 text-ink">
             <span
               className="hatched-solid inline-block size-2.5 shrink-0 rounded-[3px]"
               aria-hidden="true"
             />
             {t("home.storage.lent")}
             {measured !== null && measured.lentBytes !== null && (
-              <span className="numeric text-faint">{formatBytes(measured.lentBytes)}</span>
+              <span className="numeric">{formatBytes(measured.lentBytes)}</span>
             )}
           </span>
         )}
@@ -354,24 +358,16 @@ function StorageStrip({ lending, storage }: { lending: Lending; storage: HomeSto
         {/* The empty tail of the bar, named. Without this the track just stops
             somewhere and nothing says what the rest of it is. */}
         {measured !== null && measured.freeBytes > 0 && (
-          <span className="inline-flex items-center gap-1.5 text-muted">
+          <span className="inline-flex items-center gap-1.5 text-ink">
             <span
               className="inline-block size-2.5 shrink-0 rounded-[3px] bg-sunk ring-1 ring-line ring-inset"
               aria-hidden="true"
             />
             {t("home.storage.roomLeft")}
-            <span className="numeric text-faint">{formatBytes(measured.freeBytes)}</span>
+            <span className="numeric">{formatBytes(measured.freeBytes)}</span>
           </span>
         )}
       </div>
-
-      <p className="text-[12px] text-faint">
-        {lending === "lent"
-          ? t("home.storage.sharing")
-          : lending === "waiting"
-            ? t("home.storage.waiting")
-            : t("home.storage.local")}
-      </p>
     </div>
   );
 }

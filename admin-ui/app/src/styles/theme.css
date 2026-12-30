@@ -16,6 +16,8 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
+  /* Icons only: nix/check-gray.ts refuses gray words. */
+  --color-glyph: var(--muted);
 
   --color-line: var(--line);
   --color-hair: var(--hair);

@@ -785,7 +785,7 @@ function SignInDialog({ open }: { open: boolean }) {
    * Glass-wrapped on Apple (#1142), the plain sunk panel elsewhere. */
   const startingFacts = (
     <>
-      <div className="flex items-center gap-2 text-[13px] text-muted">
+      <div className="flex items-center gap-2 text-[13px] text-ink">
         <Spinner />
         <p aria-live="polite" className="flex-1">{t("shell.signIn.starting")}</p>
         {game.offer}

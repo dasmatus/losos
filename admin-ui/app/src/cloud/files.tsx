@@ -8,7 +8,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Spinner } from "@/components/ui/progress";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { createWorkbook } from "@/sheets/api";
 import { cloud, isAbort, joinPath, parentOf, type Entry } from "./api";
 import { NameDialog, explain, failed } from "./dialogs";
@@ -48,7 +47,7 @@ export function Crumbs({ path }: { path: string }) {
   const parts = path === "" ? [] : path.split("/");
   return (
     <nav aria-label={t("cloud.crumbs")} className="flex min-w-0 flex-wrap items-center gap-1 text-[19px] leading-tight">
-      <Link to="/files" className={cn("font-semibold tracking-tight", parts.length > 0 && "text-muted hover:text-ink")}>
+      <Link to="/files" className="font-semibold tracking-tight">
         {t("cloud.nav.files")}
       </Link>
       {parts.map((part, i) => (
@@ -59,7 +58,7 @@ export function Crumbs({ path }: { path: string }) {
               {part}
             </span>
           ) : (
-            <Link to={folderHref(parts.slice(0, i + 1).join("/"))} className="truncate text-muted hover:text-ink">
+            <Link to={folderHref(parts.slice(0, i + 1).join("/"))} className="truncate text-ink">
               {part}
             </Link>
           )}

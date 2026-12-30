@@ -1,3 +1,5 @@
+import { Explained } from "@/components/hint";
+import { PageHeader } from "@/components/page-header";
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
@@ -12,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { git, type Visibility } from "./api";
 import { when, whenFull } from "./format";
-import { ErrorAlert, explain, Loading, PageTitle, VisibilityBadge, VisibilityField } from "./parts";
+import { ErrorAlert, explain, Loading, VisibilityBadge, VisibilityField } from "./parts";
 import { useLoad, useMe, useVisitor } from "./store";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
@@ -33,16 +35,14 @@ export function RepoList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex min-h-9 flex-wrap items-center gap-3">
-        <PageTitle>{t(visitor ? "git.visitor.title" : "git.repos.title")}</PageTitle>
+      <PageHeader title={t(visitor ? "git.visitor.title" : "git.repos.title")} hint={t(visitor ? "git.visitor.summary" : "git.repos.summary")}>
         {!visitor && (
-          <Button size="sm" className="ml-auto" onClick={() => setCreating(true)} data-task="new-repository">
+          <Button size="sm" onClick={() => setCreating(true)} data-task="new-repository">
             <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("git.repos.new")}
           </Button>
         )}
-      </div>
-      <p className="text-[13px] text-muted">{t(visitor ? "git.visitor.summary" : "git.repos.summary")}</p>
+      </PageHeader>
       {repos.error !== null ? (
         <ErrorAlert error={repos.error} />
       ) : repos.data === null ? (
@@ -59,7 +59,6 @@ export function RepoList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{t("git.repos.col.name")}</TableHead>
-              <TableHead className="max-md:hidden">{t("git.repos.col.description")}</TableHead>
               <TableHead className="max-sm:hidden">{t("git.repos.col.updated")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -68,14 +67,17 @@ export function RepoList() {
               <TableRow key={r.id}>
                 <TableCell>
                   <span className="flex min-w-0 items-center gap-2">
-                    <Link to={gp(`/${r.owner.login}/${r.name}`)} className="truncate font-medium text-ink hover:underline">
-                      {me !== null && r.owner.login === me.login ? r.name : r.full_name}
-                    </Link>
+                    <Explained text={r.description} focusable={false}>
+                      <span className="min-w-0 truncate">
+                        <Link to={gp(`/${r.owner.login}/${r.name}`)} className="font-medium text-ink hover:underline">
+                          {me !== null && r.owner.login === me.login ? r.name : r.full_name}
+                        </Link>
+                      </span>
+                    </Explained>
                     <VisibilityBadge visibility={r.visibility} compact />
                   </span>
                 </TableCell>
-                <TableCell className="max-w-80 truncate text-muted max-md:hidden">{r.description}</TableCell>
-                <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={whenFull(r.updated)}>
+                <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(r.updated)}>
                   {when(r.updated)}
                 </TableCell>
               </TableRow>

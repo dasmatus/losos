@@ -160,7 +160,7 @@ export function Filmstrip({
     >
       {slides.map((slide, i) => (
         <li key={i} data-slide-index={i} data-index={i} className="flex items-start gap-2">
-          <span className="w-4 pt-1 text-right text-[11px] text-muted tabular-nums">{i + 1}</span>
+          <span className="w-4 pt-1 text-right text-[11px] text-ink tabular-nums">{i + 1}</span>
           <button
             type="button"
             className={cn(

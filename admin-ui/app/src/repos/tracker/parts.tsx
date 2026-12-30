@@ -41,11 +41,11 @@ export const PRIORITY_NAME: Record<Priority, MessageKey> = {
 export const PRIORITIES: Priority[] = [1, 2, 3, 4, 0];
 
 const CATEGORY_TONE: Record<Category, string> = {
-  backlog: "text-faint",
-  unstarted: "text-muted",
+  backlog: "text-glyph",
+  unstarted: "text-glyph",
   started: "text-warn",
   done: "text-accent",
-  canceled: "text-faint",
+  canceled: "text-glyph",
 };
 
 /** A state as a ring: dashed for the backlog, empty to do, half for under
@@ -143,7 +143,7 @@ export function LabelDot({ color, className }: { color: string; className?: stri
 
 export function LabelChip({ label }: { label: Label }) {
   return (
-    <span className="inline-flex max-w-32 items-center gap-1.5 rounded-full border border-line px-2 py-px text-[12px] text-muted" title={label.description || label.name}>
+    <span className="inline-flex max-w-32 items-center gap-1.5 rounded-full border border-line px-2 py-px text-[12px] text-ink" title={label.description || label.name}>
       <LabelDot color={label.color} />
       <span className="truncate">{label.name}</span>
     </span>
@@ -156,7 +156,7 @@ export function Assignee({ login, size = "xs", className }: { login: string | nu
   if (login === null) {
     return (
       <span
-        className={cn("inline-flex shrink-0 items-center justify-center rounded-full border border-dashed border-line text-faint", size === "xs" ? "size-6" : "size-8", className)}
+        className={cn("inline-flex shrink-0 items-center justify-center rounded-full border border-dashed border-line", size === "xs" ? "size-6" : "size-8", className)}
         aria-label={t("tracker.unassigned")}
         title={t("tracker.unassigned")}
       />
@@ -173,7 +173,7 @@ export function DueDate({ due, today, open }: { due: string; today: string; open
   const soon = open && !late && due <= addDays(today, 2);
   return (
     <span
-      className={cn("shrink-0 text-[12px] tabular-nums", late ? "text-crit" : soon ? "text-warn" : "text-muted")}
+      className={cn("shrink-0 text-[12px] tabular-nums", late ? "text-crit" : soon ? "text-warn" : "text-ink")}
       title={t("tracker.due.full", { date: due })}
       data-due={late ? "late" : soon ? "soon" : "later"}
     >
@@ -250,7 +250,7 @@ export function StateMenu({
           <DropdownMenuItem key={s.id} onClick={() => onPick(s)} data-state-id={s.id}>
             <StateIcon category={s.category} />
             <span className="min-w-0 flex-1 truncate">{s.name}</span>
-            {i < 9 && <kbd className="text-[11px] text-faint">{i + 1}</kbd>}
+            {i < 9 && <kbd className="text-[11px] text-ink">{i + 1}</kbd>}
             <Check on={s.id === current} />
           </DropdownMenuItem>
         ))}
@@ -270,7 +270,7 @@ export function PriorityMenu({ current, onPick, ...menu }: MenuProps & { current
           <DropdownMenuItem key={p} onClick={() => onPick(p)} data-priority={p}>
             <PriorityIcon priority={p} />
             <span className="flex-1">{t(PRIORITY_NAME[p])}</span>
-            <kbd className="text-[11px] text-faint">{p}</kbd>
+            <kbd className="text-[11px] text-ink">{p}</kbd>
             <Check on={p === current} />
           </DropdownMenuItem>
         ))}
@@ -303,7 +303,7 @@ export function AssigneeMenu({ current, onPick, ...menu }: MenuProps & { current
             <PersonAvatar person={faces(p.login)} size="xs" />
             <span className="min-w-0 flex-1 truncate">
               {faces(p.login).displayName || p.fullName || p.login}
-              {p.login === me && <span className="text-muted"> · {t("tracker.me")}</span>}
+              {p.login === me && <span className="text-ink"> · {t("tracker.me")}</span>}
             </span>
             <Check on={current === p.login} />
           </DropdownMenuItem>
@@ -392,7 +392,7 @@ export function CycleMenu({
         {open.map((c) => (
           <DropdownMenuItem key={c.id} onClick={() => onPick(c.id)}>
             <span className="min-w-0 flex-1 truncate">{cycleName(c, t)}</span>
-            <span className="text-[12px] text-muted tabular-nums">
+            <span className="text-[12px] text-ink tabular-nums">
               {shortDay(c.starts)} – {shortDay(c.ends)}
             </span>
             <Check on={current === c.id} />

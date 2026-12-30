@@ -319,7 +319,7 @@ function SidebarGroupLabel({ className, ...props }: React.ComponentProps<"div">)
     <div
       data-slot="sidebar-group-label"
       className={cn(
-        "px-2 pt-1 pb-1.5 text-[11.5px] font-medium tracking-wide text-faint",
+        "px-2 pt-1 pb-1.5 text-[11.5px] font-medium tracking-wide text-ink",
         "group-data-[collapsible=icon]/sidebar:sr-only",
         className,
       )}
@@ -421,7 +421,7 @@ function SidebarMenuIcon({
       aria-hidden="true"
       className={cn(
         "flex size-[21px] shrink-0 items-center justify-center rounded-[6px] transition-colors duration-150",
-        active ? "bg-accent-wash text-accent" : "bg-surface text-muted",
+        active ? "bg-accent-wash text-accent" : "bg-surface text-glyph",
         className,
       )}
     >
@@ -442,7 +442,7 @@ function SidebarMenuAction({ render, className, ...props }: useRender.ComponentP
         type: render === undefined ? "button" : undefined,
         className: cn(
           "absolute top-1 right-1 flex size-6 items-center justify-center rounded-[6px]",
-          "text-muted transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink",
+          "text-glyph transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink",
           "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
           "peer-data-[active=true]/menu-button:text-surface peer-data-[active=true]/menu-button:hover:bg-accent-wash peer-data-[active=true]/menu-button:hover:text-accent",
           "group-data-[collapsible=icon]/sidebar:hidden",
@@ -459,7 +459,7 @@ function SidebarMenuBadge({ className, ...props }: React.ComponentProps<"span">)
     <span
       data-slot="sidebar-menu-badge"
       className={cn(
-        "ml-auto shrink-0 rounded-[6px] bg-surface px-1.5 py-px text-[10.5px] font-medium tracking-wide text-faint",
+        "ml-auto shrink-0 rounded-[6px] bg-surface px-1.5 py-px text-[10.5px] font-medium tracking-wide text-ink",
         "group-data-[collapsible=icon]/sidebar:hidden",
         className,
       )}

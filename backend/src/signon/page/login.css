@@ -46,7 +46,7 @@ body {
 
 h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
 
-.lede { margin: .35rem 0 2rem; color: var(--muted, #94a2b0); overflow-wrap: anywhere; }
+.lede { margin: .35rem 0 2rem; color: var(--ink, #e2e8ee); overflow-wrap: anywhere; }
 
 .notice {
   margin: 0 0 1.25rem;
@@ -58,7 +58,7 @@ h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
 
 .form { display: grid; gap: 1rem; }
 
-.field { display: grid; gap: .4rem; font-size: .9rem; color: var(--muted, #94a2b0); }
+.field { display: grid; gap: .4rem; font-size: .9rem; color: var(--ink, #e2e8ee); }
 
 .field input {
   width: 100%;
@@ -78,7 +78,7 @@ h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
   outline-offset: 2px;
 }
 
-.keep { display: flex; gap: .6rem; align-items: center; font-size: .9rem; color: var(--muted, #94a2b0); }
+.keep { display: flex; gap: .6rem; align-items: center; font-size: .9rem; color: var(--ink, #e2e8ee); }
 
 .keep input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent, #48b3c0); }
 
@@ -101,11 +101,11 @@ h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
 .go.quiet { color: var(--ink, #e2e8ee); background: transparent; border: 1px solid var(--line, #212c36); }
 .go:active { transform: scale(.98); }
 
-.help { margin: 2rem 0 0; text-align: center; color: var(--muted, #94a2b0); }
+.help { margin: 2rem 0 0; text-align: center; color: var(--ink, #e2e8ee); }
 
 .help a { color: var(--ink, #e2e8ee); text-underline-offset: .25em; }
 
-.brand { padding: 1rem; }
+.brand { position: relative; z-index: 1; padding: 1rem; }
 
 .brand .name {
   display: flex;
@@ -119,7 +119,26 @@ h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
 
 .brand .name img { width: 2.2em; height: 2.2em; object-fit: contain; }
 
-.brand .tag { margin: 0; max-width: 24rem; font-size: 1.2rem; color: var(--muted, #94a2b0); }
+.brand .tag { margin: 0; max-width: 24rem; font-size: 1.2rem; color: var(--ink, #e2e8ee); }
+
+/* What the name is, in a tooltip with no script: on hover, a tap or focus. */
+.brand .name[tabindex] { width: fit-content; border-radius: .75rem; }
+.brand .name:focus-visible { outline: 2px solid var(--accent, #48b3c0); outline-offset: 4px; }
+
+.brand .tip {
+  position: absolute;
+  visibility: hidden;
+  margin: -.25rem 0 0;
+  max-width: 24rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--line, #212c36);
+  border-radius: .75rem;
+  background: var(--surface, #141b22);
+}
+
+.brand .name:hover + .tip,
+.brand .name:focus + .tip,
+.brand .tip:hover { visibility: visible; }
 
 @keyframes settle {
   from { opacity: 0; transform: translateY(.75rem); }

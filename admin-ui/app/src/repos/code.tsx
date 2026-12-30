@@ -74,7 +74,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
               onChange={(b) => navigate(gp(`${base}/${file ? "blob" : "tree"}/${path}${b === repo.default_branch ? "" : `?ref=${encodeURIComponent(b)}`}`))}
             />
             <nav aria-label={t("git.code.path")} className="flex min-w-0 flex-wrap items-center gap-1 text-[13.5px]">
-              <Link to={gp(`${base}${refQuery}`)} className={cn("hover:underline", parts.length === 0 ? "font-medium text-ink" : "text-muted")}>
+              <Link to={gp(`${base}${refQuery}`)} className={cn("text-ink hover:underline", parts.length === 0 && "font-medium")}>
                 {repo.name}
               </Link>
               {parts.map((part, i) => (
@@ -83,7 +83,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
                   {i === parts.length - 1 ? (
                     <span className="font-medium text-ink">{part}</span>
                   ) : (
-                    <Link to={link(parts.slice(0, i + 1).join("/"), true)} className="text-muted hover:underline">
+                    <Link to={link(parts.slice(0, i + 1).join("/"), true)} className="text-ink hover:underline">
                       {part}
                     </Link>
                   )}
@@ -134,7 +134,7 @@ function Entries({ dir, link }: { dir: Dir; link: (path: string, dir: boolean) =
     return rank(a) - rank(b) || a.name.localeCompare(b.name);
   });
   if (sorted.length === 0) {
-    return <p className="text-[13px] text-muted">{t("git.code.emptyFolder")}</p>;
+    return <p className="text-[13px] text-ink">{t("git.code.emptyFolder")}</p>;
   }
   return (
     <Table data-tree>
@@ -148,7 +148,7 @@ function Entries({ dir, link }: { dir: Dir; link: (path: string, dir: boolean) =
                 <span className="flex min-w-0 items-center gap-2.5">
                   <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" className={isDir ? "text-accent" : "text-muted"} aria-hidden="true" />
                   {e.type === "submodule" ? (
-                    <span className="truncate text-muted">{e.name}</span>
+                    <span className="truncate text-ink">{e.name}</span>
                   ) : (
                     <Link to={link(e.path, isDir)} className="truncate text-ink hover:underline">
                       {e.name}
@@ -156,7 +156,7 @@ function Entries({ dir, link }: { dir: Dir; link: (path: string, dir: boolean) =
                   )}
                 </span>
               </TableCell>
-              <TableCell className="w-0 text-right whitespace-nowrap text-muted max-sm:hidden">
+              <TableCell className="w-0 text-right whitespace-nowrap text-ink max-sm:hidden">
                 {e.size === null ? "" : formatBytes(e.size)}
               </TableCell>
             </TableRow>
@@ -180,12 +180,12 @@ function FileView({ file }: { file: File }) {
     <section className="overflow-hidden rounded-card border border-line bg-surface" data-file>
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5 text-[13px]">
         <span className="font-medium">{file.name}</span>
-        <span className="text-muted">
+        <span className="text-ink">
           {file.binary ? formatBytes(file.size) : t("git.code.lines", { count: lines.length, size: formatBytes(file.size) })}
         </span>
       </header>
       {file.binary ? (
-        <p className="px-4 py-6 text-center text-[13px] text-muted">{t("git.code.binary")}</p>
+        <p className="px-4 py-6 text-center text-[13px] text-ink">{t("git.code.binary")}</p>
       ) : markdown ? (
         <Markdown source={file.text ?? ""} className="px-5 py-4" />
       ) : (
@@ -199,7 +199,7 @@ function FileView({ file }: { file: File }) {
           </CodeBlockContent>
         </CodeBlock>
       )}
-      {file.truncated && <p className="border-t border-line px-4 py-2 text-[12px] text-muted">{t("git.code.truncated")}</p>}
+      {file.truncated && <p className="border-t border-line px-4 py-2 text-[12px] text-ink">{t("git.code.truncated")}</p>}
     </section>
   );
 }

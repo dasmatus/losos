@@ -36,7 +36,7 @@ export function StatisticsSummary({ state }: { state: StatisticsState }) {
   }
   if (state.kind === "failed") {
     return (
-      <p className="text-[12.5px] leading-snug text-muted">
+      <p className="text-[12.5px] leading-snug text-ink">
         {t("statistics.failed", { message: state.message })}
       </p>
     );
@@ -44,7 +44,7 @@ export function StatisticsSummary({ state }: { state: StatisticsState }) {
   const { stats } = state;
   if (!stats.available) {
     return (
-      <p className="text-[12.5px] leading-snug text-muted">
+      <p className="text-[12.5px] leading-snug text-ink">
         {stats.reason ?? t("statistics.unavailable")}
       </p>
     );
@@ -63,7 +63,7 @@ export function StatisticsSummary({ state }: { state: StatisticsState }) {
           <Badge variant={tone}>{t("statistics.errorRate", { rate: fmt.percent(rate) })}</Badge>
         )}
       </div>
-      <p className="text-[12.5px] leading-snug text-muted">
+      <p className="text-[12.5px] leading-snug text-ink">
         {t("statistics.lastHour", {
           count: hour.requests,
           bytes: fmt.bytes(hour.bytesOut),
@@ -96,7 +96,7 @@ export function StatisticsWidget({
       >
         <span className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-semibold tracking-tight">{t("statistics.title")}</span>
-          <span className="flex items-center gap-1 text-[12.5px] text-muted group-hover:text-ink">
+          <span className="flex items-center gap-1 text-[12.5px] text-ink group-hover:text-ink">
             {t("statistics.open")}
             <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.8} aria-hidden="true" />
           </span>

@@ -38,7 +38,7 @@ import blocks from "./blocks.json";
 import type { PageId } from "./page";
 import { closePageEditor, setDraft, setStyleDraft, takePages, type EditorTarget } from "./store";
 import { X } from "@keyline-icons/react";
-import { HintMark } from "@/components/hint";
+import { Hint, HintMark } from "@/components/hint";
 
 const REGISTRY = JSON.stringify(blocks);
 
@@ -67,12 +67,9 @@ export function PageEditorDock({ target }: { target: EditorTarget }) {
 
 /* The panel both editors are drawn in: a column on the right from md up,
  * a sheet over the lower half of a phone. App.tsx leaves the room for it. */
-function Dock({
-  title,
-  children,
-  footer,
-}: {
+function Dock({ title, about, children, footer }: {
   title: string;
+  about: string;
   children: React.ReactNode;
   footer: React.ReactNode;
 }) {
@@ -88,7 +85,9 @@ function Dock({
       }
     >
       <header className="flex items-center gap-2 border-b border-line px-4 py-3">
-        <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</h2>
+        <Hint text={about}>
+          <h2 className="mr-auto min-w-0 truncate text-[15px] font-semibold">{title}</h2>
+        </Hint>
         <Button
           variant="ghost"
           size="icon"
@@ -101,9 +100,7 @@ function Dock({
         </Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>
-      <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
-        {footer}
-      </footer>
+      <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">{footer}</footer>
     </aside>
   );
 }
@@ -221,6 +218,7 @@ function PageSourceEditor({ id }: { id: PageId }) {
   return (
     <Dock
       title={t("pages.editor.title", { name })}
+      about={t("pages.editor.preview")}
       footer={
         <>
           {source?.custom === true && (
@@ -238,7 +236,6 @@ function PageSourceEditor({ id }: { id: PageId }) {
         </>
       }
     >
-      <p className="text-[13px] leading-snug text-muted">{t("pages.editor.preview")}</p>
       {failed !== null && (
         <Alert variant="crit">
           <AlertDescription>{t("pages.editor.notLoaded", { message: failed })}</AlertDescription>
@@ -276,9 +273,9 @@ function PageSourceEditor({ id }: { id: PageId }) {
           {blockList.map(([block, about]) => (
             <li key={block}>
               <code className="font-mono text-ink">{`<${block} />`}</code>
-              <span className="text-muted"> {t(`pages.block.${block}` as MessageKey)}</span>
+              <span className="text-ink"> {t(`pages.block.${block}` as MessageKey)}</span>
               {Object.entries(about.props ?? {}).map(([prop, p]) => (
-                <div key={prop} className="ml-3 text-muted">
+                <div key={prop} className="ml-3 text-ink">
                   <code className="font-mono text-ink">{prop}</code>
                   {p.type === "flag" ? ` (${t("pages.editor.flag")})` : ""}{" "}
                   {t(`pages.block.${block}.${prop}` as MessageKey)}
@@ -293,13 +290,13 @@ function PageSourceEditor({ id }: { id: PageId }) {
         <details className="rounded-md border border-line px-3 py-2">
           <summary className="cursor-pointer text-[13px] font-medium">{t("pages.editor.history")}</summary>
           {source.history.length === 0 ? (
-            <p className="mt-2 text-[13px] text-muted">{t("pages.editor.historyEmpty")}</p>
+            <p className="mt-2 text-[13px] text-ink">{t("pages.editor.historyEmpty")}</p>
           ) : (
             <ol className="mt-2 list-none space-y-1.5 p-0 text-[13px]" data-testid="page-history">
               {source.history.map((c) => (
                 <li key={c.commit}>
                   <span className="text-ink">{c.message}</span>
-                  <span className="block text-muted">
+                  <span className="block text-ink">
                     {t("pages.editor.historyBy", { by: c.by, at: new Date(c.at).toLocaleString() })}
                   </span>
                 </li>
@@ -371,6 +368,7 @@ function StyleEditor() {
   return (
     <Dock
       title={t("pages.editor.styleTitle")}
+      about={t("pages.editor.stylePreview")}
       footer={
         <>
           {saved !== null && saved !== "" && (
@@ -384,7 +382,6 @@ function StyleEditor() {
         </>
       }
     >
-      <p className="text-[13px] leading-snug text-muted">{t("pages.editor.stylePreview")}</p>
       {failed !== null && (
         <Alert variant="crit">
           <AlertDescription>{t("pages.editor.notLoaded", { message: failed })}</AlertDescription>

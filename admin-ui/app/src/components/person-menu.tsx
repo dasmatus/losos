@@ -2,6 +2,7 @@ import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 import { KeylineIcon } from "@/lib/icon";
 
+import { Explained } from "@/components/hint";
 import { PresentingMenuItem } from "@/components/presenting";
 import { menuItemClass, PreferenceItems } from "@/components/preferences-menu";
 import { CardBackdrop } from "@/components/person-card-backdrop";
@@ -36,8 +37,6 @@ export interface PersonMenuPerson {
   tip: string;
   /** A small mark after the name in the full-width row (the sync check). */
   mark?: React.ReactNode;
-  /** The second line under the name in the sidebar's full-width row. */
-  subtitle?: string | undefined;
   /** Their picture (PersonAvatar size xs); a person icon without one. */
   avatar?: React.ReactNode;
   /** Your account, as a link element: `<a href="/settings/account" />` or a
@@ -128,9 +127,6 @@ export function PersonMenu({
               </span>
               {person.mark}
             </span>
-            {person.subtitle !== undefined && (
-              <span className="truncate text-[11.5px] leading-tight text-muted">{person.subtitle}</span>
-            )}
           </span>
         ) : (
           <span data-testid="signed-in-name" className="hidden max-w-[12rem] truncate sm:inline">
@@ -167,8 +163,9 @@ export function PersonMenu({
             )}
           >
             <div className="flex flex-col gap-0.5 px-2 pt-1.5 pb-2">
-              <span className="truncate text-[13.5px] font-medium">{person.label}</span>
-              <span className="text-[12px] leading-snug text-muted">{person.tip}</span>
+              <Explained text={person.tip}>
+                <span className="w-fit max-w-full truncate text-[13.5px] font-medium">{person.label}</span>
+              </Explained>
             </div>
             <Menu.Separator className="my-1 h-px bg-hair" />
             <PreferenceItems />

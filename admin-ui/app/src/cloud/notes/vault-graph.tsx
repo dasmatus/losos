@@ -31,7 +31,7 @@ export function VaultGraph({ vault, onNew, onOpen }: { vault: Vault; onNew: () =
   return (
     <div className="flex flex-col gap-4" data-vault-graph>
       <NotesHeader title={t("notes.graph.title")} onNew={onNew} />
-      <p className="text-[13px] text-muted">{t("notes.graph.count", { notes: graph.nodes.length, links: graph.edges.length })}</p>
+      <p className="text-[13px] text-ink">{t("notes.graph.count", { notes: graph.nodes.length, links: graph.edges.length })}</p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <Input
           type="search"

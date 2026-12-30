@@ -41,7 +41,7 @@ export function AdvancedToolbar({
             className="max-w-xs"
             onChange={(event) => onSearch(event.target.value)}
           />
-          <span className="text-[12.5px] text-muted tabular-nums" data-testid="advanced-count">
+          <span className="text-[12.5px] text-ink tabular-nums" data-testid="advanced-count">
             {t("advanced.search.count", { count })}
           </span>
         </>

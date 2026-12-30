@@ -193,7 +193,7 @@ export function SelectRow({
   id,
   slot,
   title,
-  detail,
+  hint,
   choices,
   nullable = false,
   last,
@@ -201,7 +201,7 @@ export function SelectRow({
   id: string;
   slot: Slot;
   title: string;
-  detail?: string;
+  hint?: string;
   choices: readonly (readonly [string, string])[];
   nullable?: boolean;
   last?: boolean;
@@ -209,7 +209,7 @@ export function SelectRow({
   const value = slot.raw === null || slot.raw === "null" ? "" : (nixUnquote(slot.raw) ?? "");
   return (
     <Row last={last} data-option={slot.option.name} className="max-sm:flex-col max-sm:items-stretch">
-      <RowText htmlFor={id} title={title} detail={detail} />
+      <RowText htmlFor={id} title={title} hint={hint} />
       <NativeSelect
         id={id}
         value={value}

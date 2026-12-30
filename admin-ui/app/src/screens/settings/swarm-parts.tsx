@@ -47,7 +47,7 @@ export function TokenRow({
     <Row data-testid="swarm-token">
       <RowText title={label} />
       <div className="flex min-w-0 items-center gap-2">
-        <code ref={ref} className="min-w-0 truncate font-mono text-[12.5px] text-muted" title={value}>
+        <code ref={ref} className="min-w-0 truncate font-mono text-[12.5px] text-ink" title={value}>
           {value}
         </code>
         <Button size="sm" variant="secondary" onClick={() => void copy()}>

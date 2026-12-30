@@ -66,7 +66,7 @@ export function PageMenu({
               }}
             >
               <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
-              {item.keys !== undefined && <kbd className="text-[11px] text-faint">{keyCaps(item.keys).join(" ")}</kbd>}
+              {item.keys !== undefined && <kbd className="text-[11px] text-ink">{keyCaps(item.keys).join(" ")}</kbd>}
             </button>
           ))}
         </React.Fragment>

@@ -137,7 +137,7 @@ function Usage() {
   return (
     <div className="flex flex-col gap-1.5" data-usage>
       <Progress value={(me.used / total) * 100} label={t("cloud.usage.label")} />
-      <p className="text-[12px] text-muted">{t("cloud.usage.text", { used: formatBytes(me.used), free: formatBytes(me.free) })}</p>
+      <p className="text-[12px] text-ink">{t("cloud.usage.text", { used: formatBytes(me.used), free: formatBytes(me.free) })}</p>
     </div>
   );
 }

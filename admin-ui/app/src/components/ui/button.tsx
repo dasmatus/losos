@@ -37,7 +37,7 @@ export const buttonVariants = cva(
         /** shadcn's name for `primary`, so a pasted component resolves. */
         default: "bg-accent text-surface hover:opacity-90",
         secondary: "border border-line bg-surface text-ink hover:bg-sunk",
-        ghost: "text-muted hover:bg-sunk hover:text-ink",
+        ghost: "text-ink hover:bg-sunk",
         outline: "border border-accent bg-transparent text-accent hover:bg-accent-wash",
         // Destructive is a state colour, not the accent: factory reset and
         // nothing else should be reaching for it. `text-surface`, not

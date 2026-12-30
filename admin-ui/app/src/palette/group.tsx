@@ -28,7 +28,7 @@ export function PaletteGroup<Row extends PaletteRow>({
       <div
         id={`${listId}-g-${group.id}`}
         role="presentation"
-        className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium tracking-wide text-faint"
+        className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium tracking-wide text-ink"
       >
         {group.title}
       </div>
@@ -44,7 +44,7 @@ export function PaletteGroup<Row extends PaletteRow>({
         />
       ))}
       {group.note !== null && (
-        <p role="presentation" className="px-2.5 py-1.5 text-[12.5px] leading-snug text-muted">
+        <p role="presentation" className="px-2.5 py-1.5 text-[12.5px] leading-snug text-ink">
           {group.note.text}
         </p>
       )}

@@ -53,7 +53,7 @@ export function grouped(issues: readonly Issue[], by: GroupBy, home: Home | null
         break;
       case "project": {
         const p = home?.projects.find((x) => x.id === i.projectId);
-        add(String(i.projectId), () => ({ id: "", title: p?.name ?? String(i.projectId), icon: <span className="font-mono text-[11.5px] text-muted">{p?.key}</span> }), i);
+        add(String(i.projectId), () => ({ id: "", title: p?.name ?? String(i.projectId), icon: <span className="font-mono text-[11.5px] text-ink">{p?.key}</span> }), i);
         break;
       }
       case "cycle": {
@@ -137,7 +137,7 @@ export function IssueList({
                   />
                   {g.icon}
                   <span className="truncate">{g.title}</span>
-                  <span className="text-[12px] font-normal text-muted tabular-nums">{g.issues.length}</span>
+                  <span className="text-[12px] font-normal text-ink tabular-nums">{g.issues.length}</span>
                 </button>
                 {onCreate !== undefined && g.state !== undefined && (
                   <Button
@@ -222,28 +222,28 @@ function IssueRow({
         className="flex min-w-0 flex-1 items-center gap-2.5 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
       >
         <PriorityIcon priority={i.priority as Priority} label={t(PRIORITY_NAME[i.priority as Priority])} />
-        <span className="w-16 shrink-0 truncate font-mono text-[12px] text-muted">{i.key}</span>
+        <span className="w-16 shrink-0 truncate font-mono text-[12px] text-ink">{i.key}</span>
         <StateIcon category={i.state.category} label={i.state.name || t(CATEGORY_NAME[i.state.category])} />
-        <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", closed(i.state.category) ? "text-muted" : "text-ink")}>{i.title}</span>
+        <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{i.title}</span>
         <span className="flex shrink-0 items-center gap-1.5 max-sm:hidden">
           {i.labels.slice(0, 2).map((l) => (
             <LabelChip key={l.id} label={l} />
           ))}
-          {i.labels.length > 2 && <span className="text-[12px] text-muted">+{i.labels.length - 2}</span>}
+          {i.labels.length > 2 && <span className="text-[12px] text-ink">+{i.labels.length - 2}</span>}
         </span>
         {i.children > 0 && (
-          <span className="shrink-0 text-[12px] text-muted tabular-nums" title={t("tracker.list.children", { done: i.childrenClosed, all: i.children })}>
+          <span className="shrink-0 text-[12px] text-ink tabular-nums" title={t("tracker.list.children", { done: i.childrenClosed, all: i.children })}>
             {i.childrenClosed}/{i.children}
           </span>
         )}
         {i.comments > 0 && (
-          <span className="flex shrink-0 items-center gap-0.5 text-[12px] text-muted tabular-nums max-md:hidden">
+          <span className="flex shrink-0 items-center gap-0.5 text-[12px] text-ink tabular-nums max-md:hidden">
             <KeylineIcon icon={MessageSquare} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {i.comments}
           </span>
         )}
         {i.repo !== null && i.repo.number !== i.number && (
-          <span className="flex shrink-0 items-center gap-0.5 text-[12px] text-muted max-lg:hidden">
+          <span className="flex shrink-0 items-center gap-0.5 text-[12px] text-ink max-lg:hidden">
             <KeylineIcon icon={GitPullRequest} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />#{i.repo.number}
           </span>
         )}

@@ -26,9 +26,9 @@ export interface NoteSideProps {
 function Section({ title, count, children, data }: { title: string; count?: number; children: React.ReactNode; data: string }) {
   return (
     <section className="flex flex-col gap-1.5" data-side={data}>
-      <h2 className="flex items-baseline gap-1.5 text-[12px] font-semibold tracking-wide text-muted uppercase">
+      <h2 className="flex items-baseline gap-1.5 text-[12px] font-semibold tracking-wide text-ink uppercase">
         {title}
-        {count !== undefined && <span className="font-normal text-faint tabular-nums">{count}</span>}
+        {count !== undefined && <span className="font-normal text-ink tabular-nums">{count}</span>}
       </h2>
       {children}
     </section>
@@ -85,7 +85,7 @@ export function NoteSide({ vault, path, headings, href, onOpen, onHeading, onMis
 
       <Section title={t("notes.side.backlinks")} count={back.length} data="backlinks">
         {back.length === 0 ? (
-          <p className="px-1.5 text-[12.5px] text-faint">{t("notes.side.noBacklinks")}</p>
+          <p className="px-1.5 text-[12.5px] text-ink">{t("notes.side.noBacklinks")}</p>
         ) : (
           back.map((n) => <NoteLink key={n.path} path={n.path} label={displayName(n)} href={href(n.path)} onOpen={onOpen} />)
         )}
@@ -103,7 +103,7 @@ export function NoteSide({ vault, path, headings, href, onOpen, onHeading, onMis
         <Section title={t("notes.side.missing")} count={missing.length} data="missing">
           {missing.map((m) =>
             onMissing === undefined ? (
-              <span key={m} className="block truncate px-1.5 py-0.5 text-[13px] text-faint">
+              <span key={m} className="block truncate px-1.5 py-0.5 text-[13px] text-ink">
                 {m}
               </span>
             ) : (
@@ -112,7 +112,7 @@ export function NoteSide({ vault, path, headings, href, onOpen, onHeading, onMis
                 type="button"
                 onClick={() => onMissing(m)}
                 title={t("notes.missing.create", { name: m })}
-                className="block w-full truncate rounded-control px-1.5 py-0.5 text-left text-[13px] text-muted hover:bg-sunk hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+                className="block w-full truncate rounded-control px-1.5 py-0.5 text-left text-[13px] text-ink hover:bg-sunk hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
               >
                 {m}
               </button>
@@ -129,7 +129,7 @@ export function NoteSide({ vault, path, headings, href, onOpen, onHeading, onMis
                 <button
                   type="button"
                   onClick={() => onHeading(h.id)}
-                  className="block w-full truncate rounded-control px-1.5 py-0.5 text-left text-[13px] text-muted hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                  className="block w-full truncate rounded-control px-1.5 py-0.5 text-left text-[13px] text-ink hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   {h.text}
                 </button>

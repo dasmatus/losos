@@ -196,7 +196,7 @@ export function LookPane({ locked }: { locked: boolean }) {
                 {background.kind === "upload" ? (
                   <OwnBackground background={background} />
                 ) : (
-                  <div className="grid size-full place-items-center bg-sunk text-muted">
+                  <div className="grid size-full place-items-center bg-sunk text-glyph">
                     <KeylineIcon
                       icon={ImageArrowUp}
                       size={22}
@@ -276,7 +276,7 @@ export function LookPane({ locked }: { locked: boolean }) {
                     );
                 }}
               />
-              <span className="numeric w-10 text-right text-[13px] text-muted tabular-nums">
+              <span className="numeric w-10 text-right text-[13px] text-ink tabular-nums">
                 {look?.veil ?? 60}%
               </span>
             </div>
@@ -293,7 +293,7 @@ export function LookPane({ locked }: { locked: boolean }) {
         <Group>
           {(look?.widgets.length ?? 0) === 0 && (
             <Row>
-              <RowText title={<span className="text-muted">{t("look.widgets.empty")}</span>} />
+              <RowText title={t("look.widgets.empty")} />
             </Row>
           )}
           {look?.widgets.map((widget) => (
@@ -477,9 +477,7 @@ function Swatch({
       >
         {children}
       </span>
-      <span className={cn("text-[12.5px] leading-snug", selected ? "text-ink" : "text-muted")}>
-        {label}
-      </span>
+      <span className="text-[12.5px] leading-snug text-ink">{label}</span>
     </button>
   );
 }

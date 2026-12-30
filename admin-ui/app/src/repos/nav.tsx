@@ -72,7 +72,7 @@ export function GitRepoNav() {
         href={`/wiki${base}/`}
         data-repo-wiki
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-[13px] text-muted hover:bg-sunk",
+          "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-[13px] text-ink hover:bg-sunk",
         )}
       >
         <KeylineIcon icon={LibraryBig} size={13} strokeWidth={1.5} color="currentColor" />

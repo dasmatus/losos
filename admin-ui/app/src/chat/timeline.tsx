@@ -363,7 +363,7 @@ function SendState({ client, room, event }: { client: MatrixClient; room: Room; 
     );
   }
   if (event.status !== null && event.status !== EventStatus.SENT) {
-    return <p className="mt-0.5 text-[12px] text-faint">{t("chat.message.sending")}</p>;
+    return <p className="mt-0.5 text-[12px] text-ink">{t("chat.message.sending")}</p>;
   }
   return null;
 }
@@ -398,14 +398,14 @@ export function MessageRow({ client, room, item, grouped, me, actions, seenBy }:
         {!grouped && (
           <p className="flex items-baseline gap-2">
             <ChatPerson client={client} id={sender} name={name}><span className="text-[13.5px] font-semibold">{name}</span></ChatPerson>
-            <time className="text-[11.5px] text-faint tabular-nums" dateTime={new Date(ev.getTs()).toISOString()}>
+            <time className="text-[11.5px] text-ink tabular-nums" dateTime={new Date(ev.getTs()).toISOString()}>
               {clock(ev.getTs())}
             </time>
           </p>
         )}
         {item.replyTo !== null && <ReplyQuote client={client} room={room} id={item.replyTo} />}
         <MessageBody client={client} event={ev} content={item.content} me={me} onOpenImage={actions.onOpenImage} />
-        {item.edited && <span className="text-[11.5px] text-faint">{t("chat.message.edited")}</span>}
+        {item.edited && <span className="text-[11.5px] text-ink">{t("chat.message.edited")}</span>}
         <ReactionBar client={client} room={room} item={item} />
         {item.thread !== null && actions.onThread !== null && (
           <button
@@ -438,10 +438,10 @@ function CallNotice({ room, event, who }: { room: Room; event: MatrixEvent; who:
   const calls = useCalls();
   const said = callEvent(room, event);
   if (said === null) return null;
-  if (said.state === "ended") return <p className="px-4 py-1 pl-15 text-[12.5px] text-faint">{t("calls.ended")}</p>;
+  if (said.state === "ended") return <p className="px-4 py-1 pl-15 text-[12.5px] text-ink">{t("calls.ended")}</p>;
   const open = calls.available && callable(room) && calls.active === null && !callEnded(room, said.call);
   return (
-    <p className="flex items-center gap-2 px-4 py-1 pl-15 text-[12.5px] text-faint" data-call-notice={said.call}>
+    <p className="flex items-center gap-2 px-4 py-1 pl-15 text-[12.5px] text-ink" data-call-notice={said.call}>
       {t("chat.notice.called", { who })}
       {open && (
         <Button size="xs" variant="secondary" onClick={() => calls.join(room.roomId, said.call, said.video)}>
@@ -494,7 +494,7 @@ function NoticeRow({ room, event }: { room: Room; event: MatrixEvent }) {
       break;
   }
   if (text === null) return null;
-  return <p className="px-4 py-1 pl-15 text-[12.5px] text-faint">{text}</p>;
+  return <p className="px-4 py-1 pl-15 text-[12.5px] text-ink">{text}</p>;
 }
 
 /** Who has read up to each event, for the last message they read. */
@@ -531,7 +531,7 @@ export function ItemList({ client, room, items, me, actions, showReceipts = true
         return (
           <React.Fragment key={item.event.getId() ?? item.event.getTxnId() ?? index}>
             {newDay && (
-              <div className="my-3 flex items-center gap-3 px-4 text-[12px] font-medium text-faint">
+              <div className="my-3 flex items-center gap-3 px-4 text-[12px] font-medium text-ink">
                 <span className="h-px flex-1 bg-hair" />
                 {day(item.event.getTs())}
                 <span className="h-px flex-1 bg-hair" />
@@ -665,13 +665,13 @@ export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
         aria-label={t("chat.timeline.label")}
       >
         {start ? (
-          <p className="px-4 pt-6 pb-2 text-center text-[12.5px] text-faint">{t("chat.timeline.start")}</p>
+          <p className="px-4 pt-6 pb-2 text-center text-[12.5px] text-ink">{t("chat.timeline.start")}</p>
         ) : (
           <div className="flex justify-center py-3">{loading && <Spinner size={16} label={t("chat.timeline.loading")} />}</div>
         )}
         <ItemList client={client} room={room} items={items} me={me} actions={actions} />
       </div>
-      <p className="h-5 truncate px-4 text-[12px] text-muted" aria-live="polite">
+      <p className="h-5 truncate px-4 text-[12px] text-ink" aria-live="polite">
         {typingLabel(typers, t)}
       </p>
     </div>

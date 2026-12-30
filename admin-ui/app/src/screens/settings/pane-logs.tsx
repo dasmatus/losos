@@ -1,3 +1,4 @@
+import { HintMark } from "@/components/hint";
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
@@ -21,7 +22,6 @@ import {
 } from "@/lib/api";
 import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { Alert as AlertIcon, ArrowUp, Download, Pause, Play, Search, SquareTerminal } from "@keyline-icons/react";
 
 /* Settings › Logs: what the box's services wrote to the journal, so an owner
@@ -311,6 +311,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
             <Glyph icon={Download} />
             <span>{t("logs.download")}</span>
           </Button>
+          <HintMark text={t("logs.hidden")} />
         </div>
       </form>
 
@@ -320,7 +321,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
       )}
 
       {view.kind === "loading" && (
-        <div className="flex items-center gap-2 rounded-card border border-line bg-surface px-3.5 py-3 text-[13px] text-muted shadow-card">
+        <div className="flex items-center gap-2 rounded-card border border-line bg-surface px-3.5 py-3 text-[13px] text-ink shadow-card">
           <Spinner size={16} />
           <span>{t("logs.loading")}</span>
         </div>
@@ -368,7 +369,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
               <p
                 role="status"
                 data-slot="log-following"
-                className="flex items-center gap-2 border-t border-hair px-3.5 py-2 text-[12.5px] text-muted"
+                className="flex items-center gap-2 border-t border-hair px-3.5 py-2 text-[12.5px] text-ink"
               >
                 <StatusDot state="pending" />
                 <span>{t("logs.following")}</span>
@@ -376,7 +377,6 @@ export function LogsPane({ locked }: { locked: boolean }) {
             )}
           </div>
         ))}
-      <p className="mt-2 text-[12.5px] leading-snug text-muted">{t("logs.hidden")}</p>
     </div>
   );
 }
@@ -392,7 +392,7 @@ function Lines({ lines }: { lines: LogLine[] }) {
         <li
           key={`day-${line.cursor}`}
           data-slot="log-day"
-          className="sticky top-0 z-[1] border-b border-hair bg-sunk/90 px-3.5 py-1 font-sans text-[12px] font-medium text-muted backdrop-blur-sm"
+          className="sticky top-0 z-[1] border-b border-hair bg-sunk/90 px-3.5 py-1 font-sans text-[12px] font-medium text-ink backdrop-blur-sm"
         >
           {day}
         </li>,
@@ -406,7 +406,7 @@ function Lines({ lines }: { lines: LogLine[] }) {
         data-priority={line.priority}
         className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-b border-hair px-3.5 py-1.5 last:border-b-0 sm:grid-cols-[4.5rem_5.5rem_minmax(0,10rem)_minmax(0,1fr)]"
       >
-        <time dateTime={line.stamp} title={`${line.date} ${line.time}`} className="text-faint tabular-nums">
+        <time dateTime={line.stamp} title={`${line.date} ${line.time}`} className="text-ink tabular-nums">
           {line.time}
         </time>
         <span className="leading-none">
@@ -414,14 +414,11 @@ function Lines({ lines }: { lines: LogLine[] }) {
             {t(`logs.level.${Math.min(7, Math.max(0, line.priority)) as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7}`)}
           </Badge>
         </span>
-        <span title={who} className="truncate text-muted">
+        <span title={who} className="truncate text-ink">
           {line.unit.replace(/\.service$/, "")}
         </span>
         <span
-          className={cn(
-            "col-span-full min-w-0 break-words whitespace-pre-wrap sm:col-span-1",
-            line.priority >= 7 ? "text-muted" : "text-ink",
-          )}
+          className="col-span-full min-w-0 break-words whitespace-pre-wrap text-ink sm:col-span-1"
         >
           {line.message}
         </span>

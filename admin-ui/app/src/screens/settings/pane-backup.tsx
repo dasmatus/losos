@@ -666,7 +666,7 @@ function BackupsSection({
           <StackRow data-testid="backup-failed">
             <p className="text-sm text-crit">{t("panes.backup.runs.failed")}</p>
             {job.message.length > 0 && (
-              <p className="text-[12.5px] leading-snug text-muted">{job.message}</p>
+              <p className="text-[12.5px] leading-snug text-ink">{job.message}</p>
             )}
           </StackRow>
         )}
@@ -738,7 +738,7 @@ function RestoreSection({
           <StackRow data-testid="restore-failed">
             <p className="text-sm text-crit">{t("panes.backup.restore.failed")}</p>
             {job.message.length > 0 && (
-              <p className="text-[12.5px] leading-snug text-muted">{job.message}</p>
+              <p className="text-[12.5px] leading-snug text-ink">{job.message}</p>
             )}
           </StackRow>
         )}
@@ -790,7 +790,7 @@ function RestoreSection({
           <DialogDescription id={bodyId}>{t("panes.backup.restore.dialogBody")}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-muted">
+          <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-ink">
             <li className="flex gap-2">
               <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-warn" />
               {t("panes.backup.restore.replaces")}

@@ -29,7 +29,7 @@ function Section({ title, children, action }: { title: string; children: React.R
   return (
     <section className="mt-3 first:mt-1">
       <div className="flex items-center justify-between px-2 pb-1">
-        <h2 className="text-[11.5px] font-semibold tracking-wide text-faint uppercase">{title}</h2>
+        <h2 className="text-[11.5px] font-semibold tracking-wide text-ink uppercase">{title}</h2>
         {action}
       </div>
       <ul className="flex flex-col gap-0.5">{children}</ul>
@@ -94,7 +94,7 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
           {people.map((room) => (
             <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
           ))}
-          {people.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noPeople")}</li>}
+          {people.length === 0 && <li className="px-2 py-1 text-[12.5px] text-ink">{t("chat.list.noPeople")}</li>}
         </Section>
         <Section
           title={t("chat.list.rooms")}
@@ -108,7 +108,7 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
           {rooms.map((room) => (
             <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
           ))}
-          {rooms.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noRooms")}</li>}
+          {rooms.length === 0 && <li className="px-2 py-1 text-[12.5px] text-ink">{t("chat.list.noRooms")}</li>}
         </Section>
       </div>
       <div className="flex shrink-0 items-center justify-end gap-1 px-4 pb-1">{tools}</div>

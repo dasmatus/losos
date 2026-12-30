@@ -41,7 +41,7 @@ function AddressRow({ label, value, last }: { label: string; value: string; last
       <RowText title={label} />
       <div className="flex min-w-0 items-center gap-1.5">
         <code
-          className="min-w-0 truncate font-mono text-[12.5px] text-muted"
+          className="min-w-0 truncate font-mono text-[12.5px] text-ink"
           title={value}
           data-testid="hidden-address"
         >
@@ -112,7 +112,7 @@ export function HiddenSection({ tor, i2p, locked }: { tor: Slot | null; i2p: Slo
       rows.push(
         <Row key={net}>
           <RowText title={t(LABEL[net])} />
-          <span className="text-[13px] text-muted">{t("panes.network.hidden.making")}</span>
+          <span className="text-[13px] text-ink">{t("panes.network.hidden.making")}</span>
         </Row>,
       );
     }

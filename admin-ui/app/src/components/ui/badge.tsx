@@ -14,13 +14,13 @@ export const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: "bg-sunk text-muted",
+        neutral: "bg-sunk text-ink",
         /** shadcn's names, so a pasted component resolves: `default` is the
          *  filled accent, `secondary` the neutral chip, `destructive` is crit. */
         default: "bg-accent text-surface",
-        secondary: "bg-sunk text-muted",
+        secondary: "bg-sunk text-ink",
         destructive: "bg-crit/12 text-crit",
-        outline: "border border-line text-muted",
+        outline: "border border-line text-ink",
         /** Runs on this box. */
         local: "bg-accent-wash text-accent",
         /** Runs on the mesh. Same hue, hatched. */

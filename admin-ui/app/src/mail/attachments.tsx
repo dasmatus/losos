@@ -137,7 +137,7 @@ export function ComposeAttachments({ attached }: { attached: ReturnType<typeof u
                 <KeylineIcon icon={Paperclip} className="size-3.5 text-muted" aria-hidden="true" />
               )}
               <span className="max-w-48 truncate">{a.name}</span>
-              {a.size > 0 && <span className="text-muted tabular-nums">{formatBytes(a.size)}</span>}
+              {a.size > 0 && <span className="text-ink tabular-nums">{formatBytes(a.size)}</span>}
               <Button
                 type="button"
                 variant="ghost"
@@ -210,7 +210,7 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
       <a href={mailAttachmentUrl(a)} download={a.name} className="flex items-center gap-2 rounded-l-control px-2.5 py-1.5 hover:bg-sunk">
         <KeylineIcon icon={Paperclip} className="size-3.5 text-muted" aria-hidden="true" />
         <span className="max-w-48 truncate">{a.name}</span>
-        <span className="text-muted tabular-nums">{formatBytes(a.size)}</span>
+        <span className="text-ink tabular-nums">{formatBytes(a.size)}</span>
       </a>
       {cloud && (
         <span className="flex items-center border-l border-hair">
@@ -226,7 +226,7 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
           ) : (
             <button
               type="button"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-muted hover:bg-sunk hover:text-ink disabled:opacity-60"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-ink hover:bg-sunk disabled:opacity-60"
               disabled={saved.state === "saving"}
               onClick={() => void save()}
               data-action="save-cloud"

@@ -25,7 +25,7 @@ impl Fold {
     fn drawn(title: &str) -> El {
         let summary = el("summary")
             .class("list-none [&::-webkit-details-marker]:hidden")
-            .class("flex cursor-pointer items-center justify-between gap-4 rounded-control px-1.5 py-1 text-muted transition-colors duration-150 hover:bg-sunk/60 hover:text-ink")
+            .class("flex cursor-pointer items-center justify-between gap-4 rounded-control px-1.5 py-1 text-ink transition-colors duration-150 hover:bg-sunk/60")
             .child(el("h2").class("text-[12.5px] leading-snug font-medium").text(title))
             .child(icon(
                 crate::icons::ARROW_DOWN_01,

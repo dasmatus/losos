@@ -13,6 +13,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { CloudError } from "@/cloud/error";
+import { Explained } from "@/components/hint";
 import { PersonAvatar } from "@/components/person";
 import { PersonPopover } from "@/people/person-popover";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -243,13 +244,11 @@ export function EventDetails({
         <ul className="divide-y divide-hair">
           {repeat !== null && (
             <Row icon={Repeat}>
-              {repeat}
-              {event.occurrence !== undefined && <p className="text-[12.5px] text-muted">{t("calendar.repeat.editAll")}</p>}
+              <Explained text={event.occurrence === undefined ? null : t("calendar.repeat.editAll")}><span>{repeat}</span></Explained>
             </Row>
           )}
           <Row icon={Calendar}>
-            {calendar?.name ?? event.calendar}
-            {event.readOnly && <p className="text-[12.5px] text-muted">{t("calendar.readOnly")}</p>}
+            <Explained text={event.readOnly ? t("calendar.readOnly") : null}><span>{calendar?.name ?? event.calendar}</span></Explained>
           </Row>
           {event.location !== undefined && <Row icon={MapPin}>{event.location}</Row>}
           {event.alarms.length > 0 && (
@@ -268,10 +267,9 @@ export function EventDetails({
                   .map((p) => (
                     <li key={p.email} className="flex items-center gap-2">
                       <PersonPopover who={{ address: p.email, displayName: p.name || p.email, self: p.email.toLowerCase() === me }} picture><PersonAvatar person={{ name: p.email, displayName: p.name || p.email }} size="xs" /></PersonPopover>
-                      <span className="min-w-0 flex-1">
-                        <PersonPopover who={{ address: p.email, displayName: p.name || p.email, self: p.email.toLowerCase() === me }} className="block max-w-full truncate">{p.name || p.email}</PersonPopover>
-                        {p.name !== undefined && p.name !== "" && <span className="block truncate text-[12px] text-muted">{p.email}</span>}
-                      </span>
+                      <Explained text={p.name ? p.email : null} focusable={false}>
+                        <span className="min-w-0 flex-1"><PersonPopover who={{ address: p.email, displayName: p.name || p.email, self: p.email.toLowerCase() === me }} className="block max-w-full truncate">{p.name || p.email}</PersonPopover></span>
+                      </Explained>
                       {p.organizer ? <Badge variant="secondary">{t("calendar.organizer")}</Badge> : statusBadge(p.status, t)}
                       {chat && p.matrix !== undefined && p.matrix !== "" && p.email.toLowerCase() !== me && (
                         <Button
@@ -667,7 +665,7 @@ export function EventEditor({
             <FieldLabel htmlFor={id("guests")}>{t("calendar.field.guests")}</FieldLabel>
             <PeopleField id={id("guests")} value={form.guests} onChange={(v) => set("guests", v)} want="email" multiple placeholder={t("calendar.field.guestsHint")} />
             {newGuests.length > 0 && mail && (
-              <label className="mt-1 flex items-center gap-2 text-[13px] text-muted">
+              <label className="mt-1 flex items-center gap-2 text-[13px] text-ink">
                 <input type="checkbox" checked={form.invite} onChange={(e) => set("invite", e.target.checked)} className="size-4 accent-accent" />
                 {t("calendar.field.sendInvites", { count: newGuests.length })}
               </label>

@@ -134,13 +134,13 @@ function OfflineNoteEditor({
 
   return (
     <div className="flex flex-col gap-3" data-note-editor data-note-editor-offline>
-      <p className="text-[12.5px] text-muted">{t("offline.sync.offline")}</p>
+      <p className="text-[12.5px] text-ink">{t("offline.sync.offline")}</p>
       {error !== null ? (
         <Alert variant="crit">
           <AlertDescription>{explain(error)}</AlertDescription>
         </Alert>
       ) : value === null ? (
-        <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
+        <div className="flex min-h-40 items-center gap-2 text-[13px] text-ink" role="status">
           <Spinner size={16} />
           {t("notes.loading")}
         </div>
@@ -348,7 +348,7 @@ export function NotesPage() {
 
   if (vault === null) {
     return (
-      <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
+      <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-ink" role="status">
         <Spinner size={16} />
         {t("notes.loading")}
       </div>
@@ -398,7 +398,7 @@ export function NotesPage() {
         <NotesHeader
           title={displayName(note)}
           above={
-            <p className="truncate text-[12.5px] text-muted" data-note-folder>
+            <p className="truncate text-[12.5px] text-ink" data-note-folder>
               {[vault.index.name, ...(folder === "" ? [] : folder.split("/"))].join(" / ")}
             </p>
           }
@@ -455,7 +455,7 @@ export function NotesPage() {
             }
           />
         ) : shown === null ? (
-          <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
+          <div className="flex min-h-40 items-center gap-2 text-[13px] text-ink" role="status">
             <Spinner size={16} />
             {t("notes.loading")}
           </div>
@@ -580,7 +580,7 @@ function NoteEditor({
   }
   if (me === null) {
     return (
-      <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
+      <div className="flex min-h-40 items-center gap-2 text-[13px] text-ink" role="status">
         <Spinner size={16} />
         {t("notes.loading")}
       </div>
@@ -648,7 +648,7 @@ export function NotesOpen() {
       <AlertDescription>{explain(error)}</AlertDescription>
     </Alert>
   ) : (
-    <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
+    <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-ink" role="status">
       <Spinner size={16} />
       {t("notes.loading")}
     </div>
