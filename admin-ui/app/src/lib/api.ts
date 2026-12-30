@@ -24,7 +24,7 @@ import { builderBuildRead, builderBuildStart, builderBuildStop, builderBuildTrie
 import { configHistory, configSync, configUpdateNow } from "@/graph/box/config";
 import { credentialRotate, credentialsList } from "@/graph/box/credentials";
 import { domainClaim, domainRemove, domainWalletBind, domainsList, hiddenAddresses } from "@/graph/box/domains";
-import { edgeCluster, edgeManage, edgePath, edgeStatus } from "@/graph/box/edge";
+import { edgeCluster, edgePath, edgeStatus } from "@/graph/box/edge";
 import { lookBackgroundPlain, lookRead, lookUpdate, lookWidgetRemove, lookWidgetSave } from "@/graph/box/look";
 import { vmListingClose, vmListingCreate, vmOrder, vms } from "@/graph/box/machines";
 import { mailListFolders, mailMessageRemove, mailMessageUpdate, mailRead, mailSearch, mailSend } from "@/graph/box/mail";
@@ -34,7 +34,7 @@ import { market, marketListingClose, marketListingCreate, marketOrder } from "@/
 import { marketLlmChat, marketLlmModels, marketTapConfirm, marketTapQuote, marketTapStop } from "@/graph/box/market-ai";
 import { marketCoinKeySet, marketCoinPay, marketConfirm, marketFeesPay, marketOnramp, marketOnrampStatus, marketPayoutSet, marketRelease, marketRpc } from "@/graph/box/market-money";
 import { moderationLog, moderationMute, moderationReport, moderationSuspend, moderationUnmute, moderationUnsuspend, reportCreate } from "@/graph/box/moderation";
-import { optionsList, siteSettings, siteSettingsSet } from "@/graph/box/options";
+import { optionsList } from "@/graph/box/options";
 import { pageRead, pageReset, pageSave, pagesChanged, pagesStyleRemove, pagesStyleSet } from "@/graph/box/pages";
 import { peopleList, personAccess, personAdd, personAge, personPasswordSet, personRemove, roleRemove, roleSave } from "@/graph/box/people";
 import { picturesSender, picturesSettings, picturesSettingsSet, picturesTrust } from "@/graph/box/pictures";
@@ -853,8 +853,8 @@ export interface EdgeResponse {
   held?: string | null;
   /** The banned edge this box moved off on the last choice, or null. */
   leftBanned?: string | null;
-  /** Whether a company edge may manage this box. Missing on a box whose
-   *  lososd predates the switch. */
+  /** The local edge gateway that manages this box. Missing from an older
+   *  lososd. */
   manage?: EdgeManage | null;
   /** Unix seconds when the box turned sharing off by itself because no edge
    *  answered; it turns it back on a minute after one does. Null when not
@@ -882,14 +882,14 @@ export interface PublicTls {
   seen: Record<string, TlsSeen>;
 }
 
-/** The switch that lets a company edge on this LAN manage LosOS Cloud,
- *  LosOS Repos and the apps (backend/edge-core/src/manage.rs). */
+/** The local edge gateway that sets this box's options, and whether it can
+ *  now (backend/edge-core/src/manage.rs). */
 export interface EdgeManage {
   /** The edge in use that could manage the box, or null. */
   candidate: { name: string; url: string } | null;
   /** Why none can: the box uses no edge on this network. */
-  refused: "noLocalEdge" | "outsideNetwork" | null;
-  /** The registrar URL the owner switched management on for, or null. */
+  refused: "noLocalEdge" | "outsideNetwork" | "officialEdge" | null;
+  /** The registrar URL of the gateway the box joined, or null. */
   managedBy: string | null;
   /** That edge is the one in use, so it manages the box now. */
   active: boolean;
@@ -898,15 +898,6 @@ export interface EdgeManage {
 /** GET /api/edge — the last edge scan. */
 export function getEdge(options: RequestOptions = {}): Promise<EdgeResponse> {
   return edgeStatus<EdgeResponse>(options);
-}
-
-/** POST /api/edge/manage — let the company edge in use manage the box, or
- *  stop it. Takes effect at once; it is not part of Apply. */
-export function postEdgeManage(
-  enabled: boolean,
-  options: RequestOptions = {},
-): Promise<{ manage: EdgeManage }> {
-  return edgeManage<{ manage: EdgeManage }>({ input: { enabled } }, options);
 }
 
 /** POST /api/edge/cluster — move the box to another secondary cluster in
@@ -3375,6 +3366,8 @@ export interface OptionDoc {
   /** The bool option this one takes effect under; while that is off the
    *  pane shows this row as unavailable. */
   needs?: string | null;
+  /** A local edge gateway sets it on the boxes that joined it. */
+  managed?: boolean | null;
 }
 
 export interface OptionsResponse {
@@ -3390,19 +3383,6 @@ export interface OptionsResponse {
 /** GET /api/options — every losos.* option with the current overrides joined in. */
 export function getOptions(options: RequestOptions = {}): Promise<OptionsResponse> {
   return optionsList<OptionsResponse>(options);
-}
-
-/** GET /api/site: the settings of LosOS Cloud and LosOS Repos only, in the
- *  shape of GET /api/options. Open to the apps section and to a company edge
- *  the owner lets manage the box. */
-export function getSite(options: RequestOptions = {}): Promise<OptionsResponse> {
-  return siteSettings<OptionsResponse>(options);
-}
-
-/** POST /api/site: set each named option to its Nix literal, or back to its
- *  default with null. The box changes those lines and rebuilds. */
-export function postSite(set: Readonly<Record<string, string | null>>): Promise<ChangeResponse> {
-  return siteSettingsSet<ChangeResponse>({ input: { set } });
 }
 
 /* ── The company edge's manage page ───────────────────────────────────────

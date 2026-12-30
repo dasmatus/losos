@@ -19,14 +19,14 @@ export function BoxApps({
   const t = useT();
   const { state, refresh, remove } = useInstalledApps();
   const [removing, setRemoving] = React.useState<InstalledApp | null>(null);
-  const records = state.kind === "ready" ? state.apps : [];
+  const records = state?.kind === "ready" ? state.apps : [];
   // Fetching an app can take minutes: the wait offers a game.
   const waiting = useWaitGame(records.some((record) => record.phase === "installing"));
-  if (records.length === 0 && state.kind !== "failed") return null;
+  if (records.length === 0 && state?.kind !== "failed") return null;
 
   return (
     <PageSection title={t("install.installed")} hint={t("install.installedCaption")} action={waiting.offer} data-testid="box-apps">
-      {state.kind === "failed" ? (
+      {state?.kind === "failed" ? (
         <RetryAlert
           variant="crit"
           text={t("install.listFailed", { message: state.message })}

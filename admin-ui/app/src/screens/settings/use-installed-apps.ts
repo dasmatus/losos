@@ -6,7 +6,7 @@ import {
   type InstalledApp,
 } from "@/lib/api";
 import { BoxVia } from "@/lib/box-via";
-import { failed, pageRead, usePageRead, type BoxRead } from "./box-read";
+import { failed, partRead, usePartRead, type BoxRead } from "./box-read";
 import { useRemoveApp } from "./use-remove-app";
 
 /* The apps the owner installed, and what they can do to one: remove it.
@@ -22,7 +22,8 @@ export type InstalledState =
   | { kind: "ready"; apps: InstalledApp[] };
 
 export interface InstalledApps {
-  state: InstalledState;
+  /** Null while the box has not said. */
+  state: InstalledState | null;
   refresh: () => void;
   remove: (release: string) => Promise<boolean>;
 }
@@ -35,8 +36,9 @@ function fromResponse(reply: AppsResponse): InstalledState {
     : { kind: "unavailable" };
 }
 
-/** The box's own apps, or on an edge's page those of the box behind `via`. */
-export const appsRead = (via: string | null = null): BoxRead<InstalledState> => pageRead<InstalledState>(`apps ${via ?? ""}`, {
+/** The box's own apps, or on an edge's page those of the box behind `via`,
+ *  which may be out of reach: the rest of its page does not wait for them. */
+export const appsRead = (via: string | null = null): BoxRead<InstalledState> => partRead<InstalledState>(`apps ${via ?? ""}`, {
   ask: async () => fromResponse(await through(via, () => getApps())),
   refused: failed,
   next: (state) =>
@@ -47,7 +49,7 @@ export const appsRead = (via: string | null = null): BoxRead<InstalledState> => 
 
 export function useInstalledApps(): InstalledApps {
   const via = React.useContext(BoxVia);
-  const { state, refresh } = usePageRead(appsRead(via));
+  const { state, refresh } = usePartRead(appsRead(via));
   const remove = useRemoveApp(refresh);
   return { state, refresh, remove };
 }

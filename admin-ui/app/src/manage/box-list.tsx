@@ -6,15 +6,27 @@ import { usePageRead, usePartRead } from "@/screens/settings/box-read";
 import { Group, PaneHeader, PaneSection, StackRow } from "@/screens/settings/rows";
 import { StatisticsWidget } from "@/statistics/widget";
 import { Alert as AlertIcon } from "@keyline-icons/react";
-import { BoxRow } from "./box-row";
+import { BoxRow, type Listed } from "./box-row";
 import { GatewaySection } from "./gateway";
-import { boxesRead, edgeStatistics } from "./reads";
+import { boxesRead, edgeStatistics, type BoxesState } from "./reads";
 
-/** The edge's first page: its statistics, its own settings and its boxes. */
+function listed(state: BoxesState): Listed[] {
+  if (state.kind === "failed") return [];
+  const routed = state.boxes.map((box) => ({
+    id: box.id,
+    routed: box,
+    settings: state.fleet.find((one) => one.id === box.id) ?? null,
+  }));
+  const gone = state.fleet.filter((one) => !state.boxes.some((box) => box.id === one.id));
+  return [...routed, ...gone.map((settings) => ({ id: settings.id, routed: null, settings }))];
+}
+
+/** The boxes, and how far each is with the gateway's settings. */
 export function BoxList() {
   const t = useT();
   const { state, refresh } = usePageRead(boxesRead);
   const { state: counted } = usePartRead(edgeStatistics);
+  const rows = listed(state);
 
   return (
     <>
@@ -38,15 +50,14 @@ export function BoxList() {
               </Alert>
             </StackRow>
           )}
-          {state.kind === "ready" && state.boxes.length === 0 && (
+          {state.kind === "ready" && rows.length === 0 && (
             <StackRow last>
               <p className="text-[13px] text-ink">{t("manage.boxes.empty")}</p>
             </StackRow>
           )}
-          {state.kind === "ready" &&
-            state.boxes.map((box, index) => (
-              <BoxRow key={box.id} box={box} last={index === state.boxes.length - 1} />
-            ))}
+          {rows.map((box) => (
+            <BoxRow key={box.id} box={box} />
+          ))}
         </Group>
       </PaneSection>
     </>

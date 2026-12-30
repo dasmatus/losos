@@ -37,14 +37,17 @@ start_dhcp() {
 }
 
 box_nets() {
-  local n="$1" port=$((18080 + n))
+  local n="$1"
+  local port=$((18080 + n))
   printf '%s\n' -netdev "socket,id=lan,mcast=230.0.0.1:${LAN_PORT},localaddr=127.0.0.1" -device "virtio-net-pci,netdev=lan,mac=52:54:00:b0:1${n}:01"
   printf '%s\n' -netdev "user,id=host,hostfwd=tcp:127.0.0.1:${port}-:443" -device "virtio-net-pci,netdev=host,mac=52:54:00:b0:1${n}:02"
   if [ -n "$OFFICIAL_EDGE" ]; then printf '%s\n' -smbios "type=11,value=io.systemd.credential:losos.edge-url=$OFFICIAL_EDGE"; fi
 }
 
 tpm_args() {
-  local n="$1" tpm_dir="$STATE_DIR/tpm${n}" sock="$tpm_dir/swtpm-sock" pidfile="$tpm_dir/swtpm.pid" logf="$tpm_dir/swtpm.log"
+  local n="$1"
+  local tpm_dir="$STATE_DIR/tpm${n}"
+  local sock="$tpm_dir/swtpm-sock" pidfile="$tpm_dir/swtpm.pid" logf="$tpm_dir/swtpm.log"
   mkdir -p "$tpm_dir"
   local pid; pid="$(read_pid "$pidfile")"
   if alive "$pid" && [ -S "$sock" ]; then :; else
@@ -71,7 +74,8 @@ wait_install() {
 }
 
 start_box() {
-  local n="$1" name="box$n" disk
+  local n="$1" disk
+  local name="box$n"
   if [ "$MODE" = "demo" ]; then disk="$STATE_DIR/${name}-demo.qcow2"; else disk="$STATE_DIR/${name}.qcow2"; fi
   local args=()
   if [ "$MODE" = "demo" ]; then

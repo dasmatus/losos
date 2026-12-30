@@ -1,5 +1,5 @@
-/* The edge's manage page on a slow edge: signing in, a box, the statistics
- * and back never stop at a spinner or an empty page, and what is shown of a
+/* The edge's manage page on a slow edge: signing in, a box, the shared
+ * settings, the statistics and back never stop at a spinner or an empty page, and what is shown of a
  * box is always that box's own. Every answer is a third of a second late. */
 
 import type { Page, Route } from 'playwright';
@@ -24,16 +24,22 @@ const app = (release: string) => ({
   release, kind: 'compose', title: null, runAs: 'notshared', frontPort: 30080, appPort: 80, phase: 'running', message: null, updatedAt: 0,
 });
 const statistics = { available: false, reason: 'Nothing was counted yet' };
+const option = {
+  name: 'cloud.trashDays', group: 'cloud', editor: { kind: 'int', min: 0, max: null }, nixType: 'int', description: 'Days', default: 30,
+  defaultText: null, current: 30, danger: false, fixed: null, readOnly: false, hidden: false, set: '30', needs: null, perBox: false,
+  decided: true, mixed: false,
+};
+const kept = (id: string) => ({ id, state: 'inStep', message: null, own: false });
 const gateway = { name: 'losos-edge', passport: null, uplink: null, enrolled: [], cluster: null, main: [], edge: null };
 
 function answer(path: string): unknown {
   if (path === '/manage/api/boxes') return { boxes: [box('office-box'), box('reception')] };
   if (path === '/manage/api/statistics') return statistics;
   if (path === '/manage/api/gateway') return gateway;
-  const into = /^\/manage\/api\/boxes\/([^/]+)\/api\/(site|apps)$/.exec(path);
-  if (into === null) return null;
-  if (into[2] === 'apps') return { available: true, apps: [app(`app-of-${into[1]}`)] };
-  return { available: true, version: '1', options: [], stray: [], excluded: {} };
+  if (path === '/manage/api/fleet') return { options: [option], boxes: [kept('office-box'), kept('reception')] };
+  if (path.startsWith('/manage/api/fleet/boxes/')) return { options: [option] };
+  const into = /^\/manage\/api\/boxes\/([^/]+)\/api\/apps$/.exec(path);
+  return into === null ? null : { available: true, apps: [app(`app-of-${into[1]}`)] };
 }
 
 async function open(signedIn: boolean, path = '/manage/') {
@@ -81,6 +87,7 @@ await check('a box, the statistics and the list again never show a wait', async 
     ['a box', () => page.getByTestId('box-office-box').getByRole('link').click(), 'app-of-office-box'],
     ['the list', () => page.getByRole('link', { name: 'Boxes', exact: true }).click(), 'reception'],
     ['another box', () => page.getByTestId('box-reception').getByRole('link').click(), 'app-of-reception'],
+    ['the settings', () => page.getByRole('link', { name: 'Settings', exact: true }).click(), 'Settings for all 2 boxes'],
     ['the statistics', () => page.getByRole('link', { name: 'Statistics', exact: true }).click(), 'Nothing was counted yet'],
     ['the list again', () => page.getByRole('link', { name: 'Boxes', exact: true }).click(), 'reception'],
   ];
@@ -106,6 +113,15 @@ await check('a box shows its own apps when another was open before it', async ()
   await page.evaluate(() => history.go(-2));
   await main(page).getByText('app-of-office-box').waitFor();
   assert.equal(await main(page).getByText('app-of-reception').count(), 0);
+  await context.close();
+});
+
+await check('a box that cannot be reached still shows its settings', async () => {
+  const { page, context } = await open(true);
+  await boxes(page);
+  await page.route('**/api/boxes/reception/api/apps', () => undefined);
+  await page.getByTestId('box-reception').getByRole('link').click();
+  await main(page).getByRole('searchbox').waitFor({ timeout: 4000 });
   await context.close();
 });
 

@@ -7,20 +7,23 @@ mdx:
 
 # Edge web page
 
-A company edge has a web page at `/manage/` for the people who run it. It
-lists the boxes the edge routes, and for each box whose owner allows it, it
-changes the box's LosOS Cloud and LosOS Repos settings and its AI switches, and
-installs or removes apps. The official LosOS edges do not serve this page, and a box refuses to
-be managed by one.
+A local edge gateway has a web page at `/manage/` for the people who run it.
+It holds one set of settings for all boxes that joined the gateway, shows how
+far each box is with them, and installs or removes apps on a box. The official
+LosOS edges do not serve this page, and a box refuses to be managed by one.
 
-The page is the company's tool, not the owner's. An owner still has the box's
-own admin pages for everything else, and decides on the box whether the edge
-may manage it at all.
+A box joins when an administrator connects it to the gateway on the box's Mesh
+page. From then on the gateway manages it. There is no separate switch for
+this: a box that should not be managed leaves the gateway.
 
 ## Turning it on
 
-Set `losos.edgeGateway.manage.enable` on the edge. An
-[edge gateway machine](edge-federation.md) has it on already.
+Set `losos.edgeGateway.manage.enable` on the edge. It is on by itself on a
+gateway that enrols the boxes of its own network
+(`losos.edgeGateway.lan.openEnrolment`), an
+[edge gateway machine](edge-federation.md) among them. A gateway that is an
+official LosOS edge (`losos.edgeGateway.official.cluster`) cannot turn it on:
+the configuration does not build.
 
 On its first start the edge makes a manage key: 64 characters, `0` to `9`
 and `a` to `f`, kept in `/var/lib/losos-registrar/manage-key`. Anyone with the
@@ -33,11 +36,11 @@ working.
 The page answers at the edge's address on the local network, the one boxes
 find it by, for example `http://<edge>.local:8443/manage/`.
 
-Scripts can read the list of boxes, the statistics and the edge's own settings
-with GraphQL at `POST /manage/api/graphql`, with the manage key as a Bearer
-token. They can also set the uplink and the cluster, forget a box and draft the
-settings there. Changes inside a box and the signed settings file still go
-through the JSON routes that the page itself calls.
+Scripts can do the same with GraphQL at `POST /manage/api/graphql`, with the
+manage key as a Bearer token: read the boxes, the statistics and the settings,
+change the settings for all boxes (`fleetSet`) or for one (`fleetBoxSet`), set
+the uplink and the cluster, and forget a box. Apps on a box and the signed
+settings file go through the JSON routes that the page itself calls.
 
 ## Signing in
 
@@ -48,21 +51,53 @@ on. It keeps the key in the browser tab only, so closing the tab signs out.
 If the edge says it does not know the key, the key was mistyped or changed.
 If it says the edge does not manage boxes, `losos.edgeGateway.manage.enable` is off.
 
+## Settings for all boxes
+
+![The settings an edge gateway keeps for its boxes, in groups named after the box's own pages.](../img/edge-manage-settings.png)
+
+**Settings** holds one value of each option for every box. The options are in
+groups named after the pages that show them on a box: Network, Security, Mesh,
+Market, Store, AI, Features, Hardware, History and Advanced.
+
+- **Not set here** means the gateway does not decide the option. Each box keeps
+  the value it has, and the row shows it.
+- **Differs between boxes** means the same, and the boxes have different values.
+- Once you change an option and press **Apply**, the gateway decides it. Every
+  box takes the value, also one that is off now or joins later.
+- **Stop setting** gives an option back. Each box keeps the value it has.
+- **Set per box** marks an option that has to be different on each box, such as
+  its name or how much of its disk it uses. The button leads to the boxes.
+
+An option marked **Careful** can make a box unreachable, so **Apply** asks once
+more. The gateway checks each value before it saves it, and the box checks it
+again.
+
+The gateway sends a box only the options whose values are different there. The
+box saves them in its configuration history and rebuilds, as after a change on
+the box itself.
+
+Some options stay with the box, and the page does not show them: where updates
+come from, encryption and the files of its keys, its sign-in service, its own
+connection to the gateway, addresses of outside services, and folders on its
+disk.
+
 ## The list of boxes
 
-![The edge's list of boxes: two managed here, one whose owner has not switched it on.](../img/edge-manage-boxes.png)
+![The gateway's list of boxes: one up to date, one that is offline and one that has not joined.](../img/edge-manage-boxes.png)
 
-**Boxes** lists every box the edge routes, by its name, with the time of its
-last heartbeat. The list refreshes every 10 seconds.
+**Boxes** lists every box the edge routes and every box it keeps settings for.
+The list refreshes every 10 seconds.
 
-- **Managed here** means the box's owner turned on **Let the company edge
-  manage this box** on the box's Mesh page. **Manage** opens the box.
-- **Not switched on** means the owner has not. The edge can route the box but
-  not change it. Ask the owner if the company needs to.
+- **Up to date**: the box has the gateway's settings.
+- **Taking the settings**: the box is rebuilding, or the gateway has not
+  reached it yet.
+- **Could not take the settings**: the box refused a value or its rebuild
+  failed. Its message is in the row. The gateway tries again later.
+- **Offline, takes the settings when it is back**: the box does not answer.
+- **Not joined**: the edge routes the box, but no administrator connected it to
+  this gateway. The gateway cannot change it.
 
-A box says on each heartbeat whether its owner allows it, so a change on the
-box shows here within one heartbeat. A box that stops sending heartbeats is
-removed from the list.
+**This box only** opens the box.
 
 ## Edge settings
 
@@ -117,45 +152,48 @@ last hour.
 
 ## A box's page
 
-![A box's page: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)
+![A box's page: its installed apps, and the values set for this box alone.](../img/edge-manage-box.png)
 
-A box's page has four parts, the same as on the box's own Store and AI panes:
+A box's page starts with the apps on the box, with a button to remove each, and
+the app search, with an install button per result.
 
-- **LosOS Cloud and LosOS Repos settings.** Default language, phone region, how
-  long deleted files and old versions are kept, the default quota, public
-  links and their password and expiry, and LosOS Repos's sign-in, privacy
-  and push settings. LosOS Cloud's federation with other boxes is here too.
-  A setting the box fixed in its own configuration does not show.
-- **AI.** The switches of the box's [AI pane](/manual/ai.md): the one that
-  turns all AI off, and one for each feature. Which model the box runs is not
-  among them.
-- **Installed apps.** What runs on the box, with a button to remove each.
-- **App search.** The app store search, with an install button per result.
+Below them are the same options as **Settings**, with the values this box
+has. A change here holds for this box only, in place of the value for all
+boxes. **Use the shared value** takes it back.
 
-Changed settings collect in a bar at the bottom. **Apply** sends them to the
-box, which checks them, saves them in its configuration history and rebuilds,
-exactly as when the owner applies a change on the box. The bar shows the
-rebuild until it finishes.
+## On a box that joined
+
+An administrator of the box finds the pages whose options the gateway sets under
+**Managed by the edge** in the sidebar. They show the current values and cannot
+change them. A line above each names the gateway and leads to its page. A change
+sent past the page is refused with status 409.
+
+Joining does not depend on the gateway being in reach. While it is off, the box
+keeps its values and they stay locked.
+
+To leave, open Settings, then Mesh, and press **Leave** beside the gateway's
+name. The box keeps the values it has, and its administrators can change them
+again. It does not join another gateway of the same cluster by itself.
 
 ## What the edge cannot do
 
-Each call from the page goes through the box's own tunnel to the box, and
-the box decides. It answers only when the call contains the box's tunnel token
-and the owner's switch names this edge. Then it lets the edge reach the apps
-settings and the AI switches, and read what any signed-in page reads, nothing
-else.
+Each call from the page goes through the box's own tunnel to the box, and the
+box decides. It answers only when the call contains the box's tunnel token and
+comes from the gateway the box joined.
 
-So the edge cannot:
+A gateway manages a box only if all of this is true, and the box checks it:
+
+- an administrator of the box connected it to the gateway;
+- the gateway is on the box's own network;
+- the gateway is not an official LosOS edge.
+
+The gateway cannot:
 
 - open anyone's files, in LosOS Cloud, LosOS Repos or anywhere else;
-- add, change or remove people, or reset passwords;
-- change storage, backups, the network, sharing or updates;
-- lend the box's memory to AI models, or choose the model the box runs;
-- turn the switch on, or keep it on after the owner turns it off.
+- read a password, a second factor or the recovery key;
+- add, change or remove people;
+- erase the box, or change its backups;
+- keep a box that leaves.
 
 A changed page on the edge gets no more access, because the box checks every
-call itself. The switch belongs to the edge the box used when the owner turned
-it on. If the box later moves to another edge, the switch does not apply to
-that edge. When the owner turns the switch off, the edge's next call is
-refused, and the box shows as **Not switched on** after its next heartbeat. A
-box's page that is open at that moment says the box refused the edge.
+call itself. The box writes each change the gateway makes into its audit log.

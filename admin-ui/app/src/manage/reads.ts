@@ -2,21 +2,25 @@
  * own answers, and through its relay those of one box. */
 import { boxes, statistics } from "@/graph/manage/boxes";
 import type { ManagedBox } from "@/graph/manage/boxes-types";
+import { fleet } from "@/graph/manage/fleet";
+import type { Fleet, FleetBox } from "@/graph/manage/fleet-types";
 import { gateway } from "@/graph/manage/gateway";
 import type { Gateway } from "@/graph/manage/gateway-types";
-import { ApiError, getSite, through, type OptionsResponse } from "@/lib/api";
-import { failed, pageRead, type BoxRead, type Failed } from "@/screens/settings/box-read";
+import { failed, pageRead, type Failed } from "@/screens/settings/box-read";
 import { statisticsRead } from "@/statistics/use-statistics";
 
-enum Pace {
-  /** A box's switch arrives with its next heartbeat; keep the list current. */
+export enum Pace {
+  /** How far each box is changes by itself; keep the page current. */
   Boxes = 10_000,
 }
 
-export type BoxesState = Failed | { kind: "ready"; boxes: ManagedBox[] };
+export type BoxesState = Failed | { kind: "ready"; boxes: ManagedBox[]; fleet: FleetBox[] };
 
 export const boxesRead = pageRead<BoxesState>("edge boxes", {
-  ask: async () => ({ kind: "ready", boxes: (await boxes()).boxes }),
+  ask: async () => {
+    const [routed, settings] = await Promise.all([boxes(), fleet<Pick<Fleet, "boxes">>()]);
+    return { kind: "ready", boxes: routed.boxes, fleet: settings.boxes };
+  },
   refused: failed,
   next: () => Pace.Boxes,
 });
@@ -35,15 +39,3 @@ export const edgeStatistics = statisticsRead("edge statistics", () => statistics
 export function relayInto(id: string): string {
   return `/manage/api/boxes/${encodeURIComponent(id)}`;
 }
-
-/** `refused`: the owner switched management off, or never on (a 403). */
-export type SiteState = (Failed & { refused: boolean }) | { kind: "ready"; doc: OptionsResponse };
-
-export const siteRead = (via: string | null): BoxRead<SiteState> => pageRead<SiteState>(`site ${via ?? ""}`, {
-  ask: async () => ({ kind: "ready", doc: await through(via, () => getSite()) }),
-  refused: (error, last) => {
-    const refused = error instanceof ApiError && error.status === 403;
-    // A box that restarts answers nothing for a moment; what is known stays.
-    return last?.kind === "ready" && !refused ? last : { ...failed(error), refused };
-  },
-});

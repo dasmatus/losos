@@ -12,6 +12,7 @@
 mod config_health;
 mod confined;
 mod edge_path;
+mod managed;
 mod market_call;
 mod turns;
 
@@ -1046,6 +1047,12 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     .map_or(0, |d| d.as_secs());
                 clock.observe(status.reachable(), now);
                 gateway.keep(&status);
+                if let Err(e) = backend
+                    .serialized(|l| crate::losos::Managed::join(l, &status, &backend.picked()))
+                {
+                    tracing::warn!(error = ?e, "could not write down the gateway this box joined");
+                }
+                backend.publish_managed();
                 match backend
                     .serialized(|l| crate::losos::sharing_tick(l, &clock, now, pause_after))
                 {
@@ -1841,7 +1848,10 @@ impl IoLosos {
         });
         let hold = self.edge_hold(current_env.as_deref());
         let seed = std::env::var("LOSOS_APPLIANCE_ID").unwrap_or_default();
-        let bans = crate::edge::ThisBox::bans(&gateways_file(), edge_bans(), hold.as_ref());
+        let left = self.left();
+        let current = current.filter(|url| !left.holds(url));
+        let bans = left.banning(edge_bans());
+        let bans = crate::edge::ThisBox::bans(&gateways_file(), bans, hold.as_ref());
         status.route(
             &crate::edge::PathRule::build()
                 .member_of(member_of.as_deref())
@@ -1895,12 +1905,11 @@ impl IoLosos {
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus> {
         match cluster {
-            Some(c) => atomic_write(&self.edge_cluster_file(), format!("{c}\n").as_bytes())?,
-            None => match std::fs::remove_file(self.edge_cluster_file()) {
-                Ok(()) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e.into()),
-            },
+            Some(c) => {
+                atomic_write(&self.edge_cluster_file(), format!("{c}\n").as_bytes())?;
+                self.edit_left(|left, status| left.rejoin_cluster(c, status))?;
+            }
+            None => remove_if_present(&self.edge_cluster_file())?,
         }
         let mut status = self.edge_cached();
         self.route_edge(&mut status);
@@ -1911,8 +1920,8 @@ impl IoLosos {
         Ok(status)
     }
 
-    /// The owner connects to the discovered gateway at `url`, or forgets
-    /// that preference (`None`). A local gateway also becomes this box's
+    /// The owner connects to the discovered gateway at `url`, or leaves the
+    /// one in use (`None`). A local gateway also becomes this box's
     /// cluster. The last scan is routed again and the tunnel units follow.
     pub(crate) fn set_edge_path(
         &self,
@@ -1930,12 +1939,9 @@ impl IoLosos {
                     let cluster = crate::edge::cluster_key(edge);
                     atomic_write(&self.edge_cluster_file(), format!("{cluster}\n").as_bytes())?;
                 }
+                self.edit_left(|left, status| left.rejoin(u, status))?;
             }
-            None => match std::fs::remove_file(self.edge_prefer_file()) {
-                Ok(()) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e.into()),
-            },
+            None => self.leave_gateway()?,
         }
         let mut status = self.edge_cached();
         self.route_edge(&mut status);
@@ -1944,41 +1950,6 @@ impl IoLosos {
         self.publish_managed();
         self.notify_edge();
         Ok(status)
-    }
-
-    /// Whether the company edge in use may manage this box now
-    /// (`crate::edge::Manager::active`): the owner switched it on for this
-    /// very edge, and it is still the path.
-    pub(crate) fn edge_manager_active(&self) -> bool {
-        let managed_by = read_state(&self.paths.state_file()).into_managed_by();
-        managed_by.is_some()
-            && crate::edge::Manager::active(managed_by.as_deref(), &self.edge_cached())
-    }
-
-    /// Tell `losos-registrar announce` whether to say on its heartbeats that
-    /// the edge may manage this box (`$LOSOS_EDGE_MANAGED_FILE`, which
-    /// modules/proxy.nix passes as `--managed-file`). The file only lets the
-    /// edge show the box's settings; what the edge may do is decided here, on
-    /// every call, by [`IoLosos::edge_manager_active`].
-    pub(crate) fn publish_managed(&self) {
-        let Some(file) = std::env::var("LOSOS_EDGE_MANAGED_FILE")
-            .ok()
-            .filter(|v| !v.is_empty())
-        else {
-            return;
-        };
-        let file = PathBuf::from(file);
-        if self.edge_manager_active() {
-            if !file.exists() {
-                if let Err(e) = atomic_write(&file, b"1\n") {
-                    tracing::error!(error = %e, path = %file.display(), "could not write the managed marker");
-                }
-            }
-        } else if file.exists() {
-            if let Err(e) = std::fs::remove_file(&file) {
-                tracing::error!(error = %e, path = %file.display(), "could not clear the managed marker");
-            }
-        }
     }
 
     /// The cached scan, or unknown before the first. GET /api/edge must

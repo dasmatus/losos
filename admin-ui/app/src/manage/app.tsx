@@ -1,6 +1,6 @@
 import * as React from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { KeylineIcon } from "@/lib/icon";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
 import { ShellBody } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -23,25 +23,23 @@ import { forgetAll } from "@/kept/use-kept";
 import { dropToken, getToken, subscribeAuth } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
-import { usePageRead } from "@/screens/settings/box-read";
+import { start, usePageRead } from "@/screens/settings/box-read";
 import { PaneHeader } from "@/screens/settings/rows";
 import { StatisticsView } from "@/statistics/view";
 import { BackToBoxes } from "./back-to-boxes";
 import { BoxList } from "./box-list";
 import { BoxView } from "./box-view";
+import { everyBoxRead, FleetSettings } from "./fleet/pages";
 import { KeyForm } from "./key-form";
-import { edgeStatistics } from "./reads";
-import { ChartLine, Server } from "@keyline-icons/react";
+import { boxesRead, edgeStatistics } from "./reads";
+import { ChartLine, Server, SlidersHorizontal } from "@keyline-icons/react";
 
-/* A company edge's page for the boxes behind it (served by the edge at
- * /manage/, edge/registrar/src/server/manage.rs). Signed in with the edge's
- * manage key, it lists the boxes the edge routes and opens one whose owner
- * switched on "Let this edge manage the box" on its Mesh page. A box's page
- * is the Apps pane's own parts, with every /api/ call relayed into that box
- * (lib/box-via.ts). The box decides what the edge may call: LosOS
- * cloud, LosOS Repos and the apps, nothing of the owner's. Above the boxes, the
- * Statistics card opens /manage/statistics: what the edge's Traefik counted
- * (edge/registrar/src/stats.rs). */
+/* An edge gateway's page for the boxes that joined it (served by the gateway
+ * at /manage/, edge/registrar/src/server/manage.rs), opened with its manage
+ * key. Settings holds one value of each option for all the boxes
+ * (src/manage/fleet/), Boxes how far each box is, and a box's own page its
+ * apps, whose /api/ calls are relayed into that box (lib/box-via.ts), and the
+ * values set for it alone. Statistics is what the gateway's Traefik counted (edge/registrar/src/stats.rs). */
 
 export function ManageRoot() {
   return (
@@ -74,6 +72,7 @@ function Shell() {
               <Routes>
                 <Route path="/" element={<BoxList />} />
                 <Route path="/boxes/:id" element={<BoxView />} />
+                <Route path="/settings" element={<FleetSettings />} />
                 <Route path="/statistics" element={<EdgeStatistics />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
@@ -98,8 +97,6 @@ function ManageSidebar({ signedIn }: { signedIn: boolean }) {
   const t = useT();
   const logo = logoFor();
   const { pathname } = useLocation();
-  const boxesActive = pathname === "/" || pathname.startsWith("/boxes/");
-  const statisticsActive = pathname === "/statistics" || pathname.startsWith("/statistics/");
   return (
     <Sidebar
       collapsible="none"
@@ -119,32 +116,9 @@ function ManageSidebar({ signedIn }: { signedIn: boolean }) {
       {signedIn && (
         <SidebarContent>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={boxesActive}
-                tooltip={t("manage.boxes.title")}
-                aria-label={t("manage.boxes.title")}
-                render={<Link to="/" aria-current={boxesActive ? "page" : undefined} />}
-              >
-                <SidebarMenuIcon active={boxesActive}>
-                  <KeylineIcon icon={Server} size={13} strokeWidth={1.5} color="currentColor" />
-                </SidebarMenuIcon>
-                <span>{t("manage.boxes.title")}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={statisticsActive}
-                tooltip={t("statistics.title")}
-                aria-label={t("statistics.title")}
-                render={<Link to="/statistics" aria-current={statisticsActive ? "page" : undefined} />}
-              >
-                <SidebarMenuIcon active={statisticsActive}>
-                  <KeylineIcon icon={ChartLine} size={13} strokeWidth={1.5} color="currentColor" />
-                </SidebarMenuIcon>
-                <span>{t("statistics.title")}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <NavItem to="/" active={pathname === "/" || pathname.startsWith("/boxes/")} icon={Server} label={t("manage.boxes.title")} ahead={() => start(boxesRead)} />
+            <NavItem to="/settings" active={pathname === "/settings"} icon={SlidersHorizontal} label={t("fleet.nav")} ahead={() => start(everyBoxRead)} />
+            <NavItem to="/statistics" active={pathname === "/statistics"} icon={ChartLine} label={t("statistics.title")} ahead={() => start(edgeStatistics)} />
           </SidebarMenu>
         </SidebarContent>
       )}
@@ -156,6 +130,33 @@ function ManageSidebar({ signedIn }: { signedIn: boolean }) {
         </SidebarFooter>
       )}
     </Sidebar>
+  );
+}
+
+interface NavItemProps {
+  to: string;
+  active: boolean;
+  icon: IconComponent;
+  label: string;
+  /** Asks for the page while the pointer is on its way to the link. */
+  ahead: () => void;
+}
+
+function NavItem({ to, active, icon, label, ahead }: NavItemProps) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={active}
+        tooltip={label}
+        aria-label={label}
+        render={<Link to={to} onPointerEnter={ahead} onFocus={ahead} aria-current={active ? "page" : undefined} />}
+      >
+        <SidebarMenuIcon active={active}>
+          <KeylineIcon icon={icon} size={13} strokeWidth={1.5} color="currentColor" />
+        </SidebarMenuIcon>
+        <span>{label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 
