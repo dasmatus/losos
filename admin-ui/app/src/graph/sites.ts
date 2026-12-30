@@ -4,4 +4,4 @@ import { byCookie } from "./cookie";
 
 export type { AskOptions } from "./cookie";
 
-export const sites = byCookie("/kb/api/graphql", () => window.location.assign(`/auth/?rd=${encodeURIComponent(window.location.href)}`));
+export const sites = byCookie("/kb/api/graphql", () => window.location.assign(`/auth/?rd=${encodeURIComponent(window.location.href)}`), true);

@@ -8,6 +8,7 @@ import { getCalendars, readInvitation, saveCalendarEvent } from '../src/lib/cale
 import type { CalendarEventFields } from '../src/lib/calendar-types.ts';
 import { saveContact } from '../src/lib/contacts-api.ts';
 import type { Contact } from '../src/lib/contacts-types.ts';
+import { noteSession, Session } from '../src/lib/session.ts';
 import assert from './assert.ts';
 
 interface Sent {
@@ -29,6 +30,9 @@ async function sentBy(answer: Response, ask: () => Promise<unknown>): Promise<{ 
   assert.ok(sent !== null, 'nothing was sent');
   return { sent, got };
 }
+
+// A quiet question is only asked for someone LosOS Login knows.
+noteSession(Session.Someone);
 
 const ada: Contact = { id: 'ada', name: 'Ada', book: 'Contacts', photo: '/cloud/api/contacts/ada/photo?v=1', updated: 5, tags: ['Work'] };
 const nulls = { ...ada, org: null, photo: null, n: null, emails: [{ value: 'ada@example.com', label: '' }] };

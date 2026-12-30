@@ -2,10 +2,13 @@ import json
 
 BASE = "https://192.168.1.1"
 OWNER = ("matus", "Correct-Horse-Battery-9")
+NOBODY = ("nobody", "none")
+UNCLAIMED = ("unclaimed", "none")
 EVA = ("eva", "Eva-Long-Password-3")
+APPS = "/cloud/files /cloud/photos /cloud/notes /contacts /calendar /chat/ /repos/ /wikis /office /sheets".split()
 PANES = (
     "advanced apps storage mesh market machines statistics network look hardware security account users "
-    "moderation access credentials problems tag ai features history backup about reset"
+    "moderation logs access credentials problems tag ai features history backup about reset"
 ).split()
 
 
@@ -33,7 +36,7 @@ def walk(person, paths):
 
 def run(plan):
     boot(box)
-    for unit in ("lososd", "nginx"):
+    for unit in ("lososd", "nginx", "losos-cloud", "losos-repos", "losos-chat", "losos-calls", "losos-logs", "losos-office", "losos-forum"):
         box.wait_for_unit(f"{unit}.service")
     box.wait_for_open_port(8082)
     box.wait_for_open_port(443)
@@ -47,6 +50,9 @@ def run(plan):
     boot(laptop)
     laptop.wait_for_unit("multi-user.target")
 
+    with subtest("a box nobody has set up refuses no page"):
+        walk(UNCLAIMED, ["/"])
+
     with subtest("the box is claimed and has a second person"):
         spare = json.loads(post("/api/setup/claim", {"name": OWNER[0], "password": OWNER[1]}))["token"]
         person = {"name": EVA[0], "displayName": "Eva", "password": EVA[1], "groups": ["losos-account"]}
@@ -55,8 +61,14 @@ def run(plan):
         for name, password in (OWNER, EVA):
             post("/auth/api/firstfactor", {"username": name, "password": password}, "-o /dev/null")
 
+    with subtest("nobody signed in is refused no page"):
+        walk(NOBODY, ["/", "/apps", "/repos/", "/wikis"])
+
+    with subtest("the spare key opens pages without LosOS Login's cookie"):
+        walk(("spare", spare), ["/", "/apps"])
+
     with subtest("every page works for the owner"):
-        walk(OWNER, ["/", "/people/eva", "/apps/new", *(f"/settings/{pane}" for pane in PANES)])
+        walk(OWNER, ["/", *APPS, "/people/eva", "/apps/new", *(f"/settings/{pane}" for pane in PANES)])
 
     with subtest("a person's own pages work for them"):
         walk(EVA, ["/", "/people/matus", "/settings/account", "/settings/look"])

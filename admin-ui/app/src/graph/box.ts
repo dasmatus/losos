@@ -1,13 +1,21 @@
 /* The box's own GraphQL API, `/api/graphql`, signed in the way every other
  * call to lososd is (src/lib/api.ts). */
 
-import { type CallOptions, call, refusal, type RequestOptions } from "@/lib/api";
+import { ApiError, type CallOptions, call, getToken, refusal, type RequestOptions } from "@/lib/api";
+import { mayBeSomeone } from "@/lib/session";
 import { Graph, type GraphAnswer } from "./client";
 
 export type AskOptions = RequestOptions & Pick<CallOptions, "anonymous">;
 
+/** Whether a question has anyone to answer: a key, or LosOS Login's cookie. */
+async function hasAsker({ token, anonymous }: AskOptions): Promise<boolean> {
+  return (anonymous !== true && (token ?? getToken()) !== null) || (await mayBeSomeone());
+}
+
 export const box = new Graph<AskOptions>({
-  send: (body, options) =>
-    call<GraphAnswer>("/api/graphql", { ...options, method: "POST", contentType: "application/json", body }),
+  async send(body, options) {
+    if (!(await hasAsker(options))) throw new ApiError(401, "unauthorized");
+    return call<GraphAnswer>("/api/graphql", { ...options, method: "POST", contentType: "application/json", body });
+  },
   refusal,
 });

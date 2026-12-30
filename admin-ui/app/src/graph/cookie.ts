@@ -2,6 +2,7 @@
  * browser's own session, so a request carries no token. */
 
 import { CloudError } from "@/cloud/error";
+import { mayBeSomeone } from "@/lib/session";
 import { Graph, type GraphAnswer } from "./client";
 import { readingAddress, served } from "./reading";
 
@@ -31,14 +32,16 @@ function askedAs(endpoint: string, body: string, { quiet = false }: AskOptions):
   return [endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body }];
 }
 
-/** The client of `endpoint`; `signIn` takes the page to LosOS Login. */
-export function byCookie(endpoint: string, signIn: () => void): Graph<AskOptions> {
+/** The client of `endpoint`; `signIn` takes the page to LosOS Login. A page
+ *  that only looks does not ask for nobody, unless `readers` may read too. */
+export function byCookie(endpoint: string, signIn: () => void, readers = false): Graph<AskOptions> {
   const signedOut = ({ quiet = false }: AskOptions): CloudError => {
     if (!quiet) signIn();
     return new CloudError(401, "signIn", "signed out");
   };
   return new Graph<AskOptions>({
     async send(body, options) {
+      if (options.quiet === true && !readers && !(await mayBeSomeone())) throw signedOut(options);
       const [address, init] = askedAs(endpoint, body, options);
       const response = await fetch(address, { ...init, credentials: "same-origin", cache: "no-store", signal: options.signal ?? null });
       if (response.status === 401) throw signedOut(options);
