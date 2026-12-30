@@ -1,8 +1,10 @@
 import * as React from "react";
 import { CloudOff, Download, ShieldLock, X } from "@keyline-icons/react";
 
+import { AppStores } from "@/components/get-app";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { thisDevice } from "@/lib/app-stores";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import {
@@ -60,7 +62,17 @@ export function InstallOffer() {
       <AlertTitle>{t(trust ? "offline.trust.title" : "offline.install.title")}</AlertTitle>
       <AlertDescription>
         <p>{trust ? t("offline.trust.body") : offer === "ios" ? t("offline.install.ios") : t("offline.install.body")}</p>
-        {!trust && <p>{t("offline.install.lososApp")}</p>}
+        {offer === "prompt" && (
+          <Button size="sm" className="my-1 w-fit justify-self-start" data-testid="install-action" onClick={() => void promptInstall()}>
+            {t("offline.install.action")}
+          </Button>
+        )}
+        {!trust && (
+          <>
+            <p>{t("offline.install.lososApp")}</p>
+            <AppStores device={thisDevice()} />
+          </>
+        )}
         {trust && (
           <Button size="sm" className="mt-1 w-fit justify-self-start" data-testid="trust-action" onClick={() => setTrusting(true)}>
             {t("offline.trust.action")}
@@ -70,11 +82,6 @@ export function InstallOffer() {
           <React.Suspense fallback={null}>
             <TrustDialog open={trusting} onOpenChange={setTrusting} />
           </React.Suspense>
-        )}
-        {offer === "prompt" && (
-          <Button size="sm" className="mt-1 w-fit justify-self-start" data-testid="install-action" onClick={() => void promptInstall()}>
-            {t("offline.install.action")}
-          </Button>
         )}
       </AlertDescription>
       <Button

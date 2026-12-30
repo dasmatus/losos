@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { BUNDLE_ID, MIN_IOS, buildSource, type Release } from './altstore-source';
+import { BUNDLE_ID, MIN_IOS, buildSource } from './altstore-source';
+import type { Release } from './releases';
 
 const ipa = (tag: string, size = 1000) => ({
   name: `losos-ios-${tag}.ipa`,

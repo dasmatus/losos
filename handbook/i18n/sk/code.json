@@ -369,11 +369,11 @@
     "message": "LosOS je pomenovaný po lososovi. Na Halloween je logo tanier lososa.",
     "description": "The tooltip on the logo on 31 October, when it is a plate of salmon"
   },
-  "losos.home.cta.install": {
-    "message": "Nainštalovať LosOS"
+  "losos.home.download": {
+    "message": "Stiahnuť najnovšie ISO"
   },
-  "losos.home.cta.handbook": {
-    "message": "Čítať príručku"
+  "losos.home.cta.guide": {
+    "message": "Ako ho nainštalovať"
   },
   "losos.home.fine": {
     "message": "Slobodný softvér pod licenciou AGPL. Beží na 64-bitových počítačoch Intel a AMD."
@@ -408,14 +408,17 @@
   "losos.home.needs.vm": {
     "message": "Najprv ho môžete vyskúšať vo virtuálnom stroji. Funguje QEMU, virt-manager aj VirtualBox."
   },
+  "losos.home.app.needsBox": {
+    "message": "Aplikácia otvára box, ktorý už máte. Ak ešte žiadny nemáte, {iso}."
+  },
+  "losos.home.app.iso": {
+    "message": "začnite s najnovším ISO"
+  },
   "losos.home.closing.title": {
     "message": "Vyplávajte"
   },
   "losos.home.closing.body": {
     "message": "Každé vydanie obsahuje ISO inštalátora a jeho kontrolný súčet. Ako ho zapísať na USB kľúč, opisuje stránka Inštalácia v príručke."
-  },
-  "losos.home.closing.download": {
-    "message": "Stiahnuť najnovšie vydanie"
   },
   "losos.home.closing.source": {
     "message": "Zdrojový kód na GitHube"
