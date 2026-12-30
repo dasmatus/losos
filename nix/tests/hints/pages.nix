@@ -11,6 +11,8 @@ let
   };
   store = id "store-item";
   greeting = id "overview-greeting";
+  # The first title on the page that has an explanation.
+  explained = "main :is(h1, h2, p, [data-slot=hint-trigger], [data-slot=item-title])[aria-describedby]:visible";
 
   web = [
     {
@@ -44,19 +46,19 @@ let
       name = "account";
       path = "/settings/account";
       wait = heading "Password";
-      hover.selector = "h2[aria-describedby]:text-is('Password')";
+      hover.selector = "h2 [data-slot=accordion-title]:text-is('Password')";
     }
     {
       name = "security";
       path = "/settings/security";
       wait = heading "Security";
-      hover.selector = "h1[aria-describedby]";
+      hover.selector = explained;
     }
     {
       name = "problems";
       path = "/settings/problems";
       wait = heading "Problems";
-      hover.selector = "[data-slot=item-title][aria-describedby], p[aria-describedby]";
+      hover.selector = explained;
     }
   ];
 
@@ -69,7 +71,7 @@ let
     {
       name = "basic-problems";
       path = "/basic/settings/problems";
-      hover.selector = "[data-basic-hint]";
+      hover.selector = "main [data-basic-hint]:visible";
     }
   ];
 
