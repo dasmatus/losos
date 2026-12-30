@@ -162,7 +162,7 @@ export function RemoteTable({ share, entries }: { share: string; entries: readon
               <span className="flex min-w-0 items-center gap-3">
                 <RowIcon name={e.name} folder={e.folder} />
                 {e.folder ? (
-                  <Link to={`/shared/${encodeURIComponent(share)}?folder=${e.id}`} className="truncate font-medium hover:underline">
+                  <Link to={`/cloud/shared/${encodeURIComponent(share)}?folder=${e.id}`} className="truncate font-medium hover:underline">
                     {e.name}
                   </Link>
                 ) : (

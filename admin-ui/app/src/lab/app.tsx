@@ -7,12 +7,11 @@
 
 import * as React from "react";
 import { Card } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import "./styles/canvas.css";
 import "./styles/cards.css";
 import "./styles/markdown.css";
@@ -52,37 +51,23 @@ async function bootOnce(): Promise<void> {
   window.addEventListener("pagehide", () => ops().files.keepLast());
 }
 
-/* Boot's progress, shared by every mount of the screen. */
+/* Boot runs once however often the screen is opened; one that failed is kept
+ * as what to say. */
 class Boot {
-  static #state: { ready: boolean; error?: string } = { ready: false };
-  static get state() { return Boot.#state; }
-  static #started: Promise<void> | null = null;
-  static get started() { return Boot.#started; }
-  static readonly #watchers = new Set<() => void>();
-  static get watchers() { return Boot.#watchers; }
+  static #started: Promise<string | null> | null = null;
 
-  static start(): void {
+  static start(): Promise<string | null> {
     Boot.#started ??= bootOnce().then(
-      () => Boot.set({ ready: true }),
-      (e: unknown) => Boot.set({ ready: false, error: t("dg.failed", { detail: e instanceof Error ? e.message : String(e) }) }),
+      () => null,
+      (e: unknown) => t("dg.failed", { detail: e instanceof Error ? e.message : String(e) }),
     );
-  }
-
-  static set(next: { ready: boolean; error?: string }): void {
-    Boot.#state = next;
-    for (const fn of Boot.#watchers) fn();
+    return Boot.#started;
   }
 }
 
-function useBoot() {
-  React.useEffect(() => Boot.start(), []);
-  return React.useSyncExternalStore(
-    (fn) => {
-      Boot.watchers.add(fn);
-      return () => Boot.watchers.delete(fn);
-    },
-    () => Boot.state,
-  );
+/** Start the core before the screen that needs it is opened. */
+export function readAhead(): void {
+  keepAhead("diagrams core", () => Boot.start());
 }
 
 function Workbench() {
@@ -114,7 +99,7 @@ function Workbench() {
 
 /** /diagrams in the admin UI (App.tsx). */
 export default function DiagramsScreen() {
-  const boot = useBoot();
+  const { value: failed } = useKept("diagrams core", () => Boot.start());
   const tr = useT();
   React.useEffect(() => {
     const before = document.title;
@@ -128,13 +113,12 @@ export default function DiagramsScreen() {
       <div className="flex min-h-0 flex-1 flex-col" data-testid="lab">
         <h1 className="mb-3 text-[19px] leading-tight font-semibold tracking-tight">{tr("dg.title")}</h1>
         <Card className="flex min-h-[28rem] flex-1 flex-col overflow-hidden p-0">
-          {boot.ready ? (
+          {failed === null ? (
             <Workbench />
           ) : (
-            <div role="status" className={cn("m-auto flex items-center gap-3 p-8 text-[13px] text-ink", boot.error && "text-crit")} data-testid="lab-splash">
-              {!boot.error && <Spinner />}
-              {boot.error ?? tr("dg.loading")}
-            </div>
+            <p role="alert" className="m-auto p-8 text-[13px] text-crit">
+              {failed}
+            </p>
           )}
         </Card>
       </div>

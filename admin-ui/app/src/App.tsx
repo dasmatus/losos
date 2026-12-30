@@ -1,11 +1,14 @@
 import * as React from "react";
 import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
-import { KeylineIcon } from "@/lib/icon";
 
 import { ShellBody, ShellDocument, ShellFrame } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GitSession } from "@/repos/session";
+import { fillsWindow, inCloud } from "@/cloud/address";
+import { UploadsPanel } from "@/cloud/uploads";
+import { Usage } from "@/cloud/usage";
+import { NotFound } from "@/screens/not-found";
 import { MeshNotice } from "@/components/mesh-notice";
 import { remembered, subscribeRemembered } from "@/offline/remembered";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
@@ -18,13 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { HelpLink } from "@/components/ui/help-link";
 import type { HandbookEntry } from "@/lib/handbook";
@@ -60,10 +56,11 @@ import type { SettingsPaneId } from "@/screens/settings/panes";
 import { paneFromPath } from "@/lib/routes";
 import { useT } from "@/lib/i18n-react";
 import {
-  AppEditorScreen, AppScreen, Calendar, Chat, ChatVouch, Ci, Contacts, Diagrams, fetchScreensWhenIdle, Git, Home, Mail,
+  AppEditorScreen, AppScreen, Calendar, Chat, ChatVouch, Ci, Cloud, Contacts, Diagrams, fetchScreensWhenIdle, Git, Home, Mail,
   Office, PageEditorDock, Person, prepareScreen, Reminders, Settings, Sheets, Tour, TvView, WidgetBoard, Wikis, Wizard,
 } from "@/lib/screens";
 import { usePreparedLinks } from "@/lib/heading-to";
+import { useCloudLinks } from "@/lib/cloud-links";
 import { PageBoundary } from "@/kept/page-boundary";
 import { Ground } from "@/kept/no-page";
 import { useTvLayout } from "@/components/ui/tv-toggle";
@@ -71,7 +68,7 @@ import { useWaitGame } from "@/components/play-while-waiting";
 import { cn } from "@/lib/utils";
 import { CallsHolder } from "@/chat/calls-holder";
 import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
-import { Compass, Search } from "@keyline-icons/react";
+import { Search } from "@keyline-icons/react";
 import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
 import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
@@ -192,6 +189,8 @@ function ShellInner({
   held: boolean;
   gitScreen: boolean;
 }) {
+  // An open document has the window to itself.
+  const alone = editing || fillsWindow(at);
   const page = editing ? (
     <ShellDocument>
       <Office hash={hash} />
@@ -244,6 +243,7 @@ function ShellInner({
           {/* LosOS Repos folded into this shell at /git. Public URLs are
               unchanged; deep links under /git/* land here. */}
           <Route path="/repos/*" element={<Git />} />
+          <Route path="/cloud/*" element={<Cloud />} />
           <Route path="/diagrams/*" element={<Diagrams />} />
           <Route path="/wikis/*" element={<Wikis />} />
           <Route path="/settings" element={<SettingsRoute />} />
@@ -255,9 +255,9 @@ function ShellInner({
   );
   return (
     <>
-      {!editing && signedIn && !held && <MeshNotice />}
-      {!editing && <OfflineBanner />}
-      {!editing && <InstallOffer />}
+      {!alone && signedIn && !held && <MeshNotice />}
+      {!alone && <OfflineBanner />}
+      {!alone && <InstallOffer />}
       {/* One boundary around whatever the page is, so moving to a document
           waits on the page before it as any other move does. */}
       <PageBoundary at={at}>
@@ -362,6 +362,7 @@ function Shell() {
   const me = useMe();
   const held = signedIn && (me?.locked?.length ?? 0) > 0;
   usePreparedLinks(signedIn && !held && !inSetup);
+  useCloudLinks();
   React.useEffect(() => (me === null ? undefined : fetchScreensWhenIdle(me.shared ?? [])), [me]);
   const tourOpen = useTourOpen(signedIn && !held && !inSetup);
   // An administrator editing a page (src/pages/editor.tsx): the page keeps
@@ -436,12 +437,13 @@ function Shell() {
   const editing =
     signedIn && !held && location.pathname.startsWith("/office") && location.hash.length > 1;
   /* Diagrams and Chat take the window's height, as a document does. */
-  const filling = editing || (signedIn && !held && /^\/(diagrams|chat(?!\/vouch))(\/|$)/.test(location.pathname));
+  const filling = editing || (signedIn && !held && (fillsWindow(location.pathname) || /^\/(diagrams|chat(?!\/vouch))(\/|$)/.test(location.pathname)));
 
   const stage = inSetup && !gitScreen ? (leaving ? "live" : "preview") : undefined;
 
   const page = <ShellInner editing={editing} at={location.pathname} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />;
 
+  const sidebar = <AppSidebar footer={signedIn && !held && inCloud(location.pathname) ? <Usage /> : undefined} />;
   const shell = (
     <>
     <BottomNavHost.Provider value={stage === undefined ? null : stageElement}>
@@ -461,12 +463,12 @@ function Shell() {
 
       {apple ? (
         <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
-          <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
+          <ShellBody sidebar={sidebar} fill={filling || undefined}>
             {page}
           </ShellBody>
         </LiquidGlassProvider>
       ) : (
-        <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
+        <ShellBody sidebar={sidebar} fill={filling || undefined}>
           {page}
         </ShellBody>
       )}
@@ -485,6 +487,7 @@ function Shell() {
         </React.Suspense>
       )}
       {signedIn && <ReportDialogHost />}
+      {signedIn && <UploadsPanel />}
       {editingPage && (
         <React.Suspense fallback={null}>
           <PageEditorDock target={pageEditor} />
@@ -508,21 +511,6 @@ function SettingsRoute({ pane }: { pane?: SettingsPaneId }) {
   // entry under Settings in the sidebar.
   const selected = pane ?? paneFromPath(pathname) ?? undefined;
   return <Settings pane={selected} />;
-}
-
-function NotFound() {
-  const t = useT();
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <KeylineIcon icon={Compass} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle>{t("shell.notFound.title")}</EmptyTitle>
-        <EmptyDescription>{t("shell.notFound.body")}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
 }
 
 // ── Sign-in ───────────────────────────────────────────────────────────────

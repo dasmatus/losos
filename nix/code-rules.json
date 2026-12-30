@@ -149,9 +149,6 @@
       "long-doc-comment": 1,
       "constant": 1
     },
-    "admin-ui/app/src/cloud/collab/editor.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/cloud/collab/faces.tsx": {
       "constant": 1
     },
@@ -193,9 +190,6 @@
     },
     "admin-ui/app/src/cloud/office/paper/commands.ts": {
       "constant": 2
-    },
-    "admin-ui/app/src/cloud/office/paper/editor.tsx": {
-      "constant": 1
     },
     "admin-ui/app/src/cloud/office/paper/fields.tsx": {
       "constant": 4

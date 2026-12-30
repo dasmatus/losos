@@ -22,7 +22,7 @@ registerFolderAction({
   id: "notes-open",
   label: () => "notes.openVault",
   icon: BookOpen,
-  href: (folder) => `/notes?vault=${encodeURIComponent(folder.path)}`,
+  href: (folder) => `/cloud/notes?vault=${encodeURIComponent(folder.path)}`,
 });
 
 // Asked once at start, so the first right click already knows the answer.

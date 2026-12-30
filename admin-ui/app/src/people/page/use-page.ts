@@ -1,11 +1,11 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
-import { ApiError, isAbort } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { useT } from "@/lib/i18n-react";
 import { emptyPage, pagedProfile, savePage, type PagedProfile, type ProfilePage } from "./api";
 
 export type PageState =
-  | { kind: "loading" }
   | { kind: "nobody" }
   | { kind: "failed" }
   | { kind: "ready"; profile: PagedProfile; page: ProfilePage };
@@ -19,31 +19,30 @@ export interface PageData {
 
 const ready = (profile: PagedProfile): PageState => ({ kind: "ready", profile, page: profile.page ?? emptyPage });
 
+async function readPage(name: string): Promise<PageState> {
+  try {
+    return ready(await pagedProfile(name));
+  } catch (error) {
+    return { kind: error instanceof ApiError && error.status === 404 ? "nobody" : "failed" };
+  }
+}
+
+/** Ask for the page at `path` before it is opened. */
+export function readAhead(path: string): void {
+  const name = decodeURIComponent(/^\/people\/([^/?#]+)/u.exec(path)?.[1] ?? "");
+  if (name !== "") keepAhead(`person ${name} page`, () => readPage(name));
+}
+
 /** One person's profile page, and saving to it when it is the reader's. */
 export function usePage(name: string): PageData {
   const t = useT();
-  const [state, setState] = React.useState<PageState>({ kind: "loading" });
+  const { value: state, put } = useKept(`person ${name} page`, () => readPage(name));
   const [busy, setBusy] = React.useState(false);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setState({ kind: "loading" });
-    pagedProfile(name, { signal: controller.signal }).then(
-      (profile) => {
-        if (!controller.signal.aborted) setState(ready(profile));
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted || isAbort(error)) return;
-        setState({ kind: error instanceof ApiError && error.status === 404 ? "nobody" : "failed" });
-      },
-    );
-    return () => controller.abort();
-  }, [name]);
 
   const change = async (wanted: Partial<ProfilePage>): Promise<boolean> => {
     setBusy(true);
     try {
-      setState(ready(await savePage(wanted)));
+      put(ready(await savePage(wanted)));
       return true;
     } catch (error) {
       const said = error instanceof ApiError ? error.message : "";
