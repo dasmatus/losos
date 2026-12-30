@@ -829,8 +829,7 @@
         # .ics import, published feeds and an invitation answered in Mail
         # (nix/tests/calendar.nix).
         losos-calendar = import ./nix/tests/calendar.nix { inherit pkgs; };
-        # Calls from chat: three people in real browsers through the box's
-        # SFU, whose copy of every frame is ciphertext (nix/tests/calls.nix).
+        # Calls: three people in real browsers through the box's SFU, whose copy is ciphertext.
         losos-calls = import ./nix/tests/calls.nix { inherit pkgs; };
         # A call answered on any page of the box, and the bell's list.
         losos-calls-anywhere = import ./nix/tests/calls-anywhere.nix { inherit pkgs; };
@@ -854,6 +853,7 @@
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         losos-search-actions = import ./nix/tests/search-actions.nix { inherit pkgs; };
+        losos-no-waiting = import ./nix/tests/no-waiting.nix { inherit pkgs; };
         losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
         losos-password-rules = import ./nix/tests/password-rules.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone, with and without JavaScript.
