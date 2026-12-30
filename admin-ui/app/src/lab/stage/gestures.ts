@@ -157,7 +157,9 @@ export class Gestures {
   }
 
   double(ev: MouseEvent): void {
-    const target = ev.target as Element;
+    // The press before it captured the pointer, so the event's own target is
+    // the whole canvas: ask what is drawn under the pointer instead.
+    const target = document.elementFromPoint(ev.clientX, ev.clientY) ?? (ev.target as Element);
     if (target.closest(".dg-editor, a[data-md-link]")) return;
     const w = this.toCanvas(ev);
     const label = target.closest("[data-group-label]")?.getAttribute("data-group-label");

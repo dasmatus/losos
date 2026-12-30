@@ -23,7 +23,7 @@ function PeerRow({ peer, last }: { peer: HivePeer; last: boolean }) {
   return (
     <Row last={last} data-testid="hive-peer">
       <RowText title={peer.name} hint={t("hive.peer.key", { key: peer.key.slice(0, 16) })} />
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
         {peer.moved && <Badge variant="warn">{t("hive.peer.moved")}</Badge>}
         <RowValue className="truncate font-mono text-[12.5px]" title={peer.url}>
           {peer.url}

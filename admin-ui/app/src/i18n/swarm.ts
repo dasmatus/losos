@@ -1,8 +1,7 @@
 import { defineMessages } from "./define";
 
 /* Settings › Mesh › Docker Swarm (screens/settings/swarm-section.tsx):
- * where Docker's Swarm mesh stands, its tokens and nodes, and starting,
- * joining or leaving a Swarm. */
+ * where this box stands in Docker's Swarm, and its nodes. */
 
 export default defineMessages({
   "swarm.title": { en: "Docker Swarm", sk: "Docker Swarm", de: "Docker Swarm" },
@@ -17,9 +16,24 @@ export default defineMessages({
   "swarm.state.worker": { en: "Worker", sk: "Worker", de: "Worker" },
   "swarm.state.locked": { en: "Locked", sk: "Zamknutý", de: "Gesperrt" },
   "swarm.locked": {
-    en: "The box opens its Swarm a few seconds after a restart. If it stays locked, the key is gone: leave the Swarm, then join it again or start a new one.",
-    sk: "Zariadenie odomkne svoj Swarm pár sekúnd po reštarte. Ak ostane zamknutý, kľúč sa stratil: opustite Swarm a potom sa doň znova pripojte alebo vytvorte nový.",
-    de: "Die Box öffnet ihren Swarm wenige Sekunden nach einem Neustart. Bleibt er gesperrt, ist der Schlüssel verloren: Verlasse den Swarm und tritt ihm wieder bei oder starte einen neuen.",
+    en: "The box opens its Swarm by itself a few seconds after a restart. If the key is gone, it joins the other boxes' Swarm again.",
+    sk: "Zariadenie odomkne svoj Swarm samo pár sekúnd po reštarte. Ak sa kľúč stratil, znova sa pripojí k Swarmu ostatných zariadení.",
+    de: "Die Box öffnet ihren Swarm wenige Sekunden nach einem Neustart von selbst. Ist der Schlüssel verloren, tritt sie dem Swarm der anderen Boxen wieder bei.",
+  },
+  "swarm.aloneHint": {
+    en: "Turn on Share with this network's edge gateways, and this box joins the edge gateway's Swarm. Without an edge gateway, the boxes you paired start one together.",
+    sk: "Zapnite Zdieľať s bránami tejto siete a zariadenie sa pripojí k Swarmu edge gateway. Bez edge gateway si ho spoločne vytvoria spárované zariadenia.",
+    de: "Schalte Mit den Edge-Gateways dieses Netzwerks teilen ein, und diese Box tritt dem Swarm des Edge-Gateways bei. Ohne Edge-Gateway starten die gekoppelten Boxen gemeinsam einen.",
+  },
+  "swarm.managerHint": {
+    en: "This box runs the Swarm together with the other managers. Three managers keep it going when one is off.",
+    sk: "Toto zariadenie riadi Swarm spolu s ostatnými managermi. Traja manageri ho udržia v chode, aj keď je jeden vypnutý.",
+    de: "Diese Box führt den Swarm zusammen mit den anderen Managern. Drei Manager halten ihn am Laufen, wenn einer aus ist.",
+  },
+  "swarm.workerHint": {
+    en: "An edge gateway, or another box, manages the Swarm and gives this box its work.",
+    sk: "Swarm riadi edge gateway alebo iné zariadenie a toto zariadenie od neho dostáva prácu.",
+    de: "Ein Edge-Gateway oder eine andere Box verwaltet den Swarm und gibt dieser Box ihre Arbeit.",
   },
   "credentials.name.swarmUnlockKey.title": { en: "Swarm key", sk: "Kľúč Swarmu", de: "Swarm-Schlüssel" },
   "credentials.name.swarmUnlockKey.detail": {
@@ -46,32 +60,6 @@ export default defineMessages({
     sk: "Routing mesh a overlay sieť",
     de: "Routing-Mesh & Overlay-Netzwerk",
   },
-  "swarm.action.start": { en: "Start a Swarm", sk: "Spustiť Swarm", de: "Swarm starten" },
-  "swarm.action.join": { en: "Join a Swarm", sk: "Pripojiť sa k Swarmu", de: "Einem Swarm beitreten" },
-  "swarm.action.leave": { en: "Leave Swarm", sk: "Opustiť Swarm", de: "Swarm verlassen" },
-  "swarm.action.copyWorker": { en: "Copy worker token", sk: "Kopírovať worker token", de: "Worker-Token kopieren" },
-  "swarm.action.copyManager": { en: "Copy manager token", sk: "Kopírovať manager token", de: "Manager-Token kopieren" },
-  "swarm.workerToken": { en: "Worker token", sk: "Worker token", de: "Worker-Token" },
-  "swarm.managerToken": { en: "Manager token", sk: "Manager token", de: "Manager-Token" },
-  "swarm.copied": { en: "Copied", sk: "Skopírované", de: "Kopiert" },
-  "swarm.copyFailed": { en: "The token could not be copied", sk: "Token sa nepodarilo skopírovať", de: "Der Token konnte nicht kopiert werden" },
-  "swarm.started": { en: "Swarm started", sk: "Swarm je spustený", de: "Swarm gestartet" },
-  "swarm.joined": { en: "Joined the Swarm", sk: "Pripojené k Swarmu", de: "Dem Swarm beigetreten" },
-  "swarm.left": { en: "Left the Swarm", sk: "Swarm opustený", de: "Swarm verlassen" },
-  "swarm.startFailed": { en: "The Swarm could not be started", sk: "Swarm sa nepodarilo spustiť", de: "Der Swarm konnte nicht gestartet werden" },
-  "swarm.joinFailed": { en: "The Swarm could not be joined", sk: "K Swarmu sa nepodarilo pripojiť", de: "Dem Swarm konnte nicht beigetreten werden" },
-  "swarm.leaveFailed": { en: "The Swarm could not be left", sk: "Swarm sa nepodarilo opustiť", de: "Der Swarm konnte nicht verlassen werden" },
-  "swarm.join.title": { en: "Join a Swarm", sk: "Pripojiť sa k Swarmu", de: "Einem Swarm beitreten" },
-  "swarm.join.description": {
-    en: "Enter the Swarm manager's address and a join token from that Swarm.",
-    sk: "Zadajte adresu managera Swarmu a join token z toho Swarmu.",
-    de: "Gib die Adresse des Swarm-Managers und einen Join-Token aus diesem Swarm ein.",
-  },
-  "swarm.join.manager": { en: "Manager address", sk: "Adresa managera", de: "Manager-Adresse" },
-  "swarm.join.token": { en: "Join token", sk: "Join token", de: "Join-Token" },
-  "swarm.join.placeholder": { en: "192.168.1.10:2377", sk: "192.168.1.10:2377", de: "192.168.1.10:2377" },
-  "swarm.join.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
-  "swarm.join.submit": { en: "Join", sk: "Pripojiť", de: "Beitreten" },
   "swarm.nodes": { en: "Nodes", sk: "Knoty", de: "Knoten" },
   "swarm.nodes.empty": { en: "No nodes reported yet", sk: "Zatiaľ nahlásené žiadne knoty", de: "Noch keine Knoten gemeldet" },
   "swarm.node.role": { en: "Role", sk: "Rola", de: "Rolle" },

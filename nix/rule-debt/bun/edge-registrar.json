@@ -30,7 +30,7 @@
     "em-dash": 1
   },
   "edge/registrar/src/opts.rs": {
-    "em-dash": 6
+    "em-dash": 4
   },
   "edge/registrar/src/registry.rs": {
     "em-dash": 22
@@ -39,7 +39,7 @@
     "em-dash": 3
   },
   "edge/registrar/src/server.rs": {
-    "em-dash": 34
+    "em-dash": 33
   },
   "edge/registrar/src/server/passport.rs": {
     "em-dash": 3

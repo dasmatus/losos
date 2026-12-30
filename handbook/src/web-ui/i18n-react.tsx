@@ -1,5 +1,6 @@
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {useAlternatePageUtils} from '@docusaurus/theme-common/internal';
+import getApp from '@/i18n/get-app';
 import palette from '@/i18n/palette';
 import shell from '@/i18n/shell';
 import {isLocale, type Locale, type LocaleChoice} from './i18n';
@@ -7,10 +8,11 @@ import {isLocale, type Locale, type LocaleChoice} from './i18n';
 /* The handbook's answer to the SPA's lib/i18n-react.tsx. The web UI's
  * components ask for their labels by the SPA's keys; the handbook reads
  * them from the SPA's own catalogues of its shell and its search popup
- * (admin-ui/app/src/i18n/{shell,palette}.ts), so "More", "Language" and the rest say exactly what they say on the box,
+ * and its app buttons
+ * (admin-ui/app/src/i18n/{shell,palette,get-app}.ts), so "More", "Language" and the rest say exactly what they say on the box,
  * in the reader's language. The language is the page's locale, and
  * choosing another opens this page's copy in it. */
-const words = {...shell, ...palette};
+const words = {...shell, ...palette, ...getApp};
 type WordKey = keyof typeof words;
 
 export function useLocale(): Locale {

@@ -48,6 +48,7 @@ export async function open(
   const m = model(permission);
   m.pins = pins === null ? null : [...pins];
   m.puts = [];
+  const like = m.issues[2]!;
   if (empty) m.issues = [];
   const page = await browser.newPage({ viewport, locale });
   const errors: string[] = [];
@@ -106,7 +107,7 @@ export async function open(
       return json(route, 200, { issues: m.issues.filter((i) => matches(i, url.searchParams)) });
     if (p === '/tracker/issues' && method === 'POST') {
       const n = m.next++;
-      const i: Issue = { ...m.issues[2]!, id: n, number: n, key: `BT-${n}`, title: body.title, body: body.body ?? '', assignee: null, labels: [], state: states()[1]!, url: `/repos/issues/BT-${n}` };
+      const i: Issue = { ...like, id: n, number: n, key: `BT-${n}`, title: body.title, body: body.body ?? '', assignee: null, labels: [], state: states()[1]!, url: `/repos/issues/BT-${n}` };
       m.issues.push(i);
       return json(route, 201, detail(m, i));
     }

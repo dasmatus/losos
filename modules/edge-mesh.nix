@@ -91,6 +91,8 @@ let
   '';
 in
 {
+  imports = [ ./edge-open-swarm.nix ];
+
   config = lib.mkIf on {
     losos.docker.enable = true;
     losos.docker.mesh = true;
@@ -117,8 +119,9 @@ in
         ${atRest.unlock}
         state=$(docker info --format '{{.Swarm.LocalNodeState}}')
         if [ "$state" != "active" ]; then
+          ${config.lososInternal.meshAddress}
           docker swarm init \
-            --advertise-addr ${lib.escapeShellArg cfg.cluster.advertiseAddr} \
+            --advertise-addr "$address" \
             --listen-addr 0.0.0.0:2377
         fi
         ${atRest.lock}
@@ -134,6 +137,9 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
+        # A gateway may be up before its network is.
+        Restart = "on-failure";
+        RestartSec = 10;
         UMask = "0077";
         PrivateTmp = true;
         NoNewPrivileges = true;

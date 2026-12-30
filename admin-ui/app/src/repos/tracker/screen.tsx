@@ -32,6 +32,7 @@ import { CreateIssue, type Draft } from "./create";
 import { InboxScreen } from "./inbox";
 import { IssueList, grouped } from "./list";
 import { useTrackerActions } from "./actions";
+import { NewButtons, newBoardPath } from "./new-board";
 import { Nothing } from "./nothing";
 import { AssigneeMenu, CATEGORY_NAME, LabelMenu, PRIORITIES, PRIORITY_NAME, PriorityIcon, StateIcon, StateMenu, currentCycle } from "./parts";
 import { PinButton } from "./pin";
@@ -40,7 +41,7 @@ import { Reader } from "./reader";
 import { Shortcuts } from "./shortcuts";
 import { typingIn, useTracker } from "./store";
 export { TrackerProvider } from "./provider";
-import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, Plus, Search, X } from "@keyline-icons/react";
+import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, Search, X } from "@keyline-icons/react";
 
 /* LosOS Repos's issues at /git/issues: one tracker for every repository and
  * project on the box. A list (or a board) of issues and the open issue
@@ -104,9 +105,9 @@ function scopeFilter(scope: Scope): Filter {
 function ProjectRoute({ tab }: { tab: "issues" | "backlog" | "cycles" }) {
   const t = useT();
   const { key = "" } = useParams();
-  const { home } = useTracker();
+  const { home, loading } = useTracker();
   const project = home?.projects.find((p) => p.key === key.toUpperCase());
-  if (home === null) return <Loading rows={6} />;
+  if (home === null || (project === undefined && loading)) return <Loading rows={6} />;
   if (project === undefined) {
     return (
       <Empty className="mt-10">
@@ -253,7 +254,9 @@ function ScopeScreen({ scope }: { scope: Scope }) {
   };
   // Tells the reader to read its issue again after a change from here.
   const [round, setRound] = React.useState(0);
-  const create = () => setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" });
+  // With no board to put an issue on, C starts at the board.
+  const create = () =>
+    home?.projects.length === 0 ? void navigate(newBoardPath()) : setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" });
   useTrackerActions(create, {
     layout,
     chosen: targets().length > 0,
@@ -373,15 +376,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
         <Button variant="ghost" size="icon-sm" onClick={() => setHelp(true)} aria-label={t("tracker.shortcuts.title")} title={t("tracker.shortcuts.title")}>
           <KeylineIcon icon={Keyboard} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
-        <Button
-          onClick={create}
-          disabled={home !== null && home.projects.length === 0}
-          data-new-issue
-        >
-          <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {t("tracker.new")}
-          <kbd className="rounded-sm bg-surface/20 px-1 text-[11px]">C</kbd>
-        </Button>
+        <NewButtons all={scope.kind === "all"} onCreate={create} />
       </div>
 
       <Toolbar

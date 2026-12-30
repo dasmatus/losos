@@ -47,7 +47,7 @@ let
   # the tunnel delivers to nginx's stream splitter instead of port 80.
   publicTls = import ./public-tls-lib.nix { inherit lib; };
   passthrough = cfg.tlsPassthrough.enable && config.services.nginx.enable;
-  hive = config.losos.hivemind.enable && config.losos.hivemind.package != null;
+  hive = config.lososInternal.swarmSide.hivemind;
   tunnelLocal = if passthrough then "127.0.0.1:${toString publicTls.splitPort}" else "127.0.0.1:80";
 
   # Runtime, 0700, root. Holds the generated client.json (with the token).

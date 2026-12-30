@@ -51,17 +51,6 @@ impl Refusal<'_> {
                 })),
             );
         }
-        // Sharing with this network turned on with no local edge gateway in reach.
-        if let Some(why) = error.downcast_ref::<crate::edge::LocalGatewayRequired>() {
-            tracing::warn!("refused: no local edge gateway reachable");
-            return Some(
-                HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-                    "error": why.to_string(),
-                    "localGatewayRequired": true,
-                    "setting": "losos.sharingLocally",
-                })),
-            );
-        }
         // The mesh join on a box the edge cannot enrol (`crate::edge::
         // MeshName::check`): the sentence, as a 409 with its own flag, rather than a
         // rebuild that fails on the same rule.

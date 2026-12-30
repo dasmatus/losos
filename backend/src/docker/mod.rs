@@ -7,6 +7,7 @@ mod autolock;
 mod call;
 mod daemon;
 mod engine;
+mod gateway_note;
 mod hive;
 mod leave;
 mod lock;
@@ -19,11 +20,13 @@ mod wake;
 
 pub use daemon::Daemon;
 pub use engine::Engine;
+pub use gateway_note::GatewayNote;
 pub use hive::HiveSwarm;
 pub use lock::SwarmLock;
 use losos_docker_core::Request;
 pub use losos_docker_core::{
-    Account, LockState, NodeWish, Offer, Step, Swarm, SwarmJoin, SwarmNode, SwarmStatus, Unlocking,
+    Account, Gateway, LockState, NodeWish, Offer, Step, Swarm, SwarmJoin, SwarmNode, SwarmStatus,
+    Unlocking,
 };
 pub use retry::Retry;
 
