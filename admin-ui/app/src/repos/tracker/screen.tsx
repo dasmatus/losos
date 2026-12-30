@@ -266,7 +266,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
 
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || typingIn(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || typingIn(event)) return;
       const at = focus === null ? -1 : order.indexOf(focus);
       const move = (by: number) => {
         event.preventDefault();

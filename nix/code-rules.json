@@ -272,9 +272,6 @@
     "admin-ui/app/src/components/report-dialog.tsx": {
       "constant": 1
     },
-    "admin-ui/app/src/components/rich-composer.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/components/send-check.tsx": {
       "constant": 1
     },

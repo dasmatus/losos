@@ -56,6 +56,19 @@ requests that named it.
 
 ![Issue SL-7 opened beside the list: its status, priority, assignee, label, cycle, estimate and repository, Break it down, the sub-issues and a comment box.](../img/git-issue.png)
 
+### Writing a comment
+
+The box under an issue is the one from [LosOS Chat](./chat.md). Type and
+press `Enter` to comment, or `Shift+Enter` for a new line. Beside the text:
+
+- the paperclip adds files from your computer, up to 100 MiB each. You can
+  also drop files on the box or paste them;
+- the cloud adds files from LosOS Cloud, and the smiley opens the emoji picker;
+- the microphone records a voice message. Press it again to post it.
+
+Whoever may see the project may open its files. A new issue and the
+description use the same box, but `Ctrl+Enter` saves.
+
 ## Lists, the board and views
 
 **My issues** shows what is given to you, across all projects. **All issues**

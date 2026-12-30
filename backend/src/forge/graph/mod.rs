@@ -11,6 +11,8 @@ mod document;
 mod door;
 mod errand;
 #[cfg(test)]
+mod file_tests;
+#[cfg(test)]
 mod input_tests;
 mod kept;
 #[cfg(test)]

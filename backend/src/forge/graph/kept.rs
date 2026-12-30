@@ -26,6 +26,6 @@ impl Kept {
                 "/tracker/issues/{key}/calendar.ics",
                 web::get().to(tracker::api::issue_calendar),
             );
-        cfg.service(matrix::routes(scope));
+        cfg.service(matrix::routes(tracker::api::files::Files::routes(scope)));
     }
 }

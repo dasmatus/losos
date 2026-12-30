@@ -59,6 +59,20 @@ Commits und Pull-Requests, die es genannt haben.
 
 ![Issue SL-7 neben der Liste geöffnet: Status, Priorität, zuständige Person, Label, Zyklus, Schätzung und Repository, Aufteilen, die Unter-Issues und ein Kommentarfeld.](@site/docs/img/git-issue-de.png)
 
+### Einen Kommentar schreiben
+
+Das Feld unter einem Issue ist das aus [LosOS Chat](./chat.md). Schreib
+etwas und drück `Enter` zum Kommentieren oder `Shift+Enter` für eine neue
+Zeile. Die Knöpfe neben dem Text:
+
+- die Büroklammer fügt Dateien von deinem Computer an, je bis 100 MiB. Du
+  kannst Dateien auch in das Feld ziehen oder einfügen;
+- die Wolke fügt Dateien aus LosOS Cloud an, der Smiley öffnet die Emoji;
+- das Mikrofon nimmt eine Sprachnachricht auf. Noch ein Druck sendet sie.
+
+Die Dateien öffnet, wer das Projekt sehen darf. Ein neues Issue und die
+Beschreibung schreibst du im selben Feld, dort speichert aber `Strg+Enter`.
+
 ## Listen, das Board und Ansichten \{#lists-the-board-and-views}
 
 **Meine Issues** zeigt, was dir zugewiesen ist, über alle Projekte.
