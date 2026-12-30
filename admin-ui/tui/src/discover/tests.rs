@@ -1,4 +1,6 @@
+use super::answer::Kind;
 use super::*;
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 fn name(out: &mut Vec<u8>, dotted: &str) {
     for label in dotted.split('.') {
@@ -8,9 +10,9 @@ fn name(out: &mut Vec<u8>, dotted: &str) {
     out.push(0);
 }
 
-fn rr(out: &mut Vec<u8>, owner: &[u8], kind: u16, data: &[u8]) {
+fn rr(out: &mut Vec<u8>, owner: &[u8], kind: Kind, data: &[u8]) {
     out.extend_from_slice(owner);
-    out.extend_from_slice(&kind.to_be_bytes());
+    out.extend_from_slice(&(kind as u16).to_be_bytes());
     out.extend_from_slice(&[0, 1, 0, 0, 0, 120]);
     out.extend_from_slice(&u16::try_from(data.len()).unwrap_or(u16::MAX).to_be_bytes());
     out.extend_from_slice(data);
@@ -25,16 +27,21 @@ fn response(host: &str, service: &str) -> Vec<u8> {
     let instance_at = out.len() + svc.len() + 10;
     let mut ptr = Vec::new();
     name(&mut ptr, &format!("{host}.{service}"));
-    rr(&mut out, &svc, PTR, &ptr);
+    rr(&mut out, &svc, Kind::Pointer, &ptr);
     let [high, low] = u16::try_from(instance_at).unwrap_or(u16::MAX).to_be_bytes();
     let pointer = [0xC0 | high, low];
     let mut srv = vec![0, 0, 0, 0, 0, 80];
     name(&mut srv, &format!("{host}.local"));
-    rr(&mut out, &pointer, SRV, &srv);
-    rr(&mut out, &pointer, TXT, b"\x09txtvers=1\x0dversion=26.12");
+    rr(&mut out, &pointer, Kind::Service, &srv);
+    rr(
+        &mut out,
+        &pointer,
+        Kind::Text,
+        b"\x09txtvers=1\x0dversion=26.12",
+    );
     let mut a = Vec::new();
     name(&mut a, &format!("{host}.local"));
-    rr(&mut out, &a, A, &[192, 168, 1, 20]);
+    rr(&mut out, &a, Kind::Address, &[192, 168, 1, 20]);
     out
 }
 

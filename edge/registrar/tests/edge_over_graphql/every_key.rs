@@ -8,6 +8,7 @@ use std::time::Duration;
 use losos_edge_graph::EdgeGraph;
 use losos_registrar::relay::UplinkOpts;
 use losos_registrar::secondary::SecondaryOpts;
+use losos_registrar::sign_in::SignInOpts;
 use losos_registrar::{announce, join};
 use serde_json::json;
 
@@ -87,12 +88,14 @@ fn the_requests_declare_the_keys_of_the_schema() {
     let served = include_str!("../../src/server.rs");
     let beaten = include_str!("../../src/server/heartbeat.rs");
     let hive = include_str!("../../src/failover/hive.rs");
+    let people = include_str!("../../src/sign_in/report.rs");
     for (text, request, input) in [
         (announced, "struct RegisterReq", "RegisterInput"),
         (served, "struct RegisterReq", "RegisterInput"),
         (announced, "struct HeartbeatReq", "HeartbeatInput"),
         (beaten, "struct HeartbeatReq", "HeartbeatInput"),
         (hive, "struct Hive", "HiveInput"),
+        (people, "struct Report", "SignInInput"),
         (joined, "struct ClusterJoinReq", "ClusterJoinInput"),
         (served, "struct ClusterJoinReq", "ClusterJoinInput"),
         (relayed, "struct RelayReq", "RelayInput"),
@@ -107,7 +110,10 @@ fn the_requests_declare_the_keys_of_the_schema() {
 #[tokio::test]
 async fn a_real_edge_takes_every_key_of_a_register_and_a_heartbeat() {
     let boxes = [TenantSpec::new("mattbox", "mattbox.example", GOOD_TOKEN)];
-    let edge = Edge::start("keys-announce", &boxes).await;
+    let edge = Edge::start_custom("keys-announce", &boxes, |opts, _| {
+        opts.set_sign_in(Some(SignInOpts::default()));
+    })
+    .await;
     let front = Passing::before(&edge).await;
     let dir = TempDir::new("keys");
     let hive = json!({ "key": "home-key", "standby": true, "peers": ["standby-key"] });
@@ -117,9 +123,12 @@ async fn a_real_edge_takes_every_key_of_a_register_and_a_heartbeat() {
     opts.set_llm_lend_file(Some(file(&dir, "llm", "2048\n")));
     opts.set_tls_ready_file(Some(file(&dir, "tls", "mattbox.example\n")));
     opts.set_hive_file(Some(file(&dir, "hive", &hive.to_string())));
+    opts.set_people_file(Some(file(&dir, "people", r#"{"users":{"anna":{}}}"#)));
+    opts.set_lan_name(Some("mattbox".to_string()));
     let task = tokio::spawn(announce::run(opts));
-    let beaten = || front.input("heartbeat").is_object();
-    assert!(edge.wait_for(beaten).await);
+    // The accounts go only to an edge whose first answer asked for them.
+    let told = || front.input("heartbeat")["sign_in"].is_object();
+    assert!(edge.wait_for(told).await);
     task.abort();
 
     let register = front.input("register");
@@ -127,6 +136,7 @@ async fn a_real_edge_takes_every_key_of_a_register_and_a_heartbeat() {
     let beat = front.input("heartbeat");
     assert_eq!(Passing::keys(&beat), schema("HeartbeatInput"));
     assert_eq!(Passing::keys(&beat["hive"]), schema("HiveInput"));
+    assert_eq!(Passing::keys(&beat["sign_in"]), schema("SignInInput"));
     front.only_graphql();
     edge.shutdown().await;
 }

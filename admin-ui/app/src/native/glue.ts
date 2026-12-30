@@ -42,6 +42,14 @@ export interface Found {
   addresses: string[];
 }
 
+/** An edge here that takes people to the boxes it serves, `boxes` being
+ *  those of them this app found or saved. */
+export interface Edge {
+  name: string;
+  url: string;
+  boxes: string[];
+}
+
 export interface Probe {
   url: string;
   certificate: string | null;
@@ -76,6 +84,10 @@ export const glue = {
   hosts: () => run<Host[]>("hosts"),
   /** Boxes on this network (mDNS, about three seconds). */
   discover: () => run<Found[]>("discover"),
+  /** Edges here that serve boxes the app knows, the one with most first. */
+  edges: () => run<Edge[]>("edges"),
+  /** The box the edge at `url` takes `name` to; null when it has none now. */
+  edgeBox: (url: string, name: string) => run<string | null>("edge_box", { url, name }),
   probe: (url: string) => run<Probe>("probe", { url }),
   /** Check the certificate, remember the box, and open its web UI in this window. */
   openBox: (url: string, accepted: string | null) => run<void>("open_box", { url, accepted }),
