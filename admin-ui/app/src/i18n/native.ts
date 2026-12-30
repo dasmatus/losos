@@ -36,6 +36,11 @@ export default defineMessages({
   "native.connect.address": { en: "Box address", sk: "Adresa zariadenia", de: "Adresse der Box" },
   "native.connect.go": { en: "Continue", sk: "Pokračovať", de: "Weiter" },
   "native.connect.asking": { en: "Asking the box…", sk: "Pýtam sa zariadenia…", de: "Frage die Box …" },
+  "native.connect.silent": {
+    en: "{host} does not answer. Check that it is on and on the same network as this device.",
+    sk: "{host} neodpovedá. Skontrolujte, či je zapnuté a v rovnakej sieti ako toto zariadenie.",
+    de: "{host} antwortet nicht. Prüfe, ob die Box an ist und im selben Netzwerk wie dieses Gerät.",
+  },
   "native.connect.boxes": { en: "Your boxes", sk: "Vaše zariadenia", de: "Deine Boxen" },
   "native.connect.saved": { en: "Saved", sk: "Uložené", de: "Gespeichert" },
   "native.connect.nearby": { en: "On this network", sk: "V tejto sieti", de: "In diesem Netzwerk" },

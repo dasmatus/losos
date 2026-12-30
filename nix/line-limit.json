@@ -256,7 +256,6 @@
     "admin-ui/app/tests/manage.browser.ts": 635,
     "admin-ui/app/tests/mdx-editor.unit.ts": 265,
     "admin-ui/app/tests/moderation.browser.ts": 405,
-    "admin-ui/app/tests/native.browser.ts": 240,
     "admin-ui/app/tests/notes.browser.ts": 681,
     "admin-ui/app/tests/notification-center.browser.ts": 280,
     "admin-ui/app/tests/office-import.browser.ts": 242,
