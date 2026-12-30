@@ -23,9 +23,9 @@ export default defineMessages({
     de: "AltStore PAL wird nicht unterstützt",
   },
   "getApp.pal.body": {
-    en: "AltStore PAL installs only apps notarized by Apple, and the LosOS app is not. Every other AltStore works, and so does SideStore. In PAL, get AltStore Classic first and add LosOS there.",
-    sk: "AltStore PAL inštaluje len aplikácie, ktoré notarizoval Apple, a aplikácia LosOS medzi ne nepatrí. Každý iný AltStore funguje, rovnako aj SideStore. Z PAL si najprv nainštalujte AltStore Classic a LosOS pridajte v ňom.",
-    de: "AltStore PAL installiert nur von Apple notarisierte Apps, und die LosOS-App ist es nicht. Jeder andere AltStore funktioniert, SideStore ebenso. Installiere aus PAL zuerst AltStore Classic und füge LosOS dort hinzu.",
+    en: "AltStore PAL only installs apps that Apple has notarized. The LosOS app isn't notarized, so PAL can't install it. In PAL, get AltStore Classic first and add LosOS there. Every other AltStore works, and so does SideStore.",
+    sk: "AltStore PAL inštaluje len aplikácie, ktoré notarizoval Apple. Aplikáciu LosOS Apple nenotarizoval, preto ju PAL nenainštaluje. Z PAL si najprv nainštalujte AltStore Classic a LosOS pridajte v ňom. Každý iný AltStore funguje, rovnako aj SideStore.",
+    de: "AltStore PAL installiert nur Apps, die Apple notarisiert hat. Die LosOS-App ist nicht notarisiert, deshalb kann PAL sie nicht installieren. Installiere aus PAL zuerst AltStore Classic und füge LosOS dort hinzu. Jeder andere AltStore funktioniert, SideStore ebenso.",
   },
   "getApp.flatpark": { en: "Open in FlatPark", sk: "Otvoriť vo FlatPark", de: "In FlatPark öffnen" },
   "getApp.flatpak": { en: "Add the Flatpak remote", sk: "Pridať zdroj Flatpak", de: "Flatpak-Quelle hinzufügen" },
