@@ -10,6 +10,8 @@
  * It grants nothing on the box. Every request to the box still carries the
  * session cookie or the key, and the box refuses them when they are gone. */
 
+import type { Me } from "@/lib/me";
+
 const KEY = "losos.offline.who";
 
 export interface Remembered {
@@ -66,11 +68,18 @@ export function remembered(): Remembered | null {
   return cached;
 }
 
-export function remember(who: Omit<Remembered, "box">): void {
+export function remember(me: Me): void {
   // Outside a browser (a page rendered on the server, or a check run in
   // Bun) there is no box to remember anyone for.
   if (typeof window === "undefined") return;
-  const next: Remembered = { ...who, box: window.location.host, shared: [...who.shared] };
+  const next: Remembered = {
+    user: me.name,
+    displayName: me.displayName,
+    spareKey: me.spareKey === true,
+    admin: me.admin === true,
+    shared: [...(me.shared ?? [])],
+    box: window.location.host,
+  };
   const before = remembered();
   if (before !== null && JSON.stringify(before) === JSON.stringify(next)) return;
   cached = next;

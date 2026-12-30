@@ -3,6 +3,7 @@
  * a list is text with commas between. */
 
 import { trackerHome } from '../src/graph/repos/tracker.ts';
+import { noteSession, Session } from '../src/lib/session.ts';
 import { boardFilter } from '../src/mdx/tracker-embed.ts';
 import { keepChatToken, whenSignedOut } from '../src/repos/ask.ts';
 import { type Filter, tracker } from '../src/repos/tracker/api.ts';
@@ -58,6 +59,7 @@ assert.equal(Routes.last().url.search, '?state=3%2C4&limit=5');
 
 // The chat token of a person of another box goes along, but never with a
 // call for the person signed in here, whose 401 is not the shell's either.
+noteSession(Session.Someone);
 let told = 0;
 whenSignedOut(() => told++);
 keepChatToken('abc');
@@ -66,4 +68,12 @@ await assert.rejects(trackerHome({ sessionOnly: true }));
 assert.deepEqual([Routes.last().token, told], [null, 0]);
 await assert.rejects(trackerHome());
 assert.deepEqual([Routes.last().token, told], ['token abc', 1]);
+
+// Nobody signed in: only what a visitor may read is asked.
+noteSession(Session.Nobody);
+const asked = Routes.count();
+await assert.rejects(trackerHome({ sessionOnly: true }), /signed out/);
+assert.equal(Routes.count(), asked);
+await assert.rejects(trackerHome({ sessionOnly: true, visitors: true }));
+assert.equal(Routes.count(), asked + 1);
 console.log('repos ask: ok');

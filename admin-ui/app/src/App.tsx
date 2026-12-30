@@ -7,7 +7,7 @@ import { ShellBody, ShellDocument, ShellFrame } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GitSession } from "@/repos/session";
 import { MeshNotice } from "@/components/mesh-notice";
-import { remembered, subscribeRemembered } from "@/offline/remembered";
+import { hasPeople, useGate } from "@/lib/gate";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,10 +34,8 @@ import { ContextMenuHost, usePageMenu } from "@/components/context-menu";
 import { BottomNavHost } from "@/components/ui/bottom-nav";
 import { toast, Toaster } from "@/components/ui/toast";
 import {
-  getClaimState,
   hasToken,
   isWellFormedToken,
-  loadMe,
   makeFirstAccount,
   signIn,
   signInPageReady,
@@ -161,71 +159,6 @@ export default function App() {
       <Shell />
     </BrowserRouter>
   );
-}
-
-/* Which of the three things this page can be.
- *
- * "unknown" is a real state and not a loading spinner's excuse: until lososd
- * has answered, showing either the wizard or the key prompt would be a guess,
- * and both guesses are bad. A returning owner flashed the setup wizard thinks
- * the box has been wiped. */
-type Gate = "unknown" | "setup" | "signin" | "open";
-
-/* Whether anyone can sign in by name yet; false on a box set up before
- * LosOS Login, whose owner makes the first account with the spare key. */
-let peopleOnBox = true;
-
-function useGate(): Gate {
-  const signedIn = React.useSyncExternalStore(subscribeAuth, hasToken, () => false);
-  const [claimed, setClaimed] = React.useState<boolean | null>(null);
-  // A LosOS Login session is a cookie the page cannot see; GET /api/me is how
-  // it finds out. Until that answers, the page does not know who is here.
-  const [asked, setAsked] = React.useState(false);
-  /* GET /api/me got no answer at all (not a 401): the box is out of reach. */
-  const [unreachable, setUnreachable] = React.useState(false);
-  const who = React.useSyncExternalStore(subscribeRemembered, remembered, () => null);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    let live = true;
-    void (async () => {
-      try {
-        await loadMe({ signal: controller.signal });
-      } catch {
-        /* no answer: the claim state below decides what to show, unless
-         * someone was signed in here before (offline mode). */
-        if (live) setUnreachable(true);
-      }
-      if (live) setAsked(true);
-    })();
-    void (async () => {
-      try {
-        const state = await getClaimState({ signal: controller.signal });
-        if (live) {
-          peopleOnBox = state.people !== false;
-          setClaimed(state.claimed);
-        }
-      } catch {
-        // An unreachable or older daemon is not an unclaimed box. Fall back to
-        // the key prompt, which is wrong for a fresh appliance but harmless on
-        // one that is merely offline — whereas opening setup on a box that is
-        // actually owned is an invitation.
-        if (live) setClaimed(true);
-      }
-    })();
-    return () => {
-      live = false;
-      controller.abort();
-    };
-  }, []);
-
-  if (signedIn) return "open";
-  if (claimed === null || (claimed && !asked)) return "unknown";
-  // Offline mode: the box cannot be reached, and this browser remembers who
-  // was signed in on it. The shell opens for them instead of a sign-in
-  // dialog that cannot reach LosOS Login; the offline banner says so.
-  if (unreachable && who !== null) return "open";
-  return claimed ? "signin" : "setup";
 }
 
 /** The shell's page area: an open document fills the width, the routed
@@ -631,7 +564,7 @@ function SignInDialog({ open }: { open: boolean }) {
   const t = useT();
   const apple = isApplePlatform(useWebPlatform());
   const [mode, setMode] = React.useState<"signin" | "key" | "first">(
-    peopleOnBox ? "signin" : "first",
+    hasPeople() ? "signin" : "first",
   );
   const [value, setValue] = React.useState("");
   const [name, setName] = React.useState("");

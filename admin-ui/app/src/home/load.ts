@@ -1,4 +1,5 @@
 import * as React from "react";
+import { mayBeSomeone } from "@/lib/session";
 
 /* What one card of the Overview has read: still reading, nothing to show
  * because the app is not on this box (or the person may not use it), or
@@ -6,7 +7,8 @@ import * as React from "react";
  * without LosOS Cloud or Chat shows no dead card. */
 export type Loaded<T> = { state: "loading" } | { state: "absent" } | { state: "ready"; value: T };
 
-/** Read once when `ask` turns true; read again when `again` changes. */
+/** Read once when `ask` turns true; read again when `again` changes. Behind
+ *  the sign-in there is nobody to read for. */
 export function useLoaded<T>(
   ask: boolean,
   load: (signal: AbortSignal) => Promise<T>,
@@ -21,8 +23,8 @@ export function useLoaded<T>(
       return;
     }
     const controller = new AbortController();
-    read
-      .current(controller.signal)
+    mayBeSomeone(controller.signal)
+      .then((someone) => (someone ? read.current(controller.signal) : Promise.reject(new Error("signed out"))))
       .then((value) => {
         if (!controller.signal.aborted) setLoaded({ state: "ready", value });
       })
