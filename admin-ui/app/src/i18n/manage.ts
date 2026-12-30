@@ -43,11 +43,6 @@ export default defineMessages({
   },
 
   // ── The gateway itself ────────────────────────────────────────────────
-  "manage.gateway.loading": {
-    en: "Loading this edge gateway…",
-    sk: "Načítavam túto edge bránu…",
-    de: "Lade dieses Edge-Gateway…",
-  },
   "manage.gateway.title": { en: "This edge gateway", sk: "Táto edge brána", de: "Dieses Edge-Gateway" },
   "manage.gateway.name": { en: "Name", sk: "Názov", de: "Name" },
   "manage.gateway.noShell": {
@@ -327,11 +322,6 @@ export default defineMessages({
     sk: "Zariadenia, ktoré tento edge gateway smeruje. Zariadenie môžete spravovať, keď to jeho vlastník zapne na stránke Mesh zariadenia.",
     de: "Die Boxen, die dieses Edge-Gateway weiterleitet. Du kannst eine Box verwalten, sobald ihr Besitzer das auf der Mesh-Seite der Box einschaltet.",
   },
-  "manage.boxes.loading": {
-    en: "Loading the boxes…",
-    sk: "Načítavam zariadenia…",
-    de: "Lade die Boxen…",
-  },
   "manage.boxes.failed": {
     en: "Could not load the boxes: {message}",
     sk: "Zariadenia sa nepodarilo načítať: {message}",
@@ -388,11 +378,6 @@ export default defineMessages({
   },
 
   // ── Its settings ──────────────────────────────────────────────────────
-  "manage.site.loading": {
-    en: "Loading the box's settings…",
-    sk: "Načítavam nastavenia zariadenia…",
-    de: "Lade die Einstellungen der Box…",
-  },
   "manage.site.failed": {
     en: "Could not load the box's settings: {message}",
     sk: "Nastavenia zariadenia sa nepodarilo načítať: {message}",

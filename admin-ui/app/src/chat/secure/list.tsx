@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { Plus, ShieldLock } from "@keyline-icons/react";
 import { ChatRowLabel, ChatSection } from "@/components/sidebar-chat-row";
 import { SidebarMenuSubButton, SidebarMenuSubItem } from "@/components/ui/sidebar";
-import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { ListAction } from "../list-action";
 import { superDuperSecureApi, useSuperDuperSecure, type SuperDuperChat, type SuperDuperRef } from "./api";
@@ -78,13 +77,7 @@ export function SuperDuperSecureList({ current = null }: { current?: SuperDuperR
         {unreachable && (
           <p role="status" className="px-2 py-1 text-[12.5px] text-warn">{t("superDuperSecureMessaging.unreachable")}</p>
         )}
-        {chats === null && !unreachable && (
-          <p className="flex items-center gap-2 px-2 py-1 text-[12.5px] text-muted">
-            <Spinner size={14} />
-            {t("superDuperSecureMessaging.loading")}
-          </p>
-        )}
-        <ul className="flex min-w-0 flex-col gap-0.5">
+        <ul className="flex min-w-0 flex-col gap-0.5" aria-busy={chats === null && !unreachable}>
           {(chats ?? []).map((chat) => {
             const active = activeRef?.kind === chat.kind && activeRef.id === chat.id;
             return (

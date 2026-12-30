@@ -122,3 +122,8 @@ const nothingHeld = () => null;
 export function forgetRefused(): void {
   kept.forgetRefused();
 }
+
+/** Forget every answer, on a page that has no `me` to tell who is there. */
+export function forgetAll(): void {
+  kept.clear();
+}

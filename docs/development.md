@@ -308,6 +308,13 @@ seconds with no answer the page says that the box is not answering, and opens
 when it does. `tests/no-waiting.browser.ts` walks the pages with a slow box
 and fails on any frame with a spinner, a placeholder or an empty page.
 
+LosOS Chat is a document of its own, so no page before it can stay. It draws
+the conversation's name, which the browser kept, and sends the Matrix client's
+first questions together (`src/chat/ahead.ts`); a request that no longer
+matches what `matrix-js-sdk` asks goes out twice, and
+`tests/chat-start.browser.ts` fails on that. On the edge's manage page the
+kept answers of a box carry the box's relay in their name (`BoxVia`).
+
 `nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`
 (`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright
 check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also

@@ -1,15 +1,16 @@
 import * as React from "react";
 import {
-  apiPath,
   getApps,
   isAbort,
   isUnauthorized,
   postAppRemove,
+  through,
   type AppsResponse,
   type InstalledApp,
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
+import { BoxVia } from "@/lib/box-via";
 import { failed, pageRead, usePageRead, type BoxRead } from "./box-read";
 
 /* The apps the owner installed, and what they can do to one: remove it.
@@ -38,9 +39,9 @@ function fromResponse(reply: AppsResponse): InstalledState {
     : { kind: "unavailable" };
 }
 
-/** The box's own apps, or on an edge's page those of the box it is routed to. */
-export const appsRead = (): BoxRead<InstalledState> => pageRead<InstalledState>(`apps ${apiPath("/api/apps")}`, {
-  ask: async () => fromResponse(await getApps()),
+/** The box's own apps, or on an edge's page those of the box behind `via`. */
+export const appsRead = (via: string | null = null): BoxRead<InstalledState> => pageRead<InstalledState>(`apps ${via ?? ""}`, {
+  ask: async () => fromResponse(await through(via, () => getApps())),
   refused: failed,
   next: (state) =>
     state.kind === "ready" && state.apps.some((app) => app.phase === "installing" || app.phase === "removing")
@@ -49,12 +50,13 @@ export const appsRead = (): BoxRead<InstalledState> => pageRead<InstalledState>(
 });
 
 export function useInstalledApps(): InstalledApps {
-  const { state, refresh } = usePageRead(appsRead());
+  const via = React.useContext(BoxVia);
+  const { state, refresh } = usePageRead(appsRead(via));
 
   const remove = React.useCallback(
     async (release: string) => {
       try {
-        await postAppRemove(release);
+        await through(via, () => postAppRemove(release));
         refresh();
         return true;
       } catch (error) {
@@ -67,7 +69,7 @@ export function useInstalledApps(): InstalledApps {
         return false;
       }
     },
-    [refresh],
+    [refresh, via],
   );
 
   return { state, refresh, remove };

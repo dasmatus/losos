@@ -15,7 +15,6 @@ import {
 } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { contextMenu } from "@/lib/context-menu";
 import { getLocale, INTL_TAG } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -445,7 +444,7 @@ export interface RoomTimelineProps {
   actions: RowActions;
 }
 
-/** A room's main timeline: back-pagination at the top, read receipts as
+/** A room's main timeline: back-pagination from two windows below the top, read receipts as
  *  the person reads, who is typing at the bottom. */
 export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
   const t = useT();
@@ -511,16 +510,17 @@ export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
         ref={box}
         className="min-h-0 flex-1 overflow-y-auto pb-8"
         onScroll={(event) => {
-          if (event.currentTarget.scrollTop < 200) void loadOlder();
+          if (event.currentTarget.scrollTop < 2 * event.currentTarget.clientHeight) void loadOlder();
         }}
         role="log"
         aria-live="polite"
+        aria-busy={loading}
         aria-label={t("chat.timeline.label")}
       >
         {start ? (
           <p className="px-4 pt-6 pb-2 text-center text-[12.5px] text-faint">{t("chat.timeline.start")}</p>
         ) : (
-          <div className="flex justify-center py-3">{loading && <Spinner size={16} label={t("chat.timeline.loading")} />}</div>
+          <div className="h-6" />
         )}
         <ItemList client={client} room={room} items={items} me={me} actions={actions} />
       </div>

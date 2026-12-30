@@ -49,6 +49,8 @@ import { userAppCheck, userAppData, userAppDataWrite, userAppRead, userAppRemove
 import * as React from "react";
 import { logs } from "@/graph/journal/logs";
 import { forgetRemembered, remember } from "@/offline/remembered";
+import { apiPath } from "./api-path";
+export { apiPath, through } from "./api-path";
 import { forgetOfflineData } from "@/offline/wipe";
 
 // ── Wire types (backend/schema.json) ──────────────────────────────────────
@@ -583,24 +585,6 @@ export interface CallOptions extends RequestOptions {
   anonymous?: boolean;
   /** The ETag the change was made against (LosOS Calendar's events). */
   ifMatch?: string;
-}
-
-/* The edge's manage page (src/manage/) shows one box's panes from the
- * company edge: every /api/ path then goes to the edge, which relays it into
- * that box (`/manage/api/boxes/<id>/api/…`), and the stored token is the
- * edge's manage key rather than a box's. Null is the box's own page. */
-let routeBase: string | null = null;
-
-/** Send every /api/ call through `base` (the manage page's box), or stop. */
-export function routeThrough(base: string | null): void {
-  routeBase = base;
-  me = null;
-}
-
-/** Where a call to `path` goes from this page: the box's own route, or the
- *  edge's relay into the box the manage page shows. */
-export function apiPath(path: string): string {
-  return routeBase !== null && path.startsWith("/api/") ? routeBase + path : path;
 }
 
 export async function call<T>(path: string, options: CallOptions = {}): Promise<T> {

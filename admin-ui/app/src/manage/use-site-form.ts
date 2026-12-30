@@ -1,19 +1,21 @@
 import * as React from "react";
 import {
-  ApiError,
-  getSite,
   getStatus,
-  isAbort,
   postSite,
+  through,
   type OptionsResponse,
   type StatusResponse,
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
+import { askAgain } from "@/kept/use-kept";
+import { BoxVia } from "@/lib/box-via";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n-react";
 import { fits, type Misfit } from "@/lib/option-value";
 import type { ApplyBarForm } from "@/screens/settings/apply-bar";
+import { usePageRead } from "@/screens/settings/box-read";
 import type { SiteForm } from "@/screens/settings/site-settings";
+import { siteRead } from "./reads";
 
 /* The settings of LosOS Cloud and LosOS Repos on a company edge's page for a
  * box: the same rows as the box's Apps pane (SiteSettings) and the same bar
@@ -41,6 +43,15 @@ function setsOf(doc: OptionsResponse): Record<string, string> {
   return set;
 }
 
+function over(saved: Record<string, string>, edits: Record<string, string | null>): Record<string, string> {
+  const now = { ...saved };
+  for (const [name, raw] of Object.entries(edits)) {
+    if (raw === null) delete now[name];
+    else now[name] = raw;
+  }
+  return now;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -49,11 +60,14 @@ const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve
 
 export function useSiteForm(): EdgeSiteForm {
   const locale = useLocale();
-  const [options, setOptions] = React.useState<OptionsResponse | null>(null);
-  const [failed, setFailed] = React.useState<string | null>(null);
-  const [refused, setRefused] = React.useState(false);
-  const [saved, setSaved] = React.useState<Record<string, string>>({});
-  const [extra, setExtra_] = React.useState<Record<string, string>>({});
+  const via = React.useContext(BoxVia);
+  const { state, refresh } = usePageRead(siteRead(via));
+  const options = state.kind === "ready" ? state.doc : null;
+  const saved = React.useMemo(() => (options === null ? {} : setsOf(options)), [options]);
+  /* What is changed here and not applied yet: a value, or null for none. It
+   * lies over what the box says, which may be asked again meanwhile. */
+  const [edits, setEdits] = React.useState<Record<string, string | null>>({});
+  const extra = React.useMemo(() => over(saved, edits), [saved, edits]);
   const [applying, setApplying] = React.useState(false);
   const [status, setStatus] = React.useState<StatusResponse | null>(null);
   const alive = React.useRef(true);
@@ -64,37 +78,8 @@ export function useSiteForm(): EdgeSiteForm {
     };
   }, []);
 
-  const load = React.useCallback(async (signal?: AbortSignal) => {
-    try {
-      const doc = await getSite(signal === undefined ? {} : { signal });
-      const set = setsOf(doc);
-      setOptions(doc);
-      setSaved(set);
-      setExtra_(set);
-      setFailed(null);
-      setRefused(false);
-    } catch (error) {
-      if (isAbort(error)) return;
-      setFailed(messageOf(error));
-      setRefused(error instanceof ApiError && error.status === 403);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
   const setExtra = React.useCallback((name: string, raw: string | null) => {
-    setExtra_((current) => {
-      if (raw === null) {
-        if (!(name in current)) return current;
-        const { [name]: _dropped, ...rest } = current;
-        return rest;
-      }
-      return current[name] === raw ? current : { ...current, [name]: raw };
-    });
+    setEdits((current) => ({ ...current, [name]: raw }));
   }, []);
 
   const changed = React.useMemo(() => {
@@ -128,7 +113,7 @@ export function useSiteForm(): EdgeSiteForm {
         await sleep(POLL_MS);
         let now: StatusResponse;
         try {
-          now = await getStatus();
+          now = await through(via, () => getStatus());
         } catch {
           continue;
         }
@@ -137,14 +122,15 @@ export function useSiteForm(): EdgeSiteForm {
         if (now.job !== job || now.state === "building") continue;
         if (now.state === "done") {
           toast.done(t("manage.site.done"));
-          await load();
+          await askAgain(siteRead(via).key);
+          setEdits({});
         } else {
           toast.error(t("manage.site.buildFailed"), now.message, { help: "apply-fails" });
         }
         return;
       }
     },
-    [load],
+    [via],
   );
 
   const apply = React.useCallback(() => {
@@ -153,7 +139,7 @@ export function useSiteForm(): EdgeSiteForm {
     setStatus(null);
     void (async () => {
       try {
-        const ack = await postSite(set);
+        const ack = await through(via, () => postSite(set));
         await follow(ack.job);
       } catch (error) {
         toast.error(t("manage.site.didNotStart"), messageOf(error), { help: "apply-fails" });
@@ -164,9 +150,9 @@ export function useSiteForm(): EdgeSiteForm {
         }
       }
     })();
-  }, [changed, extra, follow]);
+  }, [changed, extra, follow, via]);
 
-  const discard = React.useCallback(() => setExtra_(saved), [saved]);
+  const discard = React.useCallback(() => setEdits({}), []);
 
   return {
     // The edge never sees the box's whole settings form.
@@ -190,8 +176,8 @@ export function useSiteForm(): EdgeSiteForm {
     discard,
     apply,
     applying,
-    failed,
-    refused,
-    reload: () => void load(),
+    failed: state.kind === "failed" ? state.message : null,
+    refused: state.kind === "failed" && state.refused,
+    reload: refresh,
   };
 }
