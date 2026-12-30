@@ -92,6 +92,24 @@ for (const [name, field, first, second] of [
   });
 }
 
+await check('a key pressed right after Escape is not lost, however busy the page is', async () => {
+  const { page } = await sheet();
+  await page.locator('[data-cell="1:f1"]').click();
+  await page.locator('[data-cell="1:f1"] .cm-content').waitFor();
+  // Both keys in one turn of the page, as when it falls behind the keyboard.
+  await page.evaluate(() => {
+    const cell = document.querySelector<HTMLElement>('[data-cell="1:f1"]')!;
+    const press = (on: Element, key: string) => on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }));
+    press(cell.querySelector('[data-code-line]')!.shadowRoot!.querySelector('.cm-content')!, 'Escape');
+    cell.focus();
+    press(cell, '=');
+  });
+  const editor = page.locator('[data-cell="1:f1"] .cm-content');
+  await editor.waitFor();
+  assert.equal(await editor.textContent(), '=');
+  await page.close();
+});
+
 await browser.close();
 await close();
 finish();

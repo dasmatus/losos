@@ -1,5 +1,6 @@
 # Test files tests/suite.ts leaves out, one per line, each with its reason.
 # Take a line out once that file passes inside `bun run test:browser`.
+native-edge.browser.ts # run by .github/workflows/native-app.yml against dist-native/
 native-look.browser.ts # run by .github/workflows/native-app.yml against dist-native/
 native.browser.ts # run by .github/workflows/native-app.yml against dist-native/
 native-setup.browser.ts # run by .github/workflows/native-app.yml against dist-native/
