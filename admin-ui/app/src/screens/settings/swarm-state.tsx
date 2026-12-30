@@ -10,10 +10,12 @@ function ClusterRows({ view, last }: { view: SwarmStatus; last: boolean }) {
   const t = useT();
   return (
     <>
-      <Row data-testid="swarm-cluster">
-        <RowText title={t("swarm.cluster")} />
-        <RowValue className="truncate font-mono">{view.cluster ?? "—"}</RowValue>
-      </Row>
+      {view.cluster ? (
+        <Row data-testid="swarm-cluster">
+          <RowText title={t("swarm.cluster")} />
+          <RowValue className="truncate font-mono">{view.cluster}</RowValue>
+        </Row>
+      ) : null}
       <Row data-testid="swarm-advertise">
         <RowText title={t("swarm.advertise")} />
         <RowValue className="truncate font-mono">{view.advertiseAddr ?? "—"}</RowValue>

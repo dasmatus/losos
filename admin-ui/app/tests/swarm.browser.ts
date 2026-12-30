@@ -45,7 +45,7 @@ class Fixture {
   }
 
   static worker(): Swarm {
-    return { available: true, state: 'worker', cluster: 'abc123', advertiseAddr: null, managers: [], workerToken: null, managerToken: null, nodes: [] };
+    return { available: true, state: 'worker', cluster: '', advertiseAddr: null, managers: [], workerToken: null, managerToken: null, nodes: [] };
   }
 
   static locked(): Swarm {
@@ -131,6 +131,8 @@ await check('a worker, a box in no Swarm, a locked one and a silent daemon say s
     const row = section.locator(`[data-testid="swarm-status"][data-state="${state}"]`);
     await row.waitFor();
     assert.match(await row.innerText(), text);
+    // Docker tells no worker its Swarm's id, so there is no row for it.
+    assert.equal(await section.getByTestId('swarm-cluster').count(), 0);
     assert.equal(await section.getByRole('button', { name: /start|join|leave|copy|token/i }).count(), 0);
     await context.close();
   }
