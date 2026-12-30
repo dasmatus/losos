@@ -82,3 +82,18 @@ async fn the_other_addresses_answer() {
     assert_eq!(proxy.get("/").await.headers()["location"], "/stats");
     assert_eq!(proxy.get("/nope").await.status(), 404);
 }
+
+#[actix_web::test]
+async fn clients_asking_for_one_path_share_one_lookup() {
+    let proxy = Proxy::over_stub("1");
+    let path = Stub::nar_path();
+    let ask = || proxy.get(&path);
+    let answers = tokio::join!(ask(), ask(), ask(), ask());
+    for answer in [answers.0, answers.1, answers.2, answers.3] {
+        assert_eq!(answer.status(), 302);
+    }
+    let totals = proxy.stats().await;
+    assert!(totals.contains(r#""nar_hit":4"#), "{totals}");
+    // One for the artifact and one for the NAR's address.
+    assert!(totals.contains(r#""pull_ok":2"#), "{totals}");
+}
