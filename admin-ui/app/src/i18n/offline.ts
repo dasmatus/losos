@@ -80,4 +80,26 @@ export default defineMessages({
     },
     de: { one: "{count} Konfliktkopie aufgehoben", other: "{count} Konfliktkopien aufgehoben" },
   },
+  /* What stands where a page could not be drawn (src/kept/no-page.tsx). */
+  "shell.page.slow": {
+    en: "The box is not answering",
+    sk: "Zariadenie neodpovedá",
+    de: "Die Box antwortet nicht",
+  },
+  "shell.page.slowBody": {
+    en: "The page opens here as soon as it does.",
+    sk: "Len čo odpovie, stránka sa tu otvorí.",
+    de: "Sobald sie antwortet, erscheint die Seite hier.",
+  },
+  "shell.page.failed": {
+    en: "This page did not open",
+    sk: "Táto stránka sa neotvorila",
+    de: "Diese Seite ließ sich nicht öffnen",
+  },
+  "shell.page.failedBody": {
+    en: "The rest of LosOS still works. Load the page again to retry.",
+    sk: "Zvyšok LosOS funguje ďalej. Skúste stránku načítať znova.",
+    de: "Der Rest von LosOS funktioniert weiter. Lade die Seite neu.",
+  },
+  "shell.page.reload": { en: "Load again", sk: "Načítať znova", de: "Neu laden" },
 });

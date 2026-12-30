@@ -2,6 +2,7 @@
  * LosOS Office. Legacy formats are imported into native formats. */
 
 import * as React from "react";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { useNavigate } from "react-router-dom";
 import { useSiteGo } from "@/lib/site";
 import { KeylineIcon } from "@/lib/icon";
@@ -15,7 +16,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { SkeletonLine } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OfficeErrorDialog } from "@/cloud/office/error-dialog";
 import { LegacyImportView } from "@/cloud/office/import";
@@ -67,39 +67,33 @@ function iconFor(name: string) {
   return ICONS[ext] ?? File;
 }
 
-type State = { kind: "loading" } | { kind: "failed"; error: OfficeFailure } | { kind: "ready"; files: OfficeFile[] };
+type State = { kind: "failed"; error: OfficeFailure } | { kind: "ready"; files: OfficeFile[] };
+
+async function readFolder(last?: State): Promise<State> {
+  try {
+    return { kind: "ready", files: await listFolder() };
+  } catch (error) {
+    if (last?.kind === "ready") return last;
+    return { kind: "failed", error: error instanceof OfficeFailure ? error : new OfficeFailure("other") };
+  }
+}
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = () => keepAhead("documents", readFolder);
 
 function OfficeFiles() {
   const t = useT();
   const locale = useLocale();
-  const [state, setState] = React.useState<State>({ kind: "loading" });
-  const [attempt, setAttempt] = React.useState(0);
+  const { value: state, again } = useKept("documents", readFolder);
   const go = useSiteGo();
-
-  React.useEffect(() => {
-    let live = true;
-    setState({ kind: "loading" });
-    listFolder().then(
-      (files) => { if (live) setState({ kind: "ready", files }); },
-      (e: unknown) => {
-        if (live) setState({ kind: "failed", error: e instanceof OfficeFailure ? e : new OfficeFailure("other") });
-      },
-    );
-    return () => { live = false; };
-  }, [attempt]);
 
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeStyle: "short" });
 
   return (
-    <div aria-busy={state.kind === "loading"}>
+    <div>
       <PaneHeader title={t("office.files.title")} summary={t("office.files.summary")} />
-      {state.kind === "loading" && (
-        <Card className="flex flex-col gap-3 p-5" aria-label={t("office.files.loading")}>
-          <SkeletonLine /><SkeletonLine /><SkeletonLine />
-        </Card>
-      )}
       {state.kind === "failed" && (
-        <OfficeErrorDialog error={state.error} onRetry={() => setAttempt((n) => n + 1)} onBack={() => go("/cloud/")} />
+        <OfficeErrorDialog error={state.error} onRetry={() => void again()} onBack={() => go("/cloud/")} />
       )}
       {state.kind === "ready" && state.files.length === 0 && (
         <Card>
