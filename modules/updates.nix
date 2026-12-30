@@ -8,8 +8,11 @@
 { pkgs, config, ... }:
 
 {
-  # What the clean-up below must not take from the box.
-  imports = [ ./flake-sources.nix ];
+  # What the clean-up below must not take from the box, nor a power cut.
+  imports = [
+    ./flake-sources.nix
+    ./durable-store.nix
+  ];
 
   # Through losos-project/common's module (losos.common.updates), which
   # writes system.autoUpgrade, nix.gc and both boot loaders' generation cap.
