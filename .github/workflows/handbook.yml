@@ -88,8 +88,10 @@ permissions:
   # Reading ci's artifacts for the cache copy.
   actions: read
 
+# A run for a cancelled or failed CI run deploys nothing (build's `if`), so it
+# gets a group of its own: in the shared one it would cancel a waiting deploy.
 concurrency:
-  group: handbook-${{ github.ref }}
+  group: handbook-${{ github.ref }}${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
