@@ -15,7 +15,7 @@ const browser = await launch();
 export type AppPage = {
   __acts: string[];
   __violations: string[];
-  __LOSOS_APP__?: { window(next: Bar): void; sync(next: { on: boolean; label: string; state: string }): void; chosen(id: string): void; glass(next: { behind: boolean; amount: number | null }): void; zoomed(factor: number): void };
+  __LOSOS_APP__?: { window(next: Bar): void; sync(next: { on: boolean; label: string; state: string; stays?: boolean }): void; chosen(id: string): void; glass(next: { behind: boolean; amount: number | null }): void; zoomed(factor: number): void };
   __given?: Given;
 };
 
@@ -56,7 +56,7 @@ const look = (controls: string, style = 'gnome', locks = false) => ({
   menus: controls === 'system',
   grip: 40,
   drawings,
-  sync: { off: named('sync-on', 'Sync files to this device'), on: named('open-folder', ''), stop: named('sync-off', 'Stop syncing') },
+  sync: { off: named('sync-on', 'Sync files to this device'), on: named('open-folder', ''), stop: named('sync-off', 'Stop syncing'), stay: button('stay', 'Keep syncing when the window is closed') },
   window: [button('minimize', 'Minimize'), button('maximize', 'Maximize'), button('close', 'Close')],
   actions: [named('set-up', 'Set up this computer'), named('switch-box', 'Switch box')],
 });

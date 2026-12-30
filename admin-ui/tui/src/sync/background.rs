@@ -3,6 +3,7 @@
 //! key on Windows. `losos` starts itself this way, and the `LosOS` app does
 //! where there is no `losos`.
 
+mod session;
 mod words;
 
 use std::collections::HashMap;

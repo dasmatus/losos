@@ -129,10 +129,24 @@ On Windows and Mac the app always opens the box that way, since there is no
 **Sync files to this device**, at the foot of the sidebar in the app, keeps a
 `LosOS` folder in your home folder the same as your files in LosOS Cloud, both
 ways. It works on Linux, Windows and Mac, starts again when you sign in to the
-computer, and goes on with the app closed. The Flatpak uses `LosOS boxes`
-instead and syncs while it is open. The sidebar shows the sync status,
-a click on that opens the folder, and **Stop syncing** ends it and leaves the
-files where they are.
+computer, and goes on with the window closed. The Flatpak uses `LosOS boxes`
+instead. The sidebar shows the sync status, a click on that opens the folder,
+and **Stop syncing** ends it and leaves the files where they are.
+
+While syncing is on, the app has an icon in the tray, or in the menu bar on a
+Mac: up to date, syncing, paused or stopped by an error. Its menu says how
+each box is doing and opens the app or the synced folder. There you can also:
+
+- **Pause syncing** and **Resume syncing**, for every box at once.
+- Turn off **Keep syncing when the window is closed**, which is also in the
+  sidebar. Syncing then ends with the window, and the app no longer starts
+  when you sign in.
+- **Quit and stop syncing**, until you open the app or sign in to the computer
+  again.
+
+On Linux the icon needs a desktop or bar that shows tray icons, such as KDE
+Plasma or Waybar; GNOME needs the AppIndicator extension. The Flatpak starts
+when you sign in only where the desktop supports that for Flatpaks.
 
 A file changed on both sides is kept twice: the box's under its own name,
 yours under a name such as `notes (laptop 2026-12-22 16.30).md`. A file you
@@ -200,6 +214,13 @@ UI before you choose **Yes, the same**.
 
 - **Android.** Your files also appear in the Files app and in every app's
   file picker, under **LosOS**, where they can be opened, changed, added and
-  deleted. Android shows a notification while syncing runs.
+  deleted. Android shows a notification with the sync status for as long as
+  syncing is on, with the app closed too, and you can pause it there.
 - **iPhone and iPad.** Your files are in the Files app under **On My iPhone**,
-  **LosOS**. With the app closed, iOS decides when it may sync.
+  **LosOS**. With **Keep syncing in the background** on, the app goes on
+  syncing behind other apps, and a notification shows the sync status. To be
+  allowed to, it plays silence, which uses some battery and does not stop your
+  music. With it off, a large copy that you started still finishes in the
+  background on iOS 26 or newer, and otherwise iOS decides when the app may
+  sync. iOS lets you swipe the notification away; it comes back with the next
+  change. Closing the app in the app switcher stops syncing until you open it.

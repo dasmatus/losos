@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sync_name">Abgleich mit LosOS Cloud</string>
+    <string name="sync_looking">Änderungen werden gesucht</string>
+    <string name="sync_working">Abgleich läuft, %1$d von %2$d</string>
+    <string name="sync_synced">Aktuell</string>
+    <string name="sync_paused">Angehalten</string>
+    <string name="sync_failed">Kein Abgleich</string>
+    <string name="sync_pause">Abgleich anhalten</string>
+    <string name="sync_resume">Abgleich fortsetzen</string>
 </resources>

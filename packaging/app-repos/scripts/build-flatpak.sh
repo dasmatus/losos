@@ -85,7 +85,8 @@ case $(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' "$sandbox") in
 esac
 flatpak build-finish "$build" --command=losos-app --share=network --share=ipc \
   --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=dri \
-  --talk-name=org.freedesktop.secrets "${folders[@]}"
+  --talk-name=org.freedesktop.secrets \
+  --talk-name=org.kde.StatusNotifierWatcher "${folders[@]}"
 mkdir -p "$build/files/share/app-info/xmls" "$build/files/share/app-info/icons/flatpak"
 appstreamcli compose --no-net --prefix=/ --result-root="$build/files" \
   --data-dir="$build/files/share/app-info/xmls" \

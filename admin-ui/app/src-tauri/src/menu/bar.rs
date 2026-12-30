@@ -168,6 +168,10 @@ impl Bar {
     }
 
     fn chosen(app: &AppHandle, id: &str) {
+        // The menu of the icon beside the clock is heard here too.
+        if id.starts_with("tray:") {
+            return;
+        }
         let Some(window) = app.get_webview_window("main") else {
             return;
         };

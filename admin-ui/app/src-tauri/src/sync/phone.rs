@@ -4,10 +4,12 @@
 use std::path::{Path, PathBuf};
 
 use losos::app::{Phone, Syncing};
+#[cfg(target_os = "ios")]
+use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::Sync;
-use crate::Failure;
+use crate::{saved, Failure, Shared};
 
 impl Sync {
     /// Where the files are: on iOS the app's folder in Files, on Android
@@ -21,6 +23,19 @@ impl Sync {
         Ok(folder.join("LosOS"))
     }
 
+    pub(super) fn go_on(app: &AppHandle) {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        for kept in saved::load(&app.state::<Shared>().boxes) {
+            if let Ok(syncing) = Sync::with(app, kept.url()) {
+                if syncing.folder().wanted() {
+                    Sync::keep_going(&window, &syncing);
+                }
+            }
+        }
+    }
+
     pub(super) fn keep_going(window: &WebviewWindow, syncing: &Syncing) {
         let (own, shown) = (syncing.clone(), window.clone());
         std::thread::spawn(move || {
@@ -31,9 +46,8 @@ impl Sync {
         });
     }
 
-    pub(super) fn rest(window: &WebviewWindow, _syncing: &Syncing) -> Result<(), Failure> {
+    pub(super) fn rest(window: &WebviewWindow, _syncing: &Syncing) {
         Sync::tell_system(window, "stopSyncing");
-        Ok(())
     }
 
     pub(super) fn device(window: &WebviewWindow) -> String {
@@ -44,6 +58,30 @@ impl Sync {
         };
         let own = window.path().app_data_dir();
         own.map_or_else(|_| kind.to_string(), |own| Phone::name(&own, kind))
+    }
+
+    /// The choice of whether the silence of `mobile/ios` keeps it syncing.
+    #[cfg(target_os = "ios")]
+    fn stays(window: &WebviewWindow) -> crate::stays::Stays {
+        let own = window.path().app_data_dir().unwrap_or_default();
+        crate::stays::Stays::within(&own)
+    }
+
+    /// What the page is told, with whether syncing outlives a look away.
+    #[cfg(target_os = "ios")]
+    pub(super) fn and_stays(window: &WebviewWindow, mut said: Value) -> Value {
+        said["stays"] = Sync::stays(window).on().into();
+        said
+    }
+
+    /// Whether syncing goes on in the background, turned the other way.
+    pub(crate) fn turn_stays(window: &WebviewWindow) {
+        #[cfg(target_os = "ios")]
+        {
+            let stays = Sync::stays(window);
+            stays.turn(!stays.on());
+        }
+        Sync::tell(window);
     }
 
     #[cfg(target_os = "android")]

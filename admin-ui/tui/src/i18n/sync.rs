@@ -10,6 +10,7 @@ impl Sync {
         Sync::help()
             .iter()
             .chain(Sync::state())
+            .chain(Sync::tray())
             .chain(Sync::trouble())
     }
 
@@ -75,6 +76,7 @@ impl Sync {
                     "Aktuálne, vynechané: {count}",
                     "Aktuell, ausgelassen: {count}",
                 ),
+                Sync::says("tui.sync.paused", "Paused", "Pozastavené", "Angehalten"),
                 Sync::says(
                     "tui.sync.failed",
                     "Not syncing",
@@ -92,6 +94,62 @@ impl Sync {
                     "No longer syncing in the background.",
                     "Na pozadí sa už nesynchronizuje.",
                     "Kein Abgleich im Hintergrund mehr.",
+                ),
+            ]
+        }
+    }
+
+    /// The app's tray icon.
+    fn tray() -> &'static [(&'static str, Entry)] {
+        const {
+            &[
+                Sync::says(
+                    "tui.tray.open",
+                    "Open LosOS",
+                    "Otvoriť LosOS",
+                    "LosOS öffnen",
+                ),
+                Sync::says(
+                    "tui.tray.folder",
+                    "Open the synced folder",
+                    "Otvoriť synchronizovaný priečinok",
+                    "Abgeglichenen Ordner öffnen",
+                ),
+                Sync::says(
+                    "tui.tray.pause",
+                    "Pause syncing",
+                    "Pozastaviť synchronizáciu",
+                    "Abgleich anhalten",
+                ),
+                Sync::says(
+                    "tui.tray.resume",
+                    "Resume syncing",
+                    "Pokračovať v synchronizácii",
+                    "Abgleich fortsetzen",
+                ),
+                Sync::says(
+                    "tui.tray.stay",
+                    "Keep syncing when the window is closed",
+                    "Synchronizovať aj po zatvorení okna",
+                    "Nach dem Schließen des Fensters weiter abgleichen",
+                ),
+                Sync::says(
+                    "tui.tray.stayPhone",
+                    "Keep syncing in the background",
+                    "Synchronizovať aj na pozadí",
+                    "Im Hintergrund weiter abgleichen",
+                ),
+                Sync::says(
+                    "tui.tray.quit",
+                    "Quit and stop syncing",
+                    "Ukončiť a zastaviť synchronizáciu",
+                    "Beenden und Abgleich stoppen",
+                ),
+                Sync::says(
+                    "tui.tray.why",
+                    "Keep your files in sync while the window is closed",
+                    "Synchronizovať súbory, aj keď je okno zatvorené",
+                    "Dateien auch bei geschlossenem Fenster abgleichen",
                 ),
             ]
         }

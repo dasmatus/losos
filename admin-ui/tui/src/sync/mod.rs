@@ -14,6 +14,7 @@ mod local;
 mod names;
 mod owner;
 mod pass;
+mod pause;
 mod plan;
 mod remote;
 pub mod status;

@@ -74,17 +74,18 @@ await check('its actions are on the Overview, and how sync is doing at the sideb
   const actions = page.locator('main [data-losos-app-slot=actions]');
   await actions.getByRole('button', { name: 'Switch box' }).click();
   const sync = (on: boolean) =>
-    page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync({ on: next, label: 'Up to date', state: 'synced' }), on);
+    page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync({ on: next, label: 'Up to date', state: 'synced', stays: true }), on);
   assert.equal(await page.locator('nav').getByRole('button', { name: 'Switch box' }).count(), 0);
   const held = page.locator('nav [data-losos-app-slot=sync]');
   await sync(false);
   await held.getByRole('button', { name: 'Sync files to this device' }).click();
   await sync(true);
   await held.getByRole('button', { name: 'Up to date' }).click();
+  await held.getByRole('button', { name: 'Keep syncing when the window is closed', pressed: true }).click();
   await shot(page, 'app-window-sync');
   await held.getByRole('button', { name: 'Stop syncing' }).click();
   const done = await acts(page);
-  const due = ['switch-box', 'sync-on', 'open-folder', 'sync-off'];
+  const due = ['switch-box', 'sync-on', 'open-folder', 'stay', 'sync-off'];
   assert.deepEqual(due.filter((name) => !done.includes(name)), []);
   await close();
 });

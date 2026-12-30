@@ -1,4 +1,11 @@
-        <service android:name=".SyncService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".SyncService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the files of the person's own box in sync, both ways, until they pause it or turn it off." />
+        </service>
         <provider
             android:name=".LososFiles"
             android:authorities="${applicationId}.files"

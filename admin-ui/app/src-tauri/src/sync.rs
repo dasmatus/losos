@@ -16,32 +16,39 @@ use crate::approval::Session;
 use crate::desk::Desk;
 use crate::menu::Menus;
 use crate::place::Place;
+#[cfg(desktop)]
 use crate::sandbox::Sandbox;
 use crate::setup::Setup;
 use crate::terminal::Terminal;
-use crate::{saved, Failure, Shared};
+use crate::Failure;
 
 #[cfg(desktop)]
 mod computer;
+#[cfg(desktop)]
+mod every;
 #[cfg(mobile)]
 mod phone;
 #[cfg(desktop)]
-pub use computer::Alone;
+pub(crate) use every::{Every, Kept};
 
 pub(crate) struct Sync;
 
 impl Sync {
-    /// Follow the folder of whichever box is open, and on a phone and in a
-    /// Flatpak go on with what was synced when the app was last open.
-    pub(crate) fn start(window: &WebviewWindow) {
-        if cfg!(mobile) || Sandbox::here() {
-            Sync::go_on(window);
-        }
-        let window = window.clone();
+    /// Go on with what was synced when the app was last open, and follow the
+    /// folder of whichever box is open now.
+    pub(crate) fn start(app: &AppHandle) {
+        #[cfg(mobile)]
+        Sync::go_on(app);
+        let app = app.clone();
         std::thread::spawn(move || {
             let mut last = Status::default();
             loop {
+                #[cfg(desktop)]
+                crate::resident::Resident::refresh(&app);
                 std::thread::sleep(Duration::from_secs(1));
+                let Some(window) = app.get_webview_window("main") else {
+                    continue;
+                };
                 let now = Sync::status(&window).unwrap_or_default();
                 if now != last {
                     last = now;
@@ -49,16 +56,6 @@ impl Sync {
                 }
             }
         });
-    }
-
-    fn go_on(window: &WebviewWindow) {
-        for kept in saved::load(&window.state::<Shared>().boxes) {
-            if let Ok(syncing) = Sync::with(window.app_handle(), kept.url()) {
-                if syncing.folder().wanted() {
-                    Sync::keep_going(window, &syncing);
-                }
-            }
-        }
     }
 
     /// The app's own syncing with the box at `url`.
@@ -104,6 +101,8 @@ impl Sync {
         }
         let status = syncing.folder().status();
         let said = Sync::said(&status, syncing.folder().wanted());
+        #[cfg(not(target_os = "android"))]
+        let said = Sync::and_stays(window, said);
         let _ = window.eval(format!("window.__LOSOS_APP__?.sync({said})"));
         Menus::sync(window, &said);
     }
@@ -146,7 +145,8 @@ impl Sync {
         let (place, syncing) = Sync::here(window).ok_or_else(nowhere)?;
         if !on {
             syncing.folder().want(false)?;
-            return Sync::rest(window, &syncing);
+            Sync::rest(window, &syncing);
+            return Ok(());
         }
         let session = Session::of(window, place.url())
             .ok_or_else(|| Failure::new("losos::app::session", "Sign in to the box first"))?;
