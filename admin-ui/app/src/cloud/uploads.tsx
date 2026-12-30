@@ -48,12 +48,12 @@ function Row({ u }: { u: Upload }) {
   return (
     <li className="flex flex-col gap-1 rounded-control px-2 py-1.5">
       <div className="flex items-center gap-2">
-        <span className={cn("min-w-0 flex-1 truncate text-[13px]", u.state === "cancelled" && "text-faint line-through")}>{u.name}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-[13px]", u.state === "cancelled" && "line-through")}>{u.name}</span>
         {u.state === "done" ? (
           <KeylineIcon icon={CircleCheck} size={16} strokeWidth={1.5} color="currentColor" className="text-ok" aria-label={t("cloud.upload.done")} />
         ) : u.state === "sending" || u.state === "waiting" ? (
           <>
-            <span className="numeric text-[12px] text-faint">{u.state === "waiting" ? t("cloud.upload.waiting") : `${formatBytes(u.sent)} / ${formatBytes(u.total)}`}</span>
+            <span className="numeric text-[12px] text-ink">{u.state === "waiting" ? t("cloud.upload.waiting") : `${formatBytes(u.sent)} / ${formatBytes(u.total)}`}</span>
             <Button size="icon-xs" variant="ghost" aria-label={t("cloud.upload.cancel", { name: u.name })} onClick={() => cancel(u.id)}>
               <KeylineIcon icon={X} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>

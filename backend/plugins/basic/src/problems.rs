@@ -100,7 +100,7 @@ pub fn sentence(m: &Messages, p: &Value) -> String {
 fn sending_state(m: &Messages, state: State, sending: &Value) -> Html {
     match state {
         State::Starting => el("p")
-            .class("flex items-center gap-2 text-sm text-muted")
+            .class("flex items-center gap-2 text-sm text-ink")
             .attr("role", "status")
             .child(ui::Spinner::spinner(14, "", ""))
             .text(&m.t("problems.send.starting"))
@@ -139,7 +139,7 @@ fn sending_state(m: &Messages, state: State, sending: &Value) -> Html {
                 )
                 .child(
                     el("p")
-                        .class("flex items-center gap-2 text-[12.5px] text-muted")
+                        .class("flex items-center gap-2 text-[12.5px] text-ink")
                         .child(ui::Spinner::spinner(12, "", ""))
                         .text(&m.t("problems.send.waiting")),
                 )
@@ -168,7 +168,7 @@ fn sending_state(m: &Messages, state: State, sending: &Value) -> Html {
                 .into()
         }
         State::Cancelled => el("p")
-            .class("text-sm text-muted")
+            .class("text-sm text-ink")
             .text(&m.t("problems.send.cancelled"))
             .into(),
         State::Failed => el("p")

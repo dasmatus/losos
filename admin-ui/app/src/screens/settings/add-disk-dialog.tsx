@@ -95,14 +95,14 @@ export function AddDiskDialog({
         </Alert>
       )}
       {load?.kind === "ready" && blank.length === 0 && (
-        <p className="text-[13.5px] text-muted" data-testid="add-disk-none">
+        <p className="text-[13.5px] text-ink" data-testid="add-disk-none">
           {t("panes.storage.addDisk.none")}
         </p>
       )}
 
       {blank.length > 0 && (
         <fieldset className="flex flex-col gap-1.5" data-testid="add-disk-blank">
-          <legend className="mb-1 text-[13px] text-muted">{t("panes.storage.addDisk.pick")}</legend>
+          <legend className="mb-1 text-[13px] text-ink">{t("panes.storage.addDisk.pick")}</legend>
           {blank.map((d) => (
             <label key={d.path} className="flex items-center gap-2 text-[14px]">
               <input
@@ -123,7 +123,7 @@ export function AddDiskDialog({
       )}
 
       {others.length > 0 && (
-        <ul className="flex flex-col gap-1 text-[12.5px] text-muted" data-testid="add-disk-others">
+        <ul className="flex flex-col gap-1 text-[12.5px] text-ink" data-testid="add-disk-others">
           {others.map((d) => (
             <li key={d.path}>
               <span className="numeric">{label(d)}</span> — {d.reason ?? t("panes.storage.addDisk.notBlank")}

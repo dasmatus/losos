@@ -25,6 +25,7 @@ pub mod requests;
 mod rights;
 #[cfg(test)]
 mod sample;
+mod sent_file;
 mod workflow;
 
 pub use access::ProjectAccess;
@@ -42,4 +43,5 @@ pub use patch::Patch;
 pub use priority::Priority;
 pub use refused::Refused;
 pub use rights::Rights;
+pub use sent_file::SentFile;
 pub use workflow::{Stamps, StartState};

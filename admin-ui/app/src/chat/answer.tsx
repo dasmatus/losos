@@ -26,7 +26,7 @@ export function AnswerPage({ answer }: { answer: Answer }) {
 
   return (
     <>
-      <div className="fixed inset-0 grid place-items-center bg-ground text-muted" data-answering="">
+      <div className="fixed inset-0 grid place-items-center bg-ground text-ink" data-answering="">
         <p className="flex items-center gap-2 text-[13.5px]">
           <Spinner size={16} />
           {t("calls.connecting")}

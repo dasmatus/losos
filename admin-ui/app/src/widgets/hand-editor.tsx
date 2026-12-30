@@ -416,7 +416,7 @@ export function HandEditor({ open, onOpenChange, widget, onSaved }: HandEditorPr
               </div>
 
               <div className="flex flex-col gap-2">
-                <p className="text-[12.5px] font-medium text-muted">{t("look.editor.preview")}</p>
+                <p className="text-[12.5px] font-medium text-ink">{t("look.editor.preview")}</p>
                 <div
                   data-testid="hand-preview"
                   className="rounded-card border border-line bg-surface p-3 shadow-card"
@@ -437,7 +437,7 @@ export function HandEditor({ open, onOpenChange, widget, onSaved }: HandEditorPr
           </TabsContent>
 
           <TabsContent value="help">
-            <div className="flex flex-col gap-4 text-[13px] leading-relaxed text-muted">
+            <div className="flex flex-col gap-4 text-[13px] leading-relaxed text-ink">
               <p>{t("look.editor.help.sandbox")}</p>
               <p>{t("look.editor.help.api", { names: METRIC_NAMES.join(", ") })}</p>
               <p>{t("look.editor.help.files")}</p>

@@ -37,15 +37,15 @@ export function Row({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className={cn("truncate text-[12.5px] leading-tight", unread ? "font-medium text-ink" : "text-muted")}>
+            <span className={cn("truncate text-[12.5px] leading-tight", unread && "font-medium")}>
               {entry.title}
             </span>
-            <span className="shrink-0 text-[10.5px] tabular-nums text-faint">{clock.format(entry.at)}</span>
+            <span className="shrink-0 text-[10.5px] tabular-nums text-ink">{clock.format(entry.at)}</span>
           </span>
           {entry.description !== undefined && (
             <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink" data-private={entry.source === "person" ? "" : undefined}>{entry.description}</span>
           )}
-          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-faint">
+          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink">
             <span>{t(`notifications.source.${entry.source}`)}</span>
             {entry.dismissed && <span data-notification-state="dismissed">{t("notifications.state.dismissed")}</span>}
             {entry.queued && <span data-notification-state="queued">{t("notifications.state.queued")}</span>}

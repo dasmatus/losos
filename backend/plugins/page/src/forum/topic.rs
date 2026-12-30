@@ -19,7 +19,7 @@ impl Views {
         let mine = c.viewer.is(&p.author);
         let may_change = (mine || c.viewer.admin) && c.closed.is_none();
         let mut head = el("div")
-            .class("mb-2 flex flex-wrap items-center gap-2 text-[12.5px] text-muted")
+            .class("mb-2 flex flex-wrap items-center gap-2 text-[12.5px] text-ink")
             .child(
                 el("span")
                     .class("flex size-6 items-center justify-center rounded-full bg-accent-wash text-[12px] font-semibold text-accent")
@@ -51,7 +51,7 @@ impl Views {
                         .class("w-full")
                         .child(
                             el("summary")
-                                .class("cursor-pointer text-[12.5px] text-muted hover:text-ink")
+                                .class("cursor-pointer text-[12.5px] text-ink")
                                 .text(&Words::t(m, "forum.edit")),
                         )
                         .child(
@@ -133,7 +133,7 @@ impl Views {
         if let Some(url) = &topic.url {
             out.push(
                 el("p")
-                    .class("-mt-2 mb-4 text-[13px] text-muted")
+                    .class("-mt-2 mb-4 text-[13px] text-ink")
                     .text(&format!("{} ", Words::t(m, "forum.under")))
                     .child(Links::link(url, url)),
             );
@@ -186,7 +186,7 @@ impl Views {
         } else if topic.locked {
             out.push(
                 el("p")
-                    .class("mt-4 text-[13px] text-muted")
+                    .class("mt-4 text-[13px] text-ink")
                     .text(&Words::t(m, "forum.lockedNote")),
             );
         }

@@ -102,7 +102,7 @@ export function DiffFiles({ files, review }: { files: readonly FileDiff[]; revie
   const dels = files.reduce((s, f) => s + f.deletions, 0);
   return (
     <div className="flex flex-col gap-3" data-diff>
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-ink">
         {t("git.diff.summary", { count: files.length })}{" "}
         <span className="font-medium text-ok">+{adds}</span> <span className="font-medium text-crit">−{dels}</span>
       </p>
@@ -143,11 +143,11 @@ function DiffFile({ file, review }: { file: FileDiff; review: ReviewHooks | unde
       </header>
       {open &&
         (file.binary ? (
-          <p className="px-4 py-4 text-[13px] text-muted">{t("git.diff.binary")}</p>
+          <p className="px-4 py-4 text-[13px] text-ink">{t("git.diff.binary")}</p>
         ) : file.too_large ? (
-          <p className="px-4 py-4 text-[13px] text-muted">{t("git.diff.tooLarge")}</p>
+          <p className="px-4 py-4 text-[13px] text-ink">{t("git.diff.tooLarge")}</p>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-4 text-[13px] text-muted">{t("git.diff.nothing")}</p>
+          <p className="px-4 py-4 text-[13px] text-ink">{t("git.diff.nothing")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse font-mono text-[12.5px] leading-[1.6]">
@@ -200,7 +200,7 @@ function DiffFile({ file, review }: { file: FileDiff; review: ReviewHooks | unde
         ))}
       {open && outdated.length > 0 && review !== undefined && (
         <div className="flex flex-col gap-3 border-t border-line bg-ground px-3 py-3">
-          <p className="text-[12px] text-muted">{t("git.review.outdated")}</p>
+          <p className="text-[12px] text-ink">{t("git.review.outdated")}</p>
           {outdated.map((th) => (
             <ThreadView key={th.root.id} thread={th} review={review} />
           ))}
@@ -214,8 +214,8 @@ const ROW_TONE: Record<RowKind, string> = {
   add: "bg-ok/10",
   del: "bg-crit/10",
   ctx: "",
-  hunk: "bg-accent-wash/60 text-muted",
-  note: "text-muted",
+  hunk: "bg-accent-wash/60 text-ink",
+  note: "text-ink",
 };
 
 function DiffRow({ row, canComment, onComment }: { row: Row; canComment: boolean; onComment: () => void }) {
@@ -223,8 +223,8 @@ function DiffRow({ row, canComment, onComment }: { row: Row; canComment: boolean
   const mark = row.kind === "add" ? "+" : row.kind === "del" ? "−" : " ";
   return (
     <tr className={cn("group", ROW_TONE[row.kind])} data-row={row.kind}>
-      <td className="w-0 px-2 text-right align-top text-faint select-none">{row.old ?? ""}</td>
-      <td className="w-0 px-2 text-right align-top text-faint select-none">{row.new ?? ""}</td>
+      <td className="w-0 px-2 text-right align-top text-ink select-none">{row.old ?? ""}</td>
+      <td className="w-0 px-2 text-right align-top text-ink select-none">{row.new ?? ""}</td>
       <td className="relative pr-4 pl-6 whitespace-pre text-ink">
         {canComment && (
           <Button
@@ -241,7 +241,7 @@ function DiffRow({ row, canComment, onComment }: { row: Row; canComment: boolean
           row.text
         ) : (
           <>
-            <span className="text-faint select-none">{mark}</span>
+            <span className="text-ink select-none">{mark}</span>
             {row.text}
           </>
         )}
@@ -254,7 +254,7 @@ function CommentBody({ comment, tone }: { comment: LineComment; tone?: "reply" }
   useLocale(); // the dates are written in it
   return (
     <div className={cn("flex flex-col gap-1.5", tone === "reply" && "border-t border-line pt-3")}>
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink">
         <Person login={comment.user.login} {...(comment.user.full_name != null ? { name: comment.user.full_name } : {})} bot={comment.user.is_bot === true} />
         <span title={whenFull(comment.created_at)}>{when(comment.created_at)}</span>
       </div>
@@ -272,7 +272,7 @@ export function ThreadView({ thread, review }: { thread: Thread; review: ReviewH
   const { root } = thread;
   if (folded) {
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 text-[12.5px] text-muted" data-thread={root.id}>
+      <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 text-[12.5px] text-ink" data-thread={root.id}>
         <KeylineIcon icon={CircleCheck} size={15} strokeWidth={1.5} color="currentColor" className="text-ok" aria-hidden="true" />
         {root.resolved_by !== null ? t("git.review.resolvedBy", { name: root.resolved_by.login }) : t("git.review.resolved")}
         <Button variant="link" size="xs" className="ml-auto" onClick={() => setFolded(false)}>

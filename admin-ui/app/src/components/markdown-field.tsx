@@ -9,6 +9,7 @@ import type { MentionFieldHandle, MentionFieldProps } from "@/components/mention
 import { liveMarkdown, liveMarkdownKeymap, liveMarkdownTheme, setMentionNames } from "@/components/live-markdown";
 import { markdownHighlight } from "@/lib/markdown-highlight";
 import { cn } from "@/lib/utils";
+import { clampPosition, syncDataValue } from "./markdown-field-doc";
 import { compactTheme } from "./markdown-field-theme";
 
 export type MarkdownFieldProps = MentionFieldProps;
@@ -17,15 +18,6 @@ const EMPTY_NAMES: ReadonlyMap<string, string> = new Map();
 
 function disabledExtensions(disabled: boolean): Extension {
   return [EditorView.editable.of(!disabled), EditorState.readOnly.of(disabled)];
-}
-
-function syncDataValue(view: EditorView): void {
-  view.contentDOM.setAttribute("data-value", view.state.doc.toString());
-}
-
-function clampPosition(at: number, max: number): number {
-  if (!Number.isFinite(at)) return max;
-  return Math.max(0, Math.min(max, Math.trunc(at)));
 }
 
 export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldProps>(function MarkdownField(props, ref) {
@@ -219,11 +211,17 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
   return (
     <div
       ref={hostRef}
+      onMouseDown={(event) => {
+        // A press below the last line of a tall box, outside the editor.
+        if (event.nativeEvent.composedPath()[0] !== hostRef.current) return;
+        event.preventDefault();
+        viewRef.current?.focus();
+      }}
       className={cn(
         "w-full min-w-0 overflow-hidden rounded-control border border-line bg-surface",
         "transition-[border-color,box-shadow] duration-150",
         "hover:border-muted/60 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/35",
-        disabled && "cursor-not-allowed bg-sunk text-faint",
+        disabled && "cursor-not-allowed bg-sunk opacity-60",
         props.className,
       )}
     />

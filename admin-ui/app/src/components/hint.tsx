@@ -11,7 +11,7 @@ import { CircleQuestion } from "@keyline-icons/react";
  * by a tap on a touch screen, or under the trigger on keyboard focus. A
  * visually hidden copy stays in the tree and is named to the trigger with
  * aria-describedby, so a screen reader hears it whether or not the popup is
- * open. `nix/check-hints.ts` refuses new grey paragraphs.
+ * open. `nix/check-gray.ts` refuses new grey words.
  *
  *   <Hint text={t("profile.picture.detail")}>
  *     <p>{t("profile.picture.title")}</p>
@@ -115,6 +115,16 @@ export function Hint({
       {trigger}
       {render(text)}
     </>
+  );
+}
+
+/** A name with its detail in a hint, or alone while there is no detail. */
+export function Explained({ text, focusable, children }: { text: string | null | undefined; focusable?: boolean; children: HintChild }) {
+  if (text === null || text === undefined || text === "") return children;
+  return (
+    <Hint text={text} focusable={focusable}>
+      {children}
+    </Hint>
   );
 }
 

@@ -18,7 +18,7 @@ class BaselinesGate {
   private readonly raised: string[] = [];
 
   private static files(): string[] {
-    return ["nix/line-limit.json", "nix/cargo-rules.json", "nix/code-rules.json", "nix/tree-rules.json"];
+    return ["nix/line-limit.json", "nix/cargo-rules.json", "nix/code-rules.json", "nix/tree-rules.json", "nix/gray-text.json"];
   }
 
   private git(...args: string[]): string | null {

@@ -114,7 +114,7 @@ export function NotificationBell() {
             </Menu.Arrow>
             <div className="flex items-center gap-2 px-3 pt-3 pb-2">
               <span className="flex-1 text-[13px] font-semibold">{t("notifications.title")}</span>
-              <span className="text-[11px] text-faint">
+              <span className="text-[11px] text-ink">
                 {unread > 0 ? t("notifications.summary", { count: unread }) : t("notifications.caughtUp")}
               </span>
             </div>
@@ -132,7 +132,7 @@ export function NotificationBell() {
                   data-notification-filter={key}
                   className={cn(
                     "flex-1 rounded-control px-2 py-1 text-center text-[11.5px] outline-none select-none",
-                    "text-muted hover:text-ink data-highlighted:text-ink",
+                    "text-ink",
                     filter === key && "bg-accent text-surface data-highlighted:bg-accent data-highlighted:text-surface",
                   )}
                 >
@@ -141,10 +141,10 @@ export function NotificationBell() {
               ))}
             </div>
             <div className="mt-1 max-h-80 min-h-16 overflow-y-auto px-1.5 py-1">
-              {groups.length === 0 && <p className="px-2 py-6 text-center text-[12px] text-muted">{empty}</p>}
+              {groups.length === 0 && <p className="px-2 py-6 text-center text-[12px] text-ink">{empty}</p>}
               {groups.map((group) => (
                 <section key={group.key} data-notification-group={group.key} className="mb-1 last:mb-0">
-                  <h3 className="px-2 pt-1.5 pb-1 text-[10.5px] font-semibold tracking-[0.07em] text-faint uppercase">
+                  <h3 className="px-2 pt-1.5 pb-1 text-[10.5px] font-semibold tracking-[0.07em] text-ink uppercase">
                     {group.label}
                   </h3>
                   <div className="flex flex-col gap-0.5">
@@ -161,7 +161,7 @@ export function NotificationBell() {
               disabled={unread === 0}
               onClick={() => markAllNotificationsRead()}
               data-action="mark-all-read"
-              className="mx-1 flex items-center gap-2 rounded-control px-2 py-1.5 text-[12px] text-muted outline-none select-none hover:bg-surface hover:text-ink data-highlighted:bg-surface data-highlighted:text-ink data-disabled:pointer-events-none data-disabled:opacity-45"
+              className="mx-1 flex items-center gap-2 rounded-control px-2 py-1.5 text-[12px] text-ink outline-none select-none hover:bg-surface data-highlighted:bg-surface data-disabled:pointer-events-none data-disabled:opacity-45"
             >
               <KeylineIcon icon={CircleCheck} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("notifications.markAllRead")}

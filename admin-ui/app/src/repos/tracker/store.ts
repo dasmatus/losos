@@ -46,8 +46,10 @@ export function useIssueKeys(): ReadonlySet<string> {
 }
 
 /** Typing in a text box, a menu or a dialog: the page's shortcuts stay out
- *  of the way. */
-export function typingIn(target: EventTarget | null): boolean {
+ *  of the way. The Markdown field is in a shadow root, which hides from
+ *  `event.target` where the key went; its path has it. */
+export function typingIn(event: KeyboardEvent): boolean {
+  const target = event.composedPath()[0] ?? event.target;
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   const tag = target.tagName;

@@ -33,7 +33,7 @@ function Document({ file }: { file: string }) {
   if (opened === null) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="max-w-md text-sm text-muted">{explain(error)}</p>
+        <p className="max-w-md text-sm text-ink">{explain(error)}</p>
         <Button variant="secondary" onClick={close}>
           {t("office.back")}
         </Button>

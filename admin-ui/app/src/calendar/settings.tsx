@@ -264,14 +264,14 @@ export function ImportDialog({ calendars, onClose, onImported }: { calendars: Ca
           )}
         >
           {busy !== null ? (
-            <p className="flex items-center gap-2 text-sm text-muted">
+            <p className="flex items-center gap-2 text-sm text-ink">
               <Spinner size={16} />
               {t("calendar.importing", { file: busy })}
             </p>
           ) : (
             <>
               <KeylineIcon icon={Upload} size={24} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
-              <p className="text-sm text-muted">{t("calendar.importDrop")}</p>
+              <p className="text-sm text-ink">{t("calendar.importDrop")}</p>
               <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
                 {t("calendar.importChoose")}
               </Button>

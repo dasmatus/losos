@@ -220,7 +220,7 @@ export function MoveDialog({
       </DialogHeader>
       <DialogBody className="max-h-80 min-h-40 overflow-y-auto">
         {folders === null ? null : folders.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted">{t("cloud.move.noFolders")}</p>
+          <p className="py-6 text-center text-[13px] text-ink">{t("cloud.move.noFolders")}</p>
         ) : (
           <ul className="flex flex-col">
             {folders.map((f) => {
@@ -298,21 +298,21 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
             <KeylineIcon icon={History} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t("cloud.versions.current")}</p>
-              <p className="text-[12.5px] text-muted">
+              <p className="text-[12.5px] text-ink">
                 {formatFull(entry.mtime)} · {formatBytes(entry.size)}
               </p>
             </div>
           </div>
         )}
         {versions === null ? null : versions.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted">{t("cloud.versions.none")}</p>
+          <p className="py-6 text-center text-[13px] text-ink">{t("cloud.versions.none")}</p>
         ) : (
           <ul>
             {versions.map((v) => (
               <li key={v.mtime} className="flex items-center gap-3 border-b border-hair py-2.5 last:border-b-0">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">{formatFull(v.mtime)}</p>
-                  <p className="text-[12.5px] text-muted">{formatBytes(v.size)}</p>
+                  <p className="text-[12.5px] text-ink">{formatBytes(v.size)}</p>
                 </div>
                 <Button
                   size="icon-sm"

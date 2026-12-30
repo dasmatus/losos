@@ -165,7 +165,7 @@ export function LegacyImport({ info: first, onClose, onImported, host = cloudOff
         {state.kind === "ready" && state.info.kind === "view" && (
           <Card className="max-w-lg p-6">
             <h2 className="font-medium">{state.info.name}</h2>
-            <p className="mt-1 text-sm text-muted">{t("office.import.viewOnly")}</p>
+            <p className="mt-1 text-sm text-ink">{t("office.import.viewOnly")}</p>
             <Button className="mt-4" variant="secondary" onClick={onClose}>
               {t("office.back")}
             </Button>
@@ -174,7 +174,7 @@ export function LegacyImport({ info: first, onClose, onImported, host = cloudOff
         {state.kind === "ready" && state.info.kind === "native" && (
           <Card className="max-w-lg p-6">
             <h2 className="font-medium">{state.info.name}</h2>
-            <p className="mt-1 text-sm text-muted">{t("office.import.native")}</p>
+            <p className="mt-1 text-sm text-ink">{t("office.import.native")}</p>
             <Button className="mt-4" variant="secondary" onClick={onClose}>
               {t("office.back")}
             </Button>

@@ -251,7 +251,7 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
               go on the board, be edited, or be deleted from the box. */}
           {hand.length > 0 && (
             <section className="mt-5" aria-labelledby={`${titleId}-hand`}>
-              <h3 id={`${titleId}-hand`} className="mb-2 text-[12.5px] font-medium text-muted">
+              <h3 id={`${titleId}-hand`} className="mb-2 text-[12.5px] font-medium text-ink">
                 {t("look.gallery.section")}
               </h3>
               <ul className="grid gap-3 sm:grid-cols-2">

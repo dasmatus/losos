@@ -29,11 +29,11 @@ export const toggleVariants = cva(
     variants: {
       variant: {
         default: cn(
-          "text-faint hover:text-ink",
+          "text-ink",
           "data-[state=on]:bg-surface data-[state=on]:text-ink data-[state=on]:shadow-card",
         ),
         outline: cn(
-          "text-muted hover:text-ink",
+          "text-ink",
           "data-[state=on]:bg-accent data-[state=on]:text-surface",
         ),
       },

@@ -39,7 +39,7 @@ function Commits({ repo }: { repo: Repo }) {
       {commits.data === null ? (
         <ErrorAlert error={commits.error} />
       ) : commits.data.length === 0 ? (
-        <p className="text-[13px] text-muted">{t("git.commits.none")}</p>
+        <p className="text-[13px] text-ink">{t("git.commits.none")}</p>
       ) : (
         <CommitTable commits={commits.data} />
       )}
@@ -65,10 +65,10 @@ export function CommitTable({ commits }: { commits: readonly Commit[] }) {
             <TableCell className="max-w-96 truncate font-medium text-ink" title={c.body || c.subject}>
               {c.subject}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-muted max-md:hidden" title={c.author.email}>
+            <TableCell className="whitespace-nowrap text-ink max-md:hidden" title={c.author.email}>
               {c.author.name}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={whenFull(c.date)}>
+            <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(c.date)}>
               {when(c.date)}
             </TableCell>
             <TableCell>
@@ -97,7 +97,7 @@ function Branches({ repo }: { repo: Repo }) {
       {branches.data === null ? (
         <ErrorAlert error={branches.error} />
       ) : branches.data.length === 0 ? (
-        <p className="text-[13px] text-muted">{t("git.branches.none")}</p>
+        <p className="text-[13px] text-ink">{t("git.branches.none")}</p>
       ) : (
         <Table data-branches>
           <TableHeader>
@@ -121,8 +121,8 @@ function Branches({ repo }: { repo: Repo }) {
                     {b.default && <Badge variant="local">{t("git.branches.default")}</Badge>}
                   </span>
                 </TableCell>
-                <TableCell className="max-w-80 truncate text-muted max-md:hidden">{b.commit.subject}</TableCell>
-                <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={whenFull(b.commit.date)}>
+                <TableCell className="max-w-80 truncate text-ink max-md:hidden">{b.commit.subject}</TableCell>
+                <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(b.commit.date)}>
                   {when(b.commit.date)}
                 </TableCell>
                 <TableCell>

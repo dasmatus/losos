@@ -107,11 +107,11 @@ function ShareTable({ shares, onRevoke }: { shares: readonly StoreShare[]; onRev
         {shares.map((share) => (
           <TableRow key={share.token} data-testid="store-share" data-mode={share.mode} data-token={share.token}>
             <TableCell className="w-full max-w-56 truncate font-medium">{share.item.name}</TableCell>
-            <TableCell className="max-w-52 truncate text-muted max-sm:hidden">
+            <TableCell className="max-w-52 truncate max-sm:hidden">
               {share.mode === "repos" ? repoName(share.repoUrl ?? "") : t(modeKey(share.mode))}
             </TableCell>
-            <TableCell className="text-muted max-md:hidden">{formatWhen(share.createdAt)}</TableCell>
-            <TableCell className="text-muted max-md:hidden">
+            <TableCell className="max-md:hidden">{formatWhen(share.createdAt)}</TableCell>
+            <TableCell className="max-md:hidden">
               {share.expiresAt === null ? t("storeSharing.expiry.never") : formatWhen(share.expiresAt)}
             </TableCell>
             <TableCell className="py-1.5 text-right">

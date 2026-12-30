@@ -151,7 +151,7 @@ export function ScopeScreen({ scope, asked = null }: { scope: Scope; asked?: str
 
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || typingIn(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || typingIn(event)) return;
       const at = focus === null ? -1 : order.indexOf(focus);
       const move = (by: number) => {
         event.preventDefault();
@@ -246,7 +246,7 @@ export function ScopeScreen({ scope, asked = null }: { scope: Scope; asked?: str
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <PageTitle className="flex items-center gap-2">
             {project !== undefined && (
-              <span className="rounded-control bg-sunk px-1.5 py-0.5 font-mono text-[12px] font-medium text-muted">{project.key}</span>
+              <span className="rounded-control bg-sunk px-1.5 py-0.5 font-mono text-[12px] font-medium text-ink">{project.key}</span>
             )}
             <span className="truncate">{title}</span>
           </PageTitle>
@@ -535,7 +535,7 @@ function Toolbar({
                 <DropdownMenuLabel>{t("tracker.field.project")}</DropdownMenuLabel>
                 {(home?.projects ?? []).map((p) => (
                   <DropdownMenuItem key={p.key} closeOnClick={false} onClick={() => togglesIn("project", p.key)}>
-                    <span className="font-mono text-[12px] text-muted">{p.key}</span>
+                    <span className="font-mono text-[12px] text-ink">{p.key}</span>
                     {p.name}
                     <On on={(extra.project ?? []).includes(p.key)} />
                   </DropdownMenuItem>
