@@ -11,12 +11,17 @@ import { Markdown } from "../markdown";
 import { Person } from "../parts";
 import { gp } from "../paths";
 import { ask } from "../questions";
+import { useMe } from "../store";
+import { talk } from "../talk-api";
 import { useRead } from "../use-read";
 import { ChecksBox } from "./checks";
 import { CommentCard, CommentComposer } from "./comment";
 import { MergeBox } from "./merge";
 import { Reviewers } from "./reviewers";
+import { Assignees, Closes, Labels } from "./side";
 import { StackList } from "./stack";
+import { mayEdit } from "./title-editor";
+import type { WordsActions } from "./words";
 
 type Event =
   | { kind: "comment"; at: string; comment: Comment }
@@ -29,6 +34,7 @@ type Props = { repo: Repo; pr: Pull; reload: () => void; lines: readonly LineCom
  * checks, the merge box and a composer; the reviewers sit beside them. */
 export function Conversation({ repo, pr, reload, lines, hooks }: Props) {
   const t = useT();
+  const me = useMe();
   const o = repo.owner.login;
   const comments = useRead(ask.comments(o, repo.name, pr.number));
   const reviews = useRead(ask.reviews(o, repo.name, pr.number));
@@ -42,12 +48,19 @@ export function Conversation({ repo, pr, reload, lines, hooks }: Props) {
     await git.comment(o, repo.name, pr.number, body);
     reload();
   };
+  const words = (c: Comment): WordsActions => {
+    const own = c.user.login === me?.login;
+    return {
+      ...(own ? { edit: (body: string) => talk.editComment(o, repo.name, c.id, body).then(reload) } : {}),
+      ...(own || pr.permission === "admin" ? { remove: () => talk.deleteComment(o, repo.name, c.id).then(reload) } : {}),
+    };
+  };
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_16rem]">
       <div className="flex min-w-0 flex-col gap-4">
-        <CommentCard login={pr.user.login} at={pr.created_at} body={pr.body} empty={t("git.pull.noDescription")} />
+        <CommentCard login={pr.user.login} at={pr.created_at} body={pr.body} empty={t("git.pull.noDescription")} actions={{ ...(mayEdit(pr, me) ? { edit: (body) => git.editPull(o, repo.name, pr.number, { body }).then(reload) } : {}) }} />
         {events.map((ev, i) => (
-          <EventView key={i} event={ev} pr={pr} repo={repo} />
+          <EventView key={ev.kind === "comment" ? `c${ev.comment.id}` : i} event={ev} pr={pr} repo={repo} words={words} />
         ))}
         {open > 0 && (
           <Link to={gp(`/${o}/${repo.name}/pulls/${pr.number}/files`)} className="text-[13px] text-accent hover:underline">
@@ -60,6 +73,9 @@ export function Conversation({ repo, pr, reload, lines, hooks }: Props) {
       </div>
       <aside className="flex flex-col gap-5">
         <Reviewers repo={repo} pr={pr} reload={reload} />
+        <Assignees repo={repo} pr={pr} reload={reload} />
+        <Labels repo={repo} pr={pr} reload={reload} />
+        <Closes pr={pr} />
         <StackList repo={repo} pr={pr} />
       </aside>
     </div>
@@ -73,9 +89,12 @@ function verdict(state: Review["state"]): { key: MessageKey; icon: typeof Circle
   return { key: "git.review.event.commented", icon: MessageSquare, tone: "text-ink" };
 }
 
-function EventView({ event, pr, repo }: { event: Event; pr: Pull; repo: Repo }) {
+function EventView({ event, pr, repo, words }: { event: Event; pr: Pull; repo: Repo; words: (comment: Comment) => WordsActions }) {
   const t = useT();
-  if (event.kind === "comment") return <CommentCard login={event.comment.user.login} at={event.comment.created_at} body={event.comment.body} />;
+  if (event.kind === "comment") {
+    const c = event.comment;
+    return <CommentCard login={c.user.login} at={c.created_at} edited={c.edited_at ?? null} body={c.body} actions={words(c)} />;
+  }
   if (event.kind === "merged") {
     const commit = pr.merge_commit_sha === null ? "" : `${short(pr.merge_commit_sha)} · `;
     return (

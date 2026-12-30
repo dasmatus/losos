@@ -1,3 +1,4 @@
+import type { WordsActions } from "../pull/words";
 import type { LineComment, NewLine } from "../api";
 import { anchor, anchorKey, type Row } from "./rows";
 
@@ -28,6 +29,8 @@ export interface ReviewHooks {
   commentNow: (c: NewLine) => Promise<void>;
   reply: (to: number, body: string) => Promise<void>;
   resolve: (id: number, resolved: boolean) => Promise<void>;
+  /** Changing or deleting a comment, for those who may. */
+  words?: (comment: LineComment) => WordsActions;
   /** May the person write here at all. */
   canComment: boolean;
 }

@@ -1,7 +1,7 @@
 //! What a push does to the open pull requests.
 
 use super::Pulls;
-use crate::forge::db::{Issue, IssueFilter};
+use crate::forge::db::{Issue, IssueFilter, User};
 use losos_forge_core::pulls::Pushed;
 
 impl Pulls<'_> {
@@ -11,8 +11,8 @@ impl Pulls<'_> {
             .issues(self.repo().id(), IssueFilter::new(Some(false), Some(true)))
     }
 
-    pub(super) fn after_push(&self, changed: &[(String, String, String)]) {
-        let pushed = Pushed::new(changed);
+    pub(super) fn after_push(&self, changed: &[(String, String, String)], pusher: Option<&User>) {
+        let moved = Pushed::new(changed);
         let open = match self.open() {
             Ok(open) => open,
             Err(error) => {
@@ -20,28 +20,36 @@ impl Pulls<'_> {
                 return;
             }
         };
-        for pull in open.iter().filter(|pull| pushed.touches(pull)) {
-            if let Err(error) = self.pushed_to(pushed, pull) {
+        for pull in open.iter().filter(|pull| moved.touches(pull)) {
+            if let Err(error) = self.pushed_to(moved, pull, pusher) {
                 tracing::warn!(error = ?error, number = pull.number(), "could not look at a pull request after a push");
             }
         }
     }
 
-    fn pushed_to(&self, pushed: Pushed<'_>, pull: &Issue) -> anyhow::Result<()> {
+    fn pushed_to(
+        &self,
+        moved: Pushed<'_>,
+        pull: &Issue,
+        pusher: Option<&User>,
+    ) -> anyhow::Result<()> {
         let ends = self.ends(pull)?;
-        if let Some((head, base)) = pushed.may_have_merged(pull, &ends) {
+        if let Some((head, base)) = moved.may_have_merged(pull, &ends) {
             if self.state().git().is_ancestor(&self.dir(), head, base)? {
                 self.state()
                     .store()
                     .mark_merged(pull.id(), base, head, base, None)?;
+                self.state().store().stop_auto_merge(pull.id())?;
                 self.notify("merged", pull, "");
                 return Ok(());
             }
         }
-        if pushed.synchronises(pull) {
+        if moved.synchronises(pull) {
             self.ask_owners(pull, None);
             self.notify("synchronize", pull, "");
+            self.head_moved(pull, pusher)?;
         }
+        self.try_auto_merge(pull);
         Ok(())
     }
 }

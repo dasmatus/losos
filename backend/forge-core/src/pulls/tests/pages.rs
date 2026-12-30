@@ -7,7 +7,7 @@ use core::convert::Infallible;
 use serde_json::{json, Value};
 
 impl Sample {
-    fn review(reviewer: &str, state: ReviewState, commit: &str) -> Review {
+    pub(super) fn review(reviewer: &str, state: ReviewState, commit: &str) -> Review {
         Review::build()
             .id(1)
             .issue_id(1)
@@ -99,6 +99,8 @@ fn a_page_keeps_the_issues_fields_first() {
         .standing(Standing::at(Ends::kept(&pull).unwrap()))
         .reviewers(json!([]))
         .worktree(Value::Null)
+        .auto_merge(Value::Null)
+        .closes(Vec::new())
         .comments(2)
         .review_comments(1)
         .changed_files(4)
@@ -133,7 +135,9 @@ fn a_page_keeps_the_issues_fields_first() {
             "review_comments",
             "changed_files",
             "can_merge",
-            "permission"
+            "permission",
+            "auto_merge",
+            "closes"
         ]
     );
     assert_eq!(doc["head"], json!({ "ref": "beans", "sha": "aa" }));

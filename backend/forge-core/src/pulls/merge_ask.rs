@@ -27,7 +27,9 @@ impl MergeStyle {
         }
     }
 
-    fn parse(style: &str) -> Result<MergeStyle, Refusal> {
+    /// # Errors
+    /// That it is none of the three.
+    pub fn parse(style: &str) -> Result<MergeStyle, Refusal> {
         match style {
             "merge" => Ok(MergeStyle::Merge),
             "squash" => Ok(MergeStyle::Squash),
@@ -41,7 +43,10 @@ impl MergeStyle {
 
 /// What the Merge button sends.
 #[derive(Debug, Clone, Default, Deserialize, losos_fields::Fields)]
-#[fields(get(message), with(style, head_commit_id, delete_branch))]
+#[fields(
+    get(message, delete_branch),
+    with(style, head_commit_id, delete_branch)
+)]
 pub struct MergeAsk {
     /// `merge` (the default), `squash` or `fast-forward`.
     #[serde(default)]
@@ -66,6 +71,11 @@ impl MergeAsk {
         }
         if pull.closed() {
             return Err(Refusal::bad("The pull request is closed. Reopen it first."));
+        }
+        if pull.draft() {
+            return Err(Refusal::bad(
+                "The pull request is a draft. Mark it ready first.",
+            ));
         }
         let style = MergeStyle::parse(self.style.as_deref().unwrap_or("merge"))?;
         if let Some(message) = &self.message {

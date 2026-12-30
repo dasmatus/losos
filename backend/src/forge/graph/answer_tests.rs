@@ -122,6 +122,7 @@ impl Tour {
         }
         let off = json!({ "input": { "enabled": false } });
         self.notes("aiReviewSet", off).await;
+        self.talk(&number, &lines[0]["id"], sha).await;
         let merge = with(json!({ "style": "merge", "head_commit_id": sha }));
         let merged = self.notes("pullMerge", merge).await;
         assert_eq!(merged["merged"], true);

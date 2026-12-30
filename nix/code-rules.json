@@ -521,7 +521,7 @@
       "constant": 2
     },
     "admin-ui/app/src/repos/markdown-html.tsx": {
-      "constant": 5
+      "constant": 4
     },
     "admin-ui/app/src/repos/paths.ts": {
       "long-doc-comment": 1,

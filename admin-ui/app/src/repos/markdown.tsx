@@ -2,6 +2,7 @@ import * as React from "react";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { renderMdx } from "@/mdx/wasm";
+import { RefsContext } from "./refs-context";
 import { draw, parse, type Ctx } from "./markdown-html";
 import { ask } from "./questions";
 import { useReadAside } from "./use-read";
@@ -15,7 +16,8 @@ import { useReadAside } from "./use-read";
  * are unwrapped. A link goes only to http(s), mailto or a path on the box.
  * Given the keys of the tracker's projects, `LOS-12` becomes a link to
  * that issue and `@eva` is set apart, as LosOS Repos reads them
- * (backend/forge-core/src/tracker/refs). */
+ * (backend/forge-core/src/tracker/refs). On a pull request (RefsContext)
+ * `#12` links to that issue or pull request of the repository. */
 
 export function Markdown({
   source,
@@ -30,6 +32,7 @@ export function Markdown({
   const t = useT();
   // The page around it has this ready (questions.ts); plain text otherwise.
   const ready = useReadAside(ask.markdown()).data === true;
+  const around = React.useContext(RefsContext);
 
   const html = React.useMemo(() => {
     if (!ready) return null;
@@ -40,7 +43,7 @@ export function Markdown({
     }
   }, [source, ready]);
 
-  const ctx = React.useMemo<Ctx>(() => ({ issueKeys: issueKeys ?? null, t: (key) => t(key as never) }), [issueKeys, t]);
+  const ctx = React.useMemo<Ctx>(() => ({ issueKeys: issueKeys ?? around?.issueKeys ?? null, repo: around?.repo ?? null, t: (key) => t(key as never) }), [issueKeys, around, t]);
 
   const content = React.useMemo(() => {
     if (html === null) return null;

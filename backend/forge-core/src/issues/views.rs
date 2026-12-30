@@ -39,6 +39,7 @@ impl IssueViews {
                 "head": issue.head_branch(),
                 "base": issue.base_branch(),
                 "merged": issue.merged(),
+                "draft": issue.draft(),
                 "merge_commit_sha": issue.merge_commit(),
             });
         }
@@ -63,6 +64,7 @@ impl IssueViews {
             "body": comment.body(),
             "created_at": comment.created(),
             "updated_at": comment.updated(),
+            "edited_at": comment.edited(),
         })
     }
 }

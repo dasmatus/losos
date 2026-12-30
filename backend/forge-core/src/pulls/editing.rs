@@ -9,13 +9,15 @@ use serde::Deserialize;
 
 /// What the page sends; what is left out stays as it is.
 #[derive(Debug, Clone, Default, Deserialize, losos_fields::Fields)]
-#[fields(get(body, base), with(title, base, state))]
+#[fields(get(body, base), with(title, base, state, draft))]
 pub struct EditPull {
     title: Option<String>,
     body: Option<String>,
     base: Option<String>,
     /// `open` or `closed`.
     state: Option<String>,
+    /// Back to a draft, or ready.
+    draft: Option<bool>,
 }
 
 /// Which way a pull request is turned.
@@ -71,6 +73,18 @@ impl EditPull {
     #[must_use]
     pub fn new_title(&self) -> Option<&str> {
         self.title.as_deref().map(str::trim)
+    }
+
+    /// Whether `pull` becomes a draft or ready; `None` when it stays.
+    #[must_use]
+    pub fn new_draft(&self, pull: &Issue) -> Option<bool> {
+        self.draft.filter(|draft| *draft != pull.draft())
+    }
+
+    /// Whether its title or its description is written anew.
+    #[must_use]
+    pub fn rewrites(&self) -> bool {
+        self.title.is_some() || self.body.is_some()
     }
 
     /// Whether `pull` is to be closed or opened again; `None` when it is

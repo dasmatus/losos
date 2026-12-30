@@ -89,7 +89,14 @@ jeho projekt. Pozri [Úlohy v LosOS Repos](issues).
 
 Pushnite vetvu a stlačte **Otvoriť pull request** na stránke Kód alebo
 **Porovnať** na stránke Vetvy. Vyberte vetvu, do ktorej sa má zlúčiť, dajte
-mu názov a popis a stlačte **Otvoriť pull request**.
+mu názov a popis a stlačte **Otvoriť pull request**. Názov sa vyplní prvým
+riadkom najstaršieho commitu vetvy. Popis sa vyplní súborom
+`pull_request_template.md`, ak ho cieľová vetva má v `.github/`, v `docs/` alebo
+na najvyššej úrovni.
+
+**Otvoriť ako koncept** otvorí pull request, na ktorom ešte pracujete. Koncept
+sa nedá zlúčiť a vlastníci kódu dostanú žiadosť o review, až keď stlačíte
+**Pripravené na review**. **Zmeniť späť na koncept** urobí opak.
 
 **Pull requesty** zobrazujú otvorené a zatvorené. Každý riadok ukazuje číslo,
 autora, vek, štítky, koľko kontrol prešlo, stav review, komentáre, prepojené
@@ -110,6 +117,13 @@ Pull request má tri karty:
 - **Zmenené súbory** ukazujú zmeny, súbor po súbore. V zozname súborov nájdete
   súbor podľa mena a prejdete naň. **Pod sebou** ukáže staré a nové riadky pod
   sebou, **Vedľa seba** vedľa seba. Zmenený obrázok vidíte predtým a potom.
+
+Autor a každý, kto môže pushovať, môžu zmeniť názov, cieľovú vetvu a popis.
+Ponuka pri komentári zmení alebo vymaže ten váš; správca repozitára môže
+vymazať komentár kohokoľvek. Zmenený komentár má pri sebe **upravené**. `#12`
+v texte je odkaz na ten pull request alebo úlohu.
+
+**Pridelené** a **Štítky** sú vpravo a pod nimi úlohy, ktoré zlúčenie zatvorí.
 
 ### Review \{#review}
 
@@ -166,6 +180,13 @@ Pole na zlúčenie ponúka tri spôsoby:
 
 **Potom zmazať `<branch>`** vetvu po zlúčení odstráni. Zlúčenie s konfliktmi
 zariadenie odmietne; zlúčte základnú vetvu do svojej, pushnite a skúste znova.
+
+Kým zlúčeniu niečo bráni, **Zlúčiť, keď to bude pripravené** nechá zariadenie
+zlúčiť pull request vo vašom mene, keď prejdú všetky kontroly, nikto nežiada
+zmeny a niet konfliktu. Zrušená kontrola neprešla. Vypne sa, keď pushne niekto,
+kto nemôže pushovať priamo do repozitára, keď sa zmení cieľová vetva alebo keď
+stlačíte **Vypnúť**.
+
 **Zatvoriť bez zlúčenia** zatvorí pull request a jeho vetvu nezlúči, **Znova
 otvoriť** ho opäť otvorí. Ak sa má po zlúčení vášho pull requestu zatvoriť
 starší, napíšte do popisu [`Replaces #12`](./issues.md#commits-and-pull-requests).

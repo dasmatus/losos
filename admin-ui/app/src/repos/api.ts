@@ -16,6 +16,7 @@ import * as wikis from "@/graph/repos/wiki";
 import { dropChatToken, GitError, keepChatToken, known } from "./ask";
 import type { FileDiff } from "./diff/file";
 import type { Reviewer } from "./reviewer";
+import type { Edited, NewPull, PullEdit, PullTalk } from "./talk-api";
 export type { FileDiff, Reviewer };
 export { chatToken, dropChatToken, GitError, whenSignedOut } from "./ask";
 
@@ -118,7 +119,7 @@ export interface Issue {
   updated_at: string;
   closed_at: string | null;
   html_url: string;
-  pull_request?: { head: string | null; base: string | null; merged: boolean; merge_commit_sha: string | null } | null;
+  pull_request?: { head: string | null; base: string | null; merged: boolean; draft?: boolean; merge_commit_sha: string | null } | null;
 }
 
 export type ReviewState = "approved" | "changes_requested" | "commented";
@@ -135,7 +136,7 @@ export interface Worktree {
   updated_at: string;
 }
 
-export interface Pull extends Issue {
+export interface Pull extends Issue, PullTalk {
   merged: boolean;
   merged_by: Login | null;
   merged_at: string | null;
@@ -157,7 +158,7 @@ export interface Pull extends Issue {
   permission: Permission;
 }
 
-export interface Comment {
+export interface Comment extends Edited {
   id: number;
   user: Login;
   body: string;
@@ -176,7 +177,7 @@ export interface Review {
 
 export type Side = "old" | "new";
 
-export interface LineComment {
+export interface LineComment extends Edited {
   id: number;
   review_id: number | null;
   in_reply_to: number | null;
@@ -200,6 +201,7 @@ export interface Compare {
   mergeable: boolean;
   commits: Commit[];
   files: FileDiff[];
+  template: string | null;
 }
 
 export type CheckState = "pending" | "success" | "failure" | "error";
@@ -397,14 +399,10 @@ export const git = {
     pulls.pulls<Issue[]>({ owner, repo, state }, { signal }),
   pull: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
     pulls.pull<Pull>({ owner, repo, number }, { signal }),
-  createPull: (owner: string, repo: string, input: { title: string; body: string; head: string; base: string }) =>
+  createPull: (owner: string, repo: string, input: NewPull) =>
     pulls.pullCreate<Pull>({ owner, repo, input }),
-  editPull: (
-    owner: string,
-    repo: string,
-    number: number,
-    input: { title?: string; body?: string; state?: "open" | "closed" },
-  ) => pulls.pullEdit<Pull>({ owner, repo, number, input }),
+  editPull: (owner: string, repo: string, number: number, input: PullEdit) =>
+    pulls.pullEdit<Pull>({ owner, repo, number, input }),
   pullCommits: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
     pulls.pullCommits<Commit[]>({ owner, repo, number }, { signal }),
   pullFiles: (owner: string, repo: string, number: number, signal?: AbortSignal) =>

@@ -18,6 +18,10 @@ extend type Mutation {
   lineCommentReply(owner: String!, repo: String!, number: Int!, input: ReplyInput!): LineComment! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls/{number}/comments")
   "Marks a line comment's thread as resolved, or not."
   lineCommentResolve(owner: String!, repo: String!, id: Int!, input: ResolveInput!): LineComment! @route(is: "PATCH /api/v1/repos/{owner}/{repo}/pulls/comments/{id}")
+  "Changes a line comment of one's own."
+  lineCommentEdit(owner: String!, repo: String!, id: Int!, input: RepoCommentInput!): LineComment! @route(is: "PUT /api/v1/repos/{owner}/{repo}/pulls/comments/{id}")
+  "Deletes a line comment of one's own; an administrator deletes anyone's."
+  lineCommentDelete(owner: String!, repo: String!, id: Int!): Boolean! @route(is: "DELETE /api/v1/repos/{owner}/{repo}/pulls/comments/{id}")
   "Asks people for a review."
   reviewersRequest(owner: String!, repo: String!, number: Int!, input: ReviewersInput!): Pull! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls/{number}/requested_reviewers")
   "Takes back what was asked of a reviewer."
@@ -50,6 +54,8 @@ type LineComment {
   resolved: Boolean!
   resolved_by: Login
   created_at: String!
+  "When its words were last changed."
+  edited_at: String
 }
 
 type Reviewer {

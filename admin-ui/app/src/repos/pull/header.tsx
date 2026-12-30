@@ -6,17 +6,18 @@ import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Laptop } from "@keyline-icons/react";
-import type { Pull } from "../api";
+import type { Pull, Repo } from "../api";
 import { Person } from "../parts";
 import { gp } from "../paths";
 import { useFaces } from "../store";
 import { PullState } from "../pulls";
+import { TitleEditor } from "./title-editor";
 
 export type PullTab = "conversation" | "commits" | "files";
 
 /* The title and number, then its state, branches, author and worktree,
  * then the three tabs. The title's tooltip says who merges how much. */
-export function PullHeader({ pr, base, tab }: { pr: Pull; base: string; tab: PullTab }) {
+export function PullHeader({ repo, pr, reload, base, tab }: { repo: Repo; pr: Pull; reload: () => void; base: string; tab: PullTab }) {
   const t = useT();
   const author = useFaces()(pr.user.login).displayName || pr.user.login;
   const merges = t(pr.merged ? "git.pull.mergedLine" : "git.pull.wantsLine", { count: pr.ahead_by });
@@ -28,11 +29,13 @@ export function PullHeader({ pr, base, tab }: { pr: Pull; base: string; tab: Pul
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Hint text={`#${pr.number} · ${author} ${merges} ${pr.base.ref} ${t("git.pull.fromLine")} ${pr.head.ref}`} side="bottom">
-          <h2 className="self-start text-[19px] leading-tight font-semibold tracking-tight" data-pull-title>
-            {pr.title} <span className="font-normal tabular-nums">#{pr.number}</span>
-          </h2>
-        </Hint>
+        <TitleEditor repo={repo} pr={pr} reload={reload}>
+          <Hint text={`#${pr.number} · ${author} ${merges} ${pr.base.ref} ${t("git.pull.fromLine")} ${pr.head.ref}`} side="bottom">
+            <h2 className="self-start text-[19px] leading-tight font-semibold tracking-tight" data-pull-title>
+              {pr.title} <span className="font-normal tabular-nums">#{pr.number}</span>
+            </h2>
+          </Hint>
+        </TitleEditor>
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px]">
           <PullState pull={pr} />
           <span className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5" data-branches>

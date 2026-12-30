@@ -9,7 +9,7 @@ use serde::Serialize;
 #[fields(
     get,
     set(closed, is_pull, merged, labels, assignees),
-    with(number, closed, head_branch, base_branch, head_sha, base_sha),
+    with(number, closed, head_branch, base_branch, head_sha, base_sha, stage),
     build
 )]
 pub struct Issue {
@@ -38,8 +38,48 @@ pub struct Issue {
     base_sha: Option<String>,
     merged_by: Option<String>,
     merged_at: Option<String>,
+    #[serde(rename = "draft")]
+    stage: Stage,
     labels: Vec<Label>,
     assignees: Vec<String>,
+}
+
+impl Issue {
+    #[must_use]
+    pub fn draft(&self) -> bool {
+        self.stage == Stage::Draft
+    }
+
+    #[must_use]
+    pub fn with_draft(self, draft: bool) -> Issue {
+        self.with_stage(Stage::of(draft))
+    }
+}
+
+/// Whether a pull request's author still works on it: a draft cannot merge
+/// yet. Told to the pages as the bool `draft`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(into = "bool")]
+pub enum Stage {
+    Ready,
+    Draft,
+}
+
+impl Stage {
+    #[must_use]
+    pub const fn of(draft: bool) -> Stage {
+        if draft {
+            Stage::Draft
+        } else {
+            Stage::Ready
+        }
+    }
+}
+
+impl From<Stage> for bool {
+    fn from(stage: Stage) -> bool {
+        stage == Stage::Draft
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
@@ -50,6 +90,8 @@ pub struct Comment {
     body: String,
     created: String,
     updated: String,
+    /// When its words were last changed, if they were.
+    edited: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]

@@ -1,6 +1,7 @@
 //! What a repository's branches and records say about its pull requests.
 
 use crate::forge::api;
+use crate::forge::auth::Caller;
 use crate::forge::db::{Issue, Permission, Repo};
 use crate::forge::gitcmd::{Commit, FileDiff};
 use crate::forge::server::State;
@@ -49,7 +50,7 @@ impl Pulls<'_> {
         ))
     }
 
-    fn standing(&self, pull: &Issue) -> anyhow::Result<Standing> {
+    pub(super) fn standing(&self, pull: &Issue) -> anyhow::Result<Standing> {
         let (git, dir) = (self.state.git(), self.dir());
         let ends = self.ends(pull)?;
         let mut standing = Standing::at(ends.clone());
@@ -130,11 +131,17 @@ impl Pulls<'_> {
         Ok(list)
     }
 
-    /// The pull request as its page reads it, for a reader with `permission`.
-    pub(super) fn json(&self, pull: &Issue, permission: Permission) -> anyhow::Result<Value> {
+    /// The pull request as its page reads it, for `reader` with `permission`.
+    pub(super) fn json(
+        &self,
+        pull: &Issue,
+        permission: Permission,
+        reader: &Caller,
+    ) -> anyhow::Result<Value> {
         let store = self.state.store();
         let standing = self.standing(pull)?;
         let changed_files = self.changed_files(&standing)?;
+        let auto_merge = self.auto_merge_json(pull, &standing)?;
         let reviewers = self.reviewers(pull)?;
         let worktree = match pull.head_branch().as_deref() {
             Some(branch) => Views::worktree(&store.worktrees(self.repo.id())?, Some(branch)),
@@ -145,6 +152,8 @@ impl Pulls<'_> {
             .standing(standing)
             .reviewers(reviewers)
             .worktree(worktree)
+            .auto_merge(auto_merge)
+            .closes(self.closes(pull, reader)?)
             .comments(store.comments(pull.id())?.len())
             .review_comments(store.review_comments(pull.id())?.len())
             .changed_files(changed_files)

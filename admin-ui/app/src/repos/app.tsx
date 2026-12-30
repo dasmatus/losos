@@ -9,6 +9,7 @@ import { ErrorAlert, NotFound } from "./parts";
 import { BranchesView, CommitsView } from "./history";
 import { CodeView } from "./code";
 import { CompareView } from "./compare";
+import { ByNumber } from "./by-number";
 import { PullView } from "./pull";
 import { PullsView } from "./pulls";
 import { RepoList } from "./repos";
@@ -76,6 +77,7 @@ function GitShell() {
           <Route path="/" element={<RepoList />} />
           <Route path="/issues/*" element={<IssuesRoot />} />
           <Route path="/:owner/:repo/issues" element={<RepoIssues />} />
+          <Route path="/:owner/:repo/issues/:number" element={<ByNumber />} />
           <Route path="/:owner/:repo" element={<CodeView />} />
           <Route path="/:owner/:repo/tree/*" element={<CodeView />} />
           <Route path="/:owner/:repo/blob/*" element={<CodeView file />} />

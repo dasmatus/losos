@@ -2,12 +2,14 @@
 //! merge writes, and how the pages are told about it. Reading the branches
 //! and keeping the records is the caller's.
 
+mod auto_merge;
 mod branches;
 mod check_tally;
 mod comparison;
 mod editing;
 mod ends;
 mod field;
+mod label_names;
 mod merge_ask;
 mod merge_message;
 mod opening;
@@ -21,15 +23,18 @@ mod reviewer_refusal;
 mod rights;
 mod shown_lines;
 mod stack;
+mod template;
 mod verdicts;
 mod views;
 
+pub use auto_merge::{Fit, Readiness, Wait};
 pub use branches::Branches;
 pub use check_tally::{CheckTally, TallyState};
 pub use comparison::Comparison;
 pub use editing::{EditPull, Turn};
 pub use ends::{Ends, Standing};
 pub use field::Field;
+pub use label_names::LabelNames;
 pub use merge_ask::{MergeAsk, MergeStyle};
 pub use merge_message::MergeMessage;
 pub use opening::NewPull;
@@ -43,6 +48,7 @@ pub use reviewer_refusal::ReviewerRefusal;
 pub use rights::Rights;
 pub use shown_lines::ShownLines;
 pub use stack::{StackPlace, Stacks};
+pub use template::Template;
 pub use verdicts::{Verdict, Verdicts};
 pub use views::Views;
 

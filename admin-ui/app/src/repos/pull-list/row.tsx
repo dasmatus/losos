@@ -5,10 +5,11 @@ import { ago } from "@/home/load";
 import type { MessageKey } from "@/lib/i18n";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { CircleDot, GitMerge, GitPullRequest, GitPullRequestClosed, MessageSquare } from "@keyline-icons/react";
+import { CircleDot, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, MessageSquare } from "@keyline-icons/react";
 import { whenFull } from "../format";
 import { gp } from "../paths";
 import { useFaces } from "../store";
+import { isDraft } from "../talk-api";
 import type { Label } from "../tracker/api";
 import { LabelChip } from "../tracker/parts";
 import type { ListedPull } from "./api";
@@ -26,6 +27,7 @@ function look(pull: ListedPull): Look {
   if (pull.state === "closed") {
     return { icon: GitPullRequestClosed, tone: "text-crit", name: "git.pull.closed", when: "gitPulls.closedWhen", at: pull.closed_at ?? pull.updated_at };
   }
+  if (isDraft(pull)) return { icon: GitPullRequestDraft, tone: "text-ink", name: "gitTalk.draft.badge", when: "git.pulls.opened", at: pull.created_at };
   return { icon: GitPullRequest, tone: "text-ok", name: "git.pull.open", when: "git.pulls.opened", at: pull.created_at };
 }
 

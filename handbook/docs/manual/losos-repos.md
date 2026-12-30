@@ -91,7 +91,14 @@ ideas of a repository, and of work that is not code. A repository's
 
 Push a branch, then press **Open a pull request** on the Code page or
 **Compare** on the Branches page. Pick the branch to merge into, give it a
-title and a description, and press **Open pull request**.
+title and a description, and press **Open pull request**. The title starts as
+the first line of the branch's oldest commit. The description starts as the
+repository's `pull_request_template.md`, if the branch you merge into has one in
+`.github/`, `docs/` or at the top.
+
+**Open as draft** opens one you are still working on. A draft cannot be merged,
+and code owners are asked only once you press **Ready for review**. **Turn back
+into a draft** does the opposite.
 
 **Pull requests** lists the open and the closed ones. Each row shows the
 number, the author, the age, the labels, how many checks passed, the state of
@@ -113,6 +120,14 @@ A pull request has three tabs:
   one by name and takes you to it. **Unified** shows old and new lines under
   each other, **Split** next to each other. A changed picture is shown before
   and after.
+
+The author and everyone who can push can change the title, the branch it goes
+into and the description. The menu on a comment changes or deletes your own;
+an administrator of the repository can delete anyone's. A changed comment says
+**edited**. `#12` in a text links to that pull request or issue.
+
+**Assignees** and **Labels** are on the right, with the issues that merging
+closes under them.
 
 ### Review
 
@@ -168,7 +183,15 @@ The merge box offers three ways:
 
 **Delete `<branch>` afterwards** removes the branch once it is merged. The box
 refuses a merge that has conflicts; merge the base branch into yours, push,
-and try again. **Close without merging** closes a pull request and leaves its
+and try again.
+
+While something is still in the way, **Merge when ready** lets the box merge by
+itself, as you, once every check has passed, no reviewer asks for changes and
+there is no conflict. A cancelled check has not passed. A push by someone who
+cannot push to the repository itself, or a change of the base branch, turns it
+off, and so does **Turn off**.
+
+**Close without merging** closes a pull request and leaves its
 branch unmerged, and **Reopen** opens it again. To close an older pull request
 when yours is merged, write [`Replaces #12`](./issues.md#commits-and-pull-requests)
 in the description.

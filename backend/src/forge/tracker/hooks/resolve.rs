@@ -1,20 +1,20 @@
 //! The issues a commit message or a pull request names.
 
 use crate::forge::auth::Caller;
-use crate::forge::db::Permission;
-use crate::forge::db::Repo;
+use crate::forge::db::{Issue, Permission, Repo};
 use crate::forge::pulls::Replaced;
 use crate::forge::server::State;
 use losos_forge_core::tracker::records::{NewTicket, Ticket};
 use losos_forge_core::tracker::refs::{Reference, Target};
+use serde_json::{json, Value};
 
 /// The issues a commit message or a pull request names.
-pub(super) struct Resolve;
+pub(crate) struct Resolve;
 
 impl Resolve {
     /// The issue a reference names, if the person may see it. For a pull
     /// request that is replaced, it is the open issue made for it.
-    pub(super) fn resolve(
+    pub(crate) fn resolve(
         state: &State,
         repo: &Repo,
         reference: &Reference,
@@ -40,8 +40,18 @@ impl Resolve {
         Self::readable(state, ticket, caller)
     }
 
+    /// The name the tracker has for `issue`, or null when `caller` may not
+    /// see it there.
+    pub(crate) fn key(state: &State, issue: &Issue, caller: &Caller) -> anyhow::Result<Value> {
+        let found = state
+            .store()
+            .ticket_of_repo(issue.repo_id(), issue.number())?;
+        let seen = Self::readable(state, found, caller)?;
+        Ok(json!(seen.map(|(ticket, _)| ticket.key().clone())))
+    }
+
     /// The issue made for pull request `number`, unless it is closed.
-    pub(super) fn made_for_pull(
+    pub(crate) fn made_for_pull(
         state: &State,
         repo: &Repo,
         number: i64,
@@ -59,7 +69,7 @@ impl Resolve {
     }
 
     /// `ticket` with what the person may do to it, if they may see it.
-    pub(super) fn readable(
+    pub(crate) fn readable(
         state: &State,
         ticket: Option<Ticket>,
         caller: &Caller,

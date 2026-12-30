@@ -34,6 +34,11 @@ fn a_merge_is_asked_for_in_one_of_three_ways() {
     );
     let mut merged = Sample::closed();
     merged.set_merged(true);
+    let draft = by("merge").check(&Sample::pull().with_draft(true));
+    assert_eq!(
+        *draft.unwrap_err().message(),
+        "The pull request is a draft. Mark it ready first."
+    );
     assert_eq!(by("x").check(&merged).unwrap_err().why(), Why::Conflict);
 }
 
