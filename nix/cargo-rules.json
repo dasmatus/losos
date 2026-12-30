@@ -4,8 +4,7 @@
   ],
   "baseline": {
     "admin-ui/app/src-tauri/src/lib.rs": {
-      "free-function": 8,
-      "long-doc-comment": 1
+      "free-function": 8
     },
     "admin-ui/app/src-tauri/src/saved.rs": {
       "free-function": 3
@@ -107,8 +106,8 @@
       "short-name": 1
     },
     "admin-ui/tui/src/discover.rs": {
-      "constant": 6,
-      "free-function": 5,
+      "constant": 1,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "admin-ui/tui/src/envelope.rs": {
@@ -1635,7 +1634,7 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 21,
-      "free-function": 91,
+      "free-function": 90,
       "long-doc-comment": 18,
       "short-name": 3
     },

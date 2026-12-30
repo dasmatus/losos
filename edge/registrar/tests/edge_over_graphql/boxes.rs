@@ -46,6 +46,8 @@ pub(crate) fn announce_opts(dir: &TempDir, base: &str) -> AnnounceOpts {
         .hive_file(None)
         .candidates_file(Some(dir.path_str("candidates")))
         .refused_file(Some(dir.path_str("refused")))
+        .people_file(None)
+        .lan_name(None)
         .done()
 }
 

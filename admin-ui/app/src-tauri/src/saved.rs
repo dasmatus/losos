@@ -13,6 +13,13 @@ pub(crate) struct Saved {
     pin: Option<String>,
 }
 
+impl Saved {
+    /// The addresses of the boxes saved so far.
+    pub(crate) fn urls(path: &Path) -> Vec<String> {
+        load(path).into_iter().map(Self::into_url).collect()
+    }
+}
+
 /// Boxes saved so far; a missing or unparsable file is an empty list.
 pub(crate) fn load(path: &Path) -> Vec<Saved> {
     let Ok(text) = std::fs::read_to_string(path) else {
