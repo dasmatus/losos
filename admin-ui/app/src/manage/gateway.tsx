@@ -20,6 +20,9 @@ import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
 import { Alert as AlertIcon } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { FieldError } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
+import { HintedLabel } from "./hinted-label";
 
 /* The gateway's own settings (edge/registrar/src/server/manage/gateway.rs).
  * A gateway has no console login and no SSH, so this page is the only place
@@ -213,9 +216,7 @@ function ClaimForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
       <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)} noValidate>
         <div>
           <p className="mb-1.5 text-[13px]">
-            <label htmlFor={settingsId} className="font-medium">
-              {t("manage.gateway.settingsLabel")}
-            </label>
+            <Label htmlFor={settingsId}>{t("manage.gateway.settingsLabel")}</Label>
             {pickFile(settingsFileId, "gateway-settings-file", setSettings, ".txt,.asc,.md,.json,text/plain,application/json")}
           </p>
           <Textarea
@@ -229,9 +230,7 @@ function ClaimForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
         </div>
         <div>
           <p className="mb-1.5 text-[13px]">
-            <label htmlFor={signatureId} className="font-medium">
-              {t("manage.gateway.signatureLabel")}
-            </label>
+            <Label htmlFor={signatureId}>{t("manage.gateway.signatureLabel")}</Label>
             {pickFile(signatureFileId, "gateway-signature-file", setSignature, ".txt,.asc,.sig,text/plain,application/pgp-signature")}
           </p>
           <Textarea
@@ -245,9 +244,7 @@ function ClaimForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
           />
         </div>
         {problem !== null && (
-          <p role="alert" className="text-[12.5px] leading-snug text-crit">
-            {problem}
-          </p>
+          <FieldError>{problem}</FieldError>
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
@@ -370,9 +367,7 @@ function EdgeSettingsGroup({
     bounds: { min?: number; max?: number } = {},
   ) => (
     <div>
-      <Hint text={hint(imageDefault)}>
-        <label htmlFor={`${base}-${key}`} className="mb-1.5 block w-fit text-[13px] font-medium">{label}</label>
-      </Hint>
+      <HintedLabel htmlFor={`${base}-${key}`} hint={hint(imageDefault)}>{label}</HintedLabel>
       <Input
         id={`${base}-${key}`}
         type="number"
@@ -389,9 +384,7 @@ function EdgeSettingsGroup({
 
   const textField = (key: "currency", label: string, imageDefault: string | null | undefined, placeholder?: string) => (
     <div>
-      <Hint text={hint(imageDefault)}>
-        <label htmlFor={`${base}-${key}`} className="mb-1.5 block w-fit text-[13px] font-medium">{label}</label>
-      </Hint>
+      <HintedLabel htmlFor={`${base}-${key}`} hint={hint(imageDefault)}>{label}</HintedLabel>
       <Input
         id={`${base}-${key}`}
         value={form[key]}
@@ -450,9 +443,7 @@ function EdgeSettingsGroup({
                   })}
                   {textField("currency", t("manage.edge.currency"), marketDefaults?.currency, "usd")}
                   <div>
-                    <label htmlFor={`${base}-direct_pay`} className="mb-1.5 block text-[13px] font-medium">
-                      {t("manage.edge.directPay")}
-                    </label>
+                    <Label htmlFor={`${base}-direct_pay`} className="mb-1.5 block">{t("manage.edge.directPay")}</Label>
                     <NativeSelect
                       id={`${base}-direct_pay`}
                       value={form.direct_pay}
@@ -467,9 +458,7 @@ function EdgeSettingsGroup({
                 </div>
               </fieldset>
               {problem !== null && (
-                <p role="alert" className="text-[12.5px] leading-snug text-crit">
-                  {problem}
-                </p>
+                <FieldError>{problem}</FieldError>
               )}
               {draft !== null && (
                 <div data-testid="edge-settings-draft">
@@ -624,9 +613,7 @@ function UplinkForm({
     const Field = options.mono === true ? MonoInput : Input;
     return (
       <div>
-        <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
-          {label}
-        </label>
+        <Label htmlFor={`${base}-${key}`} className="mb-1.5 block">{label}</Label>
         <Field
           id={`${base}-${key}`}
           value={value}
@@ -790,9 +777,7 @@ function ClusterForm({ joining, onCancel, onSaved }: { joining: boolean; onCance
     const Field = mono ? MonoInput : Input;
     return (
       <div>
-        <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
-          {label}
-        </label>
+        <Label htmlFor={`${base}-${key}`} className="mb-1.5 block">{label}</Label>
         <Field
           id={`${base}-${key}`}
           value={value}

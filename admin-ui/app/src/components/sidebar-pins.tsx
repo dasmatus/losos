@@ -10,6 +10,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
@@ -44,19 +45,16 @@ export function PinnedSection({
       <div aria-hidden="true" className="mx-2 mb-1.5 hidden h-px bg-line group-data-[collapsible=icon]/sidebar:block" />
       <div className="flex items-center group-data-[collapsible=icon]/sidebar:hidden">
         <SidebarGroupLabel className="flex-1 pb-1">{t("pins.title")}</SidebarGroupLabel>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="mr-1 text-faint hover:bg-surface"
           onClick={onEdit}
           aria-label={t("pins.edit")}
           title={t("pins.edit")}
-          className={cn(
-            "mr-1 flex size-6 items-center justify-center rounded-[6px] text-faint",
-            "transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink",
-            "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
-          )}
         >
           <KeylineIcon icon={Pen} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       {views.length === 0 ? (
         <button

@@ -6,9 +6,9 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type { Node as PMNode } from "prosemirror-model";
+import { RowButton } from "@/components/ui/row-button";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { block } from "@/mdx/to-mdx";
 import { renderMdx, type Resolver } from "@/mdx/wasm";
 import { SlideFace } from "./slide-face";
@@ -97,23 +97,20 @@ export function Filmstrip({
       }}
     >
       {slides.map((s, i) => (
-        <button
+        <RowButton
+          current={i === current}
+          className="items-start p-1"
           key={`${i}-${s.pos}`}
-          type="button"
           data-slide-index={i}
           onClick={() => onPick(i)}
           aria-current={i === current ? "true" : undefined}
           aria-label={`${i + 1}. ${s.title}`}
-          className={cn(
-            "flex items-start gap-2 rounded-control p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent",
-            i === current ? "bg-accent-wash" : "hover:bg-sunk",
-          )}
         >
           <span className="w-4 shrink-0 pt-0.5 text-[11px] text-ink tabular-nums">{i + 1}</span>
           <span className="paper-thumb">
             <SlideFace slide={s} />
           </span>
-        </button>
+        </RowButton>
       ))}
     </nav>
   );

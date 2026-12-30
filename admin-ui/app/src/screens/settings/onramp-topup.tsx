@@ -20,6 +20,8 @@ import {
 } from "@/wallet/onramp";
 import { Row } from "./rows";
 import { Hint } from "@/components/hint";
+import { FieldError } from "@/components/ui/field";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 
 /** How often the row asks the edge where an order is. */
 const POLL_MS = 15_000;
@@ -190,16 +192,13 @@ export function OnrampTopUp({
                 ))}
               </ul>
             </div>
-            <label className="flex items-start gap-2 text-[13px]">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={accepted}
-                disabled={!allOpened}
-                onChange={(e) => setAccepted(e.target.checked)}
-              />
+            <CheckboxLabel
+              checked={accepted}
+              disabled={!allOpened}
+              onChange={(e) => setAccepted(e.target.checked)}
+            >
               {t("panes.market.onramp.accept")}
-            </label>
+            </CheckboxLabel>
             {!allOpened && (
               <p className="text-[13px] text-ink" role="status">
                 {t("panes.market.onramp.openEach")}
@@ -233,9 +232,7 @@ export function OnrampTopUp({
           </div>
         )}
         {failed !== null && (
-          <p className="text-[13px] text-crit" role="alert">
-            {failed}
-          </p>
+          <FieldError>{failed}</FieldError>
         )}
         {following !== null && (
           <div className="grid gap-2" role="status" data-testid="onramp-order">

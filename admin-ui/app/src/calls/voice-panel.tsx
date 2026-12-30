@@ -1,14 +1,12 @@
 /* The voice changer over a call: one choice, heard by everyone in the call
  * and remembered for the next. */
 
-import { KeylineIcon } from "@/lib/icon";
 
-import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { VOICE_PRESETS, type VoicePreset } from "./voice-changer";
-import { X } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CallPanel } from "./call-panel";
 
 export interface VoicePanelProps {
   voice: VoicePreset;
@@ -20,42 +18,31 @@ export interface VoicePanelProps {
 export function VoicePanel(p: VoicePanelProps) {
   const t = useT();
   return (
-    <section
-      role="dialog"
-      aria-label={t("calls.voice.title")}
+    <CallPanel
+      title={t("calls.voice.title")}
+      hint={<>{t("calls.voice.intro")} {t("calls.voice.note")}</>}
+      onClose={p.onClose}
       data-voice-panel=""
-      className="absolute inset-x-3 top-16 z-10 mx-auto flex max-w-xl flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-pop sm:inset-x-6"
     >
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <Hint text={<>{t("calls.voice.intro")} {t("calls.voice.note")}</>}>
-            <h3 className="font-medium text-ink">{t("calls.voice.title")}</h3>
-          </Hint>
-        </div>
-        <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <KeylineIcon icon={X} size={16} />
-        </Button>
-      </header>
-      <div role="radiogroup" aria-label={t("calls.voice.title")} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <ToggleGroup
+        aria-label={t("calls.voice.title")}
+        value={p.voice}
+        onValueChange={(next) => p.onChoose(next as VoicePreset)}
+        className="grid w-full grid-cols-2 gap-2 border-0 bg-transparent p-0 sm:grid-cols-3"
+      >
         {VOICE_PRESETS.map((preset) => (
-          <Hint key={preset} text={t(`calls.voice.${preset}.detail`)} focusable={false}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={p.voice === preset}
-            data-voice={preset}
-            disabled={p.busy}
-            onClick={() => p.onChoose(preset)}
-            className={cn(
-              "rounded-card border px-3 py-2 text-left text-[14px] text-ink transition-colors disabled:opacity-50",
-              p.voice === preset ? "border-accent bg-accent-wash" : "border-line",
-            )}
-          >
-            <span className="block font-medium">{t(`calls.voice.${preset}`)}</span>
-          </button>
+          <Hint key={preset} text={t(`calls.voice.${preset}.detail`)} focusable={false} forward>
+            <ToggleGroupItem
+              value={preset}
+              data-voice={preset}
+              disabled={p.busy}
+              className="h-auto w-full justify-start rounded-card border border-line px-3 py-2 text-[14px] text-ink data-[state=on]:border-accent data-[state=on]:bg-accent-wash data-[state=on]:shadow-none"
+            >
+              {t(`calls.voice.${preset}`)}
+            </ToggleGroupItem>
           </Hint>
         ))}
-      </div>
-    </section>
+      </ToggleGroup>
+    </CallPanel>
   );
 }

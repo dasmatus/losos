@@ -8,9 +8,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
+import { CallPanel } from "@/calls/call-panel";
 import { useT } from "@/lib/i18n-react";
 import type { Caption, Phase } from "./agent";
-import { KeyRound, VolumeOff, X } from "@keyline-icons/react";
+import { KeyRound, VolumeOff } from "@keyline-icons/react";
 
 export interface AgentPanelProps {
   /* What the assistant is called; LosOS is the box's own. */
@@ -39,25 +40,17 @@ export function AgentPanel(p: AgentPanelProps) {
   }, [p.captions.length]);
 
   return (
-    <section
-      role="dialog"
-      aria-label={t("calls.agent")}
+    <CallPanel
+      title={own ? t("calls.agent") : (p.name ?? "")}
+      status={
+        <p className="text-[13px] text-ink" data-agent-status="">
+          {t(p.direct === true && p.phase === "listening" ? "calls.agentPhase.listeningDirect" : `calls.agentPhase.${p.phase}`)}
+        </p>
+      }
+      onClose={p.onClose}
       data-agent-panel=""
       data-phase={p.phase}
-      className="absolute inset-x-3 top-16 z-10 mx-auto flex max-w-xl flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-pop sm:inset-x-6"
     >
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-medium text-ink">{own ? t("calls.agent") : p.name}</h3>
-          <p className="text-[13px] text-ink" data-agent-status="">
-            {t(p.direct === true && p.phase === "listening" ? "calls.agentPhase.listeningDirect" : `calls.agentPhase.${p.phase}`)}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <KeylineIcon icon={X} size={16} />
-        </Button>
-      </header>
-
       {p.phase === "loading" ? <Progress value={Math.round(p.load * 100)} label={t("calls.agentLoading")} /> : null}
 
       <ol ref={log} aria-live="polite" data-agent-captions="" className="flex max-h-56 flex-col gap-2 overflow-y-auto text-[14px]">
@@ -91,6 +84,6 @@ export function AgentPanel(p: AgentPanelProps) {
           {own ? t("calls.agentRemove") : t("calls.agentRemoveNamed", { name: p.name ?? "" })}
         </Button>
       </div>
-    </section>
+    </CallPanel>
   );
 }

@@ -6,6 +6,7 @@ import * as React from "react";
 import type { MatrixClient, Room } from "matrix-js-sdk";
 import { Hint } from "@/components/hint";
 import { ChatRowLabel, conversationIcon } from "@/components/sidebar-chat-row";
+import { RowButton } from "@/components/ui/row-button";
 import { SidebarMenuSubButton, SidebarMenuSubItem, useSidebar } from "@/components/ui/sidebar";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -92,7 +93,7 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
   }
   return (
     <li>
-      <button type="button" {...open} className="flex w-full items-center gap-2.5 rounded-control px-2 py-1.5 text-left text-ink hover:bg-sunk">
+      <RowButton {...open} className="gap-2.5">
         <Avatar client={client} id={face ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl() ?? (face === null ? null : room.getMember(face)?.getMxcAvatarUrl())} size={32} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13.5px]", counts.total > 0 ? "font-semibold" : "font-medium")}>{roomName(room)}</span>
@@ -103,7 +104,7 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
           )}
         </span>
         <Unread counts={counts} />
-      </button>
+      </RowButton>
       {threads}
     </li>
   );

@@ -3,6 +3,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { staggerClass } from "@/components/AppTile";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from "@/lib/i18n-react";
 import { contextMenu } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
@@ -207,11 +208,10 @@ function IssueRow({
       )}
     >
       <label className="grid size-7 shrink-0 cursor-pointer place-items-center">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={selected}
           onChange={onSelect}
-          className={cn("size-3.5 accent-[var(--color-accent)]", !selected && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")}
+          className={cn(!selected && "opacity-0 group-hover:opacity-100 focus-within:opacity-100")}
           aria-label={t("tracker.list.pick", { key: i.key })}
         />
       </label>

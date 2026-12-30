@@ -16,7 +16,7 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { t } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { cn, setCssVar } from "@/lib/utils";
+import { setCssVar } from "@/lib/utils";
 import { applyFormat, DASH } from "../format";
 import type { BarData, Tone } from "../types";
 import "../widgets.css";

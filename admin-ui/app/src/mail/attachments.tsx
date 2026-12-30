@@ -102,8 +102,7 @@ export function ComposeAttachments({ attached }: { attached: ReturnType<typeof u
         <input
           ref={input}
           type="file"
-          multiple
-          hidden
+          multiple hidden
           onChange={(event) => {
             if (event.target.files !== null) attached.addFiles(event.target.files);
             event.target.value = "";
@@ -224,12 +223,13 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
               {t("together.open")}
             </a>
           ) : (
-            <button
-              type="button"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-ink hover:bg-sunk disabled:opacity-60"
+            <Button
+              variant="ghost"
+              size="xs"
+              className="h-full rounded-none text-[length:inherit]"
+              data-action="save-cloud"
               disabled={saved.state === "saving"}
               onClick={() => void save()}
-              data-action="save-cloud"
             >
               {saved.state === "saving" ? (
                 <Spinner className="size-3.5" label={t("together.save.saving")} />
@@ -237,7 +237,7 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
                 <KeylineIcon icon={CloudUpload} className="size-3.5" aria-hidden="true" />
               )}
               {t("together.save.action")}
-            </button>
+            </Button>
           )}
         </span>
       )}

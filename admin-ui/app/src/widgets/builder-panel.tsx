@@ -25,6 +25,7 @@ import { Label, LabelHint } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import {
   getBuilder,
   getBuilderBuild,
@@ -384,16 +385,13 @@ export function BuilderPanel(props: BuilderPanelProps) {
       </Label>
 
       {hasBase && (
-        <label className="flex items-center gap-2 text-[13px] text-ink">
-          <input
-            type="checkbox"
-            className="size-4 accent-accent"
-            checked={change}
-            disabled={busy || running}
-            onChange={(event) => setChange(event.target.checked)}
-          />
+        <CheckboxLabel
+          checked={change}
+          disabled={busy || running}
+          onChange={(event) => setChange(event.target.checked)}
+        >
           {t(text.change)}
-        </label>
+        </CheckboxLabel>
       )}
 
       <div className="flex flex-wrap items-center gap-3">

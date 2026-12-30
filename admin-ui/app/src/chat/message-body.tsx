@@ -24,6 +24,7 @@ import { download } from "./media";
 import { fileNameOf, formatSize, infoOf, sourceOf } from "./media-content";
 import { OFFICE_COMMENT_EVENT } from "./model";
 import { MentionChip } from "@/components/mention-chip";
+import { Button } from "@/components/ui/button";
 import { mentionSegments } from "@/lib/mentions";
 import { MarkdownText } from "./markdown-body";
 import { GifOrText } from "./gifs/message";
@@ -190,11 +191,11 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
         <p className="truncate text-[13.5px] font-medium">{name}</p>
         <p className="text-[12px] text-ink">{failed ? t("chat.media.failed") : info.size !== undefined ? formatSize(info.size) : info.mimetype}</p>
       </div>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-sm"
         disabled={busy}
         aria-label={t("chat.media.download", { name })}
-        className="rounded-control p-1.5 text-muted hover:bg-sunk hover:text-ink disabled:opacity-45"
         onClick={() => {
           setBusy(true);
           setFailed(false);
@@ -204,7 +205,7 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
         }}
       >
         <KeylineIcon icon={Download} className="size-4" />
-      </button>
+      </Button>
       {cloud && kept !== undefined && (
         <a
           href={openFileHref(kept.id)}
@@ -216,15 +217,14 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
         </a>
       )}
       {cloud && kept === undefined && (
-        <button
-          type="button"
+        <Button
+          variant="ghost" size="icon-sm"
           aria-label={t("chat.media.save", { name })}
           title={t("chat.media.save", { name })}
-          className="rounded-control p-1.5 text-muted hover:bg-sunk hover:text-ink"
           onClick={() => void saveAttachment(client, t, { eventId, source: sourceOf(content), mime: info.mimetype, name })}
         >
           <KeylineIcon icon={CloudUpload} className="size-4" />
-        </button>
+        </Button>
       )}
     </div>
   );

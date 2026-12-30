@@ -4,6 +4,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { Kbd } from "@/components/ui/kbd";
 import type { MenuCommand } from "@/lib/context-menu";
 import { ariaKeys, keyCaps } from "@/lib/context-menu";
 import { setCssVar } from "@/lib/utils";
@@ -66,7 +67,7 @@ export function PageMenu({
               }}
             >
               <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
-              {item.keys !== undefined && <kbd className="text-[11px] text-ink">{keyCaps(item.keys).join(" ")}</kbd>}
+              {item.keys !== undefined && <Kbd>{keyCaps(item.keys).join(" ")}</Kbd>}
             </button>
           ))}
         </React.Fragment>

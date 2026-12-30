@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
+import { RowButton } from "@/components/ui/row-button";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -287,11 +289,11 @@ function Open({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-5 px-5 py-4">
           {issue.parent != null && (
-            <button type="button" onClick={() => issue.parent != null && onOpen(issue.parent.key)} className="flex items-center gap-1.5 self-start text-[12.5px] text-ink">
+            <Button variant="ghost" size="inline" className="max-w-full gap-1.5 self-start text-[12.5px]" onClick={() => issue.parent != null && onOpen(issue.parent.key)}>
               <StateIcon category={issue.parent.state.category} />
               <span className="font-mono">{issue.parent.key}</span>
               <span className="truncate">{issue.parent.title}</span>
-            </button>
+            </Button>
           )}
           <Title issue={issue} write={write} onSave={(title) => void save({ title })} />
 
@@ -603,9 +605,9 @@ function Description({ issue, write, keys, onSave }: { issue: IssueDetail; write
     <div className="group relative" data-description>
       {issue.body.trim() === "" ? (
         write ? (
-          <button type="button" onClick={() => setEditing(true)} className="text-[13.5px] text-ink hover:text-muted">
+          <Button variant="ghost" size="inline" className="text-[13.5px]" onClick={() => setEditing(true)}>
             {t("tracker.description.add")}
-          </button>
+          </Button>
         ) : null
       ) : (
         <Markdown source={issue.body} issueKeys={keys} />
@@ -691,15 +693,13 @@ function AiHelp({ issue, write, onMade }: { issue: IssueDetail; write: boolean; 
             <p className="text-[13px] text-ink">{t("tracker.ai.nothing")}</p>
           ) : (
             steps.map((s, i) => (
-              <label key={i} className="flex items-start gap-2 text-[13.5px]">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-[var(--color-accent)]"
-                  checked={picked.has(i)}
-                  onChange={() => setPicked((p) => (p.has(i) ? new Set([...p].filter((x) => x !== i)) : new Set([...p, i])))}
-                />
+              <CheckboxLabel
+                key={i}
+                checked={picked.has(i)}
+                onChange={() => setPicked((p) => (p.has(i) ? new Set([...p].filter((x) => x !== i)) : new Set([...p, i])))}
+              >
                 {s}
-              </label>
+              </CheckboxLabel>
             ))
           )}
           <div className="mt-1 flex justify-end gap-2">
@@ -757,12 +757,12 @@ function SubIssues({ issue, write, onOpen, onCreate, onMade }: { issue: IssueDet
       <ul className="flex flex-col">
         {issue.children.map((c) => (
           <li key={c.key}>
-            <button type="button" onClick={() => onOpen(c.key)} className="flex w-full items-center gap-2 rounded-control px-1.5 py-1 text-left text-[13.5px] hover:bg-sunk">
+            <RowButton className="px-1.5 py-1" onClick={() => onOpen(c.key)}>
               <StateIcon category={c.state.category} />
               <span className="font-mono text-[12px] text-ink">{c.key}</span>
               <span className="min-w-0 flex-1 truncate">{c.title}</span>
               <Assignee login={c.assignee} />
-            </button>
+            </RowButton>
           </li>
         ))}
       </ul>
@@ -819,11 +819,11 @@ function Relations({ issue, write, onOpen, onChanged }: { issue: IssueDetail; wr
         {issue.relations.map((r) => (
           <li key={r.id} className="group flex items-center gap-2 rounded-control px-1.5 py-1 text-[13.5px] hover:bg-sunk">
             <span className={cn("w-28 shrink-0 text-[12px]", r.kind === "blocked_by" ? "text-warn" : "text-ink")}>{t(RELATION_NAME[r.kind])}</span>
-            <button type="button" onClick={() => onOpen(r.issue.key)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+            <RowButton className="flex-1 p-0 hover:bg-transparent" onClick={() => onOpen(r.issue.key)}>
               <StateIcon category={r.issue.state.category} />
               <span className="font-mono text-[12px] text-ink">{r.issue.key}</span>
               <span className="min-w-0 flex-1 truncate">{r.issue.title}</span>
-            </button>
+            </RowButton>
             {write && (
               <Button
                 variant="ghost"

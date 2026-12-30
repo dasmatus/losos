@@ -34,6 +34,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Explained, Hint } from "@/components/hint";
 import { Label, LabelHint } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RowButton } from "@/components/ui/row-button";
 import type { MessageKey } from "@/lib/i18n";
 import { Rich, useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -628,19 +629,15 @@ function Examples({ onPick }: { onPick: (example: (typeof EXAMPLES)[number]) => 
       <ul className="flex flex-col gap-1">
         {EXAMPLES.map((example) => (
           <li key={example.label}>
-            <button
-              type="button"
+            <RowButton
+              className="block"
               onClick={() => onPick(example)}
-              className={cn(
-                "w-full rounded-control px-2 py-1.5 text-left",
-                "transition-colors duration-150 hover:bg-sunk",
-              )}
             >
               <Hint text={example.expression} focusable={false} silent>
                 <span className="block text-[12.5px] text-ink">{t(example.label)}</span>
               </Hint>
               <span className="sr-only">{example.expression}</span>
-            </button>
+            </RowButton>
           </li>
         ))}
       </ul>

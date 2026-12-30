@@ -15,6 +15,7 @@ import {
   SidebarMenuIcon,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { Badge } from "@/components/ui/badge";
 import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { paintOwnAccent, paintOwnLook } from "@/lib/look";
@@ -307,12 +308,9 @@ function GitPlaces() {
         </SidebarMenuIcon>
         <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]/sidebar:sr-only">{label}</span>
         {count !== undefined && count > 0 && (
-          <span
-            className="rounded-full bg-accent px-1.5 text-[11px] leading-4 font-medium text-surface tabular-nums group-data-[collapsible=icon]/sidebar:hidden"
-            data-count
-          >
+          <Badge variant="default" className="px-1.5 py-0 text-[11px] leading-4 tabular-nums group-data-[collapsible=icon]/sidebar:hidden" data-count>
             {count}
-          </span>
+          </Badge>
         )}
       </SidebarMenuButton>
     </SidebarMenuItem>

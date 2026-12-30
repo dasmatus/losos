@@ -233,9 +233,9 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
             <span className="font-medium text-ink">{banner}</span>
             {replyTo !== null && editing === null && <> · <Masked text={plainBody(replyTo.getContent())} still /></>}
           </span>
-          <button type="button" aria-label={t("chat.composer.cancel")} className="rounded p-0.5 hover:bg-surface" onClick={() => { setText(""); onDone(); }}>
+          <Button variant="ghost" size="icon-xs" className="-my-1 hover:bg-surface" aria-label={t("chat.composer.cancel")} onClick={() => { setText(""); onDone(); }}>
             <KeylineIcon icon={X} className="size-3.5" />
-          </button>
+          </Button>
         </div>
       )}
       {uploading > 0 && <p className="mb-1 text-[12px] text-ink">{t("chat.composer.uploading", { count: uploading })}</p>}

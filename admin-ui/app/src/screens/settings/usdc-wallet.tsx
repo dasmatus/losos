@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import {
   ApiError,
   postMarketConfirm,
@@ -1016,10 +1017,9 @@ export function UsdcWallet({
             <div className="grid w-full gap-2">
               <p className="text-[13px] text-ink">{t("panes.market.usdc.writeDown")}</p>
               <p className="font-mono text-[13px] break-all">{phrase}</p>
-              <label className="flex items-center gap-2 text-[13px]">
-                <input type="checkbox" checked={wroteItDown} onChange={(e) => setWroteItDown(e.target.checked)} />
+              <CheckboxLabel checked={wroteItDown} onChange={(e) => setWroteItDown(e.target.checked)}>
                 {t("panes.market.usdc.wroteItDown")}
-              </label>
+              </CheckboxLabel>
               <Input
                 type="password"
                 autoComplete="new-password"

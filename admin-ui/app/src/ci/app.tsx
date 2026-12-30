@@ -51,6 +51,7 @@ import { Artifacts } from "@/ci/artifacts";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
+import { RowButton } from "@/components/ui/row-button";
 
 /* How often a run that is not over, and its open log, are read again. */
 const RUN_REFRESH_MS = 3_000;
@@ -342,13 +343,14 @@ function RunRow({ run }: { run: ListedRun }) {
           {run.jobs.length > 0 && (
             <span className="mt-1.5 flex flex-wrap gap-1.5">
               {run.jobs.map((job, i) => (
-                <span
+                <Badge
+                  variant="outline"
+                  className="max-w-full gap-1 px-2"
                   key={`${job.name}-${i}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] text-ink"
                 >
                   <StateIcon state={job.state} size={13} />
                   <span className="truncate">{job.name}</span>
-                </span>
+                </Badge>
               ))}
             </span>
           )}
@@ -602,14 +604,11 @@ function RunPage({ id }: { id: number }) {
           <ul className="flex flex-col gap-0.5 px-2 pb-3">
             {run.jobs.map((j) => (
               <li key={j.id}>
-                <button
-                  type="button"
+                <RowButton
+                  current={j.id === jobId}
+                  className="items-start py-2"
                   onClick={() => pick(j)}
                   aria-current={j.id === jobId ? "true" : undefined}
-                  className={cn(
-                    "flex w-full items-start gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-sunk",
-                    j.id === jobId && "bg-sunk",
-                  )}
                 >
                   <StateIcon state={j.state} size={16} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
@@ -618,7 +617,7 @@ function RunPage({ id }: { id: number }) {
                       <JobPlace job={j} />
                     </span>
                   </span>
-                </button>
+                </RowButton>
               </li>
             ))}
           </ul>

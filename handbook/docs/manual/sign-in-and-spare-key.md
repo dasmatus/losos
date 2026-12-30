@@ -175,7 +175,8 @@ the spare key, which has no account.
   The colour you pick is also the accent of your own pages. It colours
   buttons, links and the selected place in the sidebar, in the admin pages,
   LosOS Cloud and LosOS Repos, with or without JavaScript. Until you pick one,
-  your pages stay teal.
+  those stay teal, and LosOS gives you a colour from your name. The Pixels
+  background has that colour from the start.
 - **Your details**: your full name. LosOS Cloud and LosOS Repos show the
   same one. Only an administrator can change your sign-in
   name.

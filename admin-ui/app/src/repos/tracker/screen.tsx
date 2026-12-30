@@ -17,10 +17,11 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { SwitchRow } from "@/screens/settings/rows";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SearchInput } from "@/components/ui/search-input";
+import { Badge, BadgeRemove } from "@/components/ui/badge";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ import { Reader } from "./reader";
 import { Shortcuts } from "./shortcuts";
 import { typingIn, useTracker } from "./store";
 export { TrackerProvider } from "./provider";
-import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, Search, X } from "@keyline-icons/react";
+import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, X } from "@keyline-icons/react";
 
 /* LosOS Repos's issues at /git/issues: one tracker for every repository and
  * project on the box. A list (or a board) of issues and the open issue
@@ -729,38 +730,25 @@ function Toolbar({
             onSearch();
           }}
         >
-          <InputGroup>
-            <InputGroupAddon>
-              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(e) => onQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") e.currentTarget.blur();
-              }}
-              placeholder={t("tracker.search")}
-              aria-label={t("tracker.search")}
-            />
-          </InputGroup>
+          <SearchInput
+            ref={searchRef}
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") e.currentTarget.blur();
+            }}
+            placeholder={t("tracker.search")}
+            aria-label={t("tracker.search")}
+          />
         </form>
       </div>
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" data-filter-chips>
           {chips.map((c) => (
-            <span key={c.key} className="inline-flex animate-pop items-center gap-1 rounded-full bg-accent-wash py-0.5 pr-1 pl-2.5 text-[12px] font-medium text-accent">
+            <Badge key={c.key} variant="local" className="animate-pop">
               {c.label}
-              <button
-                type="button"
-                onClick={c.clear}
-                className="grid size-4 place-items-center rounded-full hover:bg-accent/15 active:scale-[0.97]"
-                aria-label={t("tracker.filter.remove", { what: c.label })}
-              >
-                <KeylineIcon icon={X} size={11} strokeWidth={2} color="currentColor" aria-hidden="true" />
-              </button>
-            </span>
+              <BadgeRemove onClick={c.clear} aria-label={t("tracker.filter.remove", { what: c.label })} />
+            </Badge>
           ))}
           <Button
             variant="link"
