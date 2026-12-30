@@ -200,7 +200,7 @@ and the edge open it with.
 
 ```sh
 cargo test     --manifest-path admin-ui/tui/Cargo.toml
-cargo clippy   --manifest-path admin-ui/tui/Cargo.toml --all-targets -- -D warnings
+cargo losos-rules --clippy --manifest-path admin-ui/tui/Cargo.toml --all-targets
 cargo run      --manifest-path admin-ui/tui/Cargo.toml -- --help
 cargo run      --manifest-path admin-ui/tui/Cargo.toml --example screenshots
 nix build .#losos-static   # the binary install.mjs fetches: musl, no dynamic library

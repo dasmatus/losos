@@ -1,4 +1,4 @@
-/* /stats.json (tools/ghcr-cache-core/src/counters.rs), read into what the
+/* /stats.json (common's crates/ghcr-cache-core/src/counters.rs), read into what the
  * page draws. */
 import type { StatisticsMinute } from "@/statistics/types";
 

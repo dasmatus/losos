@@ -5,7 +5,7 @@ import { run } from "./run.ts";
 import { hookBun, hookCargo } from "./tools.ts";
 
 const lososRules = (args: string[]): Promise<number> =>
-  hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules", ...args]);
+  hookCargo(["losos-rules", ...args]);
 
 /** `staged` is every staged path, `kept` those that still exist. */
 export async function hookCodeRules(staged: string[], kept: string[]): Promise<void> {
