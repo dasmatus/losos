@@ -744,8 +744,8 @@
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
-      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // {
+      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix, the Store's in store-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // import ./nix/tests/store-checks.nix { inherit pkgs; lososPkgs = self.packages.${system}; } // {
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
@@ -766,14 +766,6 @@
         # (modules/quadlets.nix): both containers up and answering, and
         # each unit's start timed apart.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
-        # The store's sync worker (modules/quadlets.nix), no VM, then a service
-        # on docker-notshared in a VM (nix/tests/store-docker.nix).
-        losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
-        losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
-        # The Store: its gate on add-ons, its pages, and what runs on the box.
-        losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
-        losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; };
-        losos-deployed = import ./nix/tests/deployed.nix { inherit pkgs; lososPkgs = self.packages.${system}; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
