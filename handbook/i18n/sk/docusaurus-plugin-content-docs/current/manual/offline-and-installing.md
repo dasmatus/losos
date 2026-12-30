@@ -91,6 +91,12 @@ Vzdialené úložisko obsahuje runtime Freedesktop, ktorý aplikácia potrebuje,
 takže inštalácia funguje aj bez vzdialeného úložiska Flathub a nové verzie
 prinesie `flatpak update`.
 
+Ako Flatpak môže aplikácia zapisovať do priečinka so stiahnutými súbormi a do
+priečinka `LosOS boxes` vo vašom domovskom priečinku, do žiadneho iného. Súbory
+každého zariadenia má v `LosOS boxes` vo vlastnom priečinku a synchronizuje ich,
+kým je otvorená. Nenastavuje `losos` ani vaše ostatné programy, to robí
+AppImage.
+
 Alebo stiahni `losos-app-linux-x86_64-<version>.AppImage`, nastav mu
 spustiteľnosť (`chmod +x`) a spusti ho. Všetko, čo potrebuje, je
 v súbore, takže sa spustí na každom 64-bitovom Linuxe s glibc 2.35 alebo
@@ -117,7 +123,7 @@ vyber **Otvoriť** a potom znova **Otvoriť**.
 
 ### Nastavenie počítača z aplikácie \{#set-up-from-the-app}
 
-Na 64-bitovom x86 Linuxe aplikácia nastaví aj `losos`,
+Na 64-bitovom x86 Linuxe aplikácia, ak nie je z Flatpaku, nastaví aj `losos`,
 [terminálového klienta](terminal), a použije ho za vás. Vyberte svoje
 zariadenie, porovnajte jeho certifikát a raz sa prihláste v LosOS Login.
 Aplikácia medzitým:
@@ -153,7 +159,8 @@ pre ne zatiaľ nie je.
 udržiava priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
 súbory v LosOS Cloud, oboma smermi. Funguje v Linuxe, vo Windowse aj na Macu,
 spustí sa znova po prihlásení do počítača a pokračuje aj so zatvorenou
-aplikáciou. Bočný panel ukazuje stav synchronizácie, kliknutie naň otvorí
+aplikáciou. Flatpak namiesto neho používa `LosOS boxes` a synchronizuje, kým je
+otvorený. Bočný panel ukazuje stav synchronizácie, kliknutie naň otvorí
 priečinok a **Zastaviť synchronizáciu** ju ukončí a súbory nechá na mieste.
 
 Súbor zmenený na oboch stranách zostane dvakrát: ten zo zariadenia pod svojím
