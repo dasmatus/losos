@@ -12,6 +12,7 @@ pub mod access;
 pub mod accounts;
 pub mod events;
 pub mod git;
+pub mod github;
 pub mod issues;
 pub mod matrix;
 mod names;

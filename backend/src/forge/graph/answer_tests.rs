@@ -167,5 +167,7 @@ async fn nothing_the_schema_promises_is_missing() {
     every.extend(tour.documents().roots("Mutation"));
     // The model is not here to be asked.
     tour.asked_mut().insert("issueAi".to_string());
+    // `import_tests` has a GitHub to ask.
+    tour.asked_mut().insert("repoImport".to_string());
     assert_eq!(*tour.asked(), every);
 }

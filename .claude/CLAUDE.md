@@ -455,7 +455,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   The service reaches no other site itself. A picture linked from one
   is read by the socket-activated `losos-repos-outside@`
   (`modules/repos-outside.nix`, `forge/outside.rs`), which reaches no address
-  of the box or its networks.
+  of the box or its networks. An import from GitHub (`forge/importing.rs`)
+  goes the same way, its code through `losos-repos-code@`.
+  `nix/tests/repos-outside.nix` boots both.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
   a repository's wiki is `<name>.wiki.git` beside it (`names::repo` refuses
   `.wiki` names, adoption skips them). The repository's people read and write it;

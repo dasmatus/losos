@@ -37,6 +37,11 @@ export class Kept {
     for (const listener of this.#listeners) listener();
   }
 
+  /** Asks again for what is on screen and has a key `about` takes. */
+  askShown(about: (key: string) => boolean): void {
+    for (const [key, answer] of this.#answers) if (answer.shown() && about(key)) void answer.ask();
+  }
+
   forgetRefused(): void {
     for (const [key, answer] of this.#answers) if (answer.failed() !== null) this.#answers.delete(key);
   }

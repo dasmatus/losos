@@ -56,6 +56,23 @@ who opens `/repos/` without signing in sees the public repositories and a
 
 ![A repository's Settings: its name and description, Who can see it set to This box, and the AI review switch.](../img/git-settings.png)
 
+### Import from GitHub
+
+**Import from GitHub** on the first page copies a repository to the box: the
+code with every branch and tag, the issues, the pull requests, the comments and
+the labels. Numbers, dates and authors stay the same, so `#12` still means
+the same issue. The reviews, the line comments and the checks come with the
+pull requests that are open. Assignees, the wiki and releases are not copied,
+and nothing changes on GitHub.
+
+Give it the repository's address, such as `https://github.com/owner/name`. A
+private repository also needs a
+[token](https://github.com/settings/personal-access-tokens) that can read its
+contents, issues, pull requests and checks. A large public one needs a token
+too, because without one GitHub answers only 60 questions an hour. The box does
+not store the token. A line above the repository says how far the import is. If
+it stops, delete the repository and import it again.
+
 ## Clone and push
 
 The address of a repository is at the top of its pages, with a button that

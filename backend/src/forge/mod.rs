@@ -39,6 +39,7 @@ pub mod events;
 pub mod fail;
 pub mod gitcmd;
 mod graph;
+mod importing;
 pub mod internal;
 pub mod matrix;
 mod outside;
@@ -58,7 +59,7 @@ pub mod transport;
 pub mod wiki;
 pub mod worktrees;
 
-pub use outside::Outside;
+pub use outside::{Outside, Programs};
 use std::path::{Path, PathBuf};
 
 /// How one `losos-repos` process is set up, from its command line.

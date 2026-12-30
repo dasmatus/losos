@@ -39,6 +39,7 @@ impl Table {
             include_str!("../reviewer/api.rs"),
             include_str!("../tracker/api.rs"),
             include_str!("../tracker/api/inbox.rs"),
+            include_str!("../importing.rs"),
             include_str!("../wiki.rs"),
             include_str!("../worktrees.rs"),
         ]

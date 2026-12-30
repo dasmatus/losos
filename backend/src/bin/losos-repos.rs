@@ -7,7 +7,7 @@
 //! Everything it does is described in [`losos_ctl::forge`].
 
 use clap::{Parser, Subcommand};
-use losos_ctl::forge::{db::Store, server, tracker, Config, Outside};
+use losos_ctl::forge::{db::Store, server, tracker, Config, Outside, Programs};
 use std::path::PathBuf;
 
 #[path = "losos-repos/review_diff.rs"]
@@ -84,6 +84,8 @@ enum Cmd {
     ReadOutside {
         #[arg(long, default_value = "curl")]
         curl: String,
+        #[arg(long, default_value = "git")]
+        git: String,
     },
     /// Take LosOS Cloud's boards into the issue tracker from a copy of the
     /// cloud's database, and write `<report>`.
@@ -137,9 +139,9 @@ fn main() -> anyhow::Result<()> {
             );
             Ok(())
         }
-        Cmd::ReadOutside { curl } => {
-            Outside::serve_one(&curl, std::io::stdin().lock(), std::io::stdout().lock())?;
-            Ok(())
+        Cmd::ReadOutside { curl, git } => {
+            let programs = Programs::new(curl, git);
+            Ok(programs.serve_one(std::io::stdin().lock(), std::io::stdout().lock())?)
         }
         Cmd::ReviewDiff { title, record } => review_diff::Recording::review(&title, record),
         Cmd::Serve {

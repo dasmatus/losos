@@ -17,6 +17,7 @@ mod attachments;
 mod auto_merges;
 mod comments;
 mod drafts;
+mod imports;
 mod issue_files;
 mod issue_lists;
 mod labelling;
@@ -246,17 +247,16 @@ const MIGRATIONS: &[&str] = &[
         created    TEXT NOT NULL
     );
     ",
-    // 11: which pull requests one says it replaces (`replacements`).
     include_str!("db/replacements.sql"),
-    // 12: drafts, changed comments, and merging by itself.
     include_str!("db/talk.sql"),
+    include_str!("db/imports.sql"),
 ];
 
-pub(crate) use auto_merges::AutoMerge;
 pub use losos_forge_core::records::{
     Attachment, Exists, Issue, IssueFilter, Label, LineComment, NewLineComment, Permission, Repo,
     Review, ReviewState, Side, Stage, Token, User, Visibility, Worktree,
 };
+pub(crate) use {auto_merges::AutoMerge, imports::Rows};
 
 pub struct Store {
     conn: Mutex<Connection>,

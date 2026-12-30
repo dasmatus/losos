@@ -55,6 +55,22 @@ otvorí `/repos/` bez prihlásenia, uvidí verejné repozitáre a tlačidlo
 
 ![Nastavenia repozitára: názov a popis, Kto ho vidí nastavené na Tento box a prepínač kontroly s AI.](@site/docs/img/git-settings-sk.png)
 
+### Import z GitHubu \{#import-from-github}
+
+**Importovať z GitHubu** na prvej stránke skopíruje repozitár na box: kód so
+všetkými vetvami a tagmi, úlohy, pull requesty, komentáre a štítky. Čísla,
+dátumy a autori zostanú rovnaké, takže `#12` stále znamená tú istú úlohu.
+Review, komentáre k riadkom a kontroly sa prenesú pri otvorených pull
+requestoch. Priradení ľudia, wiki a vydania sa nekopírujú a na GitHube sa nič
+nezmení.
+
+Zadajte adresu repozitára, napríklad `https://github.com/owner/name`. Súkromný
+repozitár potrebuje aj [token](https://github.com/settings/personal-access-tokens),
+ktorý smie čítať jeho obsah, úlohy, pull requesty a kontroly. Potrebuje ho aj
+veľký verejný repozitár, lebo bez neho GitHub odpovie len na 60 otázok za hodinu.
+Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak sa
+zastaví, odstráňte repozitár a importujte ho znova.
+
 ## Klonovanie a push \{#clone-and-push}
 
 Adresa repozitára je navrchu jeho stránok, s tlačidlom, ktoré ju skopíruje:
