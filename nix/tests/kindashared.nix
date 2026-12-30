@@ -20,7 +20,6 @@
 #
 # What an Apply does is real apart from the build: the rebuild unit switches
 # to the system that was built beforehand for the overrides.nix it finds.
-#
 { pkgs }:
 
 let
@@ -52,7 +51,6 @@ let
     ];
   };
 
-  # The bare edge: GET /health is 200, everything else 404.
   plainEdgeRoot = pkgs.runCommand "plain-edge-root" { } ''
     mkdir -p $out
     echo ok > $out/health
@@ -61,6 +59,7 @@ let
   # pasta copies the default route's interface into the daemon's namespace:
   # make that the LAN, as on a real machine.
   lan = {
+    imports = [ ./patient.nix ];
     networking = {
       useDHCP = false;
       interfaces.eth0.useDHCP = false;
@@ -196,5 +195,6 @@ pkgs.testers.nixosTest {
   testScript = ''
     image = "${image}"
   ''
+  + builtins.readFile ./patient-boot.py
   + builtins.readFile ./kindashared.py;
 }

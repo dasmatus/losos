@@ -38,6 +38,7 @@ let
     { nodes, lib, ... }:
     {
       imports = [
+        ./patient.nix
         ../../modules/options.nix
         ../../modules/credentials.nix
         ../../modules/daemon.nix
@@ -90,5 +91,6 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     image = "${image}"
   ''
+  + builtins.readFile ./patient-boot.py
   + builtins.readFile ./sharing-toggle.py;
 }

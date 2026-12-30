@@ -52,7 +52,7 @@ def switch(node, on):
 
 
 for node in boxes:
-    node.start()
+    boot(node)
 
 with subtest("the switch alone runs hivemind and the Swarm's daemon"):
     systems = {}

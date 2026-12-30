@@ -87,6 +87,8 @@ active)
     say none
     exit 0
   fi
+  # First, or lososd starts a Swarm between the leave and the join.
+  say here
   docker swarm leave --force
   ;;
 error) docker swarm leave --force ;;

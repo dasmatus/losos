@@ -77,8 +77,7 @@ def capture(state, plans):
 # One after another: three VMs started at once under TCG can miss the
 # driver's wait for a shell.
 for m in (gateway, box, laptop):
-    m.start()
-    m.succeed("true")
+    boot(m)
 gateway.wait_for_unit("losos-registrar.service")
 gateway.wait_until_succeeds("curl -fsS http://localhost:8443/health && curl -fsS http://localhost:8444/health")
 # The first part is without it.
