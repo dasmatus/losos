@@ -394,14 +394,12 @@ function Shell() {
   ) : null;
 
   if (!gitScreen && inSetup && !preview) {
-    // The same three places as below, so the wizard stays mounted when the
-    // desktop arrives in the first.
+    // The same session and three places as below, so the wizard stays mounted
+    // when the desktop arrives in the first.
     return (
-      <>
-        {null}
-        {wizard}
-        <Toaster />
-      </>
+      <GitSession on={false}>
+        <>{null}{wizard}<Toaster /></>
+      </GitSession>
     );
   }
 
