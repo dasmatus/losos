@@ -9,9 +9,8 @@ UEFI". It drives the *shipped* image unchanged, so it needs a signal that the
 image already gives off without a serial console or a test backdoor.
 
 That signal is the network. Booting the ISO starts the installer on tty1,
-which takes the firmware menu's default after 30 s, picks a target disk and
-then resolves the flake's host (github.com) before cloning it. So the first
-DNS query for that host proves the whole chain: firmware loaded the
+which picks a target disk and then resolves the flake's host (github.com)
+before cloning it. So the first DNS query for that host proves the whole chain: firmware loaded the
 bootloader, the bootloader loaded the kernel and initrd, stage 2 came up and
 started the installer, and the installer got as far as the network. QEMU's filter-dump
 writes every frame the guest sends to a pcap, and this script polls it.

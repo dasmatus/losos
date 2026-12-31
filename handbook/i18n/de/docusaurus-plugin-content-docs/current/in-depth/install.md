@@ -42,20 +42,16 @@ Tag in ihrem Bootmenü, ihren Konsolenbannern und in os-release (`NAME=LosOS`,
   braucht also abgeschaltetes Secure Boot. Die Seite *Secure Boot und signierte
   Medien* im Handbuch enthält die Schritte und die Prüfung von
   `SHA256SUMS.sig`. `nix/tests/secure-boot.nix` testet das.
-- **UEFI oder BIOS, beides funktioniert.** Auf dem Installer-ISO lässt dich ein
-  Menü auf dem Startbildschirm mit den Tasten 1, 2 oder 3 BIOS, UEFI oder
-  automatische Erkennung (die Firmware, die das ISO gebootet hat) wählen. Beide
-  starten mit GRUB: UEFI aus der ESP, Legacy-BIOS aus einer 1 MiB großen
-  BIOS-Boot-Partition auf der ersten Festplatte. Ohne Antwort innerhalb von 30
-  Sekunden wählt das Menü die automatische Erkennung, sodass auch ein
-  unbeaufsichtigter Boot installiert. `losos-install --bios` und `--uefi`
-  wählen einen Modus, ohne das Menü anzuzeigen. UEFI, ob aus dem Menü oder per
-  `--uefi`, setzt voraus, dass der Stick selbst im UEFI-Modus gebootet wurde,
-  weil die Installation von GRUB den Booteintrag der Firmware schreibt. Von
-  einem per BIOS gebooteten Stick lehnt der Installer das ab, bevor er auf
-  irgendeine Festplatte schreibt. BIOS ist hauptsächlich zum Testen in einer VM
-  gedacht. Das Menü gibt es nur auf dem Installer-ISO. Die installierte
-  Appliance zeigt es nie.
+- **UEFI oder BIOS, beides funktioniert.** Der Installer nimmt die
+  Firmware, die das ISO gebootet hat, und fragt nichts. Beide starten mit
+  GRUB: UEFI aus der ESP, Legacy-BIOS aus einer 1 MiB großen
+  BIOS-Boot-Partition auf der ersten Festplatte. `losos.installer.firmware`
+  legt den Modus beim Bau eines Mediums fest, und `losos-install --bios` und
+  `--uefi` gehen ihm vor. UEFI setzt voraus, dass der Stick selbst im
+  UEFI-Modus gebootet wurde, weil die Installation von GRUB den Booteintrag
+  der Firmware schreibt. Von einem per BIOS gebooteten Stick lehnt der
+  Installer das ab, bevor er auf irgendeine Festplatte schreibt. BIOS ist
+  hauptsächlich zum Testen in einer VM gedacht.
 - **Netzwerk anschließen.** Der Installer klont den Flake zur Laufzeit.
   Ohne Netzwerk zeigt der Bildschirm, dass er darauf wartet, und die
   Installation geht von selbst weiter, sobald ein Kabel steckt. Für WLAN
@@ -63,7 +59,7 @@ Tag in ihrem Bootmenü, ihren Konsolenbannern und in os-release (`NAME=LosOS`,
 
 ## Was der Installer tut {#what-the-installer-does}
 
-Nach dem Firmware-Menü läuft der Installer unbeaufsichtigt. Er findet jede
+Der Installer startet von selbst und läuft unbeaufsichtigt. Er findet jede
 fest eingebaute Festplatte, fasst alle in einer LVM-Volume-Group zusammen,
 verschlüsselt sie mit LUKS, formatiert `/persist` als ext4 und installiert.
 Er entscheidet auch selbst, wie sich die Festplatte beim Start der Box

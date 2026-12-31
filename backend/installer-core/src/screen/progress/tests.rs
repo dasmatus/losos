@@ -8,22 +8,24 @@ fn progress_marks_done_current_and_waiting_steps() {
         current: 1,
         drives: vec!["/dev/vdb".into(), "/dev/vdc".into()],
         tpm: true,
+        secure_boot: "Secure Boot: enabled.",
         network_wait: None,
         activity: None,
     }
     .rows(Some("http://box.local"));
     assert_eq!(rows[1], Row::Muted("Onto /dev/vdb, /dev/vdc".into()));
-    assert_eq!(rows[3], Row::Plain("✓  Download LosOS".into()));
+    assert_eq!(rows[2], Row::Muted("Secure Boot: enabled.".into()));
+    assert_eq!(rows[4], Row::Plain("✓  Download LosOS".into()));
     assert_eq!(
-        rows[4],
+        rows[5],
         Row::Current("Erasing and encrypting the disks".into())
     );
     assert_eq!(
-        rows[5],
+        rows[6],
         Row::Muted("Seal the disk key to the TPM chip".into())
     );
     assert_eq!(
-        rows[6],
+        rows[7],
         Row::Muted("Watch in a browser: http://box.local".into())
     );
     assert!(!rows.iter().any(|row| matches!(row, Row::Warn(_))));
@@ -36,6 +38,7 @@ fn progress_says_when_it_waits_for_a_network_and_when_there_is_no_tpm() {
         current: 0,
         drives: vec!["/dev/sda".into()],
         tpm: false,
+        secure_boot: "Secure Boot: disabled.",
         network_wait: Some(12),
         activity: Some("Resolving github.com".into()),
     }

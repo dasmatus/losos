@@ -5,8 +5,7 @@
 # disko path, offline, because the tree and its inputs ride in the store) on
 # the edge machinery of nix/tests/edge-unlock.nix (a registrar serving Tang
 # on the 192.168.1/24, the medium node on .2). What is new here is the
-# medium: nobody types anything, the firmware menu times out into
-# autodetect, and the `--tang-edge` prefilled into the autorun unit does the
+# medium: nobody types anything, the installer picks the firmware, and the `--tang-edge` prefilled into the autorun unit does the
 # asking. Asserted:
 #   1. the tty1 unit really carries the prefilled flag,
 #   2. the unattended install binds the target disk to the TPM2 AND the

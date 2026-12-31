@@ -2427,9 +2427,7 @@ in
       description = ''
         The installer medium provisions: its autorun runs `losos-autoprovision`,
         which takes the settings from the edge that booted the PC. Meaningful
-        only with `losos.installer.autorun`, which extends the netboot medium;
-        the medium still shows the firmware menu, and the destructive work
-        stays behind it.
+        only with `losos.installer.autorun`, which extends the netboot medium.
       '';
     };
     autoprovision.tang = lib.mkOption {
@@ -3163,8 +3161,8 @@ in
       default = false;
       description = ''
         Run `losos-install` on tty1 at boot, under the boot screen where it
-        draws. On the installer ISO, this starts the installer and its
-        firmware-mode menu. Leave false on a normal target system.
+        draws. On the installer ISO, booting starts the install, which asks
+        nothing and erases the disks. Leave false on a normal target system.
       '';
     };
 
@@ -3209,49 +3207,6 @@ in
         install-target.nix and never needs an edge, to unlock or to run.
         Cannot be combined with losos.installer.tangEdge, and the module
         asserts it. Set on `nixosConfigurations.iso-edgeless` (flake.nix).
-      '';
-    };
-
-    installer.unlock = lib.mkOption {
-      type = lib.types.enum [
-        "auto"
-        "tpm"
-        "keyfile"
-        "tang"
-        "tang-edge"
-      ];
-      default =
-        let
-          v = builtins.getEnv "LOSOS_UNLOCK";
-        in
-        if v == "" then "auto" else v;
-      defaultText = lib.literalExpression ''"auto" (or $LOSOS_UNLOCK in an impure build)'';
-      description = ''
-        How the installed box's disk is unlocked, fixed on this medium as an
-        override. `auto` (the published medium) lets the installer decide by
-        itself: the edge's Tang key when the medium's edge answers
-        `/health`, unless edgeless, otherwise the TPM2, or the keyfile where
-        no chip is visible. Any other value fixes it: `tpm` seals the key to
-        the TPM2, `keyfile` keeps it on the boot partition (`--no-tpm`), `tang`
-        adds the Tang server named by `losos.installer.unlockTang`,
-        `tang-edge` adds the medium's edge. A flag typed on the installer's
-        command line still outranks it. `LOSOS_UNLOCK` sets it in an impure
-        build; the published medium carries no personal value.
-      '';
-    };
-
-    installer.unlockTang = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default =
-        let
-          v = builtins.getEnv "LOSOS_UNLOCK_TANG";
-        in
-        if v == "" then null else v;
-      defaultText = lib.literalExpression "null (or $LOSOS_UNLOCK_TANG in an impure build)";
-      description = ''
-        A Tang server, `URL#THUMBPRINT`, that the installer uses when
-        `losos.installer.unlock` is `tang`. `LOSOS_UNLOCK_TANG` sets it in an
-        impure build.
       '';
     };
 
