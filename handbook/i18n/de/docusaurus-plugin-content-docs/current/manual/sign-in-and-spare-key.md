@@ -192,9 +192,9 @@ für den Ersatzschlüssel, der kein Konto hat.
   den gewählten Platz in der Seitenleiste, in den Verwaltungsseiten, in
   LosOS Cloud und in LosOS Repos, mit oder ohne JavaScript. Solange du keine
   wählst, bleiben sie petrolfarben, und LosOS gibt dir eine Farbe nach deinem
-  Namen. Der Hintergrund Pixel hat diese Farbe von Anfang an. **Seite
-  gestalten** öffnet deine [Profilseite](contacts.md#profile-page), auf der du
-  Auszeichnungen und einen eigenen Text hinzufügst.
+  Namen. Der Hintergrund Pixel hat diese Farbe von Anfang an. Darunter steht
+  deine [Profilseite](contacts.md#profile-page) mit deinen Auszeichnungen und
+  einem eigenen Text.
 - **Deine Angaben**: dein vollständiger Name. LosOS Cloud und
   LosOS Repos zeigen denselben. Nur ein Administrator kann deinen
   Anmeldenamen ändern.

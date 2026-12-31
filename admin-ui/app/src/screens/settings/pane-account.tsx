@@ -1,5 +1,6 @@
 import * as React from "react";
 import { CloudPicker } from "@/components/cloud-picker";
+import { ProfileCard } from "@/components/profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -24,7 +25,7 @@ import { useT } from "@/lib/i18n-react";
 import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
 import { AccentPicker } from "@/components/accent-picker";
 import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
-import { OwnProfileCard } from "@/people/page/own-card";
+import { OwnParts } from "@/people/page/own-parts";
 import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
 import { partRead, usePartRead } from "./box-read";
 import { useCloudHere } from "./cloud-here";
@@ -126,14 +127,12 @@ function HeldNotice({ reasons }: { reasons: LoginReason[] }) {
 // ── Profile ─────────────────────────────────────────────────────────────
 
 /* What everyone signed in to the box sees beside this person's name: the
- * picture, the banner, a colour, pronouns and a line about them
- * (backend/src/profiles.rs). The card on top is the preview, drawn from
- * what is typed and picked before it is saved. */
-
+ * picture, the banner, a colour, pronouns, a line about them and the parts
+ * of their page (backend/src/profiles.rs). The card on top previews what is
+ * typed before it is saved. */
 const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them"];
 
-/* The full name comes from Your details above, so the card follows a name
- * saved there without asking for the profile again. */
+/* The full name comes from Your details, so the card follows it from there. */
 function ProfileSection({ name, displayName, disabled }: { name: string; displayName: string; disabled: boolean }) {
   const data = useProfile(name);
   const profile = React.useMemo(() => {
@@ -238,7 +237,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
 
   return (
     <PaneSection data-testid="account-profile" title={t("profile.title")} hint={t("profile.caption")}>
-      <OwnProfileCard profile={preview} />
+      <ProfileCard profile={preview} data-testid="profile-card" />
       <input
         ref={fileRef}
         type="file"
@@ -319,6 +318,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
         </div>
       </form>
       <GroupCaption>{t("profile.caption")}</GroupCaption>
+      <OwnParts name={profile.name} />
       <CloudPicker
         open={cloudKind !== null}
         onOpenChange={(open) => {
