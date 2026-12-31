@@ -16,6 +16,8 @@ pub struct ListedService {
     #[serde(default)]
     tag: Option<String>,
     name: String,
+    /// The author's account on the forge with the source code.
+    author: String,
     summary: String,
     /// The Store's Automation, Files and Media pages go by it.
     category: String,
@@ -90,6 +92,8 @@ impl ListedService {
             .summary(self.summary.clone())
             .source(self.source.clone())
             .publisher(owner.unwrap_or("Docker Official Images").into())
+            .author(self.author.rsplit('/').next().map(Into::into))
+            .author_url(Some(self.author.clone()))
             .verified(owner.is_none().then_some(true))
             .category(Some(self.category.clone()))
             .install_ref(format!(

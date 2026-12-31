@@ -128,6 +128,8 @@ impl Shelf {
             .summary(front.description().clone())
             .source(source.label())
             .publisher(source.owner().clone())
+            .author(None)
+            .author_url(None)
             .verified(None)
             .category(
                 path.split('/')

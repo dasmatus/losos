@@ -70,8 +70,8 @@ export function ServicesPage({ view }: { view: StoreViewMeta }) {
             <CatalogueTable
               items={shown}
               groups={category === undefined ? serviceGroups(shown) : undefined}
-              from="publisher"
-              fromLabel={t("store.col.publisher")}
+              from="author"
+              fromLabel={t("store.col.author")}
               installer={installer}
             />
             <ListFrom />

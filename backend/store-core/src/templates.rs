@@ -144,6 +144,8 @@ impl Template {
             .summary(entry.summary.into())
             .source("LosOS community templates".into())
             .publisher(entry.region.into())
+            .author(None)
+            .author_url(None)
             .verified(Some(true))
             .category(Some(entry.family.as_str().into()))
             .install_ref(format!("templates/{}.tmplt", entry.slug))

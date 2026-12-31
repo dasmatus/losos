@@ -15,7 +15,7 @@ const addOn = (name: string, summary: string): StoreItem => ({
   installRef: `npm:@modelcontextprotocol/server-${name}`,
 });
 
-const service = (name: string, category: string, summary: string): StoreItem => {
+export const service = (name: string, category: string, summary: string, author: string): StoreItem => {
   const slug = name.toLowerCase().replaceAll(' ', '-');
   return {
     id: `service-${slug}`,
@@ -24,6 +24,8 @@ const service = (name: string, category: string, summary: string): StoreItem => 
     summary,
     source: 'awesome-selfhosted',
     publisher: slug,
+    author,
+    authorUrl: `https://github.com/${author}`,
     category,
     installRef: `${slug}/${slug}:latest`,
   };
@@ -56,9 +58,9 @@ export const storeItems = (): StoreItem[] => [
   addOn('filesystem', 'Read and write files under a folder you choose.'),
   addOn('github', 'Search repositories, read issues and open pull requests.'),
   addOn('memory', 'A small knowledge graph the assistant keeps between sessions.'),
-  service('Jellyfin', 'media', 'Stream your own movies and music.'),
-  service('DocuSeal', 'files', 'Fill in and sign documents.'),
-  service('Home Assistant', 'automation', 'Automate lights, sensors and appliances at home.'),
+  service('Jellyfin', 'media', 'Stream your own movies and music.', 'jellyfin'),
+  service('DocuSeal', 'files', 'Fill in and sign documents.', 'docusealco'),
+  service('Home Assistant', 'automation', 'Automate lights, sensors and appliances at home.', 'home-assistant'),
   skill('backnotprop/pstack', 'code-review', 'Review a change and say what to fix first.'),
   skill('mattpocock/skills', 'typescript-errors', 'Explain and fix a TypeScript error.'),
   skill('anthropics/skills', 'brand-guidelines', 'Keep writing and colours on brand.'),

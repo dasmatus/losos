@@ -30,6 +30,14 @@ fn the_services_stand_under_a_heading_per_category() {
 }
 
 #[test]
+fn an_author_is_a_link_to_their_account() {
+    let page = html(&open(&mut Fake::shop(), "view=services"));
+    assert!(page.contains("href=\"https://github.com/jellyfin\""));
+    let links = page.matches("data-testid=\"store-author\"").count();
+    assert_eq!(links, 1, "no link without an address");
+}
+
+#[test]
 fn a_member_sees_no_services() {
     let mut f = Fake::shop();
     f.set(

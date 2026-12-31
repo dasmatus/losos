@@ -86,6 +86,8 @@ impl CuratedSkill {
             .summary(self.summary().into())
             .source(self.source().into())
             .publisher(self.publisher().into())
+            .author(None)
+            .author_url(None)
             .verified(None)
             .category(Some("skills".into()))
             .install_ref(SkillSource::install_ref(self.source(), "main", self.path()))
