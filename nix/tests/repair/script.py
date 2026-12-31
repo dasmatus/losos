@@ -42,10 +42,27 @@ def ended(name):
     return attempts[0] if attempts and attempts[0]["state"] != "running" else None
 
 
+def restart(setting):
+    """lososd again, with one more variable than modules/repair.nix gave it."""
+    unit = "/run/systemd/system/lososd.service.d"
+    box.succeed(
+        f"mkdir -p {unit} && printf '[Service]\\nEnvironment={setting}\\n' > {unit}/{setting}.conf && "
+        "systemctl daemon-reload && systemctl restart lososd"
+    )
+    box.wait_for_open_port(8082)
+
+
 def asked():
     lines = internet.succeed(f"cat {KEPT} 2>/dev/null || true").splitlines()
     return [json.loads(line)["asked"] for line in lines]
 
+
+# The switches as the pages read them; the box itself runs with them already.
+SWITCHES = "  losos.ai.disable = false;\\n" + ("  losos.repair.enable = true;\\n" if AFTER else "")
+box.succeed(
+    "mkdir -p /etc/nixos/modules && "
+    f"printf '{{ ... }}:\\n{{\\n{SWITCHES}}}\\n' > /etc/nixos/modules/overrides.nix"
+)
 
 with subtest("an app that misses a setting does not start"):
     box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
@@ -96,6 +113,7 @@ if AFTER:
 
     with subtest("a private image never reaches OpenCode, and no one has to press anything"):
         before = len(asked())
+        restart("LOSOS_REPAIR_AUTOMATIC=1")
         install_app("vault", "Vault", VAULT)
         vault = until("the look at Vault", lambda: ended("Vault"), 60)
         assert (vault["state"], vault["code"], vault["byHand"]) == ("refused", "needsAccount", False), vault
@@ -114,12 +132,7 @@ if AFTER:
     with subtest("with AI off nothing of it is left"):
         flags = "systemctl show lososd -p Environment"
         assert "LOSOS_AI_REPAIR=1" in box.succeed(flags)
-        box.succeed(
-            "mkdir -p /run/systemd/system/lososd.service.d && "
-            "printf '[Service]\\nEnvironment=LOSOS_AI_DISABLE=1\\n' > /run/systemd/system/lososd.service.d/off.conf && "
-            "systemctl daemon-reload && systemctl restart lososd"
-        )
-        box.wait_for_open_port(8082)
+        restart("LOSOS_AI_DISABLE=1")
         assert not api("GET", "/api/repairs")["enabled"]
         code = box.succeed(
             "curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8082/api/repairs "

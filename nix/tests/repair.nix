@@ -58,6 +58,8 @@ pkgs.testers.nixosTest {
         }
       ];
       services.resolved.enable = true;
+      # What modules/hardening.nix turns on.
+      security.apparmor.enable = true;
       security.pki.certificateFiles = [ internet.certificate ];
       losos = {
         hostName = "mattbox";
@@ -69,7 +71,11 @@ pkgs.testers.nixosTest {
         store.enable = true;
         ai.disable = false;
       }
-      // lib.optionalAttrs after { repair.enable = true; };
+      // lib.optionalAttrs after {
+        # By itself only once the test says so (repair/script.py).
+        repair.enable = true;
+        repair.automatic = false;
+      };
       # What modules/configuration.nix gives the real box.
       users.groups.notshared.gid = 1000;
       users.users.notshared = {

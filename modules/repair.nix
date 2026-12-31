@@ -116,8 +116,12 @@ in
           StandardError = "journal";
           ExecStartPre = "${pkgs.nftables}/bin/nft -f ${firewall}";
           ExecStart = lib.concatStringsSep " " run;
-          # What a limit ends it with (repair/limit.ts).
-          SuccessExitStatus = 75;
+          # 1 is a model that gave no answer, 75 a limit (repair/limit.ts).
+          # Podman's own errors stay failures, which Settings shows.
+          SuccessExitStatus = [
+            1
+            75
+          ];
           TimeoutStartSec = 600;
           # It does not listen to a polite stop.
           KillSignal = "SIGKILL";
