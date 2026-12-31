@@ -19,8 +19,11 @@ import { cn } from "@/lib/utils";
 import { recoveryKeyBytes } from "./session";
 import type { ChatKeys } from "./keys/flow";
 import { ChatPasskey } from "./keys/passkey";
+import { PasskeyWay } from "./keys/passkey-way";
 import { RecoveryKey } from "./keys/recovery";
-import { Hint, HintMark } from "@/components/hint";
+import { SetUp } from "./keys/set-up";
+import type { ChatKeysState } from "./keys/use-chat-keys";
+import { Hint } from "@/components/hint";
 
 /* End-to-end encryption by hand, for where chat cannot do it alone
  * (keys/flow.ts does it with a passkey): the recovery key on a browser
@@ -57,106 +60,6 @@ export function useTrust(client: MatrixClient): [Trust, () => void] {
     };
   }, [client, tick, recheck]);
   return [trust, recheck];
-}
-
-function saveText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** First device, without a passkey: a recovery key to copy, and a backup. */
-function SetUp({ client, onDone }: { client: MatrixClient; onDone: () => void }) {
-  const t = useT();
-  const [key, setKey] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [saved, setSaved] = React.useState(false);
-  const begin = async (): Promise<void> => {
-    const crypto = client.getCrypto();
-    if (crypto === undefined) return;
-    setBusy(true);
-    try {
-      await crypto.bootstrapCrossSigning({
-        // A first upload needs no password on this homeserver (MSC3967),
-        // and chat has none to give.
-        authUploadDeviceSigningKeys: async (makeRequest) => {
-          await makeRequest(null);
-        },
-      });
-      await crypto.bootstrapSecretStorage({
-        createSecretStorageKey: async () => {
-          const made = await crypto.createRecoveryKeyFromPassphrase();
-          setKey(made.encodedPrivateKey ?? null);
-          return made;
-        },
-        setupNewKeyBackup: true,
-      });
-    } catch (error) {
-      toast.error(t("chat.security.setupFailed"), error instanceof Error ? error.message : String(error), { help: "chat" });
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (key === null) {
-    return (
-      <>
-        <DialogBody className="flex flex-col gap-2 text-[13.5px]">
-          <p className="flex items-start gap-1.5">
-            {t("chat.security.setupLead")}
-            <HintMark text={t("chat.security.setupHow")} className="mt-0.5" />
-          </p>
-        </DialogBody>
-        <DialogFooter>
-          <Button onClick={() => void begin()} disabled={busy}>
-            {busy && <Spinner size={14} />}
-            {t("chat.security.setupGo")}
-          </Button>
-        </DialogFooter>
-      </>
-    );
-  }
-  return (
-    <>
-      <DialogBody className="flex flex-col gap-3 text-[13.5px]">
-        <p>{t("chat.security.keyLead")}</p>
-        <p className="rounded-control border border-line bg-sunk p-3 font-mono text-[14px] leading-relaxed tracking-wide break-words select-all" data-private="" data-testid="recovery-key">
-          {key}
-        </p>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              void navigator.clipboard.writeText(key).then(() => toast.done(t("chat.security.copied")));
-              setSaved(true);
-            }}
-          >
-            {t("chat.security.copy")}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              saveText("losos-chat-recovery-key.txt", `${key}\n`);
-              setSaved(true);
-            }}
-          >
-            {t("chat.security.download")}
-          </Button>
-        </div>
-      </DialogBody>
-      <DialogFooter>
-        <Button onClick={onDone} disabled={!saved}>
-          {t("chat.security.keySaved")}
-        </Button>
-      </DialogFooter>
-    </>
-  );
 }
 
 /** Another device of the person's: the recovery key, or emoji. */
@@ -307,7 +210,7 @@ function Devices({ client, onVerify }: { client: MatrixClient; onVerify: (reques
 
 export interface SecurityDialogProps {
   client: MatrixClient;
-  chatKeys: ChatKeys;
+  chatKeys: ChatKeysState;
   trust: Trust;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -339,21 +242,26 @@ export function SecurityDialog({ client, chatKeys, trust, open, onOpenChange, on
           {view === "ready" ? t("chat.security.readyLead") : view === "new" ? t("chat.security.newLead") : t("chat.security.unverifiedLead")}
         </DialogDescription>
       </DialogHeader>
-      {open && view === "new" && <SetUp client={client} onDone={done} />}
-      {open && view === "unverified" && (
-        <Unlock
-          client={client}
-          chatKeys={chatKeys}
-          onDone={done}
-          onVerify={(request) => {
-            onOpenChange(false);
-            onVerify(request);
-          }}
-        />
+      {open && (view === "new" || view === "unverified") && (
+        <PasskeyWay state={chatKeys} onDone={done}>
+          {view === "new" ? (
+            <SetUp client={client} onDone={done} />
+          ) : (
+            <Unlock
+              client={client}
+              chatKeys={chatKeys.keys}
+              onDone={done}
+              onVerify={(request) => {
+                onOpenChange(false);
+                onVerify(request);
+              }}
+            />
+          )}
+        </PasskeyWay>
       )}
       {open && view === "ready" && (
         <DialogBody className="flex flex-col gap-3">
-          <RecoveryKey chatKeys={chatKeys} />
+          <RecoveryKey chatKeys={chatKeys.keys} />
           <Devices
             client={client}
             onVerify={(request) => {
