@@ -37,17 +37,25 @@
   },
   "categories": {
     "Analytics": "monitoring",
-    "Automation": "automation",
     "Archiving and Digital Preservation (DP)": "files",
+    "Automation": "automation",
+    "Bookmarks and Link Sharing": "reading",
+    "Communication - Custom Communication Systems": "automation",
     "Database Management": "databases",
     "Document Management": "files",
     "Document Management - E-books": "media",
+    "Feed Readers": "reading",
     "Internet of Things (IoT)": "automation",
+    "Inventory Management": "home",
     "Media Management": "media",
     "Media Streaming - Audio Streaming": "media",
     "Media Streaming - Multimedia Streaming": "media",
     "Media Streaming - Video Streaming": "media",
-    "Network Utilities": "monitoring"
+    "Money, Budgeting & Management": "home",
+    "Network Utilities": "monitoring",
+    "Pastebins": "programming",
+    "Time Tracking": "programming",
+    "Travel Organization": "home"
   },
-  "otherwise": "web"
+  "otherwise": "other"
 }

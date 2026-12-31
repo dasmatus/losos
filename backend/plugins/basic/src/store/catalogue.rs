@@ -1,7 +1,7 @@
 //! The catalogues of the Store, each a table of the things there are
 //! (`super::item` draws one of them).
 
-use super::Store;
+use super::{groups::Group, Store};
 use alloc::{format, vec::Vec};
 use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
@@ -158,8 +158,20 @@ impl Store<'_> {
             (&m.t(from.title()), "max-sm:hidden"),
         ])
         .with_actions(&m.t("store.col.actions"));
-        for item in items {
-            table.push(self.item(item, from.field()));
+        if self.asked.view() == StoreView::Services {
+            for group in Group::sorted(items) {
+                let heading = Table::group(&m.t(&group.label()), 3)
+                    .attr("data-testid", "store-group")
+                    .attr("data-group", group.category());
+                table.push(heading);
+                for item in group.items() {
+                    table.push(self.item(item, from.field()));
+                }
+            }
+        } else {
+            for item in items {
+                table.push(self.item(item, from.field()));
+            }
         }
         table.drawn("store-catalogue")
     }
