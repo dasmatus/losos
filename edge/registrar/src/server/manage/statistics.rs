@@ -3,7 +3,6 @@
 
 use std::time::Duration;
 
-use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -58,11 +57,11 @@ impl Manage {
     }
 
     /// What Traefik counted: the Statistics page's document (`crate::stats`).
-    pub(super) async fn statistics(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    pub(super) fn statistics(st: &AppState, headers: &HeaderMap) -> Response {
         let Some(manage) = st.manage.clone() else {
             return off();
         };
-        if !manage.signed_in(&headers) {
+        if !manage.signed_in(headers) {
             return unauthorized();
         }
         if manage.metrics.is_none() {

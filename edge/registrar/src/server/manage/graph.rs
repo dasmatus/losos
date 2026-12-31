@@ -36,9 +36,12 @@ impl ManageApi {
 
     /// The JSON routes, with GraphQL beside them.
     pub(super) fn routes(state: &AppState) -> Router<AppState> {
+        let counted = |State(st): State<AppState>, headers: HeaderMap| async move {
+            Manage::statistics(&st, &headers)
+        };
         let routes = Router::new()
             .route("/manage/api/boxes", get(boxes))
-            .route("/manage/api/statistics", get(Manage::statistics))
+            .route("/manage/api/statistics", get(counted))
             .merge(admins::AdminRoutes::routes())
             .merge(fleet::Fleet::routes())
             .merge(people::PeopleRoutes::routes())
