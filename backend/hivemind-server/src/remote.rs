@@ -6,6 +6,7 @@ use losos_hivemind::{Error, ObjectId};
 use tokio::net::TcpStream;
 use tokio_tungstenite::MaybeTlsStream;
 
+use crate::dialling::Dialling;
 use crate::frames::Frame;
 use crate::link::{Me, Session};
 use crate::pool::Path;
@@ -30,9 +31,8 @@ impl Service {
         let peer = known.into_iter().find(|peer| *peer.name() == name);
         let peer = peer.ok_or(Error::WrongId)?;
         let pinned = PublicBytes::decode(peer.public())?;
-        let (ws, _) = tokio_tungstenite::connect_async(format!("{}{}", peer.url(), path.word()))
-            .await
-            .map_err(|_| Error::Malformed)?;
+        let url = format!("{}{}", peer.url(), path.word());
+        let ws = Dialling::new(&url).connect().await?;
         let me = Me::new(self.name(), self.signer());
         Session::dial(ws, &me, name, &pinned).await
     }

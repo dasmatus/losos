@@ -6,6 +6,7 @@ pub mod ask;
 pub mod candidates;
 pub mod channel;
 pub mod desk;
+pub mod dialling;
 pub mod edge;
 pub mod files;
 pub mod held_tls;
