@@ -66,6 +66,7 @@ import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
 import paperPublish from "./paper-publish";
 import paperTemplates from "./paper-templates";
+import present from "./present";
 import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
@@ -167,6 +168,7 @@ export const MESSAGES = {
   ...paper, ...paperComments, ...paperFigures,
   ...paperPublish,
   ...paperTemplates,
+  ...present,
   ...officeEmbeds,
   ...mail,
   ...contacts,

@@ -15,6 +15,9 @@ pub enum Want {
     /// The people on this box alone, every one of them, contact or not:
     /// the book's "On this box" view.
     Box,
+    /// Whom a repository can be shared with: everyone on this box and on the
+    /// boxes paired with it, by their account in LosOS Repos.
+    Repos,
 }
 
 impl Want {
@@ -25,6 +28,7 @@ impl Want {
             "matrix" => Want::Matrix,
             "mesh" => Want::Mesh,
             "box" => Want::Box,
+            "repos" => Want::Repos,
             _ => Want::Any,
         }
     }
@@ -38,14 +42,22 @@ impl Want {
             Want::Matrix => "matrix",
             Want::Mesh => "mesh",
             Want::Box => "box",
+            Want::Repos => "repos",
         }
+    }
+
+    /// Whether it leaves the address books out.
+    #[must_use]
+    pub fn skips_the_book(self) -> bool {
+        matches!(self, Want::Box | Want::Repos)
     }
 }
 
-/// One person a picker offers: a contact, or someone on this box.
+/// One person a picker offers: a contact, or someone on this box or on a
+/// box paired with it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, losos_fields::Fields)]
 #[fields(
-    get(key, source, name, emails, matrix_id, contact_id),
+    get(key, source, name, emails, matrix_id, contact_id, account, box_name),
     take(name),
     build
 )]
@@ -64,6 +76,12 @@ pub struct Suggestion {
     mesh_address: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     contact_id: Option<String>,
+    /// Their account in this box's LosOS Repos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    account: Option<String>,
+    /// The box they are on, when it is another one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    box_name: Option<String>,
 }
 
 /// The book's matches for a picker, ranked, with every Matrix ID in the
@@ -85,10 +103,16 @@ pub struct Ranked {
     suggestion: Suggestion,
 }
 
-/// Someone on this box: built by the HTTP layer from LosOS Login's people,
-/// chat's server name, mail's domain and the profiles.
+/// Someone on this box, built by the HTTP layer from LosOS Login's people,
+/// chat's server name, mail's domain and the profiles, or someone on a box
+/// paired with it ([`super::Roster`]).
 #[derive(Debug, Clone, Default, losos_fields::Fields)]
-#[fields(get, set(matrix_id), with(name, display_name, email, matrix_id), build)]
+#[fields(
+    get,
+    set(matrix_id),
+    with(name, display_name, email, matrix_id, account),
+    build
+)]
 pub struct Neighbour {
     name: String,
     display_name: String,
@@ -96,4 +120,8 @@ pub struct Neighbour {
     /// Where chat runs on this box.
     matrix_id: Option<String>,
     picture: Option<String>,
+    /// Their account in this box's LosOS Repos.
+    account: Option<String>,
+    /// The other box they are on.
+    box_name: Option<String>,
 }

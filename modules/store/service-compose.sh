@@ -2,15 +2,16 @@
 # (modules/store/service-stack.nix): the Store's own, written down so that an
 # administrator can start from it, and the stack of one they wrote.
 
-# record, traits, the program that renders it, the stack's folder. Only root
-# opens that folder: the file can hold a value the box made.
+# record, traits, the program that renders it, the stack's folder. A secret's
+# file is empty here: its value stays in the record, and lososd fills it in
+# for the administrator who opens the file (backend/src/store/service_editor.rs).
 stores_compose() {
   local key
   rm -rf "$4/stores.new"
   mkdir -p "$4/stores.new/files"
   jq --argjson traits "$2" -f "$3" "$1" | yq -p json -o yaml > "$4/stores.new/compose.yaml"
   while read -r key; do
-    jq -j --arg key "$key" '.env[$key] | tostring' "$1" > "$4/stores.new/files/$key"
+    : > "$4/stores.new/files/$key"
   done < <(jq -r '.secrets[]' <<< "$2")
   rm -rf "$4/stores"
   mv "$4/stores.new" "$4/stores"

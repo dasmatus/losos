@@ -83,7 +83,7 @@ pkgs.writeShellApplication {
       mkdir "$held/draft"
       names='{}'
       while read -r key; do
-        cp "$held/stores/files/$key" "$held/draft/secret-$key"
+        jq -j --arg key "$key" '.env[$key] | tostring' "$record" > "$held/draft/secret-$key"
         hash=$(sha256sum "$held/draft/secret-$key" | cut -c 1-16)
         names=$(jq -c --arg key "$key" --arg name "$(printf '%s' "store-$id" | cut -c 1-44)-s-$hash" \
           '.[$key] = $name' <<< "$names")

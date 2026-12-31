@@ -29,7 +29,7 @@ impl Book {
     /// book when LosOS Cloud does not answer: the people on the box are
     /// still offered.
     pub fn matches(losos: &mut impl Losos, login: &str, query: &str, want: Want) -> Matches {
-        if want == Want::Box {
+        if want.skips_the_book() {
             return Matches::default();
         }
         let request = CloudRequest::ContactMatches {

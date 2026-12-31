@@ -23,10 +23,10 @@ await check('the box opened last opens with no question', async () => {
   await page.context().close();
 });
 
-await check('a start downloads no losos', async () => {
+await check('a start installs no losos', async () => {
   const page = await start('known', 'last-losos');
   await waitForCommand(page, 'open_box');
-  assert.ok(!(await calls(page)).some((call) => call.command === 'losos_get'));
+  assert.ok(!(await calls(page)).some((call) => call.command === 'losos_install'));
   await page.context().close();
 });
 

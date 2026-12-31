@@ -1411,13 +1411,12 @@ The order is the whole correctness argument and the failure is silent, so it is
 asserted against the *plan* in `grow.rs` and end-to-end in `nix/tests/resize.nix`.
 
 **BIOS and the tty1 banner** (`losos.bios`, `modules/console.nix`): the
-installer ISO's firmware menu writes `losos.bios` into `install-target.nix`:
-BIOS and UEFI can be chosen explicitly, or autodetect uses the absence of
-`/sys/firmware/efi` (also available noninteractively with `--bios`/`--uefi`).
-The menu exists only on the installer ISO, not the installed system, and
-takes autodetect after 30 s unanswered: the medium is meant to install
-unattended, and `nix/tests/iso-boot.py` never types. Under the splash the
-menu is on the panel and answered with 1, 2 or 3. BIOS
+installer writes `losos.bios` into `install-target.nix` and asks nobody:
+`--bios`/`--uefi` decides, then the medium's `losos.installer.firmware`
+(`LOSOS_FIRMWARE` in an impure build), then whether `/sys/firmware/efi`
+exists (`backend/installer-core/src/firmware.rs`). Booting the medium
+therefore erases the disks with no key pressed, after a 10 s countdown any key
+cancels (`backend/src/bin/losos-ctl/countdown.rs`; none over the network). BIOS
 switches `boot.nix` to GRUB and adds an EF02 partition to the first drive in
 `disko.nix`; the ESP stays `/boot` either way. `console.nix` replaces getty on
 tty1 with a banner service showing the LAN IPv4 and `<hostName>.local`.

@@ -5,7 +5,7 @@ import type { CloudFiles, CloudTextHits, ContactsSuggest, GitRepos, ReposTextHit
 
 /** People to write to: the person's contacts and the people on this box, best match first. */
 export function contactsSuggest<T = ContactsSuggest>(given: { q?: string | null; want?: string | null; limit?: number | null } = {}, options: AskOptions = {}): Promise<T> {
-  return box.ask("contactsSuggest", "query contactsSuggest($q: String, $want: String, $limit: Int) { contactsSuggest(q: $q, want: $want, limit: $limit) { contacts { key source name picture emails matrixId meshAddress contactId } } }", given, options);
+  return box.ask("contactsSuggest", "query contactsSuggest($q: String, $want: String, $limit: Int) { contactsSuggest(q: $q, want: $want, limit: $limit) { contacts { key source name picture emails matrixId meshAddress contactId account boxName } } }", given, options);
 }
 
 /** Search everything the person may read: LosOS Cloud files, LosOS Repos code, their mail and their chat rooms, each hit graded by the box's visibilities. */

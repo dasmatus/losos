@@ -109,9 +109,8 @@ Na 64-bitovom x86 Linuxe aplikácia, ak nie je z Flatpaku, nastaví aj `losos`,
 zariadenie, porovnajte jeho certifikát a raz sa prihláste v LosOS Login.
 Aplikácia medzitým:
 
-1. stiahla `losos` z posledného vydania do `~/.local/bin` a overila ho podľa
-   zverejneného kontrolného súčtu, ak vo vašej `PATH` ešte nie je `losos`,
-   ktorý to vie;
+1. skopírovala `losos`, ktorý je jej súčasťou, do `~/.local/bin`, ak vo vašej
+   `PATH` ešte nie je taký, ktorý to vie;
 2. prihlásila `losos` tak ako `losos auth login`, s prihlásením uloženým
    v kľúčenke plochy;
 3. tým istým prihlásením prihlásila aj svoje okno.
@@ -127,7 +126,7 @@ nepýta.
 V aplikácii na ňu odkazuje aj váš účet, stránka zariadení v LosOS Cloud
 a prázdny repozitár v LosOS Repos.
 
-Ak sa `losos` nedá stiahnuť alebo nemá prístup ku kľúčenke, aplikácia povie
+Ak sa `losos` nedá skopírovať alebo nemá prístup ku kľúčenke, aplikácia povie
 prečo. **Otvoriť bez neho** otvorí zariadenie a LosOS Login sa opýta v okne.
 Vo Windowse a na Macu otvára aplikácia zariadenie vždy takto, lebo `losos`
 pre ne zatiaľ nie je.

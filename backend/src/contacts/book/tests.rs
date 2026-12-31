@@ -18,6 +18,8 @@ fn the_book_is_asked_as_the_person_and_a_silent_cloud_is_an_empty_book() {
         .matrix_id(None)
         .mesh_address(None)
         .contact_id(Some("7".into()))
+        .account(None)
+        .box_name(None)
         .done();
     let book = Matches::new(vec![Ranked::new(0, eva)], vec![]);
     let mut fake = FakeLosos::default();

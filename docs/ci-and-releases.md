@@ -254,7 +254,11 @@ superseded runs are cancelled.
 
 ## Releases
 
-Push a `v*` tag, or draft a release with a new `v*` tag in the web UI.
+Run the *Release* workflow. It makes a draft release and the tag, the builds
+put their files on the draft, and `publish-release.yml` publishes it once
+every file is there and matches its checksum. From v1.0.0 on GitHub then locks
+the files and the tag. `.github/RELEASING.md` has the steps.
+
 The version needs no bump first. The boot menus, the boot pictures,
 os-release, the console banners and `losos --version` show
 `nix/version.nix`. Every crate has the same version: each inherits it from
@@ -292,17 +296,18 @@ on the newest tag:
   requests read and write; without it the job puts the file in its
   summary. Release candidates are left out; *Run workflow* takes any tag.
 - `appimage.yml` builds the LosOS app for Linux as one AppImage in an
-  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`),
+  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`), puts
+  the terminal client `.#losos-static` in it for the app to install,
   starts it in bare containers of five distributions
   (`.github/scripts/appimage-smoke.sh`) and, on a tag, attaches it the
   same way as the files below.
 - `desktop-release.yml` and `mobile-release.yml` build the LosOS app for
   Windows, macOS, Android and iOS and attach each file with its
   `.sha256` to the tag's release (`.github/scripts/attach-release-asset.sh`).
-  They wait for the release to exist and attach to it while it is a draft,
-  or after it was published without immutability, as a release published
-  from the web UI is. An immutable release takes no new assets, so they
-  fail on one. *Run workflow* with the tag builds and attaches again.
+  They attach to it while it is a draft, or to a release from before v1.0.0
+  that was published without immutability. An immutable release takes no
+  new assets, so they fail on one. *Run workflow* with the tag builds and
+  attaches again.
 - `cli-release.yml` builds the terminal client (`.#losos-static`) with the
   tag stamped in and attaches it the same way, as
   `losos-linux-x86_64-<tag>` with its `.sha256`.
@@ -313,11 +318,12 @@ The release job:
    and the demo QCOW2,
 2. signs the ISO's UEFI loader in place with the `SECURE_BOOT_DB_KEY`
    secret (`losos-sign-iso`) and signs `SHA256SUMS` with the same key. If
-   the secret is missing or signing fails, the release still publishes:
+   the secret is missing or signing fails, the job still attaches its files:
    the ISO is the unsigned build, the run carries a warning, and the
-   release notes say *Not signed* and why,
+   release notes say *Not signed* and why. A draft without `SHA256SUMS.sig`
+   is not published; fix the signing and re-run the job,
 3. attaches the ISO, its `.sha256`, `SHA256SUMS`, `SHA256SUMS.sig` and the
-   certificate (`.pem` and `.cer`) to the GitHub release,
+   certificate (`.pem` and `.cer`) to the draft release,
 4. pushes both media to GHCR, since the QCOW2 is over GitHub's 2 GiB asset
    limit.
 
@@ -350,7 +356,8 @@ the `ci` workflow, choose *Run workflow* on `main`, and fill in
 installer ISO, or the tags themselves, separated by spaces (`v0.1.7
 v0.1.8`). Each tag is built from its own tree, the same way a tag push
 builds it, two at a time, and its media are attached to the existing
-release. The release's title and your notes stay as they are. Tags from
+release. An immutable release refuses them. The release's title and your
+notes stay as they are. Tags from
 before the edge gateway image (v0.1.6 and older) cannot build the media
 and are skipped with a notice.
 

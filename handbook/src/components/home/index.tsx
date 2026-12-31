@@ -65,9 +65,7 @@ type Feature = {title: ReactNode; body: ReactNode; to: string};
  * in order with the ones already shipped crossed off. The list is the
  * project page's "What is done and what is planned" plus what the code
  * shows unfinished: nix/gateway/images.nix and payouts.nix are empty, so no box
- * sees an official edge to trade through yet. Hivemind pools storage over
- * Docker Swarm's encrypted losos-mesh overlay (modules/cluster.nix); the
- * remaining pooling gaps are listed in nix/demo/edge-lan/CHECKLIST.md.
+ * sees an official edge to trade through yet.
  * Nothing goes here that is not built or started. Once every part of a
  * card is done, the card says so; move it up to the features then. */
 type Part = {done: boolean; text: ReactNode};
@@ -109,43 +107,6 @@ const SOON: Planned[] = [
       },
     ],
     to: '/types/official-edge',
-  },
-  {
-    title: (
-      <Translate id="losos.home.soon.pool.title">One storage pool across boxes</Translate>
-    ),
-    body: (
-      <Translate id="losos.home.soon.pool.body">
-        Boxes behind one edge lend their unused disk to one replicated pool.
-      </Translate>
-    ),
-    parts: [
-      {
-        done: true,
-        text: (
-          <Translate id="losos.home.soon.pool.share">
-            The encrypted share on each box
-          </Translate>
-        ),
-      },
-      {
-        done: false,
-        text: (
-          <Translate id="losos.home.soon.pool.service">
-            The pool's storage service on the edge
-          </Translate>
-        ),
-      },
-      {
-        done: true,
-        text: (
-          <Translate id="losos.home.soon.pool.switch">
-            The sharing switch, which opens with the market
-          </Translate>
-        ),
-      },
-    ],
-    to: '/types/storage-modes',
   },
   {
     title: (

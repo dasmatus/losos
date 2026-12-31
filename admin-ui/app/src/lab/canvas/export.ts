@@ -8,6 +8,7 @@ import type { ArrowEdge, CardNode } from "../core";
 import type { DiagramStore } from "../store";
 import { t } from "@/lib/i18n";
 import { deviceOf } from "../devices";
+import { arrowBox } from "./arrow-box";
 import { colorValue } from "./colors";
 import { machineOf } from "./machines";
 import { esc, type Line, linesOf, Measure, resolver, textSvg, wrap } from "./export-text";
@@ -26,10 +27,11 @@ export function exportSvg(s: DiagramStore): string {
   const ground = r("var(--ground)");
   const line = r("var(--line)");
   const accent = r("var(--accent)");
-  const minX = Math.min(...nodes.map((n) => n.x), ...edges.map((e) => e.labelAt[0])) - Measure.Pad;
-  const minY = Math.min(...nodes.map((n) => n.y - (n.type === "group" && n.label ? 30 : 0))) - Measure.Pad;
-  const maxX = Math.max(...nodes.map((n) => n.x + n.width)) + Measure.Pad;
-  const maxY = Math.max(...nodes.map((n) => n.y + n.height)) + Measure.Pad;
+  const drawn = [...nodes.map((n) => (n.type === "group" && n.label ? { ...n, y: n.y - 30, height: n.height + 30 } : n)), ...edges.map(arrowBox)];
+  const minX = Math.floor(Math.min(...drawn.map((d) => d.x))) - Measure.Pad;
+  const minY = Math.floor(Math.min(...drawn.map((d) => d.y))) - Measure.Pad;
+  const maxX = Math.max(...drawn.map((d) => d.x + d.width)) + Measure.Pad;
+  const maxY = Math.max(...drawn.map((d) => d.y + d.height)) + Measure.Pad;
   const W = Math.ceil(maxX - minX);
   const H = Math.ceil(maxY - minY);
   const colorOf = (c: string | undefined) => {

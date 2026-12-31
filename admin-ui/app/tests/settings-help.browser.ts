@@ -141,8 +141,9 @@ await check('a Store service suggests its own settings and says which it cannot 
   await rowOf(page, 'DocuSeal').getByTestId('store-install').click();
   await page.getByTestId('store-service-config-add').click();
   const key = page.getByTestId('store-service-config-key');
-  const known = page.locator(`datalist[id="${await key.getAttribute('list')}"] option`);
-  const names = await known.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  await key.click();
+  await page.getByRole('option').first().waitFor();
+  const names = await page.getByRole('option').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-value')));
   assert.ok(names.includes('port') && names.includes('TZ'), names.join());
   await key.fill('port');
   await page.getByTestId('store-service-config-value').fill('99999');

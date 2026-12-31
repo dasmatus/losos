@@ -6,8 +6,8 @@
 //! does at every later sign-in, but the owner's LosOS Repos account, which
 //! this daemon makes before anyone signs in (`crate::config_repo`), never
 //! had them. So this daemon sets them in LosOS Repos itself: for everyone
-//! when it starts, and for one person when they change their details on
-//! their own account.
+//! when it starts, and for one person when they are added or change their
+//! details on their own account.
 //!
 //! An app that is not up yet is asked again later; an account an app has
 //! not made yet is left to that first sign-in.
@@ -25,19 +25,25 @@ pub struct Profile {
     email: String,
 }
 
+impl Profile {
+    /// `person`'s account in both apps.
+    pub(crate) fn account_of(person: &crate::people::Listed) -> String {
+        if person.groups().iter().any(|g| g == crate::people::OWNER) {
+            OWNER_ACCOUNT.to_string()
+        } else {
+            person.name().clone()
+        }
+    }
+}
+
 /// What the apps should show for `person`.
 pub(crate) fn profile(person: &crate::people::Listed) -> Profile {
-    let account = if person.groups().iter().any(|g| g == crate::people::OWNER) {
-        OWNER_ACCOUNT.to_string()
-    } else {
-        person.name().clone()
-    };
     let name = match person.display_name().trim() {
         "" => person.name().clone(),
         shown => shown.to_string(),
     };
     Profile {
-        account,
+        account: Profile::account_of(person),
         name,
         email: person.email().trim().to_string(),
     }

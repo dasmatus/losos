@@ -1,3 +1,5 @@
+mod roster;
+
 use std::string::{String, ToString};
 use std::vec::Vec;
 use std::{format, vec};
@@ -16,6 +18,8 @@ fn contact(id: &str, name: &str, rank: u8, matrix: Option<&str>) -> Ranked {
             .matrix_id(matrix.map(str::to_string))
             .mesh_address(None)
             .contact_id(Some(id.into()))
+            .account(None)
+            .box_name(None)
             .done(),
     )
 }
@@ -36,6 +40,8 @@ fn neighbours() -> Vec<Neighbour> {
             .matrix_id(Some("@stano:box".into()))
             .email(Some("stano@box.home.arpa".into()))
             .picture(Some("/p".into()))
+            .account(Some("stano".into()))
+            .box_name(None)
             .done(),
     ]
 }
@@ -93,7 +99,14 @@ fn without_chat_the_box_has_no_matrix_ids_to_offer() {
 
 #[test]
 fn every_word_for_what_a_picker_wants_reads_back() {
-    for want in [Want::Any, Want::Email, Want::Matrix, Want::Mesh, Want::Box] {
+    for want in [
+        Want::Any,
+        Want::Email,
+        Want::Matrix,
+        Want::Mesh,
+        Want::Box,
+        Want::Repos,
+    ] {
         assert_eq!(Want::parse(want.word()), want);
     }
 }

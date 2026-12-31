@@ -80,8 +80,10 @@ impl Tour {
         let log = self.notes("commits", json!({})).await;
         let log = log.as_array().unwrap();
         let input = json!({ "branch": "main", "head_commit_id": log[0]["sha"] });
-        let first = &log[log.len() - 1]["sha"];
-        let back = json!({ "sha": first, "input": input });
+        // Commits of one second are listed in either order.
+        let is_first = |one: &&Value| one["subject"] == "Initial commit";
+        let first = log.iter().find(is_first).unwrap();
+        let back = json!({ "sha": first["sha"], "input": input });
         self.notes("commitRestore", back).await;
     }
 

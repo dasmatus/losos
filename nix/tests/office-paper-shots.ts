@@ -18,6 +18,7 @@
 // them.
 
 import { figures, footnotes, openFile, pm, Sample, templates, waitPaper } from "./office-paper-opened.ts";
+import { presenting } from "./office-paper-present.ts";
 
 const join = (...parts: string[]): string => parts.join("/");
 
@@ -327,16 +328,7 @@ async function after(s, p, base: string) {
     present: p.getByTestId("paper-present"),
   });
 
-  await p.getByTestId("paper-present").click();
-  const show = p.getByTestId("paper-presenter");
-  await show.waitFor();
-  await p.keyboard.press("Home");
-  await show.getByRole("heading", { name: "Untitled presentation" }).waitFor();
-  await s.take(p, "presenting", "playing it full screen, from the first slide", { kind: "key", key: "ArrowRight" }, {
-    slide: show,
-  });
-  await p.keyboard.press("Escape");
-  await show.waitFor({ state: "detached" });
+  await presenting(s, p);
 
   // A document full of script: drawn, kept as written, and nothing runs.
   await openFile(p, base, HOSTILE);

@@ -105,3 +105,19 @@ fn only_an_administrator_and_only_what_the_box_runs() {
     assert!(losos.store().installed()[0].compose().is_none());
     assert!(ServiceEditor::new("ins-2").open(&mut losos, true).is_err());
 }
+
+#[test]
+fn the_stores_file_gets_its_secrets_from_the_record() {
+    let mut losos = world();
+    losos.store_mut().installed_mut()[0].set_values(Some(json!({
+        "port": 8080, "frontPort": 30000, "POSTGRES_PASSWORD": "sword$fish",
+    })));
+    let kept = AppSource::new(
+        text("postgres:17", 8080).compose().clone(),
+        vec![("POSTGRES_PASSWORD".into(), String::new())],
+    );
+    let of = SourceOf::Service("ins-1");
+    losos.sources_mut().put(of, Edition::Stores, kept);
+    let opened = ServiceEditor::new("ins-1").open(&mut losos, true).unwrap();
+    assert_eq!(opened["files"]["POSTGRES_PASSWORD"], "sword$fish");
+}
