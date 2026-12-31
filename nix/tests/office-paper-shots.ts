@@ -414,7 +414,7 @@ function parse(argv: string[]) {
 
 const { base, name, password, out, opts } = parse(Bun.argv.slice(2));
 const browser = await chromium.launch({
-  args: [`--ignore-certificate-errors-spki-list=${await spkiPin(opts.ca ?? "/etc/losos-box.pem")}`],
+  channel: "chromium", args: [`--ignore-certificate-errors-spki-list=${await spkiPin(opts.ca ?? "/etc/losos-box.pem")}`],
 });
 const context = await browser.newContext({
   viewport: VIEW,
