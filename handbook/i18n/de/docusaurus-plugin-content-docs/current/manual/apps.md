@@ -146,6 +146,8 @@ Dienst aus dem Store mit Zustand und Konto.
 - **Öffnen** geht zur Seite der App oder des Dienstes, auf einem eigenen Port
   der Adresse, die du gerade nutzt. Es ist da, solange sie läuft und eine
   Seite hat.
+- **Bearbeiten** öffnet die [Compose-Datei](#edit-a-compose-file) des Eintrags.
+  Einen Dienst können nur Administratoren bearbeiten.
 - Die Nadel heftet den Eintrag in der Seitenleiste unter **Angeheftet** an
   ([Angeheftete Einträge](admin-pages#pins)).
 - **Entfernen** nimmt den Eintrag von der Box. Bei einer App fragt es zuerst.
@@ -155,6 +157,40 @@ Dienst aus dem Store mit Zustand und Konto.
 Solange nichts in der Liste steht, wird sie nicht gezeigt. Die Seite
 **Installiert** und die Suche der Box zeigen denselben Zustand und dieselbe
 Seite.
+
+### Eine Compose-Datei bearbeiten \{#edit-a-compose-file}
+
+Eine Compose-Datei legt fest, welches Image eine App oder ein Dienst ausführt,
+mit welchen Einstellungen und welchen Ordnern. Steht dort **Funktioniert
+nicht**, kannst du die Datei selbst korrigieren:
+
+1. Drücke in der Zeile auf **Bearbeiten**. Die Seite zeigt, warum es nicht
+   funktioniert, und darunter die Datei. Bei einem Dienst aus dem Store, den
+   niemand geändert hat, ist es die Datei, aus der LosOS ihn startet.
+2. Ändere die Datei. Der Editor schlägt beim Tippen Schlüssel vor
+   ([Hilfe beim Schreiben von Code](../reference/code-editors.md)). Dateien,
+   die die Compose-Datei neben sich braucht, haben eigene Tabs; **Datei
+   hinzufügen** legt eine an.
+3. Die Box prüft den Text, während du schreibst. Würde sie ihn nicht
+   ausführen, sagt die Seite warum, und **Speichern und neu starten** ist
+   aus.
+4. Drücke auf **Speichern und neu starten**.
+
+Startet eine gespeicherte Version nicht, läuft die vorherige weiter, wenn es
+eine gab. **Funktionierende Version laden** holt dann die letzte Datei, die
+lief, zurück in den Editor.
+
+Ein geänderter Dienst behält deine Datei, bis du **Version aus dem Store
+verwenden** drückst. Seine Daten bleiben in beiden Fällen.
+
+Um eine eigene App hinzuzufügen, drücke oben im Store auf **Aus Compose
+hinzufügen**, gib ihr einen Namen und schreibe ihre Datei im
+[LosOS-App-Format](../in-depth/app-format).
+
+:::warning[Passwörter in der Datei]
+Die Datei eines Dienstes kann Passwörter enthalten, die die Box für ihn
+erzeugt hat. Nur Administratoren können sie öffnen.
+:::
 
 :::note[Apps von älteren Boxen]
 Eine Box, die früher Helm-Charts installiert hat, listet sie hier auch. Sie
@@ -215,5 +251,5 @@ willst. Ist LosOS Repos aus, behält die Box die Versionen selbst.
 Apps können auch als Compose-Datei im
 [LosOS-App-Format](../in-depth/app-format) kommen, eine, die du schreibst,
 oder eine, die ein Programm für dich schickt. Sie laufen als
-`notshared`, stehen unter **Apps und Dienste** und haben **Öffnen** und
-**Entfernen**, aber kein **Ändern**, weil sie keine Eigenschaften haben.
+`notshared`, stehen unter **Apps und Dienste**, und **Bearbeiten** öffnet ihre
+Datei ([Eine Compose-Datei bearbeiten](#edit-a-compose-file)).

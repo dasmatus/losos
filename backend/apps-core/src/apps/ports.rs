@@ -1,7 +1,7 @@
 //! The box's side of an install: the ports an app may get, the box's own app
 //! names it may not take, and the record it starts with.
 
-use super::{AppKind, ComposeRequest, Conflict, Phase, Record, RunAs};
+use super::{AppKind, ComposeRequest, Conflict, Phase, Record, RunAs, ShapeCtx};
 use alloc::{format, string::String, vec::Vec};
 
 /// The lowest port an app may listen on.
@@ -22,12 +22,16 @@ impl LowestPort {
 
 /// What lososd needs to know about this box to offer installs at all.
 #[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
-#[fields(set(builtin), new)]
+#[fields(set(builtin), build)]
 pub struct Config {
     /// The range Traefik forwards from, inclusive.
     ports: (u16, u16),
     /// Names the box's own apps already have (`losos.apps.builtin`).
     builtin: Vec<String>,
+    /// Ports the box keeps for itself (`$LOSOS_APPS_RESERVED_PORTS`).
+    reserved: Vec<u16>,
+    /// Ports the box's own apps listen on (`$LOSOS_APPS_TAKEN_PORTS`).
+    taken: Vec<(u16, String)>,
 }
 
 impl Config {
@@ -37,6 +41,32 @@ impl Config {
         let (first, last) = raw.trim().split_once('-')?;
         let (first, last) = (first.parse().ok()?, last.parse().ok()?);
         (first <= last && first >= LowestPort::Unprivileged.number()).then_some((first, last))
+    }
+
+    /// What the start of the app `release` holds its Compose file to, beside
+    /// the other apps and `services`, the Store's by port and name.
+    #[must_use]
+    pub fn shaping(
+        &self,
+        release: &str,
+        run_as: RunAs,
+        records: &[Record],
+        services: Vec<(u16, String)>,
+    ) -> ShapeCtx {
+        let apps = records
+            .iter()
+            .filter(|other| other.release() != release)
+            .filter_map(|other| Some((other.app_port()?, other.release().clone())));
+        let mut taken: Vec<(u16, String)> = apps.collect();
+        taken.extend(services);
+        taken.extend(self.taken.iter().cloned());
+        ShapeCtx::build()
+            .release(release.into())
+            .run_as(run_as)
+            .reserved(self.reserved.clone())
+            .taken(taken)
+            .service(None)
+            .done()
     }
 
     /// The ports opened on the LAN for apps and services, inclusive.

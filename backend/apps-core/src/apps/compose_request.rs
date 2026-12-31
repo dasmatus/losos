@@ -1,10 +1,10 @@
 //! `POST /api/apps/compose`: the body an app is sent in, checked.
 
 use super::{sent_files::SentFiles, AppKind, Conflict, Invalid, Record};
+use crate::compose::AppSource;
 use alloc::{
     format,
     string::{String, ToString},
-    vec::Vec,
 };
 use serde_json::Value;
 
@@ -14,10 +14,9 @@ use serde_json::Value;
 pub struct ComposeRequest {
     release: String,
     title: Option<String>,
-    /// The compose file as written, YAML or JSON.
-    compose: String,
-    /// The files beside it, by path relative to it.
-    files: Vec<(String, String)>,
+    source: AppSource,
+    /// The revision the writer started from, when they say so.
+    revision: Option<String>,
 }
 
 impl ComposeRequest {
@@ -35,9 +34,28 @@ impl ComposeRequest {
         Ok(Self {
             release,
             title: Self::title_of(body.get("title"))?,
-            compose: Self::compose_of(body.get("compose"))?,
-            files: SentFiles::read(body.get("files"))?,
+            source: Self::source_of(body)?,
+            revision: Self::revision_of(body),
         })
+    }
+
+    /// The Compose file of a body and the files beside it. A Store service's
+    /// comes the same way.
+    ///
+    /// # Errors
+    /// The first thing in it the box does not take, in a sentence.
+    pub fn source_of(body: &Value) -> Result<AppSource, Invalid> {
+        Ok(AppSource::new(
+            Self::compose_of(body.get("compose"))?,
+            SentFiles::read(body.get("files"))?,
+        ))
+    }
+
+    /// The revision a body says its writer started from.
+    #[must_use]
+    pub fn revision_of(body: &Value) -> Option<String> {
+        let named = body.get("revision").and_then(Value::as_str);
+        named.filter(|word| !word.is_empty()).map(str::to_string)
     }
 
     /// The app this one would replace among `records`, if there is one.

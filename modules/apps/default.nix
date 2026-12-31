@@ -35,9 +35,11 @@ let
     appUsers
     appsOn
     builtinNames
+    builtinTaken
     cfg
     enabled
     repoHome
+    reservedArg
     stateDir
     traefikDir
     ;
@@ -85,6 +87,9 @@ in
         LOSOS_APPS_DIR = stateDir;
         LOSOS_APPS_PORTS = "${toString cfg.ports.from}-${toString cfg.ports.to}";
         LOSOS_APPS_BUILTIN = lib.concatStringsSep "," builtinNames;
+        # lososd checks an app's ports before it saves it, as the job does.
+        LOSOS_APPS_RESERVED_PORTS = reservedArg;
+        LOSOS_APPS_TAKEN_PORTS = lib.concatStringsSep "," builtinTaken;
       };
 
       assertions = [

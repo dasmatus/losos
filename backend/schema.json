@@ -599,8 +599,63 @@
         "assistantSlug": {"type": "string"},
         "values": {"type": "object"},
         "installedAt": {"type": "string", "format": "date-time", "description": "ISO-8601, UTC."},
+        "compose": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["revision"],
+          "properties": {
+            "revision": {"type": "string"},
+            "storesPort": {"type": "integer"}
+          },
+          "description": "Present on a service that runs from a Compose file an administrator wrote, in store/sources/<id>/source/. storesPort is its page's port in the Store's version."
+        },
         "cloudUser": {"type": "string", "description": "A template's LosOS Cloud account; only that person lists it."},
         "runAs": {"$ref": "#/$defs/storeRunAs", "description": "Present on a service; the sync worker runs its unit as that account's uid with its data under /home/<account>/data/store, and refuses a record for an account whose side is off."}
+      }
+    },
+    "composeText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["compose", "files"],
+      "properties": {
+        "compose": {"type": "string"},
+        "files": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "appCompose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["release", "title", "compose", "files", "revision", "worked"],
+      "properties": {
+        "release": {"type": "string"},
+        "title": {"type": ["string", "null"]},
+        "compose": {"type": "string", "description": "As it was written."},
+        "files": {"type": "object", "additionalProperties": {"type": "string"}},
+        "revision": {"type": "string", "description": "A name for exactly this text."},
+        "worked": {"oneOf": [{"$ref": "#/$defs/composeText"}, {"type": "null"}], "description": "The last version that ran, when this one failed."}
+      }
+    },
+    "serviceCompose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "own", "compose", "files", "revision", "worked"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "own": {"type": "boolean", "description": "An administrator wrote it; false for the Store's."},
+        "compose": {"type": "string"},
+        "files": {"type": "object", "additionalProperties": {"type": "string"}},
+        "revision": {"type": "string"},
+        "worked": {"oneOf": [{"$ref": "#/$defs/composeText"}, {"type": "null"}]}
+      }
+    },
+    "composeVerdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["problem", "port"],
+      "properties": {
+        "problem": {"type": ["string", "null"], "description": "What the box refuses, in a sentence."},
+        "port": {"type": ["integer", "null"]}
       }
     },
     "storeInstalledList": {
@@ -2018,6 +2073,28 @@
         "out": "storeRemoval",
         "note": "Removes one installation record from the aggregate and deletes its per-item file. Removing a service needs an administrator even though the route is signed-in, matching install (403 otherwise). 404 for an id that is not installed. Audited."
       },
+      "GET /api/store/installed/{id}/compose": {
+        "auth": true,
+        "out": "serviceCompose",
+        "note": "The Compose file the service runs from: the one an administrator wrote (own:true), else the Store's, as losos-store-sync wrote it down. Administrator only, since it can hold passwords. 404 for an id that is not an installed service, 409 while the box has not set it up yet."
+      },
+      "POST /api/store/installed/{id}/compose": {
+        "auth": true,
+        "in": "{\"compose\": \"<Compose YAML or JSON>\", \"files\"?: {path: text}, \"revision\"?: \"<the version it started from>\"}",
+        "out": "serviceCompose",
+        "note": "Runs the service from this file from now on; losos-store-sync deploys it and the box goes back to the last version when it does not work. Held to the rules its start applies first: 400 with the refusal, and nothing changes. 409 when somebody else changed it since `revision`. Administrator only. Audited."
+      },
+      "DELETE /api/store/installed/{id}/compose": {
+        "auth": true,
+        "out": "{\"id\", \"own\": false}",
+        "note": "Runs the service as the Store has it again and drops the file written for it. Administrator only. Audited."
+      },
+      "POST /api/store/installed/{id}/check": {
+        "auth": true,
+        "in": "{\"compose\", \"files\"?}",
+        "out": "composeVerdict",
+        "note": "The check of POST /api/store/installed/{id}/compose alone. 200 with the problem, or with none. Administrator only."
+      },
       "POST /api/store/share": {
         "auth": true,
         "in": "storeShareRequest",
@@ -2055,6 +2132,23 @@
         "auth": true,
         "out": "appsResponse",
         "note": "The apps installed from Compose files (backend/src/apps.rs, records in /var/lib/losos/apps/<release>/app.json, mode 0600). Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches. HTTP-only, following GET /api/apps."
+      },
+      "POST /api/apps/compose": {
+        "auth": true,
+        "in": "{\"release\": \"<name>\", \"title\"?, \"compose\": \"<Compose YAML or JSON>\", \"files\"?: {path: text}, \"revision\"?: \"<the version it started from>\"}",
+        "out": "appRecord",
+        "note": "Installs an app from a Compose file, or changes one under the same name, in a `losos-app-<release>` unit. Held to the rules its start applies first: 400 with the refusal, and nothing changes. 409 while a job for it is running, or when somebody else changed it since `revision`. Audited."
+      },
+      "GET /api/apps/compose/{release}": {
+        "auth": true,
+        "out": "appCompose",
+        "note": "The app's Compose file and files as they were saved. 403 for a person who may only read the apps section, since they can hold passwords. 400 for an unknown name."
+      },
+      "POST /api/apps/check": {
+        "auth": true,
+        "in": "{\"release\", \"compose\", \"files\"?}",
+        "out": "composeVerdict",
+        "note": "The check POST /api/apps/compose makes before it saves (losos-apps-core, as losos-app-shape applies it). 200 with the problem, or with none. Changes nothing."
       },
       "POST /api/apps/remove": {
         "auth": true,

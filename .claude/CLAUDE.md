@@ -496,6 +496,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `nix/tests/apps-update.nix` updates, breaks and rolls one back. The store's
   services are stacks too, `store-<id>` (`modules/store/`,
   `nix/tests/store-docker.nix`); its MCPs stay Podman quadlets.
+  A Compose file is read, checked and saved through `apps::AppEditor` (an
+  app) or `store::ServiceEditor` (a Store service, administrators only), and
+  the page is `/apps/compose` (`src/apps/compose/`). A service's own file lies
+  in `<store>/sources/<id>/source`; the sync writes the Store's version of it
+  to `held/store-<id>/stores` (`modules/store/service-compose.sh`), and a file
+  it refuses leaves the running one. `nix/tests/store-own-compose.nix` runs it
+  for every listed service with no VM.
 - `chat.nix` + `backend/src/chat.rs` + `admin-ui/app/src/chat/` (LosOS
   Chat, `/chat/`, its own page of the admin UI): Synapse (unit
   `losos-chat`, SQLite) as `notshared` in `/home/notshared/data/chat/synapse`

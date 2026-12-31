@@ -5,6 +5,7 @@
 //! `docker stack deploy` takes, reading the app's files by [`AppFolder`].
 
 mod access_list;
+mod app_source;
 mod content_hash;
 mod env_file;
 mod page_ports;
@@ -18,6 +19,7 @@ mod socket_scan;
 mod stack;
 
 pub use access_list::AccessList;
+pub use app_source::AppSource;
 pub use env_file::EnvFile;
 pub use place::StackPlace;
 pub use project::Project;

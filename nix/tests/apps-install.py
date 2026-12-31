@@ -167,14 +167,11 @@ with subtest("an app in the LosOS app format runs as notshared"):
     ])
 
 with subtest("an app that asks for privileges is refused, with the reason"):
-    out = post("/api/apps/compose", "greedy.json")
-    assert out.endswith("200"), out
-    app = wait_phase("greedy", "failed", timeout=300)
-    assert "privileged" in app["message"], app
+    for path in ["/api/apps/check", "/api/apps/compose"]:
+        out = post(path, "greedy.json")
+        assert "privileged" in out, out
+    assert out.endswith("400"), out
     assert "greedy" not in box.succeed(f"{docker} stack ls")
-    record("refused", "An app that asks for privileges is refused with the reason.", [
-      pane("apps-refused", "text=privileged"),
-    ])
 
 with subtest("a second app runs beside the first"):
     out = post("/api/apps/compose", "hello.json")

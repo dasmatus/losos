@@ -31,7 +31,6 @@ pkgs.writeShellApplication {
   name = "losos-apps";
   runtimeInputs = [
     pkgs.jq
-    pkgs.yq-go
     pkgs.curl
     pkgs.coreutils
     pkgs.gnused
@@ -93,32 +92,20 @@ pkgs.writeShellApplication {
       exit 1
     }
 
-    # Ports other apps listen on, so two cannot both claim one.
-    taken=$(
-      {
-        for other in "''${LOSOS_APPS_DIR:-${stateDir}}"/*/app.json; do
-          [[ -e "$other" ]] || continue
-          jq -r --arg me "$release" \
-            'select(.release != $me and .appPort != null) | "\(.appPort)=\(.release)"' "$other"
-        done
-        # A store service's page (backend/store-core/src/page.rs).
-        services="''${LOSOS_STORE_DIR:-/var/lib/losos/store}/store.json"
-        [[ ! -e "$services" ]] || jq -r '(.installed // [])[]
-          | select(.kind == "service" and (.values.port | type) == "number")
-          | "\(.values.port)=\(.name | gsub("[,=]"; " "))"' "$services"
-        ${lib.concatMapStrings (p: "echo ${lib.escapeShellArg p}\n") builtinTaken}
-      } | paste -sd, -
-    )
+    appsDir="''${LOSOS_APPS_DIR:-${stateDir}}"
+    storeFile="''${LOSOS_STORE_DIR:-/var/lib/losos/store}/store.json"
+    builtinTaken=${lib.escapeShellArg (lib.concatStringsSep "," builtinTaken)}
+    ${builtins.readFile ./taken-ports.sh}
+    taken=$(taken_ports "$release" "")
 
     case "$action:$kind" in
       install:compose)
         echo "losos-apps: making $release from its compose file ($run_as)"
         rm -f "$report"
         mkdir -p "$dir/source/files"
-        if ! yq -o=json -I=0 '.' "$dir/source/compose.yaml" 2> "$dir/shape.err" \
-          | losos-app-shape --release="$release" --run-as="$run_as" --reserved="${reservedArg}" \
+        if ! losos-app-shape --release="$release" --run-as="$run_as" --reserved="${reservedArg}" \
             --taken="$taken" --report="$report" --daemon-uid="$(id -u "docker-$run_as")" \
-            --source "$dir/source/files" 2>> "$dir/shape.err"; then
+            --source "$dir/source/files" < "$dir/source/compose.yaml" 2> "$dir/shape.err"; then
           cat "$dir/shape.err" >&2
           if [[ -e "$report" ]] && jq -e '.ok == false' "$report" > /dev/null; then
             set_phase failed "$(jq -r '.refusal' "$report")"
