@@ -1,6 +1,6 @@
 import { HelpLink } from "@/components/ui/help-link";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
+import { Group, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type SiteForm } from "./site-settings";
 
 /** Repairs with OpenCode. They stand apart from the other AI features, for
@@ -37,9 +37,9 @@ export function AiRepairs({ form, masterOn }: { form: SiteForm; masterOn: boolea
           />
         )}
       </Group>
-      <GroupCaption>
+      <p className="mt-2 px-1.5">
         <HelpLink entry="repairs" label={t("repairs.settings.help")} />
-      </GroupCaption>
+      </p>
     </PaneSection>
   );
 }

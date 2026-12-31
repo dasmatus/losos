@@ -63,7 +63,7 @@ await check('a limit says when the box asks again', async () => {
   const paused = { code: 'modelLimit', until: Moment.At };
   const { page, clean } = await openStore(ground, { deployed: [broken], repairs: repairs({ paused }) });
   const text = await page.getByTestId('repairs-paused').innerText();
-  assert.match(text, /free models are at their limit\. The box asks again on (Dec 30|30 Dec)/);
+  assert.match(text, /free models answers now\. They are at their limit, or did not respond\. The box asks again on (Dec 30|30 Dec)/);
   await clean();
 });
 

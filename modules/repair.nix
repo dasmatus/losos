@@ -105,6 +105,8 @@ in
         description = "OpenCode looking for what is wrong with one service";
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
+        # Podman takes AppArmor for turned off when it cannot find this.
+        path = [ pkgs.apparmor-parser ];
         restartIfChanged = false;
         # lososd asks one model after another.
         startLimitIntervalSec = 0;

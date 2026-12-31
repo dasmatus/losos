@@ -76,9 +76,9 @@ export default defineMessages({
     de: "Die Box hat OpenCode so oft gefragt, wie sie es an einem Tag darf.",
   },
   "repairs.code.modelLimit": {
-    en: "All of OpenCode's free models are at their limit.",
-    sk: "Všetky bezplatné modely OpenCode sú na svojom limite.",
-    de: "Alle kostenlosen Modelle von OpenCode sind an ihrem Limit.",
+    en: "None of OpenCode's free models answers now. They are at their limit, or did not respond.",
+    sk: "Teraz neodpovedá žiadny z bezplatných modelov OpenCode. Sú na svojom limite alebo nereagovali.",
+    de: "Gerade antwortet keines der kostenlosen Modelle von OpenCode. Sie sind an ihrem Limit oder haben nicht reagiert.",
   },
   "repairs.code.privateRegistry": {
     en: "{image} is not from a public registry the box knows. Nothing about this service was sent to OpenCode.",
