@@ -96,8 +96,10 @@ opens their page instead.
 
 ## A profile page of your own \{#profile-page}
 
-Everyone on the box has a profile page. **See the whole profile** on someone's
-card opens it, and on your own card the same link opens yours.
+Everyone on the box has a profile page. To open yours, click your name at the
+bottom of the sidebar and choose **Your profile**. **Arrange your page** in
+**Settings > Your account** opens it ready to edit. For anyone else, use
+**See the whole profile** on their card.
 
 On your page, **Arrange your page** turns on the editing:
 

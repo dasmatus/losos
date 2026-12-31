@@ -102,9 +102,11 @@ Adressbuch, mit Bild, E-Mail-Adresse und Chat-Adresse. Steht sie schon darin,
 
 ## Deine eigene Profilseite \{#profile-page}
 
-Alle auf der Box haben eine Profilseite. **Ganzes Profil ansehen** auf der
-Karte einer Person öffnet sie, und auf deiner eigenen Karte öffnet derselbe
-Link deine.
+Alle auf der Box haben eine Profilseite. Deine öffnest du, indem du unten in
+der Seitenleiste auf deinen Namen klickst und **Dein Profil** wählst. **Seite
+gestalten** unter **Einstellungen > Dein Konto** öffnet sie gleich zum
+Bearbeiten. Die Seite einer anderen Person öffnet **Ganzes Profil ansehen**
+auf ihrer Karte.
 
 Auf deiner Seite schaltet **Seite gestalten** das Bearbeiten ein:
 
