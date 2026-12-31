@@ -113,9 +113,17 @@ with subtest("alpha's pages show them"):
         [{"waitFor": {"selector": "[data-mesh-storage=ready]"}}],
     )
     for old in UI_BEFORE:
+        # Without this change nobody lists boxes for alpha.
+        listing = json.loads(gateway.succeed("cat /var/lib/losos-registrar/pool.json"))
+        alpha.succeed(
+            "systemctl stop losos-storage-pool.timer losos-storage-pool.service",
+            f"printf 'pool\\t%s\\n' '{listing['id']}' | losos-hivemind ask -",
+        )
+        until("alpha alone", lambda: listed(alpha) == [])
         alpha.succeed(f"mount --bind {old} {UI}")
         pictures("before", [{"sleep": 8000}], [{"sleep": 8000}])
-        alpha.succeed(f"umount {UI}")
+        alpha.succeed(f"umount {UI}", "systemctl start losos-storage-pool.timer losos-storage-pool.service")
+        until("alpha's list again", lambda: listed(alpha) == others(alpha))
 
 with subtest("a box that is switched off stays on the list and comes back"):
     gamma.shutdown()
