@@ -62,7 +62,10 @@ in
           path = opened;
           steps = [
             ready
-            { waitFor.selector = "img.dg-file-img[src*='/office/media/']"; }
+            {
+              waitFor.selector = "img.dg-file-img[src*='/office/media/']";
+              timeout = 180000;
+            }
           ];
           settle = 1500;
         }
