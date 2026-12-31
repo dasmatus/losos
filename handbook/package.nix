@@ -15,7 +15,7 @@
 
 pkgs.stdenvNoCC.mkDerivation {
   pname = "losos-handbook";
-  version = "0.1.0";
+  version = import ../nix/release.nix;
   # The handbook draws its frame with the admin UI's own components and
   # palette (handbook/src/plugins/web-ui.ts), so those files come along;
   # nothing else of the SPA does, and an edit elsewhere never rebuilds it.

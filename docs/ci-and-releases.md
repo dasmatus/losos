@@ -281,13 +281,17 @@ put their files on the draft, and `publish-release.yml` publishes it once
 every file is there and matches its checksum. From v1.0.0 on GitHub then locks
 the files and the tag. `.github/RELEASING.md` has the steps.
 
-The version needs no bump first. The boot menus, the boot pictures,
-os-release, the console banners and `losos --version` show
-`nix/version.nix`. Every crate has the same version: each inherits it from
-`[workspace.package]` in the root `Cargo.toml`, `Cargo.lock` repeats it, and
-`tauri.conf.json` gives it to the LosOS app. `nix/check-crates.ts` fails when
-one of them differs or a crate names a version of its own. CI keeps them all
-on the newest tag:
+Every version of LosOS is the one in `nix/version.nix`, and *Release* makes
+no tag that differs from it. The boot menus, the boot pictures, os-release,
+the console banners and `losos --version` show it. Our Nix packages take it
+from `nix/release.nix`, and the `package.json` files name no version;
+`nix/check-versions.ts` fails on one written by hand. Every crate has the
+same version: each inherits it from `[workspace.package]` in the root
+`Cargo.toml`, `Cargo.lock` repeats it, and `tauri.conf.json` gives it to the
+LosOS app. `nix/check-crates.ts` fails when one of them differs or a crate
+names a version of its own. `bun .github/scripts/stamp-version.ts v1.1.0`
+moves all of these files to a new version. A tag made by hand can still be
+ahead of them, so CI catches up:
 
 - `version.yml` opens a pull request that moves these files to the
   newest `v*` tag when a tag is pushed, and again on any push to main that

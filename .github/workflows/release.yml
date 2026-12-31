@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to publish, e.g. 1.0.0 or 1.0.0-rc.1 (without the leading v)"
+        description: "Empty publishes the version nix/version.nix names. A release candidate of it is given whole, e.g. 1.1.0-rc.1"
         type: string
-        required: true
+        required: false
       channel:
         description: "Whether the GitHub release is a pre-release or a stable release"
         type: choice
@@ -60,25 +60,22 @@ jobs:
           ref: main
           fetch-depth: 0
           ssh-key: ${{ secrets.HISTORY_SCRUB_DEPLOY_KEY }}
-      - name: check the version
+      - uses: oven-sh/setup-bun@v2
+      - name: check the version against nix/version.nix
         id: version
         env:
           VERSION: ${{ inputs.version }}
           COMMIT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
-          tag="v${VERSION#v}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
-            echo "::error::Version must be SemVer, e.g. 1.0.0 or 1.0.0-rc.1."
-            exit 1
-          fi
-          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
-            echo "::error::Tag $tag already exists. Releases are write-once; choose a new version."
-            exit 1
-          fi
           commit="${COMMIT:-$(git rev-parse HEAD)}"
           if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$commit" HEAD; then
             echo "::error::$commit is no commit of main. Give its full hash."
+            exit 1
+          fi
+          tag=$(bun .github/scripts/release-tag.ts "$commit" "$VERSION")
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "::error::Tag $tag already exists. Releases are write-once; choose a new version."
             exit 1
           fi
           {
