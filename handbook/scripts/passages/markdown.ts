@@ -23,13 +23,26 @@ function idOf(heading: string, seen: Map<string, number>): string {
   return before === undefined ? slug : `${slug}-${before + 1}`;
 }
 
+/** `markdown` without its tags and comments. What one pass leaves can join
+ *  into a new one (`<<b>i>`), so it goes on until nothing changes. Code stays. */
+function untagged(markdown: string): string {
+  let text = markdown;
+  let before: string;
+  do {
+    before = text;
+    text = text.replace(
+      /(```[\s\S]*?```|`[^`\n]*`)|<!--[\s\S]*?-->|<\/?[a-zA-Z][^<>]*>/g,
+      (_, code?: string) => code ?? '',
+    );
+  } while (text !== before);
+  return text;
+}
+
 /** Markdown as the words it shows. */
 export function plain(markdown: string): string {
-  return markdown
-    .replace(/<!--[\s\S]*?-->/g, '')
+  return untagged(markdown)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/(```[\s\S]*?```|`[^`\n]*`)|<\/?[a-zA-Z][^<>]*>/g, (_, code?: string) => code ?? '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/^:::\w*(\[(.*)\])?$/gm, '$2')
     .replace(/^\|[\s:|-]+\|\n/gm, '')
