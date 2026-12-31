@@ -16,6 +16,8 @@ pub enum Stage {
     Off,
     Syncing,
     Synced,
+    /// The person paused it, on this device alone.
+    Paused,
     /// The last pass stopped, and why is in `detail`.
     Failed,
 }
@@ -60,6 +62,7 @@ impl Status {
             Stage::Syncing => crate::tr!("tui.sync.working", done = self.done, total = self.total),
             Stage::Synced if self.skipped.is_empty() => crate::tr!("tui.sync.synced"),
             Stage::Synced => crate::tr!("tui.sync.skipped", count = self.skipped.len()),
+            Stage::Paused => crate::tr!("tui.sync.paused"),
             Stage::Failed => crate::tr!("tui.sync.failed"),
         }
     }

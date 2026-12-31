@@ -1,4 +1,5 @@
 use super::Commit;
+use alloc::format;
 
 #[test]
 fn a_log_is_read_commit_by_commit() {
@@ -40,4 +41,13 @@ fn a_commit_names_its_parents_and_ends_its_message() {
         ["commit-tree", "t", "-p", "a", "-p", "b"]
     );
     assert_eq!(Commit::message("Water\n\n"), "Water\n");
+}
+
+#[test]
+fn a_parent_is_asked_for_by_a_whole_id_alone() {
+    let id = "ab".repeat(20);
+    let args = Commit::parent_args(&id).unwrap();
+    assert_eq!(args[3], format!("{id}^1^{{commit}}"));
+    assert_eq!(Commit::parent_args("main"), None);
+    assert_eq!(Commit::parent_args("--all"), None);
 }

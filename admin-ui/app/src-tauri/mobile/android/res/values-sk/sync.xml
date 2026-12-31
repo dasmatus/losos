@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sync_name">Synchronizácia LosOS Cloud</string>
+    <string name="sync_looking">Hľadajú sa zmeny</string>
+    <string name="sync_working">Synchronizuje sa, %1$d z %2$d</string>
+    <string name="sync_synced">Aktuálne</string>
+    <string name="sync_paused">Pozastavené</string>
+    <string name="sync_failed">Nesynchronizuje sa</string>
+    <string name="sync_pause">Pozastaviť synchronizáciu</string>
+    <string name="sync_resume">Pokračovať v synchronizácii</string>
 </resources>

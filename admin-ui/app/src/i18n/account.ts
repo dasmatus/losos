@@ -6,6 +6,11 @@ import { defineMessages } from "./define";
  * the other panes'. */
 
 export default defineMessages({
+  "account.appSync.title": {
+    en: "Files on this device",
+    sk: "Súbory v tomto zariadení",
+    de: "Dateien auf diesem Gerät",
+  },
   "account.failed": {
     en: "Could not load your account.",
     sk: "Váš účet sa nepodarilo načítať.",

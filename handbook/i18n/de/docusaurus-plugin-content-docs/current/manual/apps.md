@@ -46,7 +46,8 @@ unter Store in der Seitenleiste eine eigene Seite:
 - **Installiert** listet alles, was aus dem Store kam, wohin und wann.
 - **MCP / Assistenten** enthält Add-ons für die Assistenten.
 - **Systemdienste**, **Automatisierung**, **Dateien** und **Medien** enthalten
-  Dienste, die die Box ausführen kann.
+  Dienste, die die Box ausführen kann. **Systemdienste** zeigt alle, nach
+  ihrem Zweck gruppiert.
 - **Fähigkeiten** und **Vorlagen** enthalten Anleitungen für die Assistenten
   und Dokumente für LosOS Office.
 - **Teilen** enthält die Fähigkeiten und Einstellungen, die Leute auf der Box

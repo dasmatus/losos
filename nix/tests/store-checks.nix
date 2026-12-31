@@ -10,6 +10,6 @@
   losos-store-watch = import ./store-watch.nix { inherit pkgs; };
   # The Store: its gate on add-ons, its pages, and what runs on the box.
   losos-store-gate = import ./store-gate.nix { inherit pkgs; };
-  losos-store-pages = import ./store-pages.nix { inherit pkgs; };
+  losos-store-pages = import ./store-pages.nix { inherit pkgs lososPkgs; };
   losos-deployed = import ./deployed.nix { inherit pkgs lososPkgs; };
 }

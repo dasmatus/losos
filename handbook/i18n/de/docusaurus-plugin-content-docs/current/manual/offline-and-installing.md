@@ -131,14 +131,31 @@ dafür gibt es noch kein `losos`.
 
 ### Deine Dateien auf diesem Gerät \{#sync-with-the-app}
 
-**Dateien mit diesem Gerät abgleichen** unten in der Seitenleiste der App hält
+Öffne in der App **Einstellungen** > **Dein Konto** > **Dateien auf diesem
+Gerät** und wähle **Dateien mit diesem Gerät abgleichen**. Die App hält dann
 den Ordner `LosOS` in deinem Benutzerordner mit deinen Dateien in LosOS Cloud
 gleich, in beide Richtungen. Das geht unter Linux, Windows und auf dem Mac,
 beginnt nach jeder Anmeldung am Computer von selbst und läuft auch bei
-geschlossener App weiter. Das Flatpak nimmt stattdessen `LosOS boxes` und
-gleicht ab, solange es offen ist. Die Seitenleiste zeigt den Stand, ein Klick darauf
-öffnet den Ordner, und **Abgleich beenden** hört auf und lässt die Dateien
-liegen.
+geschlossenem Fenster weiter. Das Flatpak nimmt stattdessen `LosOS boxes`.
+Dieselbe Stelle zeigt den Stand, ein Klick darauf öffnet den Ordner, und
+**Abgleich beenden** hört auf und lässt die Dateien liegen.
+
+Solange der Abgleich an ist, hat die App ein Symbol im Infobereich, auf dem Mac
+in der Menüleiste: aktuell, beim Abgleichen, angehalten oder durch einen Fehler
+gestoppt. Das Menü sagt, wie es um jede Box steht, und öffnet die App oder den
+abgeglichenen Ordner. Dort kannst du auch:
+
+- **Abgleich anhalten** und **Abgleich fortsetzen**, für alle Boxen zugleich.
+- **Nach dem Schließen des Fensters weiter abgleichen** ausschalten, was auch
+  unter **Dateien auf diesem Gerät** steht. Der Abgleich endet dann mit dem
+  Fenster, und die App startet nicht mehr bei der Anmeldung.
+- **Beenden und Abgleich stoppen**, bis du die App öffnest oder dich wieder am
+  Computer anmeldest.
+
+Unter Linux braucht das Symbol einen Desktop oder eine Leiste, die solche
+Symbole zeigt, etwa KDE Plasma oder Waybar; GNOME braucht die Erweiterung
+AppIndicator. Das Flatpak startet bei der Anmeldung nur dort, wo der Desktop das
+für Flatpaks unterstützt.
 
 Eine auf beiden Seiten geänderte Datei bleibt doppelt: die der Box unter ihrem
 Namen, deine unter einem Namen wie `notes (laptop 2026-12-22 16.30).md`. Eine
@@ -159,7 +176,7 @@ Jedes Gerät hat in LosOS Cloud unter **Geräte** einen Eintrag; wer ihn dort
 löscht, beendet den Abgleich. Dasselbe macht
 [`losos sync`](terminal#keep-a-folder-in-sync) im Terminal.
 
-![Die LosOS-App: die Fensterknöpfe oben rechts, der Stand des Abgleichs unten in der Seitenleiste.](@site/docs/img/app-sync.png)
+![Die LosOS-App: die Fensterknöpfe oben rechts, der Stand des Abgleichs unter Dateien auf diesem Gerät in den Einstellungen.](@site/docs/img/app-sync.png)
 
 ### Das Fenster der App \{#the-apps-window}
 
@@ -205,13 +222,21 @@ Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
 Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in
 der Weboberfläche der Box, bevor du **Ja, denselben** wählst.
 
-**Dateien mit diesem Gerät abgleichen** steht auch auf dem Handy in der
-Seitenleiste.
+**Dateien mit diesem Gerät abgleichen** steht auf dem Handy an derselben
+Stelle.
 
 - **Android.** Deine Dateien erscheinen auch in der Dateien-App und in der
   Dateiauswahl jeder App unter **LosOS**. Dort lassen sie sich öffnen, ändern,
-  hinzufügen und löschen. Solange der Abgleich läuft, zeigt Android eine
-  Benachrichtigung.
+  hinzufügen und löschen. Solange der Abgleich an ist, zeigt Android
+  seinen Stand in einer Benachrichtigung, auch bei geschlossener App, und du
+  kannst ihn dort anhalten.
 - **iPhone und iPad.** Deine Dateien liegen in der Dateien-App unter **Auf
-  meinem iPhone**, **LosOS**. Bei geschlossener App entscheidet iOS, wann
-  abgeglichen wird.
+  meinem iPhone**, **LosOS**. Mit **Im Hintergrund weiter abgleichen**
+  gleicht die App auch hinter anderen Apps ab, und eine Benachrichtigung zeigt
+  den Stand. Damit sie das darf, spielt sie Stille ab, was etwas Akku
+  verbraucht und deine Musik nicht anhält. Ohne die Einstellung wird ein großer
+  Kopiervorgang, den du gestartet hast, ab iOS 26 trotzdem im Hintergrund
+  fertig, und sonst entscheidet iOS, wann abgeglichen wird. Die Benachrichtigung
+  lässt sich in iOS wegwischen; bei der nächsten Änderung kommt sie wieder.
+  Schließt du die App im App-Umschalter, ruht der Abgleich, bis du sie wieder
+  öffnest.

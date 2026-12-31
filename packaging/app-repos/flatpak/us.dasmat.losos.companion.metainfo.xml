@@ -52,6 +52,12 @@
     <content_attribute id="social-audio">intense</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.9.1" date="2026-12-30">
+      <url type="details">https://github.com/dasmatus/losos/releases/tag/v0.9.1</url>
+      <description>
+        <p>The first start is new, boxes are found by their .local name inside the Flatpak, and sign-ins stay in the keyring.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-16">
       <url type="details">https://github.com/dasmatus/losos/releases/tag/v0.8.0</url>
       <description>

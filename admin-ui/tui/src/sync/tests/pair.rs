@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::cloud::Cloud;
-use crate::sync::{Folder, Pass, Report};
+use crate::sync::{Folder, Pass, Report, Status, Watch};
 
 /// A folder and a cloud, and passes between them.
 #[derive(losos_fields::Fields)]
@@ -44,13 +44,29 @@ impl Pair {
     }
 
     pub(super) fn sync(&self) -> crate::problem::Result<Report> {
+        self.sync_seeing(|_| {})
+    }
+
+    pub(super) fn sync_seeing(&self, seen: impl FnMut(&Status)) -> crate::problem::Result<Report> {
         Pass::build()
             .folder(&self.folder())
             .credential(&self.cloud.credential())
             .pin(None)
             .device("thinkpad")
             .done()
-            .settle(|_| {})
+            .settle(seen)
+    }
+
+    /// Pass after pass until the folder is no longer wanted.
+    pub(super) fn watch(&self, seen: impl FnMut(&Status)) {
+        let (folder, credential) = (self.folder(), self.cloud.credential());
+        let pass = Pass::build()
+            .folder(&folder)
+            .credential(&credential)
+            .pin(None)
+            .device("thinkpad")
+            .done();
+        Watch::new(pass).run(|| true, seen).unwrap();
     }
 
     pub(super) fn write(&self, path: &str, text: &str) {

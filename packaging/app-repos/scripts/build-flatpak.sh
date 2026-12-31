@@ -69,13 +69,15 @@ install -m 644 "$PACKAGING/flatpak/us.dasmat.losos.companion.desktop" \
   "$build/files/share/applications/us.dasmat.losos.companion.desktop"
 install -m 644 "$PACKAGING/flatpak/us.dasmat.losos.companion.metainfo.xml" \
   "$build/files/share/metainfo/us.dasmat.losos.companion.metainfo.xml"
-for pair in 32x32:32x32 128x128:128x128 512x512:256x256@2; do
-  size=${pair%%:*}
-  source_size=${pair##*:}
-  mkdir -p "$build/files/share/icons/hicolor/$size/apps"
-  install -m 644 "$build/files/appimage/usr/share/icons/hicolor/$source_size/apps/losos-app.png" \
+# The sizes depend on the release: v0.8.0 has its 512 px icon as 256x256@2.
+shopt -s failglob
+for icon in "$build/files/appimage/usr/share/icons/hicolor"/*/apps/losos-app.png; do
+  size=$(basename "$(dirname "$(dirname "$icon")")")
+  [ "$size" != "256x256@2" ] || size=512x512
+  install -D -m 644 "$icon" \
     "$build/files/share/icons/hicolor/$size/apps/us.dasmat.losos.companion.png"
 done
+shopt -u failglob
 # An app older than sandbox.rs keeps its files all over the home folder.
 sandbox="https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-dasmatus/losos}/$tag/admin-ui/app/src-tauri/src/sandbox.rs"
 case $(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' "$sandbox") in
@@ -85,7 +87,8 @@ case $(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' "$sandbox") in
 esac
 flatpak build-finish "$build" --command=losos-app --share=network --share=ipc \
   --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=dri \
-  --talk-name=org.freedesktop.secrets "${folders[@]}"
+  --talk-name=org.freedesktop.secrets \
+  --talk-name=org.kde.StatusNotifierWatcher "${folders[@]}"
 mkdir -p "$build/files/share/app-info/xmls" "$build/files/share/app-info/icons/flatpak"
 appstreamcli compose --no-net --prefix=/ --result-root="$build/files" \
   --data-dir="$build/files/share/app-info/xmls" \

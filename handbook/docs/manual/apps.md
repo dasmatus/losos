@@ -44,7 +44,8 @@ under Store in the sidebar:
 - **Installed** lists all that came from the Store, where it went and when.
 - **MCP / assistants** holds add-ons for the assistants.
 - **System services**, **Automation**, **Files** and **Media** hold services
-  the box can run.
+  the box can run. **System services** has all of them, grouped by what they
+  are for.
 - **Skills** and **Templates** hold instructions for the assistants and
   documents for LosOS Office.
 - **Sharing** holds the skills and settings people on the box have shared.
