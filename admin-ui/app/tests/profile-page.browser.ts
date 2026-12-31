@@ -80,7 +80,7 @@ await check('a reader sees the parts in the order their owner gave them', async 
   assert.equal(await page.getByTestId('accolade').count(), 4);
   await page.getByRole('heading', { name: 'Now growing' }).waitFor();
   await page.getByTestId('person-card-add').waitFor();
-  assert.equal(await page.getByTestId('profile-arrange').count(), 0, 'a reader arranges nothing');
+  assert.equal(await page.getByTestId('profile-edit').count(), 0, 'a reader edits nothing');
   await page.getByRole('button', { name: 'Report' }).click();
   await page.getByTestId('report-dialog').waitFor();
   assert.deepEqual(errors, []);
@@ -88,7 +88,7 @@ await check('a reader sees the parts in the order their owner gave them', async 
 });
 
 await check('an accolade is written with its emoji, and put first', async () => {
-  const { page, errors, saved } = await open(`/people/${SHELL_ME.name}?edit`);
+  const { page, errors, saved } = await open('/settings/account');
   await page.getByTestId('accolade-add').click();
   await page.getByTestId('accolade-title').fill('Fastest rebuild');
   await page.getByTestId('accolade-emblem').click();
@@ -110,7 +110,7 @@ await check('an accolade is written with its emoji, and put first', async () => 
 });
 
 await check('a refused accolade stays in the dialog to be fixed', async () => {
-  const { page } = await open(`/people/${SHELL_ME.name}?edit`);
+  const { page } = await open('/settings/account');
   await page.getByTestId('accolade-add').click();
   await page.getByTestId('accolade-title').fill('Refused');
   await page.getByTestId('accolade-save').click();
@@ -120,8 +120,7 @@ await check('a refused accolade stays in the dialog to be fixed', async () => {
 });
 
 await check('the parts of a page move, hide and come back', async () => {
-  const { page, saved } = await open(`/people/${SHELL_ME.name}`);
-  await page.getByTestId('profile-arrange').click();
+  const { page, saved } = await open('/settings/account');
   await page.getByRole('button', { name: 'Move Forum up' }).click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid^=showcase-]')[1]?.getAttribute('data-testid') === 'showcase-forum');
   assert.deepEqual(saved[0], { showcases: ['accolades', 'forum', 'words', 'repos'] });
@@ -131,7 +130,7 @@ await check('the parts of a page move, hide and come back', async () => {
   await page.getByTestId('words-title').fill('Now reading');
   await page.getByTestId('words-body').fill('The handbook.');
   await page.getByTestId('words-save').click();
-  await page.getByTestId('profile-arrange').click();
+  await page.goto(`${origin}/people/${SHELL_ME.name}`, { waitUntil: 'networkidle' });
   await page.getByTestId('showcase-words').getByText('The handbook.').waitFor();
   await page.getByTestId('showcase-repos').waitFor({ state: 'detached' });
   assert.deepEqual(await order(page), ['showcase-forum', 'showcase-words'], 'empty parts stay off the page');
@@ -144,33 +143,26 @@ await check('an address with nobody behind it says so', async () => {
   await page.close();
 });
 
-await check('your name in the sidebar and Your account both lead to your page', async () => {
-  const { page, errors } = await open('/settings/account');
-  const own = `/people/${SHELL_ME.name}`;
-  await page.getByTestId('profile-arrange-link').click();
-  await page.getByTestId('accolade-add').waitFor();
-  assert.equal(new URL(page.url()).pathname, own);
-  await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
-  await page.getByTestId('signed-in-as').click();
-  await page.getByRole('menuitem', { name: 'Your profile' }).click();
-  await page.getByTestId('profile-arrange').waitFor();
-  assert.equal(new URL(page.url()).pathname, own);
+await check('your own page leads to Your account, where its parts are', async () => {
+  const { page, errors } = await open(`/people/${SHELL_ME.name}`, structuredClone(evas));
+  await page.getByTestId('accolade').first().waitFor();
+  assert.equal(await page.getByTestId('accolade-add').count(), 0, 'the page itself is only read');
+  await page.getByTestId('profile-edit').click();
+  await page.getByTestId('own-parts').getByTestId('accolade-add').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/settings/account');
   assert.deepEqual(errors, []);
   await page.close();
 });
 
-await check('someone a sign-in rule holds is offered no page they cannot open', async () => {
+await check('someone a sign-in rule holds is not shown parts they cannot save', async () => {
   const { page } = await open('/settings/account', blank(), undefined, ['password']);
   await page.getByTestId('profile-card').waitFor();
-  assert.equal(await page.getByTestId('profile-arrange-link').count(), 0);
-  await page.getByTestId('signed-in-as').click();
-  await page.locator('[data-slot=person-menu]').waitFor();
-  assert.equal(await page.getByTestId('person-menu-profile').count(), 0);
+  assert.equal(await page.getByTestId('own-parts').count(), 0);
   await page.close();
 });
 
-await check('the page fits a phone, arranged or not', async () => {
-  for (const path of ['/people/eva', `/people/${SHELL_ME.name}?edit`]) {
+await check('the page fits a phone, and so does arranging it', async () => {
+  for (const path of ['/people/eva', '/settings/account']) {
     const { page } = await open(path, structuredClone(evas), { width: 360, height: 740 });
     await page.getByTestId('accolade').first().waitFor();
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);

@@ -22,6 +22,8 @@ fn from(ports: (u16, u16)) -> Config {
     Config {
         ports,
         builtin: Vec::new(),
+        reserved: Vec::new(),
+        taken: Vec::new(),
     }
 }
 

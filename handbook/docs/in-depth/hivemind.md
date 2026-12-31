@@ -90,6 +90,11 @@ exchange, one per direction, and numbered, so a box in the middle can
 neither read a frame nor replay, reorder or reflect one. A box that is not
 paired is refused at the handshake.
 
+A box whose people use LosOS Chat also tells its paired boxes who is on it:
+each person's sign-in name and the name they chose. It says so every half
+minute, and nothing is kept on a disk. LosOS Repos offers those people when
+someone [shares a repository](../manual/losos-repos.md#choose-who-works-on-it).
+
 ## Candidates
 
 A person's hive is stored on their home box, the first box the edge sent them

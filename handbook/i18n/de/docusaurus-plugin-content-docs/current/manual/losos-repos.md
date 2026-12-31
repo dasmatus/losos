@@ -58,6 +58,24 @@ Repositorys und einen Knopf **Anmelden**.
 
 ![Die Einstellungen eines Repositorys: Name und Beschreibung, Wer es sieht auf Diese Box und der Schalter für das KI-Review.](@site/docs/img/git-settings-de.png)
 
+### Wer daran arbeitet \{#choose-who-works-on-it}
+
+In den **Einstellungen** eines Repositorys gibt es den Abschnitt **Personen**.
+Tippe unter **Jemanden hinzufügen** einen Teil eines Namens: Das Feld bietet
+alle mit einem Konto auf dieser Box an und die Personen der mit ihr
+[gekoppelten](../in-depth/hivemind.md#koppeln) Boxen, jeweils mit dem Namen
+ihrer Box. Wähle eine Person und was sie darf, und drücke **Hinzufügen**:
+
+- **Lesen**: ein privates Repository öffnen und klonen.
+- **Schreiben**: auch pushen und Pull-Requests zusammenführen.
+- **Verwalten**: auch die Einstellungen ändern. Nur für Personen dieser Box.
+
+Die Liste unter dem Feld zeigt alle, die du hinzugefügt hast. Dort änderst du,
+was jemand darf, oder entfernst die Person. Eine Chat-Adresse einer Box, die
+nicht gekoppelt ist, etwa `eva@kitchenbox.local`, kannst du ganz eintippen. Wie
+sie sich dann anmeldet, steht unter
+[Leute von anderen Boxen](#people-of-other-boxes).
+
 ### Von GitHub importieren \{#import-from-github}
 
 **Von GitHub importieren** auf der ersten Seite kopiert ein Repository auf die

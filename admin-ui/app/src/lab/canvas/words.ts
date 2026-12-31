@@ -3,6 +3,7 @@
  * of what it means with its arrows, and a model reads only words. */
 
 import type { ArrowEdge, CardNode, Picked, Snap } from "../core";
+import { arrowSentences } from "./arrow-words";
 import { inside } from "./inside";
 
 const said = (text: string | undefined): string => (text ?? "").trim();
@@ -33,32 +34,23 @@ function groupOf(card: CardNode, groups: readonly CardNode[]): CardNode | undefi
     .sort((one, other) => one.width * one.height - other.width * other.height)[0];
 }
 
-function arrow(edge: ArrowEdge, from: string, to: string): string {
-  const back = edge.fromEnd === "arrow";
-  const forth = edge.toEnd !== "none";
-  const label = said(edge.label).replace(/\s+/g, " ");
-  const line = back && forth ? `${from} <-> ${to}` : back ? `${to} -> ${from}` : forth ? `${from} -> ${to}` : `${from} -- ${to}`;
-  return label === "" ? `- ${line}` : `- ${line} (${label})`;
-}
-
 /** Empty when the selection has no words at all. */
 export function selectionWords(snap: Snap, picked: Picked): string {
   const cards = shown(snap, picked);
   const groups = cards.filter((card) => card.type === "group");
-  const inGroup = (group: CardNode | undefined) => cards.filter((card) => card.type !== "group" && words(card) !== "" && groupOf(card, groups) === group);
+  const names = new Map(cards.map((card) => [card.id, name(card)]));
+  const drawn = snap.edges.filter((edge) => said(names.get(edge.fromNode)) !== "" && said(names.get(edge.toNode)) !== "");
+  // The arrows name a card already: a small model that reads it twice counts it twice.
+  const told = (card: CardNode) => groups.length < 2 && words(card) === names.get(card.id) && drawn.some((edge) => edge.fromNode === card.id || edge.toNode === card.id);
+  const inGroup = (group: CardNode | undefined) => cards.filter((card) => card.type !== "group" && words(card) !== "" && !told(card) && groupOf(card, groups) === group);
   const parts = inGroup(undefined).map(words);
   for (const group of groups) {
     const held = inGroup(group).map((card) => `- ${words(card)}`);
     const title = said(group.label);
-    if (title === "" && held.length === 0) continue;
-    parts.push([`Cards in the group "${title}":`, ...held].join("\n"));
+    if (title !== "") held.unshift(`Group: ${title}`);
+    if (held.length > 0) parts.push(held.join("\n"));
   }
-  if (parts.length === 0) return "";
-  const names = new Map(cards.map((card) => [card.id, name(card)]));
-  const arrows = snap.edges.flatMap((edge) => {
-    const [from, to] = [names.get(edge.fromNode) ?? "", names.get(edge.toNode) ?? ""];
-    return from === "" || to === "" ? [] : [arrow(edge, from, to)];
-  });
-  if (arrows.length > 0) parts.push(["Arrows:", ...arrows].join("\n"));
+  const arrows = arrowSentences(drawn, names);
+  if (arrows.length > 0) parts.push(arrows.join("\n"));
   return parts.join("\n\n");
 }

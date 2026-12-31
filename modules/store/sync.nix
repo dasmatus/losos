@@ -54,7 +54,7 @@ pkgs.writeShellApplication {
     pkgs.jq
     config.systemd.package
     config.lososInternal.stacks.deploy
-    (import ./service-stack.nix { inherit pkgs; })
+    (import ./service-stack.nix { inherit pkgs lib config; })
   ];
   text = lib.concatStringsSep "\n" [
     settings

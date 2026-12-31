@@ -55,7 +55,7 @@ import { paneFromPath } from "@/lib/routes";
 import { useT } from "@/lib/i18n-react";
 import {
   AppEditorScreen, AppScreen, Calendar, Chat, ChatVouch, Ci, Cloud, Contacts, Diagrams, fetchScreensWhenIdle, Git, Home, Mail,
-  Office, PageEditorDock, Person, Reminders, Settings, Sheets, Tour, TvView, WidgetBoard, Wikis, Wizard,
+  Office, PageEditorDock, Person, Reminders, Settings, Sheets, Tour, TvView, WidgetBoard, Wikis, Wizard, ComposeScreen,
 } from "@/lib/screens";
 import { usePreparedLinks } from "@/lib/heading-to";
 import { useCloudLinks } from "@/lib/cloud-links";
@@ -149,11 +149,11 @@ function ShellInner({
           <Route path="/office" element={<Office hash={hash} />} />
           <Route path="/sheets" element={<Sheets />} />
           <Route path="/apps/new" element={<AppEditorScreen />} />
+          <Route path="/apps/compose" element={<ComposeScreen />} />
           <Route path="/apps/:id" element={<AppScreen />} />
           <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
-          {/* nginx answers /mail with 404 off the shared side
-              (modules/containers.nix); the screen says so too if the box
-              leaves it while the page is open. */}
+          {/* nginx answers /mail with 404 off the shared side; the screen
+              says so too if the box leaves it while the page is open. */}
           <Route path="/mail" element={<Mail />} />
           {/* nginx answers /contacts with 404 off the shared side too. */}
           <Route path="/contacts" element={<Contacts />} />

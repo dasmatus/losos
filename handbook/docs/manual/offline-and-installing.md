@@ -108,9 +108,8 @@ On 64-bit x86 Linux the app, unless it is the Flatpak, also sets up `losos`,
 [the terminal client](terminal), and uses it for you. Pick your box, compare
 its certificate and sign in at LosOS Login once. The app then has:
 
-1. downloaded `losos` from the latest release into `~/.local/bin`, checked
-   against its published checksum, unless a `losos` that can do this is
-   already on your `PATH`;
+1. copied the `losos` it comes with to `~/.local/bin`, unless one that can
+   do this is already on your `PATH`;
 2. signed `losos` in, as `losos auth login` does, with the sign-in kept in
    the desktop's keychain;
 3. signed its own window in with the same sign-in.
@@ -125,7 +124,7 @@ terminal client**, which opens `losos` in your terminal. In the app, **Your acco
 the devices page of LosOS Cloud and an empty repository in LosOS Repos link to
 it too.
 
-If `losos` cannot be downloaded or cannot reach the keychain, the app says
+If `losos` cannot be copied there or cannot reach the keychain, the app says
 why. **Open without it** opens the box, and LosOS Login asks in the window.
 On Windows and Mac the app always opens the box that way, since there is no
 `losos` for them yet.

@@ -98,6 +98,7 @@ impl TestBox {
             repos_rooms: crate::repos_rooms::Rooms::at(dir.join("repos-rooms.json")),
             office_rooms: crate::office_rooms::Rooms::at(dir.join("office-rooms.json")),
             contacts: false,
+            mesh_people: crate::http::chat::mesh_people::MeshPeople::from_env(),
             mail: crate::mail::Mail::from_env(),
             mail_keys: None,
             credentials: crate::credentials::from_env(),

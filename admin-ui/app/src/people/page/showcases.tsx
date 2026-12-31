@@ -35,34 +35,35 @@ function Hidden({ page, busy, change }: { page: ProfilePage; busy: boolean; chan
   );
 }
 
-/** The parts of someone's page in the order they gave them. While its
- *  owner arranges it, every part shows, with its controls. */
+/** The parts of someone's page in the order they gave them. With `arrange`,
+ *  in the owner's Settings, every part shows, with its controls. */
 export function Showcases({
   profile,
   page,
-  arranging,
-  busy,
-  change,
+  arrange,
 }: {
   profile: Profile;
   page: ProfilePage;
-  arranging: boolean;
-  busy: boolean;
-  change: (next: Partial<ProfilePage>) => Promise<boolean>;
+  arrange?: { busy: boolean; change: (next: Partial<ProfilePage>) => Promise<boolean> };
 }) {
   const t = useT();
   const on = (part: Showcase): boolean => page.showcases.includes(part);
   const forum = useCard(`${profile.name} posts`, on("forum"), () => writtenBy(profile)) ?? [];
-  const repos = useCard(`${profile.name} repositories`, on("repos"), async () => theirRepos(await myRepos<Repo[]>(), profile)) ?? [];
+  const repos = useCard(`${profile.name} repositories`, on("repos"), async () => {
+    const mine = await myRepos<unknown>();
+    return Array.isArray(mine) ? theirRepos(mine as Repo[], profile) : [];
+  }) ?? [];
 
+  const change = arrange?.change ?? (async () => false);
+  const arranging = arrange !== undefined;
   const controls = (part: Showcase, at: number): Arranging | undefined => {
-    if (!arranging) return undefined;
+    if (arrange === undefined) return undefined;
     const step = (by: 1 | -1) => () => void change({ showcases: moved(page.showcases, at, by) });
     return {
       up: at === 0 ? undefined : step(-1),
       down: at === page.showcases.length - 1 ? undefined : step(1),
       hide: () => void change({ showcases: page.showcases.filter((other) => other !== part) }),
-      busy,
+      busy: arrange.busy,
     };
   };
 
@@ -84,7 +85,7 @@ export function Showcases({
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="showcases">
       {parts.map((part) => draw(part, page.showcases.indexOf(part)))}
-      {arranging && <Hidden page={page} busy={busy} change={change} />}
+      {arrange !== undefined && <Hidden page={page} busy={arrange.busy} change={change} />}
       {!parts.some(drawn) && (
         <Empty>
           <EmptyHeader>

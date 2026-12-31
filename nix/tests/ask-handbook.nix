@@ -9,9 +9,10 @@
 #   * Ask AI over a whole diagram sends its groups and arrows.
 #
 # `repo` and `old` build the same box from another tree, for a pull
-# request's "before" pictures. `ollama` is the address of a real Ollama the
-# box can reach, so the pictures show what the model really answers; what
-# was sent is then not checked, because only the stand-in keeps it.
+# request's "before" pictures. `ollama` is the host:port of a real Ollama
+# the box can reach (10.0.2.2:11434 for one on the machine running the
+# test), so the pictures show what the model really answers. What was sent is
+# then not checked, because only the stand-in keeps it.
 {
   pkgs,
   repo ? null,
@@ -40,7 +41,6 @@ let
     inherit pkgs from answers;
     ui = lib.id;
   };
-  url = if ollama == null then "http://127.0.0.1:11434" else ollama;
 in
 pkgs.testers.nixosTest {
   name = if old then "losos-ask-handbook-before" else "losos-ask-handbook";
@@ -55,9 +55,12 @@ pkgs.testers.nixosTest {
       # What modules/builder.nix sets.
       systemd.services.lososd.environment = {
         LOSOS_ASSISTANT_THINKING = lib.mkForce "0";
-        LOSOS_ASSISTANT_URL = lib.mkForce url;
       }
       // lib.optionalAttrs (!old) { LOSOS_HANDBOOK_PASSAGES = "${handbook}/passages"; };
+      # lososd asks a model on loopback only, so a real one is forwarded there.
+      systemd.services.assistant-model-stand-in = lib.mkIf (ollama != null) {
+        serviceConfig.ExecStart = lib.mkForce "${pkgs.socat}/bin/socat TCP-LISTEN:11434,bind=127.0.0.1,fork,reuseaddr TCP:${ollama}";
+      };
     };
   };
 

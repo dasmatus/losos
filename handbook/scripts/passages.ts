@@ -47,11 +47,19 @@ export async function pagesIn(lang: string): Promise<Page[]> {
   );
 }
 
+/** A built page. The public site keeps `/` for its landing page and has the
+ * handbook's first page at `/welcome/` (docusaurus.config.ts). */
+async function builtPage(built: string, path: string): Promise<string | null> {
+  const read = (folder: string) => Bun.file(`${built}/${folder}index.html`).text().catch(() => null);
+  const first = path === '' || path === 'sk/' || path === 'de/';
+  return (first ? await read(`${path}welcome/`) : null) ?? read(path);
+}
+
 /** The addresses in `pages` that the built site does not have. */
 async function astray(built: string, pages: Page[]): Promise<string[]> {
   const found = await Promise.all(
     pages.map(async (page) => {
-      const html = await Bun.file(`${built}/${page.path}index.html`).text().catch(() => null);
+      const html = await builtPage(built, page.path);
       if (html === null) return [`/${page.path}`];
       const ids = new Set([...html.matchAll(/\sid=(?:"([^"]*)"|([^\s">]+))/g)].map((id) => id[1] ?? id[2]));
       return page.passages.filter(({id}) => id !== '' && !ids.has(id)).map(({id}) => `/${page.path}#${id}`);

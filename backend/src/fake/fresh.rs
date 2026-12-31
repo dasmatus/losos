@@ -5,7 +5,12 @@ use super::{FakeCommit, FakeLosos, GrowEffect, Overrides, State};
 impl FakeLosos {
     /// The apps' settings of a fresh fake: a hundred ports, nothing built in.
     pub(crate) fn first_apps() -> crate::apps::Config {
-        crate::apps::Config::new((30000, 30099), Vec::new())
+        crate::apps::Config::build()
+            .ports((30000, 30099))
+            .builtin(Vec::new())
+            .reserved(vec![8082])
+            .taken(Vec::new())
+            .done()
     }
 
     /// The one official edge a fresh fake finds on its network.
@@ -58,7 +63,7 @@ impl FakeLosos {
             // minted a code — the state the first-run wizard actually meets.
             recovery: crate::recovery::MemoryStore::empty(),
             apps: Some(Self::first_apps()),
-            app_sources: std::collections::BTreeMap::new(),
+            sources: super::FakeSources::default(),
             app_records: Vec::new(),
             app_jobs: Vec::new(),
             app_jobs_active: Vec::new(),

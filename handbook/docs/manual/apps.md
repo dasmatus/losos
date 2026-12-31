@@ -138,6 +138,8 @@ service from the Store with its state and the account it runs as.
   working** to read why.
 - **Open** goes to its page, on its own port of the address you are using.
   It is there while the app or the service runs and has a page.
+- **Edit** opens its [Compose file](#edit-a-compose-file). Only an
+  administrator can edit a service.
 - The pin puts it under **Pinned** in the sidebar ([Pins](admin-pages#pins)).
 - **Remove** takes it off the box. An app asks first. The data folder stays,
   so an install under the same name finds the data again. Only an
@@ -145,6 +147,39 @@ service from the Store with its state and the account it runs as.
 
 The list is hidden while there is nothing in it. The **Installed** page and
 the box's search show the same state and page.
+
+### Edit a Compose file \{#edit-a-compose-file}
+
+A Compose file says which image an app or a service runs, with which settings
+and which folders. When one shows **Not working**, you can correct the file
+yourself:
+
+1. Press **Edit** in its row. The page shows why it does not work, and below
+   it the file. A service from the Store that nobody has changed shows the
+   file LosOS runs it from.
+2. Change the file. The editor suggests keys as you type
+   ([Help while you write code](../reference/code-editors.md)). Files the
+   Compose file needs beside it are tabs of their own; **Add a file** makes
+   one.
+3. The box checks the text while you write. If it would not run it, the page
+   says why and **Save and restart** is off.
+4. Press **Save and restart**.
+
+If a version you saved does not start, the one before it keeps running where
+there was one. **Load the version that worked** then puts the last file that
+ran back into the editor.
+
+A service you changed keeps your file until you press **Use the Store's
+version**. Its data stays either way.
+
+To add an app of your own, press **Add from Compose** at the top of the
+Store, give it a name and write its file in the
+[LosOS app format](../in-depth/app-format).
+
+:::warning[Passwords in the file]
+The file of a service can hold passwords the box made for it. Only
+administrators can open it.
+:::
 
 :::note[Apps from older boxes]
 A box that once installed Helm charts lists them here too. They keep
@@ -202,5 +237,5 @@ gone. With LosOS Repos off, the box keeps the versions itself.
 Apps can also come as a Compose file in the
 [LosOS app format](../in-depth/app-format), one you write or one a program
 sends for you. They run as `notshared`, show in
-**Apps and services**, and have **Open** and **Remove** but no **Change**, since
-they have no properties.
+**Apps and services**, and **Edit** opens their file
+([Edit a Compose file](#edit-a-compose-file)).

@@ -1023,9 +1023,9 @@
         # the browser, the directory with the knowledge bases, and each
         # space's published site (nix/tests/wiki.nix).
         losos-wiki = import ./nix/tests/wiki.nix { inherit pkgs; };
-        # People of another box in LosOS Repos by their chat address, and a
-        # repository's chat room between two boxes (nix/tests/repos-federation.nix).
+        # People of other boxes in LosOS Repos: by chat address, and offered by name.
         losos-repos-federation = import ./nix/tests/repos-federation.nix { inherit pkgs; };
+        losos-repos-people = import ./nix/tests/repos-people.nix { inherit pkgs; };
         # Mesh CI: a push to LosOS Repos runs its GitHub Actions workflows on
         # two boxes through pm and Mesh CI's pm plugin, a service container
         # and a pm recipe included, statuses back on the commit.

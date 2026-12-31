@@ -151,6 +151,6 @@ if not OLD and not REAL:
         turns = [r["messages"][-1]["content"] for r in requests()]
         drawn = next(t for t in turns if "Summarise this" in t)
         assert 'title="Untitled diagram"' in drawn, drawn
-        assert 'Cards in the group "How it works":' in drawn, drawn
-        assert drawn.count("-> KV cache on Render") == 2, drawn
-        assert "KV cache on Render -> LosOS db for paths on Neon" in drawn, drawn
+        assert "Group: How it works" in drawn, drawn
+        assert '"LosOS cache" and "LosOS Desktop cache" point to "KV cache on Render".' in drawn, drawn
+        assert '"KV cache on Render" points to "LosOS db for paths on Neon" and' in drawn, drawn

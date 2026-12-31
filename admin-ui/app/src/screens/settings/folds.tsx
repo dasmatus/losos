@@ -143,7 +143,7 @@ export function PaneFold({
       value={title}
       render={<section {...props} />}
       data-fold={title}
-      className={cn("flex flex-col", className)}
+      className={cn("flex flex-col has-[[role=listbox]:not([hidden])]:relative has-[[role=listbox]:not([hidden])]:z-10", className)}
     >
       <AccordionTrigger variant="heading" detail={hint}>
         {title}

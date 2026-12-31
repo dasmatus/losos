@@ -100,21 +100,6 @@
   border-radius: 1cqw;
 }
 
-/* The strip on the left of the slide editor. */
-.md-strip .md-slide {
-  border-radius: 6px;
-}
-
-/* Full screen: the slide as large as the screen allows at 16:9. */
-.md-present-stage {
-  display: block;
-  width: min(100vw, calc(100vh * 16 / 9));
-  cursor: default;
-}
-.md-present .md-slide {
-  background: var(--surface);
-}
-
 /* Printing, and so the PDF: only the copy made for it, on white. */
 .md-print {
   display: none;
