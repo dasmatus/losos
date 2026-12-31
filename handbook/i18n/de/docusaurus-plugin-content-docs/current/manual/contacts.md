@@ -102,13 +102,12 @@ Adressbuch, mit Bild, E-Mail-Adresse und Chat-Adresse. Steht sie schon darin,
 
 ## Deine eigene Profilseite \{#profile-page}
 
-Alle auf der Box haben eine Profilseite. Deine öffnest du, indem du unten in
-der Seitenleiste auf deinen Namen klickst und **Dein Profil** wählst. **Seite
-gestalten** unter **Einstellungen > Dein Konto** öffnet sie gleich zum
-Bearbeiten. Die Seite einer anderen Person öffnet **Ganzes Profil ansehen**
-auf ihrer Karte.
+Alle auf der Box haben eine Profilseite. **Ganzes Profil ansehen** auf der
+Karte einer Person öffnet sie, und auf deiner eigenen Karte öffnet derselbe
+Link deine.
 
-Auf deiner Seite schaltet **Seite gestalten** das Bearbeiten ein:
+Deine füllst und ordnest du unter **Einstellungen > Dein Konto**, im Abschnitt
+Profil unter **Deine Profilseite**:
 
 - **Auszeichnungen** sind Dinge, auf die du stolz bist, ernst oder albern.
   **Hinzufügen** fragt nach einem Emoji, wofür es ist, und nach der Geschichte
