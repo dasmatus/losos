@@ -113,6 +113,20 @@ speedrun clone https://<name>.local/repos/notshared/notes
 speedrun sync push https://<name>.local/repos/notshared/notes
 ```
 
+## Commits \{#commits}
+
+Ein Klick auf einen Commit öffnet seine Seite: in der Liste **Commits**, beim
+letzten Commit eines Branches oder in einem Pull-Request. Die Seite zeigt, wer
+den Commit wann gemacht hat, seine ganze Nachricht, seinen Vorgänger und jede
+Zeile, die er geändert hat.
+
+- **Dateien bei diesem Commit** zeigt die Dateien des Repositorys auf dem
+  damaligen Stand.
+- **Zu diesem Commit zurückgehen** setzt alle Dateien des Branches auf den
+  Stand dieses Commits zurück. LosOS Repos fügt dafür einen neuen Commit
+  hinzu. Die späteren Commits bleiben im Verlauf, und auch zu ihnen kann man
+  so zurückgehen. Den Knopf sehen nur Leute, die pushen dürfen.
+
 ## Issues \{#issues}
 
 Fehler, Aufgaben und Ideen zu einem Repository und zu Arbeit, die kein

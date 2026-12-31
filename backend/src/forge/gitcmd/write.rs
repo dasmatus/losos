@@ -37,6 +37,13 @@ impl Git {
             .to_string())
     }
 
+    /// The tree with no file in it, which a first commit's changes are
+    /// against.
+    pub(crate) fn empty_tree(&self, repo: &Path) -> anyhow::Result<String> {
+        let made = self.run_with_input(repo, &["mktree"], &[], b"")?;
+        Ok(made.trim().to_string())
+    }
+
     /// Move `refs/heads/<branch>` from `old` to `new`, refused when the
     /// branch moved in between.
     pub(crate) fn move_branch(

@@ -26,6 +26,7 @@ let
     "admin-ui/design-system/react"
     "handbook"
     "edge/contracts/wallet"
+    "tools/cache-functions"
   ];
 in
 pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
@@ -80,7 +81,7 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
   # added, so the hash depends on the lock alone.
   dontFixup = true;
 
-  outputHash = "sha256-XB9xre9tFyBW35p/dXm2FWj1Fw5WYhX+hqq9yAxBA58=";
+  outputHash = "sha256-NQrO1gurKBSeUzRPl4IuEj/QfnXGJ/Tu8y7RgyptKgo=";
   outputHashAlgo = "sha256";
   outputHashMode = "recursive";
 
