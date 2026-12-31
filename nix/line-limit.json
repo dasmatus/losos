@@ -402,7 +402,7 @@
     "backend/tests/companion.rs": 222,
     "backend/tests/config_repo_git.rs": 323,
     "backend/tests/devices.rs": 203,
-    "backend/tests/directory.rs": 328,
+    "backend/tests/directory.rs": 327,
     "backend/tests/forge.rs": 856,
     "backend/tests/mesh_http.rs": 396,
     "backend/tests/plugins.rs": 874,

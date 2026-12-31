@@ -48,6 +48,13 @@ impl Commit {
         Words::of(&["rev-parse", "--verify", "--quiet", &commit])
     }
 
+    /// Asks for the first parent of the commit with the whole id `commit`:
+    /// what a merge stands on. `None` when that is no whole id.
+    #[must_use]
+    pub fn parent_args(commit: &str) -> Option<Vec<String>> {
+        CommitId::is_full(commit).then(|| Self::starting_args(&format!("{commit}^1")))
+    }
+
     /// Commits newest first: those of `to` that `from` lacks, or with no
     /// `from` all of `to`'s, at most `limit`.
     #[must_use]

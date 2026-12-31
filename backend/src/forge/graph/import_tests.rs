@@ -50,8 +50,11 @@ async fn everything_comes_over_as_it_was() {
     assert_eq!(merged["merged"], true);
     assert_eq!(merged["merged_at"], "2026-01-04T00:00:00Z");
     assert_eq!(merged["created_at"], "2026-01-02T00:00:00Z");
-    let files = tour.eva("pullFiles", garden(&json!({ "number": 2 }))).await;
-    assert_eq!(files[0]["filename"], "early", "{files}");
+    for number in [2, 3] {
+        let files = garden(&json!({ "number": number }));
+        let files = tour.eva("pullFiles", files).await;
+        assert_eq!(files[0]["filename"], "early", "{number}: {files}");
+    }
 
     let open = tour.eva("pull", garden(&json!({ "number": 5 }))).await;
     assert_eq!(

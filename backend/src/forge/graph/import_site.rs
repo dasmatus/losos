@@ -116,10 +116,14 @@ impl Site {
                 "base": { "ref": "main", "sha": self.commit("main"), "repo": { "id": 1 } },
             })
         };
+        // GitHub no longer has the commit the base of this one was at.
+        let mut rewritten = pull(3, "early", 1, "closed", Some(day(4)));
+        rewritten["base"]["sha"] = json!("a".repeat(40));
         self.says(
             &format!("/pulls?{list}"),
             &json!([
                 pull(2, "early", 1, "closed", Some(day(4))),
+                rewritten,
                 pull(5, "fork", 7, "open", None),
             ]),
         );

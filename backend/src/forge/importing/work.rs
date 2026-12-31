@@ -118,16 +118,12 @@ impl Work<'_> {
         }
         // GitHub may have dropped the commit the base was at. What the merge
         // stands on is next best, then the head itself: no changes.
-        let onto = pull.merge_commit().map(|commit| format!("{commit}^1"));
-        let mut tried = vec![pull.base().to_owned()];
-        tried.extend(onto);
-        for commit in tried {
-            if let Some(found) = git.commit_of(&dir, &commit)? {
-                return Ok((pull, found));
-            }
+        let mut base = git.commit_of(&dir, pull.base())?;
+        if let (None, Some(merge)) = (&base, pull.merge_commit()) {
+            base = git.parent_of(&dir, merge)?;
         }
-        let head = pull.head().to_owned();
-        Ok((pull, head))
+        let base = base.unwrap_or_else(|| pull.head().to_owned());
+        Ok((pull, base))
     }
 
     /// What GitHub's checks said about `commit`.
