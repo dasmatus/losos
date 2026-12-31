@@ -147,8 +147,8 @@ export async function answerFiles(page: Page, files: readonly FileDiff[], lines:
     const path = new URL(request.url()).pathname.slice(api.length);
     if (path.startsWith(`${repo}/raw/`)) {
       pictures.push(path.slice(`${repo}/raw/`.length));
-      const name = path.includes(fixtureBase()) ? 'git-repos.png' : 'git-settings.png';
-      return route.fulfill({ contentType: 'image/png', path: `${import.meta.dir}/../../../handbook/docs/img/${name}` });
+      const name = path.includes(fixtureBase()) ? 'public/pwa/icon-512.png' : 'assets/images/salmon.png';
+      return route.fulfill({ contentType: 'image/png', path: `${import.meta.dir}/../${name}` });
     }
     const answer = answers[`${request.method()} ${path}`];
     return answer === undefined ? json(route, 404, { message: `no stand-in for ${path}` }) : json(route, 200, answer(request));
