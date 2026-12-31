@@ -1,5 +1,5 @@
 # Who administers an edge gateway: its named admins, their second factor and
-# their sign-in. no_std: the file, the clock and the random bytes are the
+# their sign-in, and the new PCs it installs over the network. no_std: the file, the clock and the random bytes are the
 # registrar's (edge/registrar/src/server/manage/admins.rs).
 [package]
 name = "losos-gateway-core"
@@ -14,6 +14,7 @@ license = "AGPL-3.0-or-later"
 losos-fields = { path = "../fields" }
 losos-people-core = { path = "../people-core" }
 losos-sign-in-core = { path = "../sign-in-core" }
+losos-states = { path = "../states" }
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
 serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
 

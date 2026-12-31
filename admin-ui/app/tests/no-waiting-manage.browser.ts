@@ -44,6 +44,7 @@ function answer(path: string): unknown {
   if (path === '/manage/api/people') return people;
   if (path === '/manage/api/admins') return { you: 'eva', admins: [{ name: 'eva', secondFactor: true, addedAt: 1, addedBy: 'manage-key' }] };
   if (path === '/manage/api/sign-in/code') return { name: 'eva', token: Manage.Key };
+  if (path === '/manage/api/netboot') return { available: true, open: true, boxes: [], pcs: [] };
   if (path === '/manage/api/gateway') return gateway;
   if (path === '/manage/api/fleet') return { options: [option], boxes: [kept('office-box'), kept('reception')] };
   if (path.startsWith('/manage/api/fleet/boxes/')) return { options: [option] };
@@ -115,6 +116,7 @@ await check('a box, the statistics and the list again never show a wait', async 
     ['a box', () => page.getByTestId('box-office-box').getByRole('link').click(), 'app-of-office-box'],
     ['the list', () => page.getByRole('link', { name: 'Boxes', exact: true }).click(), 'reception'],
     ['another box', () => page.getByTestId('box-reception').getByRole('link').click(), 'app-of-reception'],
+    ['the new PCs', () => page.getByRole('link', { name: 'New PCs', exact: true }).click(), 'No box has answered yet'],
     ['the settings', () => page.getByRole('link', { name: 'Settings', exact: true }).click(), 'Settings for all 2 boxes'],
     ['the people', () => page.getByRole('link', { name: 'People', exact: true }).click(), 'Adam K'],
     ['the admins', () => page.getByRole('link', { name: 'Administrators', exact: true }).click(), 'eva'],

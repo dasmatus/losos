@@ -21,93 +21,50 @@ fn the_clone_is_the_channel_the_box_will_follow() {
     );
 }
 
-/// A provision lays the mesh's staged configuration into the clone
-/// before disko formats, and records the box on the mirror only after
-/// the tree is on the disk.
+/// A provision lays the staged settings into the clone before disko formats,
+/// and the new box trusts the key they are signed with.
 #[test]
-fn a_provision_installs_the_mesh_config_and_registers_the_box_last() {
+fn a_provision_installs_with_the_staged_settings() {
     let o = Options {
         provision_stage: Some(PathBuf::from("/run/losos-provision")),
-        mirror: Some("https://mirror.example.org/mesh.git".into()),
-        box_name: Some("box-1".into()),
+        mesh_keys: vec!["ed25519:k".into()],
         ..opts()
     };
     let acts = plan_install(&o, &targets()).unwrap().0;
-    let write_target = index_of(&acts, |a| matches!(a, Step::WriteFile(..)));
     let lay = index_of(&acts, |a| {
         matches!(a, Step::Custom(Extra::LayProvision(..)))
     });
     let disko = index_of(&acts, |a| matches!(a, Step::Format(Format::Flake(_), _)));
-    let lay_flake = index_of(&acts, |a| matches!(a, Step::LayConfig(..)));
-    let register = index_of(&acts, |a| {
-        matches!(a, Step::Custom(Extra::RegisterProvision(..)))
-    });
-
-    assert!(acts
-        .iter()
-        .any(|a| matches!(a, Step::Custom(Extra::Log(t)) if t.contains("box-1"))));
     assert!(
-        write_target < lay && lay < disko,
-        "the mesh's overrides must ride the clone disko formats from"
+        lay < disko,
+        "disko formats from the clone with the settings"
     );
-    assert!(
-        disko < register,
-        "the registration comes after destructive work, never before"
-    );
-    assert!(
-        lay_flake < register,
-        "the tree is on the disk when it is recorded"
-    );
-    match &acts[register] {
-        Step::Custom(Extra::RegisterProvision(stage, _, mirror, name)) => {
-            assert_eq!(stage.as_os_str(), "/run/losos-provision");
-            assert_eq!(mirror.as_str(), "https://mirror.example.org/mesh.git");
-            assert_eq!(name.as_str(), "box-1");
-        }
-        other => panic!("expected the registration, got {other:?}"),
-    }
+    assert!(acts.iter().any(|a| matches!(a, Step::WriteFile(_, text)
+        if text.contains("losos.autoprovision.trustedKeys = [ \"ed25519:k\" ];"))));
 }
 
-/// The stock plan carries no provision actions; the trio is complete or
-/// the plan refuses at all.
+/// The stock plan carries no provision actions, and a provision is always a
+/// whole install.
 #[test]
-fn a_provision_needs_its_mirror_its_name_and_a_full_install() {
-    let stage = PathBuf::from("/run/losos-provision");
-    let stage_opts = |m: Option<&str>, n: Option<&str>| Options {
-        provision_stage: Some(stage.clone()),
-        mirror: m.map(Into::into),
-        box_name: n.map(Into::into),
+fn a_provision_is_a_full_install() {
+    let provision = || Options {
+        provision_stage: Some(PathBuf::from("/run/losos-provision")),
         ..opts()
     };
-    assert_eq!(
-        plan_install(&stage_opts(None, Some("box-1")), &targets()),
-        Err("a provision needs --mirror and a name".to_string())
-    );
-    assert_eq!(
-        plan_install(&stage_opts(Some("https://mirror/x"), None), &targets()),
-        Err("a provision needs --mirror and a name".to_string())
-    );
-    let script = PathBuf::from("/tmp/disko.json");
     let o = Options {
-        disko_script: Some(script.clone()),
-        ..stage_opts(Some("https://mirror/x"), Some("box-1"))
+        disko_script: Some(PathBuf::from("/tmp/disko.json")),
+        ..provision()
     };
-    assert!(plan_install(&o, &targets())
-        .unwrap_err()
-        .contains("full install"));
+    let refused = plan_install(&o, &targets()).unwrap_err();
+    assert!(refused.contains("full install"), "{refused}");
     let o = Options {
         emit_target: Some(PathBuf::from("/tmp/target.nix")),
-        ..stage_opts(Some("https://mirror/x"), Some("box-1"))
+        ..provision()
     };
-    assert!(plan_install(&o, &targets())
-        .unwrap_err()
-        .contains("target file"));
-    // No stage set: the plan never behaves as a provision.
+    let refused = plan_install(&o, &targets()).unwrap_err();
+    assert!(refused.contains("target file"), "{refused}");
     let acts = plan_install(&opts(), &targets()).unwrap().0;
     assert!(!acts
         .iter()
         .any(|a| matches!(a, Step::Custom(Extra::LayProvision(..)))));
-    assert!(!acts
-        .iter()
-        .any(|a| matches!(a, Step::Custom(Extra::RegisterProvision(..)))),);
 }

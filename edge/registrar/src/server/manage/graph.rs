@@ -12,7 +12,7 @@ use losos_edge_graph::{BadSchema, ManageGraph};
 use losos_graph::{Asked, Schema};
 
 use super::{
-    admins, boxes, fleet, gateway, off, people, plain, statistics, unauthorized, AppState,
+    admins, boxes, fleet, gateway, installs, off, people, plain, unauthorized, AppState, Manage,
 };
 use crate::server::graph::inside::{Inside, Sign};
 
@@ -38,10 +38,11 @@ impl ManageApi {
     pub(super) fn routes(state: &AppState) -> Router<AppState> {
         let routes = Router::new()
             .route("/manage/api/boxes", get(boxes))
-            .route("/manage/api/statistics", get(statistics))
+            .route("/manage/api/statistics", get(Manage::statistics))
             .merge(admins::AdminRoutes::routes())
             .merge(fleet::Fleet::routes())
             .merge(people::PeopleRoutes::routes())
+            .merge(installs::NewPcs::routes())
             .merge(gateway::routes());
         let api = ManageApi {
             state: state.clone(),

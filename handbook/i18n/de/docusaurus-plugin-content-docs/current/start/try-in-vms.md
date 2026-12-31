@@ -66,6 +66,23 @@ Um es jemandem Schritt für Schritt zu zeigen, fügen Sie `--pause` hinzu. Die
 leichte Demo wartet dann bei jedem Schritt und gibt aus, wo im Browser die
 Mesh-Seite jeder Box und die Seite der Edge zu öffnen sind.
 
+## Einen neuen PC hinzufügen \{#add-a-new-pc}
+
+Wenn die volle Demo läuft, schließe einen leeren PC an ihr Netzwerk an und sieh zu,
+wie er sich selbst installiert ([Autoprovision](../in-depth/autoprovision.md)):
+
+1. Schalte auf der Mesh-Seite von Box 1 das Teilen mit den Edge-Gateways dieses
+   Netzwerks ein.
+2. Öffne auf der Seite der Edge **Neue PCs** und schalte **LosOS auf neuen PCs
+   installieren** ein. Warte, bis bei einer Box **Image bereit** steht.
+3. Starte den PC:
+
+   ```sh
+   bash ~/.local/share/losos-demo/stage2.sh pc
+   ```
+
+Die Images enthalten das ab der ersten Version nach 0.9.1.
+
 ## Die offizielle Edge \{#the-official-edge}
 
 Die Boxen haben neben der Edge der Demo die Adresse einer weiteren:

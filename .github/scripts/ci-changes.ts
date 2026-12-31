@@ -52,7 +52,7 @@ const tuiReads = [
 
 const installer = [
   "backend/src/install*",
-  "backend/src/autoprovision.rs",
+  "backend/src/autoprovision.rs", "backend/src/provision*", "backend/gateway-core/src/installs*",
   "backend/state-core/src/autoprovision*",
   "backend/installer-core/*",
   "backend/plugins/report/*",
@@ -155,7 +155,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/credentials*",
     "modules/console.nix",
     "modules/defaults.nix",
-    "modules/autoprovision.nix",
+    "modules/autoprovision.nix", "modules/netboot-offer.nix",
     "nix/tests/iso-install.nix",
     ...pkgs,
   ],
@@ -238,7 +238,7 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "modules/credentials*",
     "modules/console.nix",
     "modules/defaults.nix",
-    "modules/autoprovision.nix",
+    "modules/autoprovision.nix", "modules/netboot-offer.nix",
     "nix/tests/iso-install.nix",
     ...pkgs,
   ],

@@ -15,6 +15,7 @@ fn render(drives: &[&str], tpm: bool, firmware: Firmware, keys: &[&str]) -> Stri
             .iter()
             .map(|key| String::from(*key))
             .collect::<vec::Vec<_>>(),
+        mesh_keys: &[],
     }
     .render()
 }
@@ -40,6 +41,7 @@ fn the_file_is_exact() {
         ],
         firmware: Firmware::Bios,
         gpg_keys: &keys,
+        mesh_keys: &[],
     };
     let text = file.render();
     let (preamble, body) = text.split_once("{ ... }:\n").unwrap();

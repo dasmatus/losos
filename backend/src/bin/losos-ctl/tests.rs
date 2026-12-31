@@ -84,23 +84,24 @@ fn install_drives(argv: &[&str]) -> Option<Vec<String>> {
 }
 
 #[test]
-fn provision_takes_a_mirror_and_the_installer_flags() {
+fn provision_takes_an_address_and_the_installer_flags() {
     let cli = Cli::try_parse_from([
         "losos-ctl",
         "provision",
-        "--mirror",
-        "https://mirror.example/mesh.git",
-        "--name",
-        "lease-3",
+        "--lease",
+        "http://192.168.1.2:8443/netboot/lease/t",
         "--drives",
         "vdb",
     ])
     .unwrap();
     match cli.command {
         Command::Provision(p) => {
-            assert_eq!(p.mirror.as_deref(), Some("https://mirror.example/mesh.git"));
-            assert_eq!(p.name.as_deref(), Some("lease-3"));
-            assert_eq!(p.install.drives.map(|d| d.0), Some(vec!["vdb".to_string()]));
+            assert_eq!(
+                p.lease().as_deref(),
+                Some("http://192.168.1.2:8443/netboot/lease/t")
+            );
+            let drives = p.install().drives.clone().map(|d| d.0);
+            assert_eq!(drives, Some(vec!["vdb".to_string()]));
         }
         _ => panic!("not the provision subcommand"),
     }

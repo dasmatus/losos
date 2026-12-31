@@ -44,10 +44,10 @@ the handbook's last chapter.
 3. Boot the stick with a network connection. The installer wipes every fixed
    disk, encrypts them and installs without prompting.
 
-In a mesh, a machine with no stick can be netbooted instead: `nix build
-.#nixosConfigurations.netboot.config.system.build.netbootImage`, serve the
-result over HTTP and point iPXE at `boot.ipxe`. It installs with the mesh's own
-configuration and keeps the boxes' configuration in sync; see
+Where a box and an edge gateway already run, a PC needs no stick. Plug it into
+their network and start it from there: a PC with empty disks installs itself
+with the box's settings, and one with data on its disks waits until you accept
+it. An admin turns this on once, under New PCs on the gateway's page. See
 [Autoprovision](https://losos.dasmat.us/in-depth/autoprovision) in the
 handbook.
 

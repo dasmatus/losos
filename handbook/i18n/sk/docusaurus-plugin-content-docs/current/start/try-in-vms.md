@@ -63,6 +63,23 @@ Ak to chcete niekomu ukázať krok po kroku, pridajte `--pause`. Ľahká ukážk
 potom pri každom kroku počká a vypíše, kde v prehliadači otvoriť stránku
 Mesh každého zariadenia a stránku edge.
 
+## Pridajte nový počítač \{#add-a-new-pc}
+
+Keď beží plná ukážka, zapojte do jej siete prázdny počítač a sledujte, ako sa
+sám nainštaluje ([Autoprovision](../in-depth/autoprovision.md)):
+
+1. Na stránke Mesh boxu 1 zapnite zdieľanie s edge gateway v tejto sieti.
+2. Na stránke edge otvorte **Nové počítače** a zapnite **Inštalovať LosOS na
+   nové počítače**. Počkajte, kým sa pri niektorom boxe objaví **Obraz je
+   pripravený**.
+3. Spustite počítač:
+
+   ```sh
+   bash ~/.local/share/losos-demo/stage2.sh pc
+   ```
+
+Obrazy to obsahujú od prvého vydania po 0.9.1.
+
 ## Oficiálny edge \{#the-official-edge}
 
 Zariadenia majú okrem edge z ukážky adresu ešte jedného:

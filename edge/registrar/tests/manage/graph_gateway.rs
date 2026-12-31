@@ -27,11 +27,7 @@ impl Gateway {
         tokio::spawn(async move { axum::serve(traefik, app).await.unwrap() });
         let edge = Edge::start_custom("manage-graph", &[], |opts, dir| {
             opts.set_manage(Some(
-                ManageOpts::build()
-                    .key_file(dir.path_str("manage-key"))
-                    .ui_dir(None)
-                    .traefik_metrics(Some(url))
-                    .done(),
+                ManageOpts::keyed(dir.path_str("manage-key")).with_traefik_metrics(Some(url)),
             ));
             opts.set_gateway(Some(common::claimed_gateway(&dir.join("gateway"))));
             opts.set_enrol_dir(Some(dir.path_str("enrolled")));

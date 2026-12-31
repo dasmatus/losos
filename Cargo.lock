@@ -6776,6 +6776,7 @@ dependencies = [
  "losos-forge-core",
  "losos-forum-core",
  "losos-gate",
+ "losos-gateway-core",
  "losos-graph",
  "losos-grow",
  "losos-host-core",
@@ -7046,6 +7047,7 @@ dependencies = [
  "losos-fields",
  "losos-people-core",
  "losos-sign-in-core",
+ "losos-states",
  "serde",
  "serde_json",
 ]

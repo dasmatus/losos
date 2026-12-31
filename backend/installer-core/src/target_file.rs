@@ -41,6 +41,9 @@ pub struct TargetFile<'a> {
     firmware: Firmware,
     /// The owner's GPG public keys, armoured, checked by [`GpgKey::fault`].
     gpg_keys: &'a [String],
+    /// The box whose settings this one starts with, by its key: the new box
+    /// goes on taking them.
+    mesh_keys: &'a [String],
 }
 
 impl TargetFile<'_> {
@@ -61,6 +64,15 @@ impl TargetFile<'_> {
         let bios = self.firmware == Firmware::Bios;
         lines.push(format!("  losos.bios = {bios};"));
         lines.extend(self.key_lines());
+        if !self.mesh_keys.is_empty() {
+            let keys: Vec<String> = self
+                .mesh_keys
+                .iter()
+                .map(|key| format!("\"{key}\""))
+                .collect();
+            let keys = keys.join(" ");
+            lines.push(format!("  losos.autoprovision.trustedKeys = [ {keys} ];"));
+        }
         lines.push("}\n".into());
         lines.join("\n")
     }

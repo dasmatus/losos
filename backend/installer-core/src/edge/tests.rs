@@ -10,6 +10,7 @@ fn stock() -> String {
         .tang(Vec::new())
         .firmware(Firmware::Uefi)
         .gpg_keys(&[])
+        .mesh_keys(&[])
         .done()
         .render()
 }
