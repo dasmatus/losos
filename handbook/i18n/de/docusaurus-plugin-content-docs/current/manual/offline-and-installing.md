@@ -112,9 +112,8 @@ Unter 64-Bit-x86-Linux richtet die App, außer als Flatpak, auch `losos` ein, de
 vergleiche ihr Zertifikat und melde dich einmal bei LosOS Login an. Die App
 hat dann:
 
-1. `losos` aus dem neuesten Release nach `~/.local/bin` geladen und gegen
-   die veröffentlichte Prüfsumme geprüft, falls in deinem `PATH` noch kein
-   `losos` liegt, das dies kann;
+1. das mitgelieferte `losos` nach `~/.local/bin` kopiert, falls in deinem
+   `PATH` noch keines liegt, das dies kann;
 2. `losos` angemeldet, so wie `losos auth login`, mit der Anmeldung im
    Schlüsselbund des Desktops;
 3. ihr eigenes Fenster mit derselben Anmeldung angemeldet.
@@ -130,7 +129,7 @@ erlaubt hast, LosOS Login fragt also nicht noch einmal.
 dein Konto, die Geräteseite von LosOS Cloud und ein leeres Repository in
 LosOS Repos darauf.
 
-Lässt sich `losos` nicht laden oder erreicht es den Schlüsselbund nicht, sagt
+Lässt sich `losos` nicht dorthin kopieren oder erreicht es den Schlüsselbund nicht, sagt
 die App warum. **Ohne ihn öffnen** öffnet die Box, und LosOS Login fragt im
 Fenster. Unter Windows und auf dem Mac öffnet die App die Box immer so, denn
 dafür gibt es noch kein `losos`.
