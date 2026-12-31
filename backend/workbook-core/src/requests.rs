@@ -1,6 +1,7 @@
 //! The bodies the sheets service takes.
 
 use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -21,11 +22,36 @@ pub struct FieldInput {
 
 /// One cell to write.
 #[derive(Deserialize, losos_fields::Fields)]
-#[fields(parts)]
+#[fields(get, parts, new)]
 pub struct CellInput {
     row: u64,
     field: String,
     value: Value,
+}
+
+/// A column the page shows and the sheet may not have yet: the id the page
+/// gave it, and its place, 0 for A.
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
+pub struct ColumnInput {
+    id: String,
+    position: usize,
+}
+
+/// Columns to make where the sheet has none.
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(get, take(columns))]
+pub struct ColumnsInput {
+    columns: Vec<ColumnInput>,
+}
+
+/// Cells to write in one step, and the columns some of them may need.
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(parts)]
+pub struct CellsInput {
+    #[serde(default)]
+    columns: Vec<ColumnInput>,
+    cells: Vec<CellInput>,
 }
 
 /// A sheet's new name and what it keeps in view.
