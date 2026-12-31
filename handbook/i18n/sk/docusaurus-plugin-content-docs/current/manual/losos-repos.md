@@ -109,6 +109,19 @@ speedrun clone https://<name>.local/repos/notshared/notes
 speedrun sync push https://<name>.local/repos/notshared/notes
 ```
 
+## Commity \{#commits}
+
+Kliknutím na commit otvoríte jeho stránku: zo zoznamu **Commity**, z
+posledného commitu vetvy alebo z pull requestu. Stránka ukazuje, kto a kedy
+commit vytvoril, celú jeho správu, jeho rodiča a každý riadok, ktorý zmenil.
+
+- **Súbory pri tomto commite** ukážu súbory repozitára v stave, v akom boli
+  vtedy.
+- **Vrátiť sa k tomuto commitu** vráti všetky súbory vetvy do stavu, v akom
+  boli pri tomto commite. LosOS Repos na to pridá nový commit, takže
+  neskoršie commity zostanú v histórii a rovnako sa dá vrátiť aj k nim.
+  Tlačidlo vidia len ľudia, ktorí môžu pushovať.
+
 ## Úlohy \{#issues}
 
 Chyby, práce a nápady k repozitáru aj k práci, ktorá nie je kód, sú v

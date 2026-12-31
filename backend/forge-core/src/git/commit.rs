@@ -55,6 +55,19 @@ impl Commit {
         CommitId::is_full(commit).then(|| Self::starting_args(&format!("{commit}^1")))
     }
 
+    /// Asks for every parent of the commit with the whole id `commit`.
+    #[must_use]
+    pub fn parents_args(commit: &str) -> Vec<String> {
+        Words::of(&["rev-parse", &format!("{commit}^@")])
+    }
+
+    /// Asks which files, as one tree, the commit with the whole id `commit`
+    /// holds.
+    #[must_use]
+    pub fn tree_args(commit: &str) -> Vec<String> {
+        Words::of(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")])
+    }
+
     /// Commits newest first: those of `to` that `from` lacks, or with no
     /// `from` all of `to`'s, at most `limit`.
     #[must_use]

@@ -81,7 +81,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
                 </React.Fragment>
               ))}
             </nav>
-            {ref !== repo.default_branch && repo.permissions.push && (
+            {repo.permissions.push && branches.data?.some((b) => b.name === ref && !b.default) === true && (
               <Button
                 size="sm"
                 variant="secondary"

@@ -50,6 +50,7 @@ const answers: Record<string, unknown> = {
   '/repos/notshared/notes/contents/README.md': file,
   '/repos/notshared/notes/readme': file,
   '/repos/notshared/notes/commits': [commit],
+  [`/repos/notshared/notes/commits/${fixtureHead()}`]: { ...commit, parents: [fixtureBase()], files: [change], branch: null },
   '/repos/notshared/notes/pulls': [pull],
   '/repos/notshared/notes/pulls/counts': { open: 1, closed: 0 },
   '/repos/notshared/notes/pulls/3': pull,
