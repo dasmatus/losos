@@ -27,7 +27,9 @@ Stránky repozitára sú v bočnom paneli:
 
 - **Kód** ukazuje súbory vetvy a pod nimi README. Hore vyberiete inú
   vetvu, alebo otvoríte súbor a čítate ho s číslami riadkov. Súbory
-  Markdown sa zobrazia ako formátovaný text.
+  Markdown sa zobrazia ako formátovaný text. Funguje v nich aj HTML
+  a atribúty `style` a obrázky a odkazy sa hľadajú od priečinka súboru.
+  Skripty, formuláre a bloky `<style>` sa vynechajú.
 - **Pull requesty** zobrazujú otvorené a zatvorené.
 - **Commity** a **Vetvy** ukazujú históriu. **Porovnať** pri vetve ukáže,
   čo v nej je a v predvolenej vetve nie.
