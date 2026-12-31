@@ -96,7 +96,7 @@ in
       { suffix = "dark"; colorScheme = "dark"; }
       { suffix = "phone"; colorScheme = "light"; width = 390; height = 844; }
     ];
-    shots = [ (look "worked" "/apps" (edit ++ [ { waitFor = { role = "button"; name = "Load the version that worked"; }; } ])) ];
+    shots = [ (look "worked" "/apps" (edit ++ [ { waitFor = { role = "button"; name = "Load the version that worked"; }; } { waitFor = id "compose-failed"; } ])) ];
   };
   why = plan "why" {
     shots = [

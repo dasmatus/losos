@@ -12,10 +12,10 @@ def row(name):
     return found[0] if found else None
 
 
-def becomes(name, state, minutes=20):
+def becomes(name, state, minutes=20, saying=""):
     for _ in range(minutes * 12):
         entry = row(name)
-        if entry is not None and entry["state"] == state:
+        if entry is not None and entry["state"] == state and saying in (entry["message"] or ""):
             return entry
         time.sleep(5)
     raise AssertionError(f"{name} is not {state}: {entry}")
@@ -65,15 +65,12 @@ if AFTER:
     with subtest("a version that fails leaves the last one running, to load again"):
         lost = {"compose": MENDED.replace("graphs:latest", "graphs:lost"), "revision": ours["revision"]}
         api("POST", path, lost)
-        becomes("Grafana", "failed")
+        becomes("Grafana", "running", saying="losos-graphs:lost could not be fetched")
         laptop.succeed(f"curl -fs http://{BOX}:{mended['frontPort']}/")
         assert "graphs:latest" in api("GET", path)["worked"]["compose"]
         capture("worked")
         api("DELETE", path)
-        for _ in range(60):
-            if "could not be fetched" in (row("Grafana")["message"] or ""):
-                break
-            time.sleep(5)
+        becomes("Grafana", "running", saying="grafana/grafana:latest could not be fetched")
         again = api("GET", path)
         assert not again["own"] and again["compose"] == stores["compose"], again
 

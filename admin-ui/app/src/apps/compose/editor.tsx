@@ -124,16 +124,16 @@ export function ComposeEditor({ target, source }: { target: ComposeTarget; sourc
   );
 }
 
-/** Why it does not run now, in the box's words. */
+/** Why it does not run, or why the version before still does, in the box's words. */
 function NotWorking({ target }: { target: ComposeTarget }) {
   const t = useT();
   const { rows } = useDeployed(Pace.Page);
   const row = rows?.find((entry) => entry.kind === target.kind && entry.id === target.id);
-  if (row?.state !== "failed" || row.message === null) return null;
+  if (row === undefined || row.message === null || !["failed", "running"].includes(row.state)) return null;
   return (
     <Alert variant="crit" role="status" data-testid="compose-failed">
       <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      <AlertTitle>{t("compose.failed", { name: row.name })}</AlertTitle>
+      <AlertTitle>{t(row.state === "failed" ? "compose.failed" : "compose.wentBack", { name: row.name })}</AlertTitle>
       <AlertDescription>{row.message}</AlertDescription>
     </Alert>
   );

@@ -74,6 +74,15 @@ await check('a service that does not work is mended from its row', async () => {
   await clean();
 });
 
+await check('an edit that did not start is told while the version before runs', async () => {
+  const opened = await openStore(ground, { deployed: [{ ...jellyfin, state: 'running' }] });
+  await box(opened, service);
+  await opened.page.getByRole('link', { name: 'Edit the Compose file of Jellyfin' }).click();
+  const told = /Jellyfin still runs its version from before.*\s+The image could not be downloaded/;
+  assert.match(await opened.page.getByTestId('compose-failed').innerText(), told);
+  await opened.clean();
+});
+
 await check('what the box refuses is said before it is saved', async () => {
   const opened = await openStore(ground, { deployed: [jellyfin] });
   const { page, clean } = opened;

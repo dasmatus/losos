@@ -23,6 +23,11 @@ export default defineMessages({
   },
   "compose.file.remove": { en: "Remove {path}", sk: "Odstrániť {path}", de: "{path} entfernen" },
   "compose.failed": { en: "{name} is not working", sk: "{name} nefunguje", de: "{name} funktioniert nicht" },
+  "compose.wentBack": {
+    en: "{name} still runs its version from before, because the new one did not start",
+    sk: "{name} beží v predošlej verzii, lebo nová sa nespustila",
+    de: "{name} läuft noch in der Version davor, weil die neue nicht gestartet ist",
+  },
   "compose.refused": {
     en: "The box would not run this",
     sk: "Zariadenie by toto nespustilo",
