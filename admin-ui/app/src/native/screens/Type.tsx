@@ -28,18 +28,19 @@ export function Type({
     event.preventDefault();
     onOpen(asAddress(address));
   };
+  const none = !looking && choices.length === 0;
   const field = (
     <NameField
+      more={none ? t("native.connect.none") : t("native.connect.detail")}
       aria-label={t("native.connect.address")}
       placeholder="tidy-losos"
       value={address}
       onChange={(event) => onAddress(event.currentTarget.value)}
     />
   );
-  const none = !looking && choices.length === 0;
   return (
     <form aria-label={t("native.connect.title")} onSubmit={start}>
-      <Say more={none ? t("native.connect.none") : t("native.connect.detail")}>
+      <Say>
         <Rich k="native.connect.called" vars={{ name: field }} />
       </Say>
       <Actions>
