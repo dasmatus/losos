@@ -29,6 +29,15 @@ impl AppSource {
         ContentHash::of(whole.as_bytes()).short().to_string()
     }
 
+    /// Give each file that is empty the text `text_of` has for its path.
+    #[must_use]
+    pub fn filled(mut self, text_of: impl Fn(&str) -> Option<String>) -> Self {
+        for (path, text) in self.files.iter_mut().filter(|(_, text)| text.is_empty()) {
+            *text = text_of(path).unwrap_or_default();
+        }
+        self
+    }
+
     /// Hold it to the box's rules, the ones its start applies, and say which
     /// port its page is on. `doc` is what its Compose file says.
     ///

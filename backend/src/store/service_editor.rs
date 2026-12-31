@@ -109,7 +109,8 @@ impl ServiceEditor<'_> {
         Ok(json!({ "id": self.0, "own": false }))
     }
 
-    /// The text the service runs from: its own, else the Store's.
+    /// The text the service runs from: its own, else the Store's. The box
+    /// keeps the Store's with its secrets left out; the record has them.
     fn source<L: Losos + ?Sized>(
         self,
         losos: &mut L,
@@ -127,7 +128,11 @@ impl ServiceEditor<'_> {
                 record.name()
             ))
         };
-        Ok(found.ok_or_else(missing)?)
+        let found = found.ok_or_else(missing)?;
+        Ok(match edition {
+            Edition::Stores => found.filled(|key| record.value_text(key)),
+            _ => found,
+        })
     }
 
     fn record<L: Losos + ?Sized>(self, losos: &mut L) -> anyhow::Result<StoreInstalled> {

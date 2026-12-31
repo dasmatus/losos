@@ -75,6 +75,15 @@ pub struct StoreInstalled {
 }
 
 impl StoreInstalled {
+    /// The value it was installed with under `key`, as its program reads it.
+    #[must_use]
+    pub fn value_text(&self, key: &str) -> Option<String> {
+        match self.values.as_ref()?.get(key)? {
+            Value::String(text) => Some(text.clone()),
+            other => Some(other.to_string()),
+        }
+    }
+
     /// Whether the person whose LosOS Cloud is `viewer` sees this record:
     /// a template only by whoever it was copied for (an older record, with
     /// no name, was the owner's), everything else by everyone.
