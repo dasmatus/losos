@@ -104,7 +104,7 @@ jobs:
           LOSOS_GHCR_CACHE: ghcr.io/dasmatus/losos/nix-cache
           LOSOS_GHCR_CACHE_LIST_URL: ${{ secrets.NIX_CACHE_LIST_URL }}
           RELEASE: ${{ inputs.release || github.ref_name }}
-          TOOL: github:losos-project/common/00c03133a8548f68bd150426f1d14f12c7e8f00f#losos-ghcr-cache
+          TOOL: github:losos-project/common/edac49085b36fc78831176a457454cd720fc6d1b#losos-ghcr-cache
         run: |
           if [ -z "$LOSOS_GHCR_CACHE_LIST_URL" ]; then
             echo "::notice::NIX_CACHE_LIST_URL is not set, so $RELEASE is not listed."

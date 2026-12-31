@@ -53,8 +53,13 @@ services:
       # Two Neon databases, entered in the dashboard so that no password is in
       # the repository. The first has a copy of the totals, because the free
       # Key Value is in memory only. The second lists what each release
-      # installs (publish-system.yml writes it). The proxy runs without either.
+      # installs (publish-system.yml writes it) and the paths the proxy looks up.
+      # The proxy runs without either.
       - key: LOSOS_GHCR_CACHE_POSTGRES_URL
         sync: false
       - key: LOSOS_GHCR_CACHE_LIST_URL
+        sync: false
+      # A Neon bucket, entered the same way: the small NARs asked for most,
+      # and a copy of the proxy's keys in the Key Value, made every minute.
+      - key: LOSOS_GHCR_CACHE_BUCKET_URL
         sync: false
