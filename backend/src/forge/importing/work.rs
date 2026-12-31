@@ -1,6 +1,7 @@
 //! One import, step by step.
 
 use super::github::Github;
+use super::under_way::Going;
 use super::Stop;
 use crate::forge::db::{Repo, Rows};
 use crate::forge::server::State;
@@ -16,14 +17,18 @@ pub(super) struct Work<'a> {
     state: &'a State,
     repo: &'a Repo,
     github: &'a Github,
+    going: &'a Going,
 }
 
 impl Work<'_> {
     /// All of it. What stopped it is kept for the pages.
     pub(super) fn run(&self) {
         let store = self.state.store();
-        let kept = match self.steps() {
+        // A failure after the repository went is no news to anyone.
+        let went = self.steps();
+        let kept = match self.still_wanted().and(went) {
             Ok(()) => store.set_import(self.repo.id(), Phase::Done),
+            Err(Stop::CalledOff) => return,
             Err(Stop::Said(trouble)) => store.stop_import(self.repo.id(), trouble),
             Err(Stop::Broke(error)) => {
                 tracing::error!(error = ?error, "an import from GitHub broke");
@@ -36,7 +41,16 @@ impl Work<'_> {
     }
 
     fn begin(&self, phase: Phase) -> Result<(), Stop> {
+        self.still_wanted()?;
         Ok(self.state.store().set_import(self.repo.id(), phase)?)
+    }
+
+    /// Asked before every write, since GitHub may take minutes to answer.
+    fn still_wanted(&self) -> Result<(), Stop> {
+        if self.going.is_called_off() {
+            return Err(Stop::CalledOff);
+        }
+        Ok(())
     }
 
     fn dir(&self) -> PathBuf {
@@ -48,6 +62,7 @@ impl Work<'_> {
         let mut rows = Rows::new(self.state.store(), self.repo.id());
         self.begin(Phase::Code)?;
         if let Some(bundle) = self.github.code().map_err(Stop::Said)? {
+            self.still_wanted()?;
             self.state.git().take_bundle(&self.dir(), bundle)?;
         }
         self.begin(Phase::Issues)?;
@@ -76,6 +91,7 @@ impl Work<'_> {
         for pull in &open {
             let reviews = self.github.list(Page::Reviews(pull.number()));
             let reviews = reviews.map_err(Stop::Said)?.into_entries();
+            self.still_wanted()?;
             rows.reviews(pull.number(), &reviews)?;
         }
         self.pages(Page::LineComments, |lines| Ok(rows.lines(&lines)?))?;
@@ -96,6 +112,7 @@ impl Work<'_> {
         for number in 1.. {
             let listed: Listed<T> = self.github.list(page(number)).map_err(Stop::Said)?;
             let more = listed.more();
+            self.still_wanted()?;
             keep(listed.into_entries())?;
             if !more {
                 break;
@@ -142,6 +159,7 @@ impl Work<'_> {
             .one(Page::Statuses(commit))
             .map_err(Stop::Said)?;
         found.extend(marks.statuses());
+        self.still_wanted()?;
         let fit = found.iter().filter(|status| status.fault().is_none());
         for status in fit {
             let store = self.state.store();

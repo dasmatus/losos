@@ -15,6 +15,8 @@ mod errand;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]
+mod import_again_tests;
+#[cfg(test)]
 mod import_site;
 #[cfg(test)]
 mod import_tests;
