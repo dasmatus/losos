@@ -8,6 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
 use crate::control::Command;
+use crate::dialling::Dialling;
 use crate::hex::Hex;
 use crate::pair_link::{Card, Pairing};
 use crate::pairing::Code;
@@ -66,9 +67,7 @@ impl Service {
     }
 
     async fn pair_typed(&self, url: &str, code: &Code) -> Result<String, Error> {
-        let (ws, _) = tokio_tungstenite::connect_async(format!("{url}/pair"))
-            .await
-            .map_err(|_| Error::Malformed)?;
+        let ws = Dialling::new(&format!("{url}/pair")).connect().await?;
         let public = self.signer().public();
         let card = Card::build()
             .name(self.name())
