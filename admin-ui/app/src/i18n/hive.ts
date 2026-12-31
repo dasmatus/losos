@@ -32,11 +32,6 @@ export default defineMessages({
     de: "Nur eine Box, die ihren Speicher teilt, springt für eine andere ein. Schalten Sie das Teilen im Bereich Speicher ein.",
   },
   "hive.pooled": { en: "Same gateway", sk: "Rovnaká brána", de: "Gleiches Gateway" },
-  "hive.pooledDetail": {
-    en: "Shares storage with this box",
-    sk: "Zdieľa s týmto zariadením úložisko",
-    de: "Teilt Speicher mit dieser Box",
-  },
   "hive.pooledHint": {
     en: "This network's edge gateway lists it, so nobody had to pair it. It keeps encrypted copies of this box's volumes and cannot read them.",
     sk: "Uvádza ho edge brána tejto siete, takže ho nikto nemusel párovať. Uchováva šifrované kópie zväzkov tohto zariadenia a nemôže ich čítať.",

@@ -37,7 +37,7 @@ function PooledRow({ box, last }: { box: HivePooled; last: boolean }) {
   const t = useT();
   return (
     <Row last={last} data-testid="hive-pooled">
-      <RowText title={box.name} hint={t("hive.pooledHint")} detail={t("hive.pooledDetail")} />
+      <RowText title={box.name} hint={t("hive.pooledHint")} />
       <Badge>{t("hive.pooled")}</Badge>
     </Row>
   );
