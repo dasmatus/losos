@@ -1,4 +1,5 @@
-//! What `frame.js` starts with: the script, its words and its drawings.
+//! What `frame.js` starts with: the script, its words and its drawings, after
+//! `locked.js`, which no other script of the page may run before.
 
 use serde_json::{json, Value};
 
@@ -9,9 +10,10 @@ use crate::titlebar::Titlebar;
 impl Frame {
     /// The script every page of the window starts with.
     pub(crate) fn script(bar: &Titlebar) -> String {
-        include_str!("../frame.js")
+        let frame = include_str!("../frame.js")
             .replace("__LOSOS_BUTTONS__", include_str!("../buttons.js"))
-            .replace("__LOSOS_FRAME__", &Frame::look(bar).to_string())
+            .replace("__LOSOS_FRAME__", &Frame::look(bar).to_string());
+        [include_str!("../locked.js"), &frame].concat()
     }
 
     fn look(bar: &Titlebar) -> Value {

@@ -1,18 +1,26 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useT } from "@/lib/i18n-react";
 import { Pace } from "./answer";
+import { NoAnswer } from "./use-kept";
 
-/** What stands where a page could not be drawn, and why. */
-export function NoPage({ slow }: { slow: boolean }) {
+/** What stands where a page could not be drawn, and why. With no error the
+ *  box is only slow to answer. */
+export function NoPage({ error }: { error?: unknown }) {
   const t = useT();
+  const slow = error === undefined || error instanceof NoAnswer;
   return (
     <Empty role="status" data-testid="no-page">
       <EmptyHeader>
         <EmptyTitle>{t(slow ? "shell.page.slow" : "shell.page.failed")}</EmptyTitle>
         <EmptyDescription>{t(slow ? "shell.page.slowBody" : "shell.page.failedBody")}</EmptyDescription>
       </EmptyHeader>
+      {!slow && (
+        <EmptyContent>
+          <code className="max-w-full text-ink break-words select-text">{error instanceof Error ? error.message : String(error)}</code>
+        </EmptyContent>
+      )}
       <Button variant="secondary" onClick={() => window.location.reload()}>
         {t("shell.page.reload")}
       </Button>
@@ -31,7 +39,7 @@ export function Ground({ className }: { className?: string }) {
   }, []);
   return (
     <div className={className} aria-busy={!slow} data-testid="ground">
-      {slow && <NoPage slow />}
+      {slow && <NoPage />}
     </div>
   );
 }
