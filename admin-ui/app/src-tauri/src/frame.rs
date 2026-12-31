@@ -134,7 +134,7 @@ impl Frame {
             Action::ZoomOut => Scale::zoom(window, Zoom::Out),
             Action::ZoomReset => Scale::zoom(window, Zoom::Reset),
             Action::SwitchBox => {
-                window.state::<Desk>().begin(None);
+                window.state::<Desk>().choose();
                 Start::open(window.app_handle());
             }
             Action::SetUp => Start::open(window.app_handle()),

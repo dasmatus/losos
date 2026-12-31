@@ -18,6 +18,13 @@ impl Saved {
     pub(crate) fn urls(path: &Path) -> Vec<String> {
         load(path).into_iter().map(Self::into_url).collect()
     }
+
+    /// The box opened last. A phone opens none with a certificate of its
+    /// own (`guard`), so there it is the last of the others.
+    pub(crate) fn last(path: &Path) -> Option<String> {
+        let opens = |saved: &Saved| cfg!(desktop) || saved.pin.is_none();
+        load(path).into_iter().find(opens).map(Self::into_url)
+    }
 }
 
 /// Boxes saved so far; a missing or unparsable file is an empty list.

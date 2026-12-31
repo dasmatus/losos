@@ -31,7 +31,7 @@ interface Fake {
 
 type InPage = { __calls: { command: string; args: Record<string, unknown> }[]; __violations: string[]; __fake: Fake };
 
-const nobody: View = { url: null, name: null, running: false, steps: [], tools: [], problem: null };
+const nobody: View = { url: null, name: null, running: false, steps: [], tools: [], problem: null, straight: null };
 const eva: View = { ...nobody, url: 'https://mattbox.local', name: 'eva' };
 
 async function open(fake: Partial<Fake> = {}, platform = 'windows', locale = 'en-GB'): Promise<Page> {

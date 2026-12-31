@@ -97,6 +97,14 @@ auch auf der Release-Seite unter **Assets**.
 </TabItem>
 </Tabs>
 
+### Die App starten \{#start-the-app}
+
+Beim ersten Mal fragt die App, welche Box deine ist. Danach öffnet sie beim
+Start sofort die Box, die du zuletzt benutzt hast. Antwortet diese Box nicht
+oder zeigt sie ein anderes Zertifikat, sagt die App das und lässt dich wählen.
+**Es ist eine andere** beendet das Warten auf eine Box, die langsam antwortet.
+Zu einer anderen Box kommst du später mit **Box wechseln**.
+
 ### Den Computer aus der App einrichten \{#set-up-from-the-app}
 
 Unter 64-Bit-x86-Linux richtet die App, außer als Flatpak, auch `losos` ein, den
