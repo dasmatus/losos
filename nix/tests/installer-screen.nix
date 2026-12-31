@@ -84,10 +84,6 @@ pkgs.testers.nixosTest {
   };
 
   testScript = ''
-    def picked(machine, words):
-        # The install log keeps each choice the installer made, and why.
-        machine.wait_until_succeeds(f"grep -F '{words}' /run/losos-install/output.log")
-
     splash.start()
 
     with subtest("the installer owns tty1, under the splash"):
@@ -98,7 +94,8 @@ pkgs.testers.nixosTest {
         splash.succeed("${mode} | grep -qx graphics")
 
     with subtest("it starts by itself, for the firmware that started the stick"):
-        picked(splash, "firmware: BIOS (the firmware that started this medium)")
+        # tty2, the log, names each choice the installer made, and why.
+        splash.wait_until_tty_matches("2", "firmware: BIOS .the firmware that started this medium")
 
     with subtest("the steps, with the running one marked"):
         splash.wait_for_text("Erasing and encrypting")
@@ -150,7 +147,7 @@ pkgs.testers.nixosTest {
     with subtest("with a chip, nobody is asked how the disk opens"):
         text.shutdown()
         chip.start()
-        picked(chip, "disk unlock: TPM2 where a chip is visible")
+        chip.wait_until_tty_matches("2", "disk unlock: TPM2 where a chip is visible")
         chip.wait_for_text("Erasing and encrypting")
         chip.screenshot("chip-progress")
         chip.succeed("touch /run/losos-go")
