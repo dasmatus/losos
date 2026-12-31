@@ -68,8 +68,10 @@ Zadajte adresu repozitára, napríklad `https://github.com/owner/name`. Súkromn
 repozitár potrebuje aj [token](https://github.com/settings/personal-access-tokens),
 ktorý smie čítať jeho obsah, úlohy, pull requesty a kontroly. Potrebuje ho aj
 veľký verejný repozitár, lebo bez neho GitHub odpovie len na 60 otázok za hodinu.
-Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak sa
-zastaví, [odstráňte repozitár](#delete-a-repository) a importujte ho znova.
+Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak
+GitHub neodpovie, box sa spýta ešte trikrát v priebehu asi troch minút. Ak sa
+import aj tak zastaví, [odstráňte repozitár](#delete-a-repository) a importujte
+ho znova.
 
 ### Odstránenie repozitára \{#delete-a-repository}
 

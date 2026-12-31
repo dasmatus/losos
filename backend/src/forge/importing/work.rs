@@ -1,5 +1,6 @@
 //! One import, step by step.
 
+use super::again::Again;
 use super::github::Github;
 use super::under_way::Going;
 use super::Stop;
@@ -53,6 +54,11 @@ impl Work<'_> {
         Ok(())
     }
 
+    /// One question to GitHub, asked again when no answer comes.
+    fn ask<T>(&self, question: impl Fn(&Github) -> Result<T, Trouble>) -> Result<T, Stop> {
+        Again::new(self.going, self.github.patience()).ask(|| question(self.github))
+    }
+
     fn dir(&self) -> PathBuf {
         let (owner, name) = (self.repo.owner(), self.repo.name());
         self.state.config().repo_path(owner, name)
@@ -61,7 +67,7 @@ impl Work<'_> {
     fn steps(&self) -> Result<(), Stop> {
         let mut rows = Rows::new(self.state.store(), self.repo.id());
         self.begin(Phase::Code)?;
-        if let Some(bundle) = self.github.code().map_err(Stop::Said)? {
+        if let Some(bundle) = self.ask(Github::code)? {
             self.still_wanted()?;
             self.state.git().take_bundle(&self.dir(), bundle)?;
         }
@@ -89,10 +95,10 @@ impl Work<'_> {
         // GitHub lists reviews of one pull request at a time, so only the
         // open ones, whose verdicts still count, are asked about.
         for pull in &open {
-            let reviews = self.github.list(Page::Reviews(pull.number()));
-            let reviews = reviews.map_err(Stop::Said)?.into_entries();
+            let asked = Page::Reviews(pull.number());
+            let reviews: Listed<_> = self.ask(|github| github.list(asked))?;
             self.still_wanted()?;
-            rows.reviews(pull.number(), &reviews)?;
+            rows.reviews(pull.number(), &reviews.into_entries())?;
         }
         self.pages(Page::LineComments, |lines| Ok(rows.lines(&lines)?))?;
         self.begin(Phase::Checks)?;
@@ -110,7 +116,7 @@ impl Work<'_> {
         mut keep: impl FnMut(Vec<T>) -> Result<(), Stop>,
     ) -> Result<(), Stop> {
         for number in 1.. {
-            let listed: Listed<T> = self.github.list(page(number)).map_err(Stop::Said)?;
+            let listed: Listed<T> = self.ask(|github| github.list(page(number)))?;
             let more = listed.more();
             self.still_wanted()?;
             keep(listed.into_entries())?;
@@ -148,16 +154,13 @@ impl Work<'_> {
         let mut found = Vec::new();
         for page in 1.. {
             let asked = Page::CheckRuns(commit, page);
-            let runs: CheckRuns = self.github.one(asked).map_err(Stop::Said)?;
+            let runs: CheckRuns = self.ask(|github| github.one(asked))?;
             found.extend(runs.check_runs().iter().map(Check::status));
             if runs.check_runs().len() < Page::length() {
                 break;
             }
         }
-        let marks: Marks = self
-            .github
-            .one(Page::Statuses(commit))
-            .map_err(Stop::Said)?;
+        let marks: Marks = self.ask(|github| github.one(Page::Statuses(commit)))?;
         found.extend(marks.statuses());
         self.still_wanted()?;
         let fit = found.iter().filter(|status| status.fault().is_none());

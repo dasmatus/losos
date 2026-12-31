@@ -41,6 +41,11 @@ impl Github {
         Listed::read(&self.read(page)?).ok_or(Trouble::Network)
     }
 
+    /// One unit of patience between two tries.
+    pub(super) const fn patience(&self) -> std::time::Duration {
+        self.outside.patience()
+    }
+
     /// The code as a bundle, or `None` of an empty repository.
     pub(super) fn code(&self) -> Result<Option<Stdio>, Trouble> {
         let (answer, bundle) = self.outside.code(&Ask::Code {
