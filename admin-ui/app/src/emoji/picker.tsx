@@ -52,6 +52,14 @@ export function EmojiPicker({ onPick, className }: { onPick: (emoji: string) => 
     remember(emoji);
     onPick(emoji);
   };
+  // Enter pressed before the list came: the first hit goes in once it does.
+  const [early, setEarly] = React.useState(false);
+  React.useEffect(() => {
+    if (!early || list === null) return;
+    setEarly(false);
+    const first = sections[0]?.cells[0];
+    if (first !== undefined) pick(first.emoji);
+  });
   const sectionNodes = (): HTMLElement[] => [...(body.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])];
   const jump = (id: string): void => {
     const node = sectionNodes().find((n) => n.dataset["section"] === id);
@@ -90,12 +98,18 @@ export function EmojiPicker({ onPick, className }: { onPick: (emoji: string) => 
           value={query}
           aria-label={t("emoji.search")}
           placeholder={t("emoji.search")}
-          onChange={(event) => setQuery(event.currentTarget.value)}
+          onChange={(event) => {
+            setQuery(event.currentTarget.value);
+            setEarly(false);
+          }}
           onKeyDown={(event) => {
             const first = sections[0]?.cells[0];
             if (event.key === "Enter" && query.trim() !== "" && first !== undefined) {
               event.preventDefault();
               pick(first.emoji);
+            } else if (event.key === "Enter" && query.trim() !== "" && list === null) {
+              event.preventDefault();
+              setEarly(true);
             } else if (event.key === "ArrowDown") {
               event.preventDefault();
               grid.current?.focusFirst();

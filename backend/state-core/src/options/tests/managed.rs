@@ -1,7 +1,7 @@
 //! Which changes belong to the gateway a box joined.
 
 use super::*;
-use alloc::format;
+use alloc::{format, string::ToString};
 
 fn doc() -> OptionsDoc {
     let option = |name: &str, default: Value, managed: bool| {
@@ -40,4 +40,12 @@ fn the_default_written_out_is_no_change() {
         changed("  losos.repos.site.name = \"Repos\";", ""),
         [] as [&str; 0]
     );
+}
+
+#[test]
+fn a_document_as_graphql_answers_it_is_read() {
+    let options = json!([{ "name": "chat.enable", "group": "chat", "editor": { "kind": "bool" },
+        "nixType": "boolean", "default": true, "managed": null, "perBox": null, "ownerOnly": null }]);
+    let doc = json!({ "version": 1, "options": options }).to_string();
+    assert!(!OptionsDoc::parse(&doc).unwrap().options()[0].managed());
 }
