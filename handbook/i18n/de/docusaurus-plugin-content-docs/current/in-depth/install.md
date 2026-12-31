@@ -56,13 +56,6 @@ Tag in ihrem Bootmenü, ihren Konsolenbannern und in os-release (`NAME=LosOS`,
   irgendeine Festplatte schreibt. BIOS ist hauptsächlich zum Testen in einer VM
   gedacht. Das Menü gibt es nur auf dem Installer-ISO. Die installierte
   Appliance zeigt es nie.
-- **Wähle, wie sich die Festplatte öffnet, oder lass den Installer wählen.**
-  Auf einem Rechner mit TPM-Chip folgt ein zweites Menü: Automatic, nur der
-  TPM-Chip, ein Schlüssel auf der
-  Boot-Partition und auf einem Medium für eine Edge der Chip und die Edge.
-  Drücke die Zahl. Ohne Antwort innerhalb von 30 Sekunden nimmt es
-  Automatic. [TPM und der Festplattenschlüssel](/reference/tpm.md#choosing-at-install)
-  erklärt jede Wahl.
 - **Netzwerk anschließen.** Der Installer klont den Flake zur Laufzeit.
   Ohne Netzwerk zeigt der Bildschirm, dass er darauf wartet, und die
   Installation geht von selbst weiter, sobald ein Kabel steckt. Für WLAN
@@ -70,9 +63,12 @@ Tag in ihrem Bootmenü, ihren Konsolenbannern und in os-release (`NAME=LosOS`,
 
 ## Was der Installer tut {#what-the-installer-does}
 
-Nach diesen beiden Wahlen läuft der Installer unbeaufsichtigt. Er findet jede
+Nach dem Firmware-Menü läuft der Installer unbeaufsichtigt. Er findet jede
 fest eingebaute Festplatte, fasst alle in einer LVM-Volume-Group zusammen,
 verschlüsselt sie mit LUKS, formatiert `/persist` als ext4 und installiert.
+Er entscheidet auch selbst, wie sich die Festplatte beim Start der Box
+öffnet. Wie, erklärt
+[TPM und der Festplattenschlüssel](/reference/tpm.md#choosing-at-install).
 
 Der Startbildschirm listet die Schritte unter dem Lachs auf und markiert den
 laufenden. Am Ende meldet er, dass LosOS installiert ist, und startet den

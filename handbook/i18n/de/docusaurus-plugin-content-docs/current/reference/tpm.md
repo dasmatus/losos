@@ -101,32 +101,25 @@ Netz (nächster Abschnitt). Das [Sicherheitsmodell](/reference/security-model.md
 führt das als bekannte Einschränkung.
 :::
 
-## Wählen, wie die Festplatte entsperrt wird \{#choosing-at-install}
+## Wie der Installer entscheidet \{#choosing-at-install}
 
-Auf einem Rechner mit TPM2-Chip fragt der Bildschirm des Installers gleich
-nach dem Firmware-Menü, bevor er etwas löscht:
+Wie sich die Festplatte öffnet, fragt der Installer niemanden. Bevor er etwas
+löscht, sieht er sich den Rechner an und nimmt den stärksten möglichen Weg:
 
-| Taste | Wahl                        | Was sie bewirkt                                                                     |
-| ----- | --------------------------- | ----------------------------------------------------------------------------------- |
-| 1     | Automatic                   | Der Installer entscheidet, wie unten beschrieben.                                   |
-| 2     | The TPM chip                | Der Festplattenschlüssel wird nur an den Chip gesiegelt.                            |
-| 3     | A key on the boot partition | Kein Schutz für eine Festplatte, die das Haus verlässt.                             |
-| 4     | The TPM chip and the edge   | Nur auf einem Medium für eine Edge. Siehe [unten](#opening-the-disk-with-the-edge). |
+| Rechner und Medium                                        | Wie sich die Festplatte öffnet                                                                      |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Ein TPM2-Chip und ein Medium für eine Edge, die antwortet | Chip und Edge zusammen. Siehe [unten](#opening-the-disk-with-the-edge).                             |
+| Ein TPM2-Chip                                             | Nur der Chip.                                                                                       |
+| Kein Chip                                                 | Eine Schlüsseldatei auf der Boot-Partition, also kein Schutz für eine Festplatte, die das Haus verlässt. |
 
-Drücke die Zahl neben der Wahl. Ohne Antwort in 30 Sekunden nimmt der
-Installer Automatic, ein Medium, das allein installiert, wartet also nie.
-Ein Rechner ohne Chip bekommt kein Menü: Dort ist die Schlüsseldatei der
-einzige Weg.
-
-Automatic siegelt den Festplattenschlüssel an das TPM2 und den
-Tang-Schlüssel der Edge des Mediums, wenn diese Edge auf `/health`
-antwortet, außer bei einer Installation ohne Edge, die nie eine Edge
-verwendet. Sonst siegelt es den Schlüssel nur an das TPM2.
+Die Edge antwortet, wenn ihre Seite `/health` es tut. Eine Installation ohne
+Edge verwendet nie eine Edge.
 
 Ein Medium lässt sich auch mit festem Weg bauen: Setze darauf
 `losos.installer.unlock` auf `tpm`, `keyfile`, `tang` (mit dem Server in
 `losos.installer.unlockTang`) oder `tang-edge`. Es installiert dann auf
-diesem Weg und zeigt kein Menü.
+diesem Weg. Von Hand tun das die Schalter von `losos-install`: `--tpm`,
+`--no-tpm`, `--tang` und `--tang-edge`.
 
 ## Die Festplatte nur zu Hause öffnen \{#opening-the-disk-only-at-home}
 
@@ -172,10 +165,8 @@ Neuinstallation.
 ## Die Festplatte über die Edge öffnen \{#opening-the-disk-with-the-edge}
 
 Die [Edge](/in-depth/master-proxy.md) kann statt eines Servers zu Hause oder
-zusätzlich dazu der Schlüsselserver sein. Wähle auf dem Bildschirm des
-Installers "The TPM chip and the edge". Das Menü bietet es auf einem Medium
-für eine Edge an, und Automatic nimmt es von selbst, wenn diese Edge
-antwortet. Der Installer holt sich von der Edge ein Schlüsselpaar nur für
+zusätzlich dazu der Schlüsselserver sein. Ein Medium für eine Edge
+macht das von selbst, wenn diese Edge antwortet. Der Installer holt sich von der Edge ein Schlüsselpaar nur für
 diese Box und versiegelt den Festplattenschlüssel dann an das TPM und die
 Edge zusammen.
 
