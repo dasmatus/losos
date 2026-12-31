@@ -16,8 +16,9 @@ class CodeGates {
       ["nix/check-rules.ts"],
       ["nix/check-tree.ts"],
       ["nix/check-gray.ts"],
+      ["nix/check-prompts.ts"],
       ["nix/check-baselines.ts", ...commit],
-      ["test", "./nix/code-rules", "./nix/gray-text", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
+      ["test", "./nix/code-rules", "./nix/gray-text", "./nix/ai-prompts", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
     ];
   }
 

@@ -1075,6 +1075,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 31. No gray text on a screen (`nix/check-gray.ts`): words are `text-ink`, an
     explanation is a `<Hint>` (`ui::hint` in the no-JS pages), an icon is
     `text-glyph`. `nix/gray-text.json` may only fall.
+32. Every AI feature's system prompt is built with `Writing::with`
+    (`losos_ai_guard`, `losos_ai_core::writing`), the one text that says LosOS
+    draws answers in Slop Sans and asks for wording it does not underline.
+    `nix/check-prompts.ts` fails on a system message without it.
 
 ## Rationalizations to reject
 

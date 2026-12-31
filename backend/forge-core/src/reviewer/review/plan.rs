@@ -123,7 +123,7 @@ impl Plan {
                 );
             }
             let answer = ask.ask(
-                Question::Find.system(),
+                &Question::Find.system(),
                 &Question::piece(title, &file.path, piece),
                 Question::Find.max_tokens(),
             )?;

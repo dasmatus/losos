@@ -11,3 +11,5 @@ extern crate std;
 pub mod ai;
 pub mod builder;
 pub mod tag;
+
+pub use losos_ai_guard::writing;
