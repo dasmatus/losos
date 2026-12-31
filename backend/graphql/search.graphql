@@ -3,7 +3,7 @@ extend type Query {
   contactsSuggest(
     "Part of a name or address."
     q: String
-    "any, email, matrix, mesh or box."
+    "any, email, matrix, mesh, box or repos. repos offers the people of paired boxes too."
     want: String
     "8 when left out."
     limit: Int
@@ -60,6 +60,10 @@ type ContactSuggestion {
   matrixId: String
   meshAddress: String
   contactId: String
+  "Their account in this box's LosOS Repos."
+  account: String
+  "The box they are on, when it is another one."
+  boxName: String
 }
 
 type Search {

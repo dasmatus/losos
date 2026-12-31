@@ -89,6 +89,11 @@ handshaku je zapečatený AES-256-GCM kľúčmi z tejto výmeny, jedným pre ka�
 smer, a očíslovaný, takže box uprostred rámec neprečíta ani ho nezopakuje,
 neprehodí či nevráti. Nespárovaný box je odmietnutý pri handshaku.
 
+Box, ktorého ľudia používajú LosOS Chat, povie spárovaným boxom aj to, kto na
+ňom je: prihlasovacie meno každého človeka a meno, ktoré si zvolil. Opakuje to
+každú polminútu a nič sa neukladá na disk. LosOS Repos týchto ľudí ponúka, keď
+niekto [zdieľa repozitár](../manual/losos-repos.md#choose-who-works-on-it).
+
 ## Kandidáti
 
 Úľ človeka je uložený na jeho domovskom boxe, prvom boxe, na ktorý ho edge

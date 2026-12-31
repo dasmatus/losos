@@ -126,6 +126,8 @@ struct Api {
     /// LosOS Cloud runs here, and with it LosOS Contacts' address books
     /// and LosOS Calendar (`LOSOS_CLOUD_CONTACTS`, `modules/cloud.nix`).
     contacts: bool,
+    /// The people of the boxes paired with this one.
+    mesh_people: chat::mesh_people::MeshPeople,
     /// LosOS Mail (`crate::mail`).
     mail: crate::mail::Mail,
     /// People's `OpenPGP` keys for LosOS Mail (`crate::mail_pgp`), while mail
