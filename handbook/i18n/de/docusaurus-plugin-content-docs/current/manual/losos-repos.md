@@ -29,6 +29,9 @@ Die Seiten eines Repositorys stehen in der Seitenleiste:
 - **Code** zeigt die Dateien eines Branches und darunter das README. Oben
   wählst du einen anderen Branch, oder du öffnest eine Datei und liest sie
   mit Zeilennummern. Markdown-Dateien erscheinen als formatierter Text.
+  Auch HTML und `style`-Attribute darin wirken, und Bilder und Links gelten
+  ab dem Ordner der Datei. Skripte, Formulare und `<style>`-Blöcke werden
+  weggelassen.
 - **Pull-Requests** zeigt die offenen und die geschlossenen.
 - **Commits** und **Branches** zeigen die Geschichte. **Vergleichen** bei
   einem Branch zeigt, was er hat und der Standard-Branch nicht.

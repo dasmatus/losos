@@ -10,6 +10,7 @@ export interface PictureProps {
   alt: string;
   title?: string | undefined;
   className?: string | undefined;
+  style?: React.CSSProperties | undefined;
 }
 
 /** Whether an address leads to another site. */
@@ -25,7 +26,7 @@ export function boxAddress(page: string, src: string): string {
 
 /** The picture; one that cannot be shown is a link with its description.
  *  `linked` is whether it stands in a link already. */
-export function MarkdownPicture({ src, page, linked, alt, title, className }: PictureProps & { page: string | null; linked: boolean }) {
+export function MarkdownPicture({ src, page, linked, alt, title, className, style }: PictureProps & { page: string | null; linked: boolean }) {
   const [failed, setFailed] = React.useState(false);
   const other = elsewhere(src);
   if (failed || (other && page === null)) {
@@ -46,6 +47,7 @@ export function MarkdownPicture({ src, page, linked, alt, title, className }: Pi
       title={title}
       loading="lazy"
       className={cn("inline-block max-w-full rounded-control align-middle", className)}
+      style={style}
       onError={() => setFailed(true)}
       data-elsewhere={other ? "" : undefined}
     />
