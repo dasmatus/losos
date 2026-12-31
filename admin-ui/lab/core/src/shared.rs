@@ -5,7 +5,7 @@
 use crate::diagram::Diagram;
 use crate::fail::Fail;
 use crate::file::Parsed;
-use crate::model::{Canvas, Edge, Node};
+use crate::model::{Canvas, Edge, Node, Unread};
 use crate::style::Limit;
 use alloc::collections::BTreeSet;
 use alloc::string::String;
@@ -113,6 +113,8 @@ impl Diagram {
                 _ => skipped += 1,
             }
         }
+        let unread = Unread::of(&doc, &canvas);
+        canvas.set_unread(unread.into());
         self.set_canvas(canvas);
         self.history_mut().clear();
         self.set_dirty(true);

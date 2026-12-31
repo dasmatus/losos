@@ -1,13 +1,14 @@
 //! The diagram as data: cards (JSON Canvas nodes), arrows (edges) and the
 //! document around them. Every key a file carries that this crate does not
-//! know stays on its card, arrow or document, so a file Obsidian or one of
-//! its plugins wrote survives a round trip.
+//! know stays on its card, arrow or document.
 
 mod node;
+mod unread;
 
 use alloc::rc::Rc;
 use alloc::{string::String, vec::Vec};
 use serde_json::{Map, Value};
+pub(crate) use unread::Unread;
 
 /// The four kinds of card JSON Canvas 1.0 has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,12 +139,13 @@ pub(crate) struct Edge {
 /// A clone shares every card, every arrow and `extra` until one of them is
 /// changed, so the undo history does not copy what an edit left alone.
 #[derive(Clone, Debug, Default, PartialEq, losos_fields::Fields)]
-#[fields(get, set(nodes, extra), edit(nodes, edges), with(extra))]
+#[fields(get, set(nodes, extra, unread), edit(nodes, edges), with(extra))]
 pub(crate) struct Canvas {
     nodes: Vec<Rc<Node>>,
     edges: Vec<Rc<Edge>>,
     /// Top-level keys besides `nodes` and `edges`.
     extra: Rc<Map<String, Value>>,
+    unread: Rc<Unread>,
 }
 
 impl Edge {
