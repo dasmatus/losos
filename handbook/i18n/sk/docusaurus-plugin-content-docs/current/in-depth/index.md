@@ -60,6 +60,8 @@ oddiele `/persist`.
   prepínače.
 - [Hodnotenie štartu](/in-depth/boot-assessment.md). GRUB počíta pokusy novej
   generácie a sám sa vráti k poslednej dobrej.
+- [Binárna cache](/in-depth/binary-cache.md). Kde sú zostavené balíky a čo si
+  cache LosOS kam ukladá.
 - [TPM a kľúč disku](/reference/tpm.md). Čo čip robí a čo chýba zariadeniu,
   ktoré ho nemá.
 - [Bezpečnostný model](/reference/security-model.md). Čo je a čo nie je chránené.
