@@ -32,6 +32,9 @@ pub trait Hands {
 
     /// Runs OpenCode once and gives what it printed, or nothing when the box
     /// could not run it, whatever the model.
+    ///
+    /// # Errors
+    /// The model did not answer.
     fn ask(&self, model: Model, prompt: &str) -> Result<String, Fault>;
 
     /// A new secret of that many letters and digits.

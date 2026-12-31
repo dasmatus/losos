@@ -44,8 +44,7 @@ impl Manifest {
             programs: Self::programs_of(&whole),
             needs: Self::needs_of(&whole),
             features: Self::table(&whole, "features")
-                .map(|features| features.keys().cloned().collect())
-                .unwrap_or_default(),
+                .map_or_default(|features| features.keys().cloned().collect()),
         })
     }
 

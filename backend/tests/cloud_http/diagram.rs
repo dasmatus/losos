@@ -169,5 +169,5 @@ async fn another_persons_pictures_are_never_packed() {
         get("/cloud/api/files/content?path=Mine.canvasx").to_request(),
     )
     .await;
-    assert!(unpack(&read_body(r).await).unwrap().media().is_empty());
+    assert_eq!(unpack(&read_body(r).await).unwrap().media().as_slice(), []);
 }

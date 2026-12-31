@@ -29,7 +29,7 @@ impl Prompt<'_> {
         let document = serde_json::to_string_pretty(self.shown.document()).unwrap_or_default();
         let no_gos: String = NoGo::all()
             .iter()
-            .map(|no_go| format!("- {}\n", no_go.text()))
+            .map(|no_go| ["- ", no_go.text(), "\n"].concat())
             .collect();
         format!(
             "A container service on a small home server does not start. Find out why, and say which \
