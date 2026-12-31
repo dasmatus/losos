@@ -1,9 +1,9 @@
 //! A curl for the tests: it keeps what it was told and answers as the edge
 //! of the test does.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+
+use crate::stand_in::StandIn;
 
 /// The program, in a folder with what it was told and what it answers.
 pub(crate) struct FakeCurl {
@@ -42,20 +42,9 @@ impl FakeCurl {
         self.program("slow", &script)
     }
 
-    /// A shell writes the script, because a test that starts a program while
-    /// this one holds the file open would make it unrunnable.
     fn program(&self, name: &str, script: &str) -> PathBuf {
         let file = self.dir.path().join(name);
-        let mut shell = Command::new("sh")
-            .args(["-c", "cat > \"$1\" && chmod +x \"$1\"", "sh"])
-            .arg(&file)
-            .stdin(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let mut input = shell.stdin.take().unwrap();
-        input.write_all(script.as_bytes()).unwrap();
-        drop(input);
-        assert!(shell.wait().unwrap().success());
+        StandIn::write(&file, script);
         file
     }
 

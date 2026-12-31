@@ -13,9 +13,7 @@ fn picture() -> Ask {
 fn echo(dir: &Path) -> String {
     let path = dir.join("curl");
     let script = "#!/bin/sh\nfor last; do :; done\nprintf '%s\\n<<losos-outside>>200' \"$last\"\n";
-    std::fs::write(&path, script).unwrap();
-    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-    std::fs::set_permissions(&path, mode).unwrap();
+    crate::stand_in::StandIn::write(&path, script);
     path.display().to_string()
 }
 
