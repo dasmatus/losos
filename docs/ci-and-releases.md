@@ -250,7 +250,9 @@ the repository's Actions event policy (Settings, Actions, General).
 
 Runs on `main` are never cancelled by a newer push (`concurrency` in
 `ci.yml`), so every merge gets a finished run. Only a pull request's
-superseded runs are cancelled.
+superseded runs are cancelled. The site's deploy (`handbook.yml`) keeps its
+place in the queue the same way: a newer push waits behind it, and only the
+newest waiting push is kept.
 
 ## Releases
 
