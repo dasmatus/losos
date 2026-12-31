@@ -17,7 +17,7 @@ class CodeGates {
       ["nix/check-tree.ts"],
       ["nix/check-gray.ts"],
       ["nix/check-baselines.ts", ...commit],
-      ["test", "./nix/code-rules", "./nix/gray-text", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
+      ["test", "./tools/cache-functions/tests", "./nix/code-rules", "./nix/gray-text", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
     ];
   }
 

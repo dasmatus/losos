@@ -5,7 +5,8 @@
     "admin-ui/app",
     "admin-ui/design-system/react",
     "handbook",
-    "edge/contracts/wallet"
+    "edge/contracts/wallet",
+    "tools/cache-functions"
   ],
   "devDependencies": {
     "braces": "file:./handbook/vendor/braces"
