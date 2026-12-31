@@ -63,6 +63,7 @@ export function hookCratesFor(files: string): string[] {
     }
     if (/^backend\/(states|visibility|plugins\/widget)\//.test(f)) want.add("backend/ai-core");
     if (/^backend\/(states|visibility)\//.test(f)) want.add("backend/forge-core");
+    if (f.startsWith("backend/plugins/ai-guard/")) for (const c of ["ai-core", "forge-core", "plugins/assistant"]) want.add(`backend/${c}`);
     if (f.startsWith("backend/states/")) for (const c of ["apps", "docker", "state"]) want.add(`backend/${c}-core`);
     // The edge's schema, which the registrar serves and lososd asks, and the
     // crate it is served with.

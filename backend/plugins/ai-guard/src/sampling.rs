@@ -3,6 +3,8 @@
 use alloc::{vec, vec::Vec};
 use serde_json::{json, Value};
 
+use crate::Writing;
+
 /// Whether the model reasons before it answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -117,7 +119,7 @@ impl Mode {
         })
     }
 
-    /// The streamed body of `POST /api/chat`.
+    /// The streamed body of `POST /api/chat`, with the rule on wording.
     #[must_use]
     pub fn chat(
         self,
@@ -132,7 +134,7 @@ impl Mode {
             "stream": true,
             "think": self.think(),
             "messages": [
-                { "role": "system", "content": system },
+                { "role": "system", "content": Writing::with(system) },
                 { "role": "user", "content": user },
             ],
             "options": self.options(context, answer_tokens),
