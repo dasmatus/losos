@@ -12,12 +12,14 @@
  *     the same way, and a .ts file (the call's e2ee worker) is bundled on
  *     its own first (workers());
  *   - two packages that reach outside the page, quieted at the source
- *     (sonner's <style>, MediaPipe's usage logger).
+ *     (sonner's <style>, MediaPipe's usage logger);
+ *   - a few packages that do not load in the LosOS app (names-of-its-own.ts).
  *
  * A package release that changes what is patched fails the build here
  * rather than shipping the old behaviour again. */
 import type { BunPlugin, PluginBuilder } from "bun";
 import type { KeepAsWritten } from "./compiler/keep-as-written";
+import { NamesOfItsOwn } from "./names-of-its-own";
 import { compilePages } from "./pages";
 
 const root = import.meta.dirname;
@@ -135,12 +137,13 @@ export function losos(options: Options): BunPlugin {
         loader: "file",
       }));
 
+      NamesOfItsOwn.into(build);
       build.onLoad({ filter: SONNER.file }, async (args) => ({
         contents: patch(await Bun.file(args.path).text(), SONNER, "Sonner's stylesheet injection"),
         loader: "js",
       }));
       build.onLoad({ filter: MEDIAPIPE.file }, async (args) => ({
-        contents: patch(await Bun.file(args.path).text(), MEDIAPIPE, "MediaPipe's usage logger"),
+        contents: NamesOfItsOwn.mediaPipe(patch(await Bun.file(args.path).text(), MEDIAPIPE, "MediaPipe's usage logger")),
         loader: "js",
       }));
 
