@@ -73,6 +73,8 @@ eingebaute Festplatte im Rechner.**
    enthält. Öffne diese Adresse in einem Browser auf irgendeinem Rechner im
    selben Netzwerk und folge [Der erste Start](first-run).
 
+![Der Countdown vor einer Installation: LosOS installiert in 4 Sekunden, die Festplatte, die gelöscht wird, und dass jede Taste abbricht.](@site/docs/img/installer-screen-countdown.png)
+
 ![Die Schritte des Installers unter dem Lachs, der laufende markiert. Dieser Rechner hat noch kein Netzwerk, also sagt der Bildschirm, dass ein Kabel eingesteckt werden soll, und er hat keinen TPM-Chip, also sagt er, wohin der Festplattenschlüssel kommt.](@site/docs/img/installer-screen-steps.png)
 
 ![Das Ende einer Installation: LosOS ist installiert, Stick abziehen und eine beliebige Taste für den Neustart drücken.](@site/docs/img/installer-screen-done.png)

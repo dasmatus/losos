@@ -51,7 +51,9 @@ v miestnej sieti. Stará adresa `/lab/` vás pošle na novú.
 - **Šípky.** Prejdite nad kartu a ťahajte z bodu na ktorejkoľvek strane na
   inú kartu, alebo na prázdne plátno pre novú kartu tam. Šípka môže mať
   popis, farbu, trasu (oblúk, priamka alebo pravé uhly), plnú, bodkovanú
-  alebo čiarkovanú čiaru a hrot na oboch koncoch.
+  alebo čiarkovanú čiaru a hrot na oboch koncoch. Obojsmernú šípku
+  spravíte tak, že na ňu kliknete a v paneli nad ňou zvolíte **Smer** a
+  **Oboma smermi**.
 - **Vrstvy.** Ľavý panel uvádza každú kartu, najvyššiu prvú, a karty v
   skupine pod ňou. Kliknutie kartu vyberie, dvojklik do nej začne písať.
 - **Vlastnosti.** Pravý panel ukazuje, čo je vybrané: polohu a veľkosť

@@ -1,12 +1,12 @@
-//! `losos-app-shape` — shapes an app's Compose file for the install job.
-//!
-//! The job (`modules/apps/`) hands it the Compose file as one JSON line
-//! on stdin. [`Project::shape`] applies the rules and [`OnDisk`] writes the
-//! stack the job deploys. The port or the refusal goes to `--report` as JSON.
+//! `losos-app-shape` shapes a Compose file on stdin into the stack that is
+//! deployed: an app's for the install job (`modules/apps/`), or the one an
+//! administrator wrote for a Store service (`modules/store/`).
+//! [`Project::shape`] applies the rules and [`OnDisk`] writes the stack. The
+//! port or the refusal goes to `--report` as JSON.
 
 use clap::Parser;
 use losos_ctl::apps::{RunAs, ShapeCtx};
-use losos_ctl::compose::{OnDisk, Project, SourceFolder, Stack, Tree};
+use losos_ctl::compose::{ComposeText, OnDisk, Project, SourceFolder, Stack, Tree};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
@@ -35,6 +35,12 @@ struct Cli {
     /// The folder of files the app ships beside its Compose file.
     #[arg(long)]
     source: Option<PathBuf>,
+    /// The data folder of a Store service, when it is one.
+    #[arg(long, requires = "held")]
+    service: Option<String>,
+    /// Where to write the stack, when that is not the app's own place.
+    #[arg(long)]
+    held: Option<PathBuf>,
 }
 
 impl Cli {
@@ -81,10 +87,9 @@ impl Cli {
         if let Err(e) = std::io::stdin().lock().read_to_string(&mut text) {
             return self.fail(&format!("The compose file could not be read ({e})."));
         }
-        let doc = match serde_json::from_str::<Value>(text.trim()) {
-            Ok(Value::Null) => return self.fail("The compose file is empty."),
+        let doc = match ComposeText::new(&text).read() {
             Ok(doc) => doc,
-            Err(e) => return self.fail(&format!("The compose file is not JSON ({e}).")),
+            Err(refusal) => return self.fail(refusal.value()),
         };
         let shipped = match self.source.as_deref().map(Tree::walk).transpose() {
             Ok(list) => list.unwrap_or_default(),
@@ -95,6 +100,7 @@ impl Cli {
             .run_as(run_as)
             .reserved(self.reserved_ports())
             .taken(self.taken_ports())
+            .service(self.service.clone())
             .done();
         let project = match Project::shape(doc, &ctx, &shipped) {
             Ok(p) => p,
@@ -102,12 +108,12 @@ impl Cli {
         };
         let source = self.source.as_deref();
         let folder = source.map(SourceFolder::new);
-        let stack = match Stack::build(&project, run_as, &self.release, folder.as_ref()) {
+        let stack = match Stack::build(&project, &ctx, folder.as_ref()) {
             Ok(stack) => stack,
             Err(refusal) => return self.fail(refusal.value()),
         };
-        let disk = OnDisk::new(run_as, &self.release, Some(self.daemon_uid));
-        if let Err(why) = disk.write(&project, &stack, source) {
+        let disk = OnDisk::new(&ctx, Some(self.daemon_uid));
+        if let Err(why) = disk.write(&project, &stack, source, self.held.as_deref()) {
             return self.fail(&why);
         }
         self.report(&json!({

@@ -8,7 +8,7 @@ use losos_apps_core::RunAs;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{InstallRequest, InstallTarget, Launch, StoreItem, StoreKind};
+use crate::{InstallRequest, InstallTarget, Launch, OwnCompose, StoreItem, StoreKind};
 
 /// One installed entry. Mirrors the UI's `StoreInstalled`: `id` is the
 /// installation's own id, never the catalog item's.
@@ -22,10 +22,11 @@ use crate::{InstallRequest, InstallTarget, Launch, StoreItem, StoreKind};
         assistant_slug,
         values,
         runtime,
-        package
+        package,
+        compose
     ),
     copy(kind, target, run_as),
-    set(values)
+    set(values, compose)
 )]
 pub struct StoreInstalled {
     id: String,
@@ -68,9 +69,21 @@ pub struct StoreInstalled {
     /// records an older build wrote, which run as `notshared`.
     #[serde(default, rename = "runAs", skip_serializing_if = "Option::is_none")]
     run_as: Option<RunAs>,
+    /// The Compose file an administrator wrote for it, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    compose: Option<OwnCompose>,
 }
 
 impl StoreInstalled {
+    /// The value it was installed with under `key`, as its program reads it.
+    #[must_use]
+    pub fn value_text(&self, key: &str) -> Option<String> {
+        match self.values.as_ref()?.get(key)? {
+            Value::String(text) => Some(text.clone()),
+            other => Some(other.to_string()),
+        }
+    }
+
     /// Whether the person whose LosOS Cloud is `viewer` sees this record:
     /// a template only by whoever it was copied for (an older record, with
     /// no name, was the owner's), everything else by everyone.
@@ -129,6 +142,7 @@ impl NewInstall<'_> {
             package,
             command,
             run_as: self.run_as,
+            compose: None,
         }
     }
 }

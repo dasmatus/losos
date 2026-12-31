@@ -7,7 +7,6 @@ PASSWORD = "Correct-Horse-Battery-9"
 DOCKER = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
 
 boot(internet)
-internet.wait_for_unit("nginx.service")
 internet.wait_for_open_port(443)
 boot(box)
 box.wait_for_unit("lososd.service")

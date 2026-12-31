@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { type Cam, Camera } from "./camera";
 import type { ToastButton } from "@/components/ui/use-toast";
+import { arrowBox } from "./canvas/arrow-box";
 import type { MachinesView } from "./canvas/machines";
 import { Core, type Picked, type Snap } from "./core";
 import type { LiveView } from "./live/session";
@@ -136,8 +137,8 @@ export class DiagramStore {
   }
 
   fit(only?: string[]): void {
-    const nodes = only ? this.#snap.nodes.filter((n) => only.includes(n.id)) : this.#snap.nodes;
-    this.#camera.fit(nodes);
+    const { nodes, edges } = this.#snap;
+    this.#camera.fit(only ? nodes.filter((n) => only.includes(n.id)) : [...nodes, ...edges.map(arrowBox)]);
   }
 }
 

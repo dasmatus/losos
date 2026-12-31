@@ -1,6 +1,7 @@
 //! One service of a Compose file shaped for this box: the keys it keeps,
 //! drops or rewrites, its mounts and its ports.
 
+use super::super::scalar::Scalar;
 use super::{
     environment::Environment, labels::Labels, mount::Mount, service_key::ServiceKey, Shaper,
 };
@@ -20,7 +21,7 @@ impl Shaper<'_> {
         };
         let mut shaped = Map::new();
         for (key, value) in asked {
-            let kept = match ServiceKey::of(&key) {
+            let kept = match ServiceKey::of(&key, self.ctx.is_service()) {
                 ServiceKey::Kept => Some(value),
                 ServiceKey::Dropped => None,
                 ServiceKey::Read => self.setting(name, &key, value)?,
@@ -34,16 +35,19 @@ impl Shaper<'_> {
                 "The service {name} names no image. Apps here are not built on the box."
             ));
         }
-        let labels = Labels::kept(name, shaped.remove("labels"), self.ctx.release())?;
+        let labels = Labels::kept(name, shaped.remove("labels"), self.ctx)?;
         shaped.insert("labels".into(), labels);
         self.harden(&mut shaped);
         Ok(shaped)
     }
 
-    /// The settings every service gets, whatever it asked for.
+    /// The settings every service gets, whatever it asked for. Images the
+    /// Store offers may need a user of their own; an app's gets the account's.
     fn harden(&self, service: &mut Map<String, Value>) {
-        let uid = self.ctx.run_as().uid();
-        service.insert("user".into(), json!(format!("{uid}:{uid}")));
+        if !self.ctx.is_service() {
+            let uid = self.ctx.run_as().uid();
+            service.insert("user".into(), json!(format!("{uid}:{uid}")));
+        }
         service.insert("cap_drop".into(), json!(["ALL"]));
         let hosts: Vec<String> = self
             .service_names
@@ -81,6 +85,10 @@ impl Shaper<'_> {
             }
             "environment" => Ok(Some(Environment::read(name, value)?)),
             "env_file" => self.env_files(name, value).map(Some),
+            "user" => match Scalar::text(&value) {
+                Some(user) => Ok(Some(json!(user))),
+                None => Refusal::because(format!("The service {name} names a strange user.")),
+            },
             "tmpfs" | "labels" => Ok(Some(value)),
             "healthcheck" => Self::health(name, value).map(Some),
             "volumes" => {

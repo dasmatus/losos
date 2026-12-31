@@ -1,7 +1,8 @@
 /* The people picker every app shares: a text field that offers the
  * person's contacts and the people on this box as they type
  * (GET /api/contacts/suggest, backend/src/contacts.rs). Mail's To and Cc,
- * starting a chat, a contact's chat address and mesh sharing use it.
+ * starting a chat, a contact's chat address, mesh sharing and whom a
+ * repository is shared with use it.
  *
  * It stays a plain text field underneath: an address typed by hand is kept
  * as typed, and where nobody matches it offers nothing and is just the
@@ -12,25 +13,10 @@ import * as React from "react";
 import { Hint } from "@/components/hint";
 import { PersonAvatar } from "@/components/person";
 import { Input } from "@/components/ui/input";
-import { suggestContacts, type ContactSuggestion } from "@/lib/api";
+import type { ContactSuggestion } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-
-export type Want = "any" | "email" | "matrix" | "mesh";
-
-/** What a suggestion puts in the field, for each kind of field. */
-export function valueFor(s: ContactSuggestion, want: Want): string | null {
-  switch (want) {
-    case "email":
-      return s.emails[0] ?? null;
-    case "matrix":
-      return s.matrixId ?? null;
-    case "mesh":
-      return s.meshAddress ?? null;
-    default:
-      return s.emails[0] ?? s.matrixId ?? s.meshAddress ?? null;
-  }
-}
+import { useSuggestions, valueFor, whence, type Want } from "./offered";
 
 /* The part of a comma-separated value being typed: from after the last
  * comma to the end. */
@@ -39,36 +25,13 @@ function lastPart(value: string): { head: string; part: string } {
   return at < 0 ? { head: "", part: value } : { head: value.slice(0, at + 1), part: value.slice(at + 1) };
 }
 
-/** The suggestions for `q`, fetched as the person types, newest answer only. */
-export function useSuggestions(q: string, want: Want, enabled = true): ContactSuggestion[] {
-  const [found, setFound] = React.useState<ContactSuggestion[]>([]);
-  React.useEffect(() => {
-    if (!enabled) {
-      setFound([]);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      suggestContacts(q.trim(), want, { signal: controller.signal })
-        .then(setFound)
-        .catch(() => {
-          /* nothing to offer, then: the field still takes what is typed */
-        });
-    }, 120);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, want, enabled]);
-  return found;
-}
-
 export function PeopleField({
   id,
   value,
   onChange,
   want,
   multiple = false,
+  leaveOut = [],
   className,
   ...props
 }: {
@@ -77,6 +40,8 @@ export function PeopleField({
   onChange: (value: string) => void;
   want: Want;
   multiple?: boolean;
+  /** Accounts in LosOS Repos that are not offered. */
+  leaveOut?: string[];
 } & Omit<React.ComponentPropsWithoutRef<"input">, "value" | "onChange" | "id">) {
   const t = useT();
   const [open, setOpen] = React.useState(false);
@@ -92,6 +57,7 @@ export function PeopleField({
   );
   const offered = found.filter((s) => {
     const v = valueFor(s, want);
+    if (s.account != null && leaveOut.includes(s.account)) return false;
     return v !== null && !(multiple && taken.has(v.toLowerCase()));
   });
   const listId = `${id}-people`;
@@ -177,7 +143,7 @@ export function PeopleField({
           >
             <PersonAvatar person={{ name: s.key, displayName: s.name, picture: s.picture ?? null }} size="xs" />
             <span className="min-w-0 flex-1">
-              <Hint text={t(s.source === "box" ? "contacts.suggest.box" : "contacts.suggest.contact")} focusable={false}>
+              <Hint text={whence(s, t)} focusable={false}>
                 <span className="block truncate text-[13.5px]">{s.name}</span>
               </Hint>
               <span className="block truncate text-[12px] text-ink">{valueFor(s, want)}</span>

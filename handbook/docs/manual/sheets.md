@@ -12,14 +12,14 @@ opens at `/sheets` with the new workbook selected. The box's search finds
 LosOS Sheets and your workbooks by name. An edit in the grid is a database write,
 and other people see it the next time they load the grid.
 
-![LosOS Sheets with the workbook "Household budget" open on its sheet "Costs"; ribbon tabs File, Home, Edit, Insert, Format, Data, View and Help sit above a grid of columns Item (text), Qty (number), Price (number) and Subtotal (formula) with six cost rows and a Total row. The Subtotal cell of the first row is selected and the Formula bar shows =Qty*Price.](../img/sheets-grid.png)
+![LosOS Sheets with the workbook "Household budget" open on its sheet "Costs"; ribbon tabs File, Home, Edit, Insert, Format, Data, View and Help sit above a grid of columns Item (text), Qty (number), Price (number) and Subtotal (formula) with six cost rows and a Total row, then the empty columns E and F. The Subtotal cell of the first row is selected and the Formula bar shows =Qty*Price.](../img/sheets-grid.png)
 
 ## Workbooks, sheets and fields
 
 A workbook is one database file in SQLite's format under
 `/var/lib/losos-sheets`. Each sheet in it is a real SQL table: its columns
 are typed fields and its rows are records. A field can be `text`, `number`,
-`boolean`, `date`, `formula` or `mdx`. The human names you give fields are
+`boolean`, `date`, `formula`, `mdx` or `any`. The human names you give fields are
 stored as data; the SQL columns have generated names, so a name you type
 cannot become a statement.
 
@@ -31,10 +31,26 @@ old file stays beside it as `<workbook-id>.db.before-turso`.
 Use **New workbook**, **Add sheet** and **Add column** to make one. A cell
 is saved when you leave its input.
 
+## Empty columns and rows
+
+A sheet shows the columns A to Z and a hundred rows, also when nothing is in
+them. The empty ones are only on your screen: opening a sheet, scrolling and
+choosing a cell write nothing to the box, and an export leaves them out. The
+first value, style, merge or name you put into an empty column makes it, as a
+column of the kind `any`, which takes numbers, text and formulas. Undo takes
+such a column away again once nothing is left in it. When two people write in
+the same empty column at the same time, both values land in one column.
+
+Past Z, more columns and rows appear as you move or paste further, up to 256
+columns. The page draws only the cells in view, so a long sheet scrolls like a
+short one. A change is on the page at once and then goes to the box. If the box
+refuses it, the page says why, and what you typed stays in the cell.
+
 ## Formulas
 
 A formula starts with `=`, for example `=Qty*2`, `=SUM(Qty2:Qty9)`
-or `=IF(Qty>10;"many";"few")`. The same small grammar is used in the box and
+or `=IF(Qty>10;"many";"few")`. A column goes by its name or by its letter,
+as in `=B2*2`. The same small grammar is used in the box and
 in the browser: the browser evaluates it in WebAssembly so the grid can show
 a value while you type, and the service checks that it translates to a
 single SQL expression before storing it. Only `SUM`, `AVG`, `MIN`, `MAX`,
@@ -46,7 +62,7 @@ Click a cell of formulas to see its formula instead of its result. As you
 type, the page suggests columns and functions and marks what is wrong
 ([Help while you write code](../reference/code-editors.md)). Enter saves and
 goes down, Escape keeps the old formula. A formula reads only what was typed
-into a cell, so it cannot use the results in a column of formulas.
+into a cell, so it cannot use the result of another formula.
 
 ## MDX cells
 

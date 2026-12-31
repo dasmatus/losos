@@ -378,13 +378,13 @@ await check('a presentation plays full screen, and the keys move through it', as
   await caretOn(page, '# Kickoff');
   await page.getByTestId('md-present').click();
   const show = page.getByTestId('md-presenter');
-  await show.waitFor();
-  await show.getByTestId('md-present-count').getByText('1 / 3').waitFor();
+  await page.keyboard.press('n');
+  await show.getByTestId('present-count').getByText('1 / 3').waitFor();
   await page.keyboard.press('ArrowRight');
-  await show.getByTestId('md-present-count').getByText('2 / 3').waitFor();
+  await show.getByTestId('present-count').getByText('2 / 3').waitFor();
   await show.locator('.md-slide-pictures img').waitFor();
   await page.keyboard.press('End');
-  await show.getByTestId('md-present-count').getByText('3 / 3').waitFor();
+  await show.getByTestId('present-count').getByText('3 / 3').waitFor();
   await page.keyboard.press('Escape');
   await show.waitFor({ state: 'detached' });
   await context.close();

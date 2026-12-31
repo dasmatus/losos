@@ -5,7 +5,6 @@ import { defineMessages } from "./define";
 
 export default defineMessages({
   "profile.page.open": { en: "See the whole profile", sk: "Zobraziť celý profil", de: "Ganzes Profil ansehen" },
-  "profile.page.yours": { en: "Your profile", sk: "Váš profil", de: "Dein Profil" },
   "profile.page.nobody": {
     en: "Nobody on this box is called {name}.",
     sk: "Nikto na tomto boxe sa nevolá {name}.",
@@ -16,8 +15,7 @@ export default defineMessages({
     sk: "Tento profil sa nepodarilo načítať.",
     de: "Dieses Profil ließ sich nicht laden.",
   },
-  "profile.page.change": { en: "Arrange your page", sk: "Usporiadať stránku", de: "Seite gestalten" },
-  "profile.page.done": { en: "Done", sk: "Hotovo", de: "Fertig" },
+  "profile.page.yours": { en: "Your profile page", sk: "Vaša profilová stránka", de: "Deine Profilseite" },
   "profile.page.save": { en: "Save", sk: "Uložiť", de: "Speichern" },
   "profile.page.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
   "profile.page.common": { en: "What you share", sk: "Čo máte spoločné", de: "Was ihr gemeinsam habt" },

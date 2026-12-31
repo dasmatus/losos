@@ -28,7 +28,7 @@ impl Formulas {
     pub(super) fn fill(mut self, fields: &[Field], out: &mut [Value]) {
         let formulas: Vec<&Field> = fields
             .iter()
-            .filter(|field| field.kind == FieldKind::Formula)
+            .filter(|field| matches!(field.kind, FieldKind::Formula | FieldKind::Any))
             .collect();
         for (place, row) in out.iter_mut().enumerate() {
             let Some(cells) = row.get_mut("cells").and_then(Value::as_object_mut) else {
@@ -42,6 +42,9 @@ impl Formulas {
                 let Some(source) = cell.get("raw").and_then(Value::as_str) else {
                     continue;
                 };
+                if field.kind == FieldKind::Any && !source.starts_with('=') {
+                    continue;
+                }
                 let own = own.get_or_insert_with(|| self.rows[place].clone());
                 match self.evaluate(source, own, place) {
                     Ok(value) => cell.insert("value".to_string(), value),

@@ -55,6 +55,22 @@ otvorí `/repos/` bez prihlásenia, uvidí verejné repozitáre a tlačidlo
 
 ![Nastavenia repozitára: názov a popis, Kto ho vidí nastavené na Tento box a prepínač kontroly s AI.](@site/docs/img/git-settings-sk.png)
 
+### Kto na ňom pracuje \{#choose-who-works-on-it}
+
+V **Nastaveniach** repozitára je časť **Ľudia**. Do poľa **Pridať niekoho**
+napíšte časť mena: ponúkne každého, kto má účet na tomto boxe, aj ľudí
+z boxov, ktoré sú s ním [spárované](../in-depth/hivemind.md#párovanie),
+s názvom ich boxu. Vyberte človeka, zvoľte, čo môže, a stlačte **Pridať**:
+
+- **Čítať**: otvoriť súkromný repozitár a klonovať ho.
+- **Zapisovať**: aj pushovať a zlučovať pull requesty.
+- **Spravovať**: aj meniť nastavenia. Len pre ľudí z tohto boxu.
+
+Zoznam pod poľom ukazuje všetkých, ktorých ste pridali. Dá sa v ňom zmeniť, čo
+kto môže, alebo človeka odobrať. Adresu v chate z boxu, ktorý nie je spárovaný,
+napríklad `eva@kitchenbox.local`, môžete napísať celú. Ako sa potom taký človek
+prihlási, je v časti [Ľudia z iných boxov](#people-of-other-boxes).
+
 ### Import z GitHubu \{#import-from-github}
 
 **Importovať z GitHubu** na prvej stránke skopíruje repozitár na box: kód so

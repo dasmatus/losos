@@ -1,5 +1,6 @@
 import { userAppsRead } from "@/apps/use-user-apps";
 import { getMe } from "@/lib/api";
+import { readAhead as readPageAhead } from "@/people/page/use-page";
 import { paneFromPath } from "@/lib/routes";
 import { remembered } from "@/offline/remembered";
 import { boxStatistics } from "@/statistics/box";
@@ -55,7 +56,7 @@ function ask<S>(read: BoxRead<S>): Send {
 function accountReads(): Send[] {
   const name = getMe()?.name ?? remembered()?.user ?? null;
   const own = [ask(accountRead), ask(factorsRead), ask(grantsRead), ask(picturesRead), ask(passwordRulesRead)];
-  return [...own, ask(windowsRead), ask(cloudHereRead), ...(name === null ? [] : [ask(profileRead(name))])];
+  return [...own, ask(windowsRead), ask(cloudHereRead), ...(name === null ? [] : [ask(profileRead(name)), () => readPageAhead(`/people/${name}`)])];
 }
 
 /** The Store's page at `?view=`, on top of what they all share. */

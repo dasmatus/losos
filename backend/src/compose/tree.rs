@@ -40,20 +40,25 @@ impl Tree {
     }
 
     /// Give `path` and everything under it to `uid`, closed to everyone
-    /// else. Only for a tree in root's own directory.
-    pub(super) fn own_tree(path: &Path, uid: u32) -> std::io::Result<()> {
+    /// else, or let everyone read it. Only for a tree in root's own directory.
+    pub(super) fn own_tree(path: &Path, uid: Option<u32>) -> std::io::Result<()> {
         let meta = std::fs::symlink_metadata(path)?;
         if meta.file_type().is_symlink() {
             return Ok(());
         }
-        lchown(path, Some(uid), Some(uid))?;
+        lchown(path, uid, uid)?;
         // A file keeps its owner's execute bit.
         let mode = if meta.is_dir() || meta.permissions().mode() & 0o100 != 0 {
             0o700
         } else {
             0o600
         };
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
+        let others = if uid.is_none() {
+            (mode & 0o500) >> 3 | (mode & 0o500) >> 6
+        } else {
+            0
+        };
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode | others))?;
         if meta.is_dir() {
             for entry in std::fs::read_dir(path)? {
                 Self::own_tree(&entry?.path(), uid)?;

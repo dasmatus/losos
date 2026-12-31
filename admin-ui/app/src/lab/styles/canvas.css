@@ -21,6 +21,7 @@
   background: var(--ground);
   cursor: default;
   touch-action: none;
+  -webkit-user-select: none; /* WebKit, the Linux app included, reads only this name */
   user-select: none;
   outline: none;
 }

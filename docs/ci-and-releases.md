@@ -296,7 +296,8 @@ on the newest tag:
   requests read and write; without it the job puts the file in its
   summary. Release candidates are left out; *Run workflow* takes any tag.
 - `appimage.yml` builds the LosOS app for Linux as one AppImage in an
-  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`),
+  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`), puts
+  the terminal client `.#losos-static` in it for the app to install,
   starts it in bare containers of five distributions
   (`.github/scripts/appimage-smoke.sh`) and, on a tag, attaches it the
   same way as the files below.

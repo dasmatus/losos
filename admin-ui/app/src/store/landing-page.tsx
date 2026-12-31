@@ -13,6 +13,7 @@ import { Plus } from "@keyline-icons/react";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
 import { DeployedApps } from "./deployed-list";
+import { RepairsSection } from "./repairs/section";
 import { GateReading } from "./gate";
 import { useShop } from "./shop";
 import type { StoreItem } from "./types";
@@ -38,6 +39,11 @@ export function LandingPage({ form }: { form: SettingsForm }) {
   return (
     <>
       <PageHeader title={t("shell.nav.apps")}>
+        {!form.locked && (
+          <Link to="/apps/compose" className={buttonVariants({ size: "sm", variant: "secondary" })}>
+            {t("compose.newShort")}
+          </Link>
+        )}
         <Button size="sm" disabled={form.locked || mine.full} onClick={make} data-testid="your-apps-make">
           <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("userApps.make")}
@@ -46,6 +52,7 @@ export function LandingPage({ form }: { form: SettingsForm }) {
       <div className="flex flex-col gap-8">
         <YourApps mine={mine} disabled={form.locked} />
         <DeployedApps />
+        <RepairsSection />
         <Recommended make={mine.full ? null : make} />
         <SiteFolds form={form} />
       </div>

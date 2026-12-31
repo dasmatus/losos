@@ -1,0 +1,51 @@
+name: "AppImage: smoke"
+
+# Starts the AppImage that appimage.yml built (its artifact losos-app-appimage)
+# in bare containers of five distributions, and keeps a screenshot of each.
+
+on:
+  workflow_call:
+    inputs:
+      file:
+        description: "The AppImage's name in the artifact."
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    # GitHub adds the image; a skipped job shows `matrix.image` as written.
+    name: "starts on a bare system"
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12-slim", "ubuntu:24.04", "fedora:41", "archlinux:latest", "opensuse/tumbleweed"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: losos-app-appimage
+          path: out
+      - name: an X server and a screenshot tool on the runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb imagemagick
+      - name: start it in the bare container
+        env:
+          IMAGE: ${{ matrix.image }}
+          FILE: ${{ inputs.file }}
+        run: |
+          mkdir -p shots
+          chmod +x "out/$FILE"
+          .github/scripts/appimage-smoke.sh "out/$FILE" "$IMAGE" "shots/${IMAGE//[:\/]/-}.png"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: appimage-screen-${{ strategy.job-index }}
+          path: shots
+          retention-days: 7

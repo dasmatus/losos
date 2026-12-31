@@ -1,13 +1,17 @@
 # The pictures nix/tests/diagrams.nix takes of a diagram picked in LosOS
-# Cloud, the way a person gets there: from the box's first page to Cloud, to
-# its folder, to the file. The same way leads to a file that is no diagram.
+# Cloud, the way a person gets there: from another page to Cloud, to its
+# folder, to the file. The same way leads to a file that is no diagram.
 # Uploading the file once more asks what to do with the one already there.
 { pkgs }:
 
 let
   file = name: { selector = "[data-entry=\"${name}\"] a[href]"; };
+  cloud.selector = "nav a[href^=\"/cloud\"]";
   folder = [
-    { click.selector = "nav a[href^=\"/cloud\"]"; }
+    { sleep = 5000; }
+    { hover = cloud; }
+    { sleep = 5000; }
+    { click = cloud; }
     { click = file "Diagrams"; }
     { waitFor = file "launch.canvas"; }
   ];
@@ -26,7 +30,7 @@ pkgs.writeText "plan-from-cloud.json" (
     shots = [
       {
         name = "picked";
-        path = "/";
+        path = "/settings/about";
         steps =
           folder
           ++ pick "launch.canvas"
@@ -35,14 +39,15 @@ pkgs.writeText "plan-from-cloud.json" (
       }
       {
         name = "unreadable";
-        path = "/";
+        path = "/settings/about";
         steps = folder ++ pick "torn.canvas" ++ [ { waitFor.selector = "[data-testid=unopened]"; } ];
         settle = 1500;
       }
       {
         name = "upload-asks";
-        path = "/";
-        steps = folder ++ [
+        path = "/cloud/files/Diagrams";
+        steps = [
+          { waitFor = file "launch.canvas"; }
           {
             upload = {
               selector = "input[data-upload]";

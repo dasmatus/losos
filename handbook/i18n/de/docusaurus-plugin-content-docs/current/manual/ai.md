@@ -7,7 +7,9 @@ slug: /manual/ai
 # KI auf dieser Box
 
 LosOS kann Sprachmodelle auf der Box selbst laufen lassen. Nichts, was du
-ihnen tippst, verlässt die Box, und nichts wird berechnet. Ein
+ihnen tippst, verlässt die Box, und nichts wird berechnet. Die einzige
+Ausnahme, die nicht auf der Box läuft und einen eigenen Schalter hat, sind
+[Reparaturen mit OpenCode](repairs.md). Ein
 **Hauptschalter** unter **Einstellungen → KI** schaltet jede KI-Funktion
 aus. Er ist **standardmäßig an**, deshalb holt eine neue Box kein Modell,
 startet keines und verbirgt die Knöpfe „KI fragen“.
@@ -39,6 +41,7 @@ eigenen Schalter:
 | Issue-Aufteilung | `losos.ai.issues.enable` | Issues in LosOS Repos aufteilen und zusammenfassen |
 | Sprachagent in Anrufen | `losos.calls.agent.enable` | LosOS in einem Anruf im Browser hinzufügen; schaltet LosOS Tag mit ein |
 | Gesichter in Fotos gruppieren | `losos.cloud.photos.faces` | Gesichter in den Fotos von LosOS Cloud gruppieren |
+| [Reparaturen mit OpenCode](repairs.md) | `losos.repair.enable` | Herausfinden, warum eine App oder ein Dienst nicht startet; das Modell betreibt OpenCode |
 
 Das Verleihen des Speichers dieser Box an aufgeteilte Modelle liegt unter
 **Einstellungen → Markt** (`losos.inference.lend.enable`). Auch das ist

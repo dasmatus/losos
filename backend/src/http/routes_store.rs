@@ -7,6 +7,7 @@ use crate::http::mail::html::MailHtml;
 use crate::http::mail::keys::MailKeys;
 use crate::http::mail::read::MailRead;
 use crate::http::mail::write::MailWrite;
+use crate::http::service_compose::ServiceCompose;
 use crate::http::store_routes::StoreRoutes;
 use crate::http::system::state::BoxState;
 use actix_web::web;
@@ -19,6 +20,7 @@ impl Routes {
     pub(super) fn store(cfg: &mut web::ServiceConfig) {
         agents::AgentTools::routes(cfg);
         graph::GraphRoute::routes(cfg);
+        ServiceCompose::routes(cfg);
         cfg.route("/api/health", web::get().to(BoxState::health))
             .route(
                 "/api/store/mcps",

@@ -83,7 +83,11 @@ Ak chcete okomentovať časť textu, označte ju, v lište nad ňou stlačte **K
 
 Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, zmienky, kopírovanie a **Opýtať sa AI** v zariadení, ktorého odpoveď môže výber nahradiť. Opýtať sa AI v LosOS Office je funkcia AI, ktorá funguje; zobrazí sa, keď je hlavný vypínač v [Nastavenia → AI](./ai.md) vypnutý. Kliknutie pravým tlačidlom na strane ponúkne tie isté akcie, plus hľadanie, nastavenie strany a tlač. **Ctrl /** otvorí prehľad skratiek. **Ctrl Alt 1** až **Ctrl Alt 4** vytvoria nadpisy, **Ctrl 0** bežný text, **Ctrl Shift 7** a **Ctrl Shift 8** zoznamy, **Ctrl H** hľadanie a nahrádzanie, **Ctrl M** novú snímku, **Ctrl Shift D** jej duplikát a **F** v páse snímok spustí prezentáciu.
 
-V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže aktuálnu snímku na celú obrazovku, vedľa nej ďalšiu snímku, čas a poznámky rečníka. Stlačením **N** poznámky zobrazíte.
+V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže na celej obrazovke aktuálnu snímku a nič iné.
+
+Pri druhej obrazovke idú snímky na tú väčšiu a zobrazenie pre prezentujúceho zostane na druhej: táto a ďalšia snímka, vaše poznámky a čas. Prvý raz sa prehliadač spýta, či LosOS smie vidieť vaše obrazovky; zvoľte **Povoliť**. Po kliknutí do zobrazenia pre prezentujúceho posúvate snímky z jeho okna. Na niektorých linuxových pracovných plochách (na Waylande, napríklad v Hyprlande) prehliadač nesmie obrazovku vybrať. Tam sa snímky otvoria vo vlastnom okne: presuňte ho na druhú obrazovku a raz naň kliknite. Vo Firefoxe a Safari toto okno otvoríte počas prezentácie klávesom **P**. Aplikácia LosOS v počítači nič z toho nepotrebuje: snímky dá na druhú obrazovku sama.
+
+Pri jednej obrazovke stlačte **N** a uvidíte ďalšiu snímku, poznámky a čas; ďalším **N** ich skryjete.
 
 ### Grafy
 

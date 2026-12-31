@@ -36,19 +36,40 @@ function creationOptions(publicKey: Record<string, unknown>): PublicKeyCredentia
   };
 }
 
-export async function createPasskey(publicKey: Record<string, unknown>): Promise<unknown> {
-  const made = await navigator.credentials.create({ publicKey: creationOptions(publicKey) });
+/** A passkey the browser just made. */
+export interface MadePasskey {
+  /** The answer the box checks and keeps. */
+  answer: unknown;
+  id: string;
+  /** The WebAuthn PRF's bytes over the salt asked for, when the
+   *  authenticator gives them at once. */
+  prf: Uint8Array<ArrayBuffer> | null;
+}
+
+/** PRF bytes out of a browser's answer, however it holds them. */
+export function prfOutput(credential: PublicKeyCredential): Uint8Array<ArrayBuffer> | null {
+  const first = credential.getClientExtensionResults().prf?.results?.first;
+  if (first === undefined) return null;
+  return new Uint8Array(first instanceof ArrayBuffer ? first : first.buffer.slice(first.byteOffset, first.byteOffset + first.byteLength));
+}
+
+/** Makes a passkey, and asks for its PRF bytes over `salt` when given one. */
+export async function createPasskey(publicKey: Record<string, unknown>, salt?: Uint8Array<ArrayBuffer>): Promise<MadePasskey> {
+  const options = creationOptions(publicKey);
+  if (salt !== undefined) options.extensions = { ...options.extensions, prf: { eval: { first: salt } } };
+  const made = await navigator.credentials.create({ publicKey: options });
   if (!(made instanceof PublicKeyCredential)) throw new Error("no passkey was made");
-  const answer = made.response as AuthenticatorAttestationResponse;
-  return {
+  const reply = made.response as AuthenticatorAttestationResponse;
+  const answer = {
     id: made.id,
     rawId: toBase64(made.rawId),
     type: made.type,
     response: {
-      clientDataJSON: toBase64(answer.clientDataJSON),
-      attestationObject: toBase64(answer.attestationObject),
+      clientDataJSON: toBase64(reply.clientDataJSON),
+      attestationObject: toBase64(reply.attestationObject),
     },
   };
+  return { answer, id: toBase64(made.rawId), prf: prfOutput(made) };
 }
 
 export const passkeyBytes = { fromBase64, toBase64 };

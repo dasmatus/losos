@@ -1,10 +1,9 @@
 /* A presentation's slides as they are shown: drawn by losos-mdx from each
  * `<Slide>`'s own text, so the strip, the full screen and an export show
  * the same thing. The HTML has been through the crate's allowlist; the
- * speaker notes are in it and hidden until N shows them. */
+ * speaker notes are in it, and only the speaker sees them (presenter.tsx). */
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import type { Node as PMNode } from "prosemirror-model";
 import { RowButton } from "@/components/ui/row-button";
 import { contextMenu } from "@/lib/context-menu";
@@ -113,85 +112,5 @@ export function Filmstrip({
         </RowButton>
       ))}
     </nav>
-  );
-}
-
-/** Full screen, from `start`; `onClose` gets the slide it ended on. */
-export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; start: number; onClose: (at: number) => void }) {
-  const t = useT();
-  const [at, setAt] = React.useState(start);
-  const [notes, setNotes] = React.useState(false);
-  const [elapsed, setElapsed] = React.useState(0);
-  const ref = React.useRef<HTMLDivElement>(null);
-  const atRef = React.useRef(at);
-  atRef.current = at;
-  // The editor hands a new onClose each time it draws; leaving full screen
-  // must not follow it, or any redraw would end the show.
-  const closeRef = React.useRef(onClose);
-  closeRef.current = onClose;
-
-  React.useEffect(() => {
-    const timer = setInterval(() => setElapsed((n) => n + 1), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  React.useEffect(() => {
-    const el = ref.current;
-    el?.focus();
-    el?.requestFullscreen?.().catch(() => {});
-    const left = () => {
-      if (document.fullscreenElement === null) closeRef.current(atRef.current);
-    };
-    document.addEventListener("fullscreenchange", left);
-    return () => {
-      document.removeEventListener("fullscreenchange", left);
-      if (document.fullscreenElement !== null) document.exitFullscreen().catch(() => {});
-    };
-  }, []);
-
-  const go = (d: number) => setAt((n) => Math.max(0, Math.min(slides.length - 1, n + d)));
-  const slide = slides[at];
-  const next = slides[at + 1];
-  const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
-  const seconds = String(elapsed % 60).padStart(2, "0");
-
-  return createPortal(
-    <div
-      ref={ref}
-      tabIndex={-1}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("office.tool.present")}
-      data-testid="paper-presenter"
-      data-notes={notes ? "" : undefined}
-      className="paper-presenter fixed inset-0 z-50 flex items-center justify-center bg-black outline-none"
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " || e.key === "Enter") go(1);
-        else if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
-        else if (e.key === "Home") setAt(0);
-        else if (e.key === "End") setAt(slides.length - 1);
-        else if (e.key === "n" || e.key === "N") setNotes((v) => !v);
-        else if (e.key === "Escape") onClose(at);
-        else return;
-        e.preventDefault();
-      }}
-      onClick={(e) => go(e.clientX > window.innerWidth / 3 ? 1 : -1)}
-    >
-      {slide !== undefined && <SlideFace slide={slide} className="paper-show-full" moving />}
-      <div className="paper-present-side" data-testid="paper-present-next" onClick={(e) => e.stopPropagation()}>
-        <p className="paper-present-side-label">{t("paper.present.next")}</p>
-        <div className="paper-thumb">
-          {next !== undefined ? <SlideFace slide={next} /> : <span className="paper-present-side-empty">{t("paper.present.last")}</span>}
-        </div>
-        <p className="paper-present-side-label mt-3">{t("paper.present.timer")}</p>
-        <p className="paper-present-clock text-[20px] tabular-nums" data-testid="paper-present-timer">
-          {minutes}:{seconds}
-        </p>
-      </div>
-      <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 text-[12px] text-white/50">
-        {at + 1} / {slides.length} · {t("paper.present.hint")}
-      </p>
-    </div>,
-    document.body,
   );
 }

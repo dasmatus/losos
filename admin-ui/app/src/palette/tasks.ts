@@ -79,6 +79,7 @@ const tasks: readonly Task[] = [
   { id: "new-space", title: "palette.task.space", place: "shell.nav.wiki", icon: LibraryBig, words: "create new wiki knowledge base", path: "/wikis", shown: repos },
   { id: "run-workflow", title: "ci.dispatch.title", place: "shell.nav.ci", icon: Play, words: "start build ci actions job", path: "/ci", shown: () => sharedApp("ci") },
   { id: "new-app", title: "userApps.editor.newTitle", place: "shell.nav.apps", icon: Puzzle, words: "new create build ai program", direct: true, path: "/apps/new", shown: () => paneOpen("apps") },
+  { id: "new-compose-app", title: "compose.newTitle", place: "shell.nav.apps", icon: Puzzle, words: "create install docker container yaml stack self-host", direct: true, path: "/apps/compose", shown: () => paneOpen("apps") },
   { id: "write-widget", title: "palette.task.widget", icon: Puzzle, words: "new create html look", ...pane("look") },
   { id: "add-disk", title: "palette.task.disk", icon: HardDrive, words: "new drive storage grow space", ...pane("storage") },
   { id: "back-up", title: "panes.backup.runs.now", icon: Archive, words: "backup save copy restic run start", ...pane("backup") },

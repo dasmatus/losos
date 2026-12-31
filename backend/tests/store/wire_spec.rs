@@ -15,6 +15,10 @@ fn the_wire_spec_and_access_map_name_every_store_route() {
         "GET /api/store/installed",
         "POST /api/store/install",
         "DELETE /api/store/installed/{id}",
+        "GET /api/store/installed/{id}/compose",
+        "POST /api/store/installed/{id}/compose",
+        "DELETE /api/store/installed/{id}/compose",
+        "POST /api/store/installed/{id}/check",
         "POST /api/store/share",
         "GET /api/store/share/{token}",
         "GET /api/store/shares",
@@ -45,6 +49,14 @@ fn the_wire_spec_and_access_map_name_every_store_route() {
     assert_eq!(access["POST /api/store/install"], "signed-in");
     assert_eq!(access["DELETE /api/store/installed/{id}"], "signed-in");
     assert_eq!(access["GET /api/store/services"], "admin");
+    for of_a_service in [
+        "GET /api/store/installed/{id}/compose",
+        "POST /api/store/installed/{id}/compose",
+        "DELETE /api/store/installed/{id}/compose",
+        "POST /api/store/installed/{id}/check",
+    ] {
+        assert_eq!(access[of_a_service], "admin", "{of_a_service}");
+    }
     assert_eq!(access["POST /api/store/share"], "admin");
     assert_eq!(access["GET /api/store/shares"], "signed-in");
     assert_eq!(access["DELETE /api/store/share/{token}"], "admin");

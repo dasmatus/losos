@@ -44,7 +44,9 @@ export async function mailWith(met: Met): Promise<MailSummary[]> {
 
 export async function writtenBy(met: Pick<Met, "name">): Promise<Written[]> {
   if (met.name === null) return [];
-  return askWrittenBy<Written[]>({ name: met.name });
+  const answer = await askWrittenBy<unknown>({ name: met.name });
+  // Settings draws this too: an answer that is no list must not take it down.
+  return Array.isArray(answer) ? (answer as Written[]) : [];
 }
 
 /** The rooms Chat's own page knows of, over the ones the box listed: they

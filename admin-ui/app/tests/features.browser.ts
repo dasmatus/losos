@@ -59,7 +59,7 @@ const OWNED: Record<string, string> = {
   'hardening.usbguard': 'security',
 };
 /* Lines of overrides.nix the other panes draw an editor for themselves
- * (lib/option-value.ts, ON_PANE), as their rules over the document. */
+ * (lib/on-pane.ts), as their rules over the document. */
 const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
   DOC.options.flatMap((option) =>
     option.name === 'cloud.trashDays' || /^repos\.site\./.test(option.name)
@@ -78,7 +78,7 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
                 option.name === 'builder.enable' ||
                 option.name === 'tag.enable' ||
                 option.name === 'calls.agent.enable' ||
-                option.name === 'cloud.photos.faces'
+                /^(cloud\.photos\.faces|repair\.(enable|automatic))$/.test(option.name)
               ? [[option.name, 'ai']]
               : [],
   ),

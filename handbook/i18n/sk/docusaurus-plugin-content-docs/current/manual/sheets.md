@@ -12,14 +12,14 @@ na `https://<adresa>/cloud/files` vyberte v ponuke **Nové** položku **Nový zo
 vaše zošity podľa mena. Úprava v tabuľke je zápis do databázy a ostatní
 ju uvidia, keď tabuľku nabudúce načítajú.
 
-![LosOS Sheets s otvoreným zošitom "Household budget" na liste "Costs"; karty pásu Súbor, Domov, Upraviť, Vložiť, Formát, Dáta, Zobrazenie a Pomoc sú nad mriežkou so stĺpcami Item (text), Qty (number), Price (number) a Subtotal (formula), šiestimi riadkami nákladov a riadkom Total. Vybraná je bunka Subtotal prvého riadku a Formulačný riadok ukazuje =Qty*Price.](@site/docs/img/sheets-grid-sk.png)
+![LosOS Sheets s otvoreným zošitom "Household budget" na liste "Costs"; karty pásu Súbor, Domov, Upraviť, Vložiť, Formát, Dáta, Zobrazenie a Pomoc sú nad mriežkou so stĺpcami Item (text), Qty (number), Price (number) a Subtotal (formula), šiestimi riadkami nákladov a riadkom Total, vedľa sú prázdne stĺpce E a F. Vybraná je bunka Subtotal prvého riadku a Formulačný riadok ukazuje =Qty*Price.](@site/docs/img/sheets-grid-sk.png)
 
 ## Zošity, listy a stĺpce
 
 Zošit je jeden databázový súbor vo formáte SQLite, uložený v
 `/var/lib/losos-sheets`. Každý list v ňom je skutočná SQL tabuľka: stĺpce sú
 typované polia a riadky sú záznamy. Pole môže byť `text`, `number`,
-`boolean`, `date`, `formula` alebo `mdx`. Názvy, ktoré poliam dáte, sú len
+`boolean`, `date`, `formula`, `mdx` alebo `any`. Názvy, ktoré poliam dáte, sú len
 dáta; SQL stĺpce mají vygenerované názvy, aby sa z názvu nemohol stať príkaz.
 
 Zošity na zariadení číta a zapisuje databázový engine od firmy Turso. Beží
@@ -30,10 +30,27 @@ načíta. Starý súbor zostane vedľa neho ako `<workbook-id>.db.before-turso`.
 Použite **New workbook**, **Add sheet** a **Add column**. Bunka sa uloží,
 keď opustíte jej pole.
 
+## Prázdne stĺpce a riadky
+
+List ukazuje stĺpce A až Z a sto riadkov, aj keď v nich nič nie je. Prázdne
+sú len na vašej obrazovke: otvorenie listu, posúvanie ani výber bunky na
+zariadenie nič nezapíšu a export ich vynechá. Stĺpec vznikne až s prvou
+hodnotou, štýlom, zlúčením alebo názvom, ktorý doň dáte, a má druh `any`,
+ktorý prijme čísla, text aj vzorce. Keď v ňom po vrátení zmien nič nezostane,
+zase zmizne. Ak dvaja ľudia naraz píšu do toho istého prázdneho stĺpca, obe
+hodnoty skončia v jednom stĺpci.
+
+Za Z pribúdajú ďalšie stĺpce a riadky, keď sa posuniete alebo vložíte údaje
+ďalej, najviac 256 stĺpcov. Stránka kreslí len bunky, ktoré vidíte, takže dlhý
+list sa posúva ako krátky. Zmena je na stránke hneď a potom ide na zariadenie.
+Ak ju zariadenie odmietne, stránka povie prečo a napísaný text zostane v
+bunke.
+
 ## Vzorce
 
 Vzorec začína `=`, napríklad `=Qty*2`, `=SUM(Qty2:Qty9)` alebo
-`=IF(Qty>10;"veľa";"málo")`. Rovnakú malú gramatiku používa zariadenie aj
+`=IF(Qty>10;"veľa";"málo")`. Stĺpec sa píše názvom alebo písmenom, napríklad
+`=B2*2`. Rovnakú malú gramatiku používa zariadenie aj
 prehliadač: prehliadač vzorec vyhodnotí vo WebAssembly, aby tabuľka ukázala
 hodnotu počas písania, a služba pred uložením overí, že sa dá previesť na
 jediný SQL výraz. Existujú len `SUM`, `AVG`, `MIN`, `MAX`, `COUNT`, `ABS`,
@@ -45,7 +62,7 @@ Kliknutím na bunku so vzorcom uvidíte jej vzorec namiesto výsledku. Počas
 písania stránka navrhuje stĺpce a funkcie a označí, čo je zle
 ([Pomoc pri písaní kódu](../reference/code-editors.md)). Enter uloží vzorec a
 prejde nadol, Escape nechá starý. Vzorec číta iba to, čo bolo napísané do
-bunky, takže výsledky zo stĺpca vzorcov použiť nemôže.
+bunky, takže výsledok iného vzorca použiť nemôže.
 
 ## Bunky MDX
 

@@ -1,9 +1,11 @@
 import * as React from "react";
 import { CloudPicker } from "@/components/cloud-picker";
+import { ProfileCard } from "@/components/profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SuggestInput } from "@/components/ui/suggest-input";
 import {
   ApiError,
   MAX_ABOUT_CHARS,
@@ -24,7 +26,7 @@ import { useT } from "@/lib/i18n-react";
 import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
 import { AccentPicker } from "@/components/accent-picker";
 import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
-import { OwnProfileCard } from "@/people/page/own-card";
+import { OwnParts } from "@/people/page/own-parts";
 import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
 import { partRead, usePartRead } from "./box-read";
 import { useCloudHere } from "./cloud-here";
@@ -125,15 +127,13 @@ function HeldNotice({ reasons }: { reasons: LoginReason[] }) {
 
 // ── Profile ─────────────────────────────────────────────────────────────
 
+const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them"].map((value) => ({ value }));
+
 /* What everyone signed in to the box sees beside this person's name: the
- * picture, the banner, a colour, pronouns and a line about them
- * (backend/src/profiles.rs). The card on top is the preview, drawn from
- * what is typed and picked before it is saved. */
-
-const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them"];
-
-/* The full name comes from Your details above, so the card follows a name
- * saved there without asking for the profile again. */
+ * picture, the banner, a colour, pronouns, a line about them and the parts
+ * of their page (backend/src/profiles.rs). The card on top previews what is
+ * typed before it is saved. */
+/* The full name comes from Your details, so the card follows it from there. */
 function ProfileSection({ name, displayName, disabled }: { name: string; displayName: string; disabled: boolean }) {
   const data = useProfile(name);
   const profile = React.useMemo(() => {
@@ -147,7 +147,7 @@ function ProfileSection({ name, displayName, disabled }: { name: string; display
 
 function ProfileForm({ profile, data, disabled }: { profile: Profile; data: ProfileData; disabled: boolean }) {
   const t = useT();
-  const ids = { pronouns: React.useId(), about: React.useId(), suggestions: React.useId(), colour: React.useId() };
+  const ids = { pronouns: React.useId(), about: React.useId(), colour: React.useId() };
   const [pronouns, setPronouns] = React.useState(profile.pronouns);
   const [about, setAbout] = React.useState(profile.about);
   const [accent, setAccent] = React.useState<Accent>(profile.accent);
@@ -238,7 +238,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
 
   return (
     <PaneSection data-testid="account-profile" title={t("profile.title")} hint={t("profile.caption")}>
-      <OwnProfileCard profile={preview} />
+      <ProfileCard profile={preview} data-testid="profile-card" />
       <input
         ref={fileRef}
         type="file"
@@ -276,21 +276,16 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
             />
           </Row>
           <FieldRow id={ids.pronouns} title={t("profile.pronouns.title")}>
-            <Input
+            <SuggestInput
               id={ids.pronouns}
               data-testid="profile-pronouns"
               value={pronouns}
               maxLength={MAX_PRONOUNS_CHARS}
-              list={ids.suggestions}
+              suggestions={PRONOUN_SUGGESTIONS}
               placeholder={t("profile.pronouns.placeholder")}
               disabled={disabled}
-              onChange={(event) => setPronouns(event.target.value)}
+              onValueChange={setPronouns}
             />
-            <datalist id={ids.suggestions}>
-              {PRONOUN_SUGGESTIONS.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
           </FieldRow>
           <FieldRow
             id={ids.about}
@@ -319,6 +314,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
         </div>
       </form>
       <GroupCaption>{t("profile.caption")}</GroupCaption>
+      <OwnParts name={profile.name} />
       <CloudPicker
         open={cloudKind !== null}
         onOpenChange={(open) => {

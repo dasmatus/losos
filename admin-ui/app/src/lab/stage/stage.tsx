@@ -102,7 +102,8 @@ export function Stage() {
         tabIndex={0}
         data-testid="diagram"
         onPointerDown={(e) => {
-          svg.current?.focus({ preventScroll: true });
+          // A press inside the words being typed leaves the editor its focus.
+          if (!(e.target as Element).closest(".dg-editor")) svg.current?.focus({ preventScroll: true });
           g.down(e.nativeEvent);
         }}
         onPointerMove={(e) => {

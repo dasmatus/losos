@@ -37,6 +37,8 @@ mod sandbox;
 mod saved;
 mod setup;
 mod signing;
+#[cfg(desktop)]
+mod slides;
 mod start;
 #[cfg(not(target_os = "android"))]
 mod stays;
