@@ -132,8 +132,9 @@ impl LeaseAt {
 
     /// Check the settings as a box checks an Apply, and stage them for the
     /// install plan. They must be signed by a key in `trusted` when the
-    /// medium names any, else by the key they came with. An error says why
-    /// they were refused.
+    /// medium names any, else by the key they came with.
+    /// # Errors
+    /// Says why the settings were refused.
     pub fn stage(lease: &Lease, trusted: &[String], stage: &Path) -> anyhow::Result<PathBuf> {
         let own = [lease.key().clone()];
         let trusted = if trusted.is_empty() { &own } else { trusted };
