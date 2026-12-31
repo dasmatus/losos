@@ -64,6 +64,7 @@ mod routes_store;
 mod routes_swarm;
 mod search;
 mod serve;
+mod service_compose;
 mod store_catalogue;
 mod store_routes;
 mod super_duper_secure;

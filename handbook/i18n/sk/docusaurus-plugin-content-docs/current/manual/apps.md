@@ -137,6 +137,8 @@ každú službu z obchodu s jej stavom a účtom, pod ktorým beží.
   **Nefunguje**, prečítate si prečo.
 - **Otvoriť** prejde na jej stránku, na vlastnom porte adresy, ktorú
   používate. Je tam, kým aplikácia alebo služba beží a má stránku.
+- **Upraviť** otvorí jej [súbor Compose](#edit-a-compose-file). Službu môže
+  upraviť iba správca.
 - Špendlík ju dá v bočnom paneli pod **Pripnuté**
   ([Pripnuté položky](admin-pages#pins)).
 - **Odstrániť** ju zo zariadenia odstráni. Pri aplikácii sa najprv opýta.
@@ -145,6 +147,39 @@ každú službu z obchodu s jej stavom a účtom, pod ktorým beží.
 
 Kým v zozname nič nie je, nezobrazuje sa. Rovnaký stav a stránku ukazuje aj
 stránka **Nainštalované** a vyhľadávanie zariadenia.
+
+### Úprava súboru Compose \{#edit-a-compose-file}
+
+Súbor Compose určuje, ktorý obraz aplikácia alebo služba spúšťa, s akými
+nastaveniami a s akými priečinkami. Keď niektorá ukazuje **Nefunguje**, môžete
+súbor opraviť sami:
+
+1. V jej riadku stlačte **Upraviť**. Stránka ukáže, prečo nefunguje, a pod tým
+   súbor. Pri službe z obchodu, ktorú nikto nezmenil, je to súbor, z ktorého
+   ju LosOS spúšťa.
+2. Zmeňte súbor. Editor počas písania navrhuje kľúče
+   ([Pomoc pri písaní kódu](../reference/code-editors.md)). Súbory, ktoré
+   súbor Compose potrebuje vedľa seba, majú vlastné karty; nový pridáte cez
+   **Pridať súbor**.
+3. Zariadenie text počas písania kontroluje. Ak by ho nespustilo, stránka
+   povie prečo a **Uložiť a reštartovať** sa nedá stlačiť.
+4. Stlačte **Uložiť a reštartovať**.
+
+Ak sa uložená verzia nespustí, beží ďalej tá predchádzajúca, ak nejaká bola.
+**Načítať verziu, ktorá fungovala** potom vráti do editora posledný súbor,
+ktorý bežal.
+
+Zmenená služba používa váš súbor, kým nestlačíte **Použiť verziu z obchodu**.
+Jej dáta zostanú v oboch prípadoch.
+
+Vlastnú aplikáciu pridáte tak, že hore v obchode stlačíte **Pridať z Compose**,
+pomenujete ju a napíšete jej súbor vo
+[formáte aplikácií LosOS](../in-depth/app-format).
+
+:::warning[Heslá v súbore]
+Súbor služby môže obsahovať heslá, ktoré pre ňu zariadenie vytvorilo. Otvoriť
+ho môžu iba správcovia.
+:::
 
 :::note[Aplikácie zo starších zariadení]
 Zariadenie, ktoré kedysi inštalovalo Helm charty, ich tu tiež uvádza. Bežia
@@ -202,5 +237,5 @@ verzie si drží zariadenie samo.
 Aplikácie môžu prísť aj ako súbor Compose vo
 [formáte aplikácií LosOS](../in-depth/app-format), ktorý napíšete vy alebo
 ktorý za vás pošle nejaký program. Bežia ako
-`notshared`, zobrazia sa v **Aplikáciách a službách** a majú
-**Otvoriť** a **Odstrániť**, ale nie **Zmeniť**, pretože nemajú vlastnosti.
+`notshared`, zobrazia sa v **Aplikáciách a službách** a **Upraviť** otvorí
+ich súbor ([Úprava súboru Compose](#edit-a-compose-file)).

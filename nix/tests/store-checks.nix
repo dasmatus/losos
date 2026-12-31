@@ -6,6 +6,8 @@
   # on docker-notshared in a VM (nix/tests/store-docker.nix).
   losos-store-quadlets = import ./store-quadlets.nix { inherit pkgs; };
   losos-store-docker = import ./store-docker.nix { inherit pkgs; };
+  # An administrator's own Compose file of a service, no VM.
+  losos-store-own-compose = import ./store-own-compose.nix { inherit pkgs; lososCtl = lososPkgs.losos-ctl; };
   # That every install and every removal starts that worker.
   losos-store-watch = import ./store-watch.nix { inherit pkgs; };
   # The Store: its gate on add-ons, its pages, and what runs on the box.

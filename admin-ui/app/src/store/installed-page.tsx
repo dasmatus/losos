@@ -6,7 +6,7 @@ import type { Deployed } from "@/lib/deployed";
 import { useT } from "@/lib/i18n-react";
 import { RetryAlert } from "./catalogue-state";
 import { RemoveButton } from "./catalogue-table";
-import { DeployedCells, DeployedOpen, DeployedPin } from "./deployed-actions";
+import { DeployedCells, DeployedEdit, DeployedOpen, DeployedPin } from "./deployed-actions";
 import { formatWhen } from "./sharing/shares";
 import { useShop } from "./shop";
 import type { StoreInstalled, StoreKind } from "./types";
@@ -93,6 +93,7 @@ function InstalledRow({ record, row }: { record: StoreInstalled; row: Deployed |
       <TableCell className="py-1.5 text-right">
         <span className="inline-flex items-center gap-1.5">
           {row !== undefined && <DeployedOpen row={row} />}
+          {row !== undefined && <DeployedEdit row={row} admin={shop.admin} disabled={shop.disabled} />}
           {row !== undefined && <DeployedPin row={row} />}
           <RemoveButton record={record} />
         </span>

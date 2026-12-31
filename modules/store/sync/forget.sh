@@ -5,7 +5,7 @@
 # credentials and its manifest. A unit is stopped before its file goes.
 listed() { printf '%s\n' "${expected[@]}" | grep -Fxq "$1"; }
 forget() {
-  rm -rf "$state/credentials/${1:?}" "$state/launchers/${1:?}" \
+  rm -rf "$state/credentials/${1:?}" "$state/launchers/${1:?}" "$state/sources/${1:?}" \
     "$state/mcp/${1:?}.json" "$state/services/${1:?}.json" \
     "$traefikDir/losos-store-${1:?}.yml"
 }

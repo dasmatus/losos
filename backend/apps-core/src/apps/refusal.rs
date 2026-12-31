@@ -17,6 +17,22 @@ pub struct Invalid(String);
 pub struct Conflict(String);
 
 impl Conflict {
+    /// The box was built without apps.
+    #[must_use]
+    pub fn none_here() -> Self {
+        Self("This box runs no apps of its own.".into())
+    }
+
+    /// Somebody else saved while this one was being written.
+    #[must_use]
+    pub fn changed_meanwhile() -> Self {
+        Self(
+            "This Compose file was changed on the box since you opened it. \
+             Open it again to see that change, then make yours."
+                .into(),
+        )
+    }
+
     /// A job for `release` still runs.
     #[must_use]
     pub fn still_changing(release: &str) -> Self {

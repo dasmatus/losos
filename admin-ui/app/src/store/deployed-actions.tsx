@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { composeHref } from "@/apps/compose/target";
 import { Hint } from "@/components/hint";
 import { usePins, useSavePins } from "@/components/pins-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +10,7 @@ import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { pinOf } from "@/lib/pin-view";
 import { isPinned, toggled } from "@/lib/pins";
-import { Pin as PinIcon, PinOff, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { Pen, Pin as PinIcon, PinOff, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* What every row of an app or a Store service offers, on the Store's own
  * page and on Installed: its state, its page and its pin. */
@@ -59,6 +61,24 @@ export function DeployedOpen({ row }: { row: Deployed }) {
       <span className="max-sm:sr-only">{t("install.open")}</span>
       <KeylineIcon icon={SquareArrowOutUpRight} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </a>
+  );
+}
+
+/** Opens its Compose file. A service is the whole box's, so only an
+ *  administrator changes one. */
+export function DeployedEdit({ row, admin, disabled }: { row: Deployed; admin: boolean; disabled: boolean }) {
+  const t = useT();
+  if (disabled || row.state === "removing" || (row.kind === "service" && !admin)) return null;
+  return (
+    <Link
+      to={composeHref(row)}
+      aria-label={t("compose.editLabel", { name: row.name })}
+      title={t("compose.edit")}
+      className={buttonVariants({ size: "sm", variant: row.state === "failed" ? "secondary" : "ghost" })}
+    >
+      <KeylineIcon icon={Pen} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <span className="max-sm:sr-only">{t("compose.edit")}</span>
+    </Link>
   );
 }
 
