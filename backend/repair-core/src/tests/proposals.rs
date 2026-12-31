@@ -1,6 +1,7 @@
 //! What an answer may change, and what the box makes of it.
 
 use alloc::string::{String, ToString};
+use alloc::vec;
 
 use serde_json::{json, Value};
 
@@ -17,7 +18,7 @@ pub(super) fn check(kind: Kind, compose: &Value, changes: &Value) -> Result<Prop
 
 pub(super) fn one(change: Value) -> Result<Value, Refused> {
     let compose = wiki();
-    check(Kind::App, &compose, &json!([change])).map(|proposal| proposal.over(&compose))
+    check(Kind::App, &compose, &Value::Array(vec![change])).map(|proposal| proposal.over(&compose))
 }
 
 pub(super) fn set(service: &str, name: &str, value: &str) -> Value {
@@ -43,14 +44,14 @@ fn placeholders_become_the_values_again() {
 
 #[test]
 fn the_box_makes_new_secrets() {
-    let changes = json!([
+    let asked = json!([
         set("service-2", "POSTGRES_PASSWORD", "<new-secret-1>"),
         set("service-1", "DATABASE_PASSWORD", "<new-secret-1>"),
         set("service-2", "NEW_KEY", "<new-secret-2:64>"),
         set("service-2", "MODE", "production"),
     ]);
     let compose = wiki();
-    let changed = check(Kind::App, &compose, &changes).unwrap().over(&compose);
+    let changed = check(Kind::App, &compose, &asked).unwrap().over(&compose);
     let list = &changed["services"]["novak-db"]["environment"];
     let made: String = "s".repeat(32);
     assert_eq!(list[1], ["POSTGRES_PASSWORD=", &made].concat());

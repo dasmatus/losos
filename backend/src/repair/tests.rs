@@ -59,12 +59,12 @@ fn setting(name: &str, value: &Value) -> Value {
 fn a_compose_file_keeps_its_comments() {
     let text = "# Mine\nservices:\n  web:\n    image: nginx:1 # pinned\n    environment:\n      \
         A: \"1\"\n      MODE: bad\n";
-    let changes = json!([
+    let asked = json!([
         setting("MODE", &json!("good: # one")),
         setting("NEW", &json!("08"))
     ]);
     let compose = OnBox::read(text).unwrap();
-    let changed = OnBox::edited(text, &proposal(Kind::App, &compose, &changes)).unwrap();
+    let changed = OnBox::edited(text, &proposal(Kind::App, &compose, &asked)).unwrap();
     assert!(
         changed.contains("# Mine") && changed.contains("# pinned"),
         "{changed}"
@@ -92,8 +92,8 @@ fn a_store_record_is_shown_and_read_back() {
         compose["services"]["service"]["image"],
         "docker.io/library/redis:7"
     );
-    let changes = json!([setting("MODE", &json!("good")), { "set": "port", "to": 6380 }]);
-    let changed = proposal(Kind::Store, &compose, &changes).over(&compose);
+    let asked = json!([setting("MODE", &json!("good")), { "set": "port", "to": 6380 }]);
+    let changed = proposal(Kind::Store, &compose, &asked).over(&compose);
     let values = OnBox::as_values(&row["values"], &changed).unwrap();
     assert_eq!(
         values,
