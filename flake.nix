@@ -82,16 +82,16 @@
     let
       system = "x86_64-linux";
       pkgs0 = nixpkgs.legacyPackages.${system};
-      # Work around nixpkgs vmTools/initrdUtils omitting zlib while kmod links
-      # libz.so.1 at this pin, which breaks every useBootLoader disk image.
-      pkgs = pkgs0 // {
-        vmTools = pkgs0.vmTools.override {
-          kmod = pkgs0.kmod.overrideAttrs (old: {
+      # nixpkgs' vmTools omits zlib while kmod links libz.so.1 at this pin, which
+      # breaks every useBootLoader image. VM tests take pkgs from the fixed point.
+      pkgs = pkgs0.extend (_: prev: {
+        vmTools = prev.vmTools.override {
+          kmod = prev.kmod.overrideAttrs (old: {
             buildInputs = builtins.filter (p: (p.pname or "") != "zlib") (old.buildInputs or [ ]);
             mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dzlib=disabled" ];
           });
         };
-      };
+      });
       # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
       rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
