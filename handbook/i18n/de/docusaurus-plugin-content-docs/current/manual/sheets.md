@@ -14,14 +14,14 @@ Arbeitsbücher nach Namen. Eine Änderung im Raster ist ein
 Datenbankschreibvorgang, und andere sehen sie, wenn sie das Raster das
 nächste Mal laden.
 
-![LosOS Sheets mit geöffnetem Arbeitsbuch "Household budget" auf seinem Blatt "Costs"; die Registerkarten Datei, Start, Bearbeiten, Einfügen, Format, Daten, Ansicht und Hilfe stehen über einem Raster mit den Spalten Item (text), Qty (number), Price (number) und Subtotal (formula), sechs Kostenzeilen und einer Total-Zeile. Die Subtotal-Zelle der ersten Zeile ist ausgewählt und die Formelleiste zeigt =Qty*Price.](@site/docs/img/sheets-grid-de.png)
+![LosOS Sheets mit geöffnetem Arbeitsbuch "Household budget" auf seinem Blatt "Costs"; die Registerkarten Datei, Start, Bearbeiten, Einfügen, Format, Daten, Ansicht und Hilfe stehen über einem Raster mit den Spalten Item (text), Qty (number), Price (number) und Subtotal (formula), sechs Kostenzeilen und einer Total-Zeile, daneben die leeren Spalten E und F. Die Subtotal-Zelle der ersten Zeile ist ausgewählt und die Formelleiste zeigt =Qty*Price.](@site/docs/img/sheets-grid-de.png)
 
 ## Arbeitsmappen, Blätter und Felder
 
 Eine Arbeitsmappe ist eine Datenbankdatei im SQLite-Format unter
 `/var/lib/losos-sheets`. Jedes Blatt darin ist eine echte SQL-Tabelle: die
 Spalten sind typisierte Felder, die Zeilen Datensätze. Ein Feld kann `text`,
-`number`, `boolean`, `date`, `formula` oder `mdx` sein. Die Namen, die Sie
+`number`, `boolean`, `date`, `formula`, `mdx` oder `any` sein. Die Namen, die Sie
 Feldern geben, sind nur Daten; die SQL-Spalten haben erzeugte Namen, damit
 aus einem Namen keine Anweisung werden kann.
 
@@ -34,10 +34,28 @@ LosOS Sheets sie zum ersten Mal liest. Die alte Datei bleibt als
 Mit **New workbook**, **Add sheet** und **Add column** erstellen Sie eine
 Mappe. Eine Zelle wird gespeichert, wenn Sie ihr Eingabefeld verlassen.
 
+## Leere Spalten und Zeilen
+
+Ein Blatt zeigt die Spalten A bis Z und hundert Zeilen, auch wenn nichts darin
+steht. Die leeren gibt es nur auf Ihrem Bildschirm: Öffnen, Scrollen und das
+Auswählen einer Zelle schreiben nichts auf das Gerät, und ein Export lässt sie
+weg. Eine Spalte entsteht erst mit dem ersten Wert, Stil, Zellverbund oder
+Namen, den Sie hineinsetzen. Sie hat die Art `any` und nimmt Zahlen, Text und
+Formeln auf. Bleibt nach dem Rückgängigmachen nichts in ihr, verschwindet sie
+wieder. Schreiben zwei Personen gleichzeitig in dieselbe leere Spalte, landen
+beide Werte in einer Spalte.
+
+Hinter Z kommen weitere Spalten und Zeilen dazu, wenn Sie weitergehen oder
+dort einfügen, bis zu 256 Spalten. Die Seite zeichnet nur die sichtbaren
+Zellen, daher scrollt ein langes Blatt wie ein kurzes. Eine Änderung steht
+sofort auf der Seite und geht dann an das Gerät. Lehnt das Gerät sie ab, sagt
+die Seite warum, und der getippte Text bleibt in der Zelle.
+
 ## Formeln
 
 Eine Formel beginnt mit `=`, zum Beispiel `=Qty*2`,
-`=SUM(Qty2:Qty9)` oder `=IF(Qty>10;"viele";"wenige")`. Dieselbe
+`=SUM(Qty2:Qty9)` oder `=IF(Qty>10;"viele";"wenige")`. Eine Spalte
+schreiben Sie mit ihrem Namen oder ihrem Buchstaben, etwa `=B2*2`. Dieselbe
 kleine Grammatik wird im Gerät und im Browser verwendet: der Browser
 berechnet die Formel in WebAssembly, damit das Raster beim Tippen einen Wert
 zeigt, und der Dienst prüft vor dem Speichern, dass sie sich in einen
@@ -52,8 +70,8 @@ Ergebnisses zu sehen. Beim Tippen schlägt die Seite Spalten und Funktionen vor
 und markiert, was falsch ist
 ([Hilfe beim Schreiben von Code](../reference/code-editors.md)). Enter
 speichert und geht nach unten, Escape behält die alte Formel. Eine Formel liest
-nur, was in eine Zelle getippt wurde, und kann die Ergebnisse einer Spalte mit
-Formeln deshalb nicht verwenden.
+nur, was in eine Zelle getippt wurde, und kann das Ergebnis einer anderen Formel
+deshalb nicht verwenden.
 
 ## MDX-Zellen
 
