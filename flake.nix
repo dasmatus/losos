@@ -745,7 +745,7 @@
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
       # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix, the Store's in store-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // import ./nix/tests/store-checks.nix { inherit pkgs; lososPkgs = self.packages.${system}; } // {
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // import ./nix/tests/store-checks.nix { inherit pkgs; lososPkgs = self.packages.${system}; } // { losos-nginx-headers = import ./nix/tests/nginx-headers.nix { inherit pkgs self; inherit (nixpkgs) lib; };
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).

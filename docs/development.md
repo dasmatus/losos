@@ -377,6 +377,12 @@ same evaluation a few attributes per process, which CI's eval job and
 `check-flake` use. One process evaluating every VM test passes 13 GiB, more
 than a GitHub runner has. Either way it fails without building anything.
 
+`losos-nginx-headers` (`nix/tests/nginx-headers.nix`) runs in the same way. An
+nginx location with an `add_header` of its own drops every header its server
+sends, so such a location must repeat the security headers listed in
+`modules/nginx-headers.nix`. The check names the location that leaves one out.
+gixy checks the same list again when `nginx.conf` is built.
+
 ## Pull requests
 
 The template in `.github/pull_request_template.md` sets the parts of the description:
