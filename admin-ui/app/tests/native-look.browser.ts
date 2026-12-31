@@ -99,6 +99,35 @@ for (const [phone, [width, height]] of Object.entries(phones)) {
   });
 }
 
+/* A tile of a tiling desktop: a quarter of the screen, a narrow column and a
+ * strip along the edge. */
+const tiles = { quarter: [460, 505], column: [300, 420], strip: [460, 260], wide: [620, 300] } as const;
+
+for (const [tile, [width, height]] of Object.entries(tiles)) {
+  await check(`a tile (${tile}) holds every screen's words and buttons`, async () => {
+    const page = await open('linux', false);
+    await page.setViewportSize({ width, height });
+    const held = async (name: string) => {
+      await settled(page);
+      const below = await page.locator('.first-actions').evaluate((at) => at.getBoundingClientRect().bottom - innerHeight);
+      assert.ok(below <= 0, `${name}: the buttons end ${Math.round(below)} px below the window`);
+      const faulty = await faults(page);
+      assert.deepEqual(faulty.filter((fault) => fault !== 'not in the middle'), [], name);
+      const mark = page.locator('.first-more');
+      if ((await mark.count()) > 0) assert.ok(((await mark.boundingBox())?.x ?? width) + 8 < width, `${name}: the mark is cut off`);
+      await shoot(page, `tile-${tile}-${name}`);
+    };
+    await boxList(page);
+    await held('find');
+    await typeAddress(page, 'mattbox');
+    await held('type');
+    await page.getByRole('button', { name: 'Go there' }).click();
+    await page.getByRole('heading', { name: 'Does mattbox show the same code?' }).waitFor();
+    await held('code');
+    await page.context().close();
+  });
+}
+
 await check('with no box in sight the app asks for the name, and a bare name is one on this network', async () => {
   const page = await open('windows', false, 'en-GB', 'light', 'public', 'none');
   await page.getByRole('textbox', { name: 'Box address' }).fill('tidy-losos');
