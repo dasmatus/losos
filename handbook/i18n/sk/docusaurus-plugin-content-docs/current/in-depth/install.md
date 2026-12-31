@@ -52,12 +52,6 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
   položku firmvéru. Z kľúča nabootovaného cez BIOS to inštalátor odmietne skôr,
   než na akýkoľvek disk zapíše. BIOS slúži hlavne na testovanie vo VM. Menu je
   súčasťou iba inštalačného ISO. Nainštalované zariadenie ho nikdy nezobrazí.
-- **Zvoľte, ako sa disk otvára, alebo to nechajte na inštalátor.** Na
-  počítači s čipom TPM nasleduje druhé menu: Automatic, iba čip TPM,
-  kľúč na bootovacom oddiele a na médiu pripravenom pre
-  edge aj čip a edge. Stlačte číslo. Ak do 30 sekúnd neodpoviete, zvolí
-  Automatic. [TPM a kľúč disku](/reference/tpm.md#choosing-at-install)
-  vysvetľuje každú voľbu.
 - **Pripojte sieť.** Inštalátor klonuje flake počas behu. Bez siete
   obrazovka napíše, že na ňu čaká, a inštalácia pokračuje sama, keď
   zapojíte kábel. Pre Wi-Fi stlačte Alt+F2, čím dostanete shell roota, a
@@ -65,9 +59,11 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
 
 ## Čo inštalátor robí {#what-the-installer-does}
 
-Po týchto dvoch voľbách inštalátor beží bez obsluhy. Nájde všetky pevné disky,
+Po menu firmvéru inštalátor beží bez obsluhy. Nájde všetky pevné disky,
 spojí ich do jednej skupiny zväzkov LVM, zašifruje ju cez LUKS, naformátuje
-`/persist` ako ext4 a nainštaluje systém.
+`/persist` ako ext4 a nainštaluje systém. Sám rozhodne aj o tom, ako sa disk
+otvára pri štarte zariadenia. Ako, vysvetľuje
+[TPM a kľúč disku](/reference/tpm.md#choosing-at-install).
 
 Úvodná obrazovka vypíše kroky pod lososom a označí ten, ktorý práve beží.
 Na konci napíše, že LosOS je nainštalovaný, a po stlačení klávesu, keď je
