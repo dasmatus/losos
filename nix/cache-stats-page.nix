@@ -8,7 +8,7 @@
 }:
 pkgs.stdenvNoCC.mkDerivation {
   pname = "losos-cache-stats-page";
-  version = "1";
+  version = import ./release.nix;
   src = ../admin-ui/app;
   nativeBuildInputs = [ pkgs.bun ];
   env.LOSOS_FONTS = "${fonts}";

@@ -40,8 +40,8 @@ in
     );
   };
 
-  # The version every crate shares, which is the release (nix/version.nix).
-  inherit ((lib.importTOML ./../Cargo.toml).workspace.package) version;
+  # The version every crate shares, which nix/check-crates.ts holds to the release.
+  version = import ./release.nix;
 
   cargoDeps = import ./cargo-vendor.nix {
     inherit pkgs;
