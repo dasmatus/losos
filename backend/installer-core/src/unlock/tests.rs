@@ -19,10 +19,10 @@ fn none() -> Preset<String> {
 }
 
 #[test]
-fn empty_and_ask_leave_the_choice_to_the_installer() {
+fn empty_and_auto_leave_the_choice_to_the_installer() {
     assert_eq!(read(None, None).unwrap(), none());
     assert_eq!(read(Some(" "), Some("")).unwrap(), none());
-    assert_eq!(read(Some("ask"), None).unwrap().fixed(), None);
+    assert_eq!(read(Some("auto"), None).unwrap().fixed(), None);
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn a_fixed_way_is_kept_and_a_typo_is_refused() {
     assert_eq!(read(Some("TPM"), None).unwrap().fixed(), Some(Mode::Tpm));
     assert!(read(Some("tmp"), None)
         .unwrap_err()
-        .contains("expected ask"));
+        .contains("expected auto"));
 }
 
 #[test]

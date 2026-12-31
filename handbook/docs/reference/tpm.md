@@ -91,30 +91,25 @@ its own network to open the disk (next section). The
 [security model](security-model.md) lists this as a known limitation.
 :::
 
-## Choosing how the disk unlocks \{#choosing-at-install}
+## How the installer decides \{#choosing-at-install}
 
-On a machine with a TPM2 chip, the installer's screen asks right after the
-firmware menu, before anything is erased:
+Nobody is asked how the disk opens. The installer looks at the machine before
+anything is erased and takes the strongest way it can:
 
-| Key | Choice                      | What it does                                                                    |
-| --- | --------------------------- | ------------------------------------------------------------------------------- |
-| 1   | Automatic                   | The installer decides, as below.                                                |
-| 2   | The TPM chip                | The disk key is sealed to the chip alone.                                       |
-| 3   | A key on the boot partition | No protection for a disk that leaves the house.                                 |
-| 4   | The TPM chip and the edge   | Only on a stick made for an edge. See [below](#opening-the-disk-with-the-edge). |
+| The machine and the stick                                 | How the disk opens                                                                             |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| A TPM2 chip, and a stick made for an edge that answers    | The chip and the edge together. See [below](#opening-the-disk-with-the-edge).                  |
+| A TPM2 chip                                               | The chip alone.                                                                                |
+| No chip                                                   | A key file on the boot partition, which is no protection for a disk that leaves the house.     |
 
-Press the number next to the choice. With no answer in 30 seconds the
-installer takes Automatic, so a stick left to install by itself never waits.
-A machine without a chip gets no menu: the key file is the only way there.
-
-Automatic seals the disk key to the TPM2 and the edge's Tang key when the
-medium's edge answers `/health`, unless the install is edgeless, which never
-uses an edge. Otherwise it seals the key to the TPM2 alone.
+The edge answers when its `/health` page does. An edgeless install never uses
+an edge.
 
 A stick can also be built with the way fixed, by setting
 `losos.installer.unlock` on the medium to `tpm`, `keyfile`, `tang` (with the
 server in `losos.installer.unlockTang`) or `tang-edge`. It then installs with
-that way and shows no menu.
+that way. By hand, the flags of `losos-install` do the same: `--tpm`,
+`--no-tpm`, `--tang` and `--tang-edge`.
 
 ## Opening the disk only at home
 
@@ -157,10 +152,8 @@ Like the TPM itself, the setting is in `modules/install-target.nix`
 ## Opening the disk with the edge
 
 The [edge](../in-depth/master-proxy.md) can be the key server instead of, or
-as well as, a server at home. Choose "The TPM chip and the edge" on the
-installer's screen. The menu offers it on a stick made for an edge, and
-Automatic takes it by itself when that edge answers. The installer asks the
-edge for a key pair of the box's own, then seals the disk key to the TPM and
+as well as, a server at home. A stick made for an edge does this by itself when
+that edge answers. The installer asks the edge for a key pair of the box's own, then seals the disk key to the TPM and
 the edge together.
 
 At every boot the box takes an address on the wired network and asks the edge

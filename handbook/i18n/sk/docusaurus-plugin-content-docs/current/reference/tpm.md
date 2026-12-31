@@ -92,30 +92,25 @@ nepotrebuje aj server vo vlastnej sieti (ďalšia časť).
 obmedzenie.
 :::
 
-## Voľba, ako sa disk odomyká \{#choosing-at-install}
+## Ako rozhoduje inštalátor \{#choosing-at-install}
 
-Na počítači s čipom TPM2 sa obrazovka inštalátora opýta hneď po menu
-firmvéru, skôr než čokoľvek zmaže:
+Na to, ako sa disk otvára, sa inštalátor nikoho nepýta. Skôr než čokoľvek
+zmaže, pozrie sa na počítač a zvolí najsilnejší spôsob, aký je možný:
 
-| Kláves | Voľba                       | Čo urobí                                                                            |
-| ------ | --------------------------- | ----------------------------------------------------------------------------------- |
-| 1      | Automatic                   | Rozhodne inštalátor, ako je opísané nižšie.                                         |
-| 2      | The TPM chip                | Kľúč disku sa zapečatí iba na čip.                                                  |
-| 3      | A key on the boot partition | Žiadna ochrana pre disk, ktorý opustí dom.                                          |
-| 4      | The TPM chip and the edge   | Iba na médiu pripravenom pre edge. Pozri [nižšie](#opening-the-disk-with-the-edge). |
+| Počítač a médium                                       | Ako sa disk otvára                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Čip TPM2 a médium pripravené pre edge, ktorý odpovedá  | Čip a edge spolu. Pozri [nižšie](#opening-the-disk-with-the-edge).                       |
+| Čip TPM2                                               | Iba čip.                                                                                 |
+| Bez čipu                                               | Súbor s kľúčom na bootovacom oddiele, čo je žiadna ochrana pre disk, ktorý opustí dom.   |
 
-Stlačte číslo pri voľbe. Ak do 30 sekúnd neodpoviete, inštalátor vezme
-Automatic, takže médium, ktoré inštaluje samo, nikdy nečaká. Počítač bez
-čipu menu nedostane: jedinou cestou je tam súbor s kľúčom.
-
-Automatic zapečatí kľúč disku na TPM2 a kľúč Tang edge média, keď tento
-edge odpovie na `/health`, okrem inštalácie bez edge, ktorá edge nikdy
-nepoužije. Inak zapečatí kľúč iba na TPM2.
+Edge odpovedá, keď odpovie jeho stránka `/health`. Inštalácia bez edge edge
+nikdy nepoužije.
 
 Médium sa dá zostaviť aj s pevne určeným spôsobom: nastavte na ňom
 `losos.installer.unlock` na `tpm`, `keyfile`, `tang` (so serverom v
 `losos.installer.unlockTang`) alebo `tang-edge`. Potom inštaluje týmto
-spôsobom a menu neukáže.
+spôsobom. Ručne to isté urobia prepínače `losos-install`: `--tpm`, `--no-tpm`,
+`--tang` a `--tang-edge`.
 
 ## Disk sa otvorí iba doma \{#opening-the-disk-only-at-home}
 
@@ -157,9 +152,8 @@ Ako samotné TPM, aj toto nastavenie je v `modules/install-target.nix`
 ## Disk sa otvorí cez edge \{#opening-the-disk-with-the-edge}
 
 Serverom kľúčov môže byť [edge](/in-depth/master-proxy.md), namiesto servera
-doma alebo popri ňom. Na obrazovke inštalátora zvoľte "The TPM chip and the
-edge". Menu to ponúkne na médiu pripravenom pre edge a Automatic to zvolí
-samo, keď tento edge odpovie. Inštalátor si od edgeu vypýta pár kľúčov len
+doma alebo popri ňom. Médium pripravené pre edge to urobí samo, keď
+tento edge odpovie. Inštalátor si od edgeu vypýta pár kľúčov len
 pre toto zariadenie a potom zapečatí diskový kľúč k TPM a edgeu spolu.
 
 Pri každom štarte si zariadenie vezme adresu v káblovej sieti a opýta sa

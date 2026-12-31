@@ -125,9 +125,9 @@ export default defineMessages({
   "chat.message.deleted": { en: "Message deleted", sk: "Správa vymazaná", de: "Nachricht gelöscht" },
   "chat.message.decrypting": { en: "Decrypting…", sk: "Dešifruje sa…", de: "Wird entschlüsselt…" },
   "chat.message.undecryptable": {
-    en: "This device has no key for this message. Unlock your messages with your passkey, or under Message keys, to read it.",
-    sk: "Toto zariadenie nemá kľúč k tejto správe. Na jej prečítanie odomknite správy prístupovým kľúčom alebo v časti Kľúče správ.",
-    de: "Dieses Gerät hat keinen Schlüssel für diese Nachricht. Entsperre deine Nachrichten mit deinem Passkey oder unter Nachrichtenschlüssel, um sie zu lesen.",
+    en: "This device has no key for this message. Unlock your messages to read it.",
+    sk: "Toto zariadenie nemá kľúč k tejto správe. Na jej prečítanie odomknite svoje správy.",
+    de: "Dieses Gerät hat keinen Schlüssel für diese Nachricht. Entsperre deine Nachrichten, um sie zu lesen.",
   },
   "chat.message.sending": { en: "Sending…", sk: "Odosiela sa…", de: "Wird gesendet…" },
   "chat.message.notSent": { en: "Not sent.", sk: "Neodoslané.", de: "Nicht gesendet." },
@@ -344,8 +344,8 @@ export default defineMessages({
     sk: "Toto zariadenie vie čítať vaše šifrované správy. Vaše zariadenia:",
     de: "Dieses Gerät kann deine verschlüsselten Nachrichten lesen. Deine Geräte:",
   },
-  "chat.keys.unlock": { en: "Unlock messages", sk: "Odomknúť správy", de: "Nachrichten entsperren" },
-  "chat.keys.keep": { en: "Keep my message keys", sk: "Uchovať kľúče správ", de: "Nachrichtenschlüssel aufbewahren" },
+  "chat.keys.usePasskey": { en: "Use a passkey", sk: "Použiť prístupový kľúč", de: "Passkey verwenden" },
+  "chat.keys.refused": { en: "The browser gave no passkey. Try again, or use the other way below.", sk: "Prehliadač nedal prístupový kľúč. Skúste to znova alebo použite spôsob nižšie.", de: "Der Browser hat keinen Passkey geliefert. Versuche es noch einmal oder nimm den Weg darunter." },
   "chat.keys.passkeyHint": {
     en: "Chat keeps your message keys on the box, sealed with a passkey of yours. The box cannot open them; your passkey opens them on each new device.",
     sk: "Chat uchováva kľúče vašich správ na boxe, zapečatené vaším prístupovým kľúčom. Box ich nevie otvoriť; váš prístupový kľúč ich otvorí na každom novom zariadení.",
