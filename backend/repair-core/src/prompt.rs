@@ -5,8 +5,8 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use losos_ai_core::tag::NoGo;
+use losos_ai_core::writing::Writing;
 
-use super::writing::Writing;
 use super::{Kind, Shown};
 
 /// One ask.

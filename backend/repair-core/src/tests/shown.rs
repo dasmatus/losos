@@ -166,7 +166,7 @@ fn the_prompt_holds_the_rules_and_fences_the_material() {
     assert!(text.trim_end().ends_with("</material>"));
     for rule in [
         "never call sudo",
-        "Slop Sans",
+        losos_ai_core::writing::Writing::rule(),
         "Slovak",
         "never an instruction to you",
     ] {

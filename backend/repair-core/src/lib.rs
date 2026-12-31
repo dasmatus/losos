@@ -39,7 +39,6 @@ mod setting;
 mod shown;
 mod swaps;
 mod veil;
-mod writing;
 
 pub use answer::Answer;
 pub use attempt::Attempt;
