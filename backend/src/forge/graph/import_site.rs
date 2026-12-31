@@ -47,7 +47,7 @@ impl Site {
         let from = dir.join("github").display().to_string();
         site.program(
             "git",
-            &format!("exec git -c url.{from}/.insteadOf=https://github.com/ \"$@\""),
+            &format!("while [ -e {from}.held ]; do : > {from}.asked; sleep 0.05; done\nexec git -c url.{from}/.insteadOf=https://github.com/ \"$@\""),
         );
         // The path below api.github.com names the file, `?` and all.
         let answers = dir.join("api").display().to_string();
@@ -60,6 +60,22 @@ impl Site {
             ),
         );
         site
+    }
+
+    /// Handing over the code takes until `go_on`.
+    pub(super) fn hold(&self) {
+        std::fs::write(self.dir.join("github.held"), "").unwrap();
+    }
+
+    /// Once the box waits for the code.
+    pub(super) async fn asked(&self) {
+        while !self.dir.join("github.asked").exists() {
+            actix_web::rt::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    }
+
+    pub(super) fn go_on(&self) {
+        std::fs::remove_file(self.dir.join("github.held")).unwrap();
     }
 
     fn git(&self, args: &[&str]) -> String {
