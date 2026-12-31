@@ -6620,6 +6620,7 @@ dependencies = [
 name = "losos-ai-core"
 version = "0.9.1"
 dependencies = [
+ "losos-ai-guard",
  "losos-fields",
  "losos-states",
  "losos-visibility",
@@ -7028,6 +7029,7 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "libm",
+ "losos-ai-guard",
  "losos-fields",
  "losos-states",
  "losos-visibility",

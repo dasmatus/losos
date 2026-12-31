@@ -74,7 +74,7 @@ impl Review {
 
             let first = &file.pieces()[0];
             let said = ask.ask(
-                Question::Describe.system(),
+                &Question::Describe.system(),
                 &Question::piece(title, file.path(), first),
                 Question::Describe.max_tokens(),
             )?;
@@ -108,7 +108,7 @@ impl Review {
                 .map_or_default(|r| r.description().clone())
         } else {
             let said = ask.ask(
-                Question::Overview.system(),
+                &Question::Overview.system(),
                 &Question::overview(title, &described),
                 Question::Overview.max_tokens(),
             )?;
