@@ -14,7 +14,7 @@
     "/linux_[^/]*_config$"
   ],
   "baseline": {
-    ".github/actions/github-release/action.yml": 311,
+    ".github/actions/github-release/action.yml": 281,
     ".github/scripts/channels.py": 605,
     ".github/scripts/check-package-freshness.py": 267,
     ".github/scripts/ci-changes.ts": 346,
