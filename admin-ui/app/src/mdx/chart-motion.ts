@@ -160,7 +160,9 @@ export function watchCharts(root: ParentNode, again = false): () => void {
     for (const f of figs) f.dataset["chart"] = "drawn";
     return () => {};
   }
-  const seen = new IntersectionObserver(
+  // A slide may be in the presentation's other window, which has its own.
+  const view = (figs[0]?.ownerDocument.defaultView ?? window) as Window & typeof globalThis;
+  const seen = new view.IntersectionObserver(
     (entries) => {
       for (const e of entries) {
         const fig = e.target as HTMLElement;
