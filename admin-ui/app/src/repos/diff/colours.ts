@@ -13,6 +13,8 @@ export interface Piece {
   text: string;
   classes: readonly string[];
   marked: boolean;
+  /** Words of a language server, which are not in the file. */
+  hint?: boolean;
 }
 
 function plain(text: string): string {

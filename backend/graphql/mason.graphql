@@ -1,0 +1,35 @@
+extend type Query {
+  "Every language server in Mason's registry, and which of them this box keeps for the browser."
+  languageServers: LanguageServers! @route(is: "GET /api/mason/servers")
+}
+
+extend type Mutation {
+  "Fetch a language server for the browser to run. It is there once its `state` is `done`."
+  languageServerInstall(name: String!): LanguageServerStarted! @route(is: "POST /api/mason/servers/{name}/install")
+}
+
+type LanguageServers {
+  "The release of the registry the box read last; null before the first."
+  release: String
+  servers: [LanguageServer!]!
+}
+
+type LanguageServer {
+  "Its name in Mason's registry."
+  name: String!
+  languages: [String!]!
+  "The version the registry names."
+  newest: String
+  "Whether it can run in a browser. Most are programs for Linux, macOS and Windows."
+  browser: Boolean!
+  "`running` while it is fetched, `done` or `failed`; null when it was never asked for."
+  state: String
+  "The version this box keeps."
+  version: String
+  "Why it is not there, or why the newest version is not."
+  message: String
+}
+
+type LanguageServerStarted {
+  state: String!
+}

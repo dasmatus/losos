@@ -30,6 +30,13 @@ function PieceText({ piece, kind }: { piece: Piece; kind: RowKind }) {
     (child, name) => <span className={name}>{child}</span>,
     piece.text,
   );
+  if (piece.hint === true) {
+    return (
+      <span className="mr-1 rounded-sm border border-line bg-sunk px-1 font-sans text-[11px] text-ink select-none" data-hint>
+        {piece.text}
+      </span>
+    );
+  }
   return piece.marked ? (
     <span className={markTone(kind)} data-word>
       {inner}

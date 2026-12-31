@@ -6,6 +6,8 @@ import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { cn } from "@/lib/utils";
 import { Files } from "@keyline-icons/react";
+import { HintsSwitch } from "../hints/switch";
+import { useHints, type Hints } from "../hints/use-hints";
 import type { FileDiff } from "./file";
 import { FileCard } from "./file-card";
 import { FileTree } from "./file-tree";
@@ -22,6 +24,7 @@ export { threads, type ReviewHooks, type Thread } from "./threads";
  * (`ShownLines` in backend/forge-core/src/pulls/shown_lines.rs). */
 export function DiffFiles({ files, ends, review }: { files: readonly FileDiff[]; ends: Ends; review?: ReviewHooks }) {
   const { chosen, view, choose } = useDiffView();
+  const hints = useHints(files, ends);
   // On a wide window the tree is always there; on a narrow one it folds.
   const [treeOpen, setTreeOpen] = React.useState(false);
   const wanted = threadAt(useLocation().hash, review?.threads ?? [])?.root.path;
@@ -38,7 +41,7 @@ export function DiffFiles({ files, ends, review }: { files: readonly FileDiff[];
   };
   return (
     <div className="flex flex-col gap-3" data-diff>
-      <Toolbar files={files} chosen={chosen} choose={choose} treeOpen={treeOpen} setTreeOpen={setTreeOpen} />
+      <Toolbar files={files} chosen={chosen} choose={choose} treeOpen={treeOpen} setTreeOpen={setTreeOpen} hints={hints} />
       <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
         {files.length > 0 && (
           <aside className={cn("self-start lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col", !treeOpen && "max-lg:hidden")}>
@@ -47,7 +50,7 @@ export function DiffFiles({ files, ends, review }: { files: readonly FileDiff[];
         )}
         <div className="flex min-w-0 flex-col gap-3">
           {files.map((file) => (
-            <FileCard key={file.filename} file={file} id={idOf(file)} view={view} ends={ends} review={review} wanted={wanted === file.filename} />
+            <FileCard key={file.filename} file={file} id={idOf(file)} view={view} ends={ends} review={review} wanted={wanted === file.filename} hints={hints.of.get(file.filename)} />
           ))}
         </div>
       </div>
@@ -61,9 +64,10 @@ type ToolbarProps = {
   choose: (view: DiffView) => void;
   treeOpen: boolean;
   setTreeOpen: (open: boolean) => void;
+  hints: Hints;
 };
 
-function Toolbar({ files, chosen, choose, treeOpen, setTreeOpen }: ToolbarProps) {
+function Toolbar({ files, chosen, choose, treeOpen, setTreeOpen, hints }: ToolbarProps) {
   const t = useT();
   const adds = files.reduce((sum, file) => sum + file.additions, 0);
   const dels = files.reduce((sum, file) => sum + file.deletions, 0);
@@ -81,6 +85,7 @@ function Toolbar({ files, chosen, choose, treeOpen, setTreeOpen }: ToolbarProps)
           </>
         )}
       </p>
+      <HintsSwitch hints={hints} />
       <ToggleGroup value={chosen} onValueChange={(value) => choose(value === "split" ? "split" : "unified")} aria-label={t("gitFiles.view")} className="ml-auto max-md:hidden" data-diff-choice>
         <ToggleGroupItem value="unified">{t("gitFiles.unified")}</ToggleGroupItem>
         <ToggleGroupItem value="split">{t("gitFiles.split")}</ToggleGroupItem>

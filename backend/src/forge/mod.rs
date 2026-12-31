@@ -51,6 +51,7 @@ pub mod pulls;
 pub mod reviewer;
 pub mod seed;
 pub mod server;
+mod sources;
 pub mod statuses;
 mod store;
 #[cfg(test)]

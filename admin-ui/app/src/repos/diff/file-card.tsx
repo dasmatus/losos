@@ -6,7 +6,9 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { cn } from "@/lib/utils";
+import type { Hint } from "@/language-servers/protocol";
 import { ArrowDown, ArrowRight } from "@keyline-icons/react";
+import { withHints } from "../hints/place";
 import { colourRows } from "./colours";
 import { isPicture, languageOf, oldName, wasRenamed, type FileDiff } from "./file";
 import { useNear } from "./near";
@@ -28,12 +30,14 @@ export interface FileCardProps {
   review: ReviewHooks | undefined;
   /** The address names a comment in this file. */
   wanted: boolean;
+  /** What a language server says of the file. */
+  hints: readonly Hint[] | undefined;
 }
 
 /* One file of the diff: its name and what happened to it, and its rows, once
  * they are near the window. A file with an open thread is always drawn, so
  * the browser's own search finds what was said. */
-export function FileCard({ file, id, view, ends, review, wanted }: FileCardProps) {
+export function FileCard({ file, id, view, ends, review, wanted, hints }: FileCardProps) {
   const place = React.useRef<HTMLElement>(null);
   const near = useNear(place);
   const [open, setOpen] = React.useState(true);
@@ -61,7 +65,7 @@ export function FileCard({ file, id, view, ends, review, wanted }: FileCardProps
           <FileWords file={file} />
           {file.binary && file.content_changed !== false && isPicture(file.filename) && <Pictures file={file} ends={ends} />}
           {rows.length > 0 && (
-            <FileRows view={view} path={file.filename} rows={rows} review={review} said={lines} composing={composing} setComposing={setComposing} />
+            <FileRows view={view} hints={hints} path={file.filename} rows={rows} review={review} said={lines} composing={composing} setComposing={setComposing} />
           )}
           {outdated.length > 0 && review !== undefined && <Outdated threads={outdated} review={review} />}
         </>
@@ -129,9 +133,10 @@ function Undrawn({ rows, view }: { rows: readonly Row[]; view: DiffView }) {
 }
 
 /* The highlighter runs here, so only for a file that is drawn. */
-function FileRows({ view, ...table }: Omit<TableProps, "pieces"> & { view: DiffView }) {
+function FileRows({ view, hints, ...table }: Omit<TableProps, "pieces"> & { view: DiffView; hints: readonly Hint[] | undefined }) {
   const { rows, path } = table;
-  const pieces = React.useMemo(() => colourRows(rows, languageOf(path)), [rows, path]);
+  const coloured = React.useMemo(() => colourRows(rows, languageOf(path)), [rows, path]);
+  const pieces = React.useMemo(() => (hints === undefined ? coloured : withHints(rows, coloured, hints)), [rows, coloured, hints]);
   return (
     <div className="overflow-x-auto">
       <table className={cn("w-full border-collapse font-mono text-[12.5px] leading-[20px]", view === "split" && "table-fixed", codeColours())} data-diff-view={view}>
