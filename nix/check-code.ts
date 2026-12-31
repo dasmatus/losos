@@ -19,7 +19,7 @@ class CodeGates {
       ["nix/check-prompts.ts"],
       ["nix/check-versions.ts"],
       ["nix/check-baselines.ts", ...commit],
-      ["test", "./tools/cache-functions/tests", "./nix/code-rules", "./nix/gray-text", "./nix/ai-prompts", "./nix/versions", ...["pr-text", "crate-version", "sync-version", "release-tag", "release-publisher", "minor-release-plan", "lockfile-refresh"].map((name) => `./.github/scripts/${name}.test.ts`)],
+      ["test", "./tools/cache-functions/tests", "./nix/code-rules", "./nix/gray-text", "./nix/ai-prompts", "./nix/versions", ...["pr-text", "crate-version", "sync-version", "release-tag", "release-name", "release-publisher", "minor-release-plan", "lockfile-refresh"].map((name) => `./.github/scripts/${name}.test.ts`)],
     ];
   }
 

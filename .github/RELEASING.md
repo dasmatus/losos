@@ -14,7 +14,7 @@ GitHub applies the setting to every release published after it is turned on, wha
 
 ## Minor releases
 
-A lockfile refresh that reaches `main` becomes the next minor release without anyone starting it: v1.0.0, v1.1.0, v1.2.0. `docs/ci-and-releases.md` says what it waits for. Its notes are the list of merged pull requests, and can be edited at any time. To stop these releases, disable the **Minor release** workflow under Actions.
+A lockfile refresh that reaches `main` becomes the next minor release without anyone starting it: v1.0.0, v1.1.0, v1.2.0. `docs/ci-and-releases.md` says what it waits for. Its title is a random name, such as "Quiet river", and its notes are the list of merged pull requests. Both can be edited at any time. To stop these releases, disable the **Minor release** workflow under Actions.
 
 A release that lacks a file holds back every minor release after it. Re-run its failed build, or publish it with `leave_out`.
 
@@ -23,7 +23,7 @@ A release that lacks a file holds back every minor release after it. Re-run its 
 1. Open **Actions → Release → Run workflow** on the `main` branch.
 2. Leave the version empty to publish the one `nix/version.nix` names, or enter a release candidate of it, such as `1.1.0-rc.1`. The workflow refuses any other version, and one that has a tag already.
 3. Choose **stable** or **prerelease**, then run the workflow.
-4. Edit the notes on the draft it makes; they start as the list of merged pull requests. Title and notes can also be edited after publication; files and tag cannot.
+4. Edit the title and notes on the draft it makes. The title starts as a random adjective and noun from `.github/scripts/release-names/`, one no earlier release has, and the notes as the list of merged pull requests. To choose the title yourself beforehand, save a draft for the tag first: the workflow keeps it. Title and notes can also be edited after publication; files and tag cannot.
 
 To release a version the tree does not name yet, run `bun .github/scripts/stamp-version.ts v1.1.0`, which writes it to `nix/version.nix` and every file that repeats it, and merge that first.
 
