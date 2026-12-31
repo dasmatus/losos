@@ -414,16 +414,14 @@ without an error. So `grow.rs` asserts it against the *plan*,
 and `nix/tests/resize.nix` checks it end to end.
 
 **BIOS and the tty1 banner** (`losos.bios`, `modules/console.nix`). The
-installer ISO's firmware menu writes `losos.bios` into `install-target.nix`;
-BIOS and UEFI can be chosen explicitly, or `--bios` / `--uefi` bypass the
-menu. Autodetect picks BIOS when `/sys/firmware/efi` is missing. The menu
-exists only on the installer ISO and falls back to autodetect after 30 s so
-unattended installs (and `nix/tests/iso-boot.py`) never block.
+installer writes `losos.bios` into `install-target.nix`. It asks nobody:
+`--bios` or `--uefi` decides, then `losos.installer.firmware` of the medium,
+and without either it picks BIOS when `/sys/firmware/efi` is missing.
 
 On the installer medium, the installer runs as a tty1 service
 (`installer.nix`) rather than a login shell. When Plymouth has a display, the
 installer runs under the splash: `backend/installer-core/src/screen.rs` draws the
-menu, progress and outcome on the panel, reading keys via
+progress and the outcome on the panel, reading keys via
 `plymouth watch-keystroke`. If Plymouth falls back to text mode, the splash quits and
 the installer runs in plain text; after installation, the splash exits to
 reveal tty1's log and a root shell. `nix/tests/installer-screen.nix` tests

@@ -421,15 +421,12 @@ bez otvárania zariadenia. `/persist` *je* `/nix`, cez impermanence.
 poradie zlyhá bez chybového hlásenia. Preto ho `grow.rs` overuje voči *plánu* a
 `nix/tests/resize.nix` ho kontroluje od začiatku do konca.
 
-**BIOS a banner na tty1** (`losos.bios`, `modules/console.nix`). Menu
-firmvéru na inštalačnom ISO zapíše `losos.bios` do
-`install-target.nix`. BIOS a UEFI sa dajú zvoliť explicitne. Automatická
-detekcia zvolí BIOS, keď chýba `/sys/firmware/efi`. `--bios` a `--uefi`
-zvolia bez menu. Menu existuje iba na inštalačnom ISO, nie v nainštalovanom
-systéme, a po 30 s bez odpovede zvolí automatickú detekciu, pretože médium
-má inštalovať bez obsluhy a `nix/tests/iso-boot.py` nikdy nepíše. Na médiu je
+**BIOS a banner na tty1** (`losos.bios`, `modules/console.nix`). Inštalátor
+zapíše `losos.bios` do `install-target.nix`. Nikoho sa nepýta: rozhodne
+`--bios` alebo `--uefi`, potom `losos.installer.firmware` daného média, a bez
+oboch zvolí BIOS, keď chýba `/sys/firmware/efi`. Na médiu je
 inštalátor služba na tty1, nie prihlasovací shell (`installer.nix`). Kde
-Plymouth kreslí, beží pod úvodnou obrazovkou. Menu, kroky a výsledok
+Plymouth kreslí, beží pod úvodnou obrazovkou. Kroky a výsledok
 inštalácie idú na panel (`backend/installer-core/src/screen.rs`) a klávesy
 prichádzajú z `plymouth watch-keystroke`, lebo počas kreslenia číta klávesnicu
 iba Plymouth. Úvodná obrazovka v textovom režime sa ukončí a inštalátor beží

@@ -26,8 +26,8 @@ settings, not by reinstalling.
 ## 2. How the disk is unlocked, and how the machine boots
 
 [Install variants](./install-variants.md) covers both. The installer picks
-TPM or keyfile unlock from the hardware it finds, and takes **UEFI** or
-**BIOS** from the firmware menu. There are three install media: the small
+TPM or keyfile unlock from the hardware it finds, and **UEFI** or **BIOS**
+from how the stick was started. There are three install media: the small
 installer ISO, the ISO with the full system on it, and the demo disk image for
 virtual machines.
 
