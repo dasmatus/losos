@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::block::{Block, Version};
 use crate::record::Record;
+use crate::scope::Scope;
 use crate::state::{About, State};
 
 /// One request to a box about its copies.
@@ -85,11 +86,51 @@ impl Request {
             | Self::Adopt { volume, .. } => Some(volume),
         }
     }
+
+    /// [`Request::volume`], to name it otherwise.
+    pub fn volume_mut(&mut self) -> Option<&mut Holder> {
+        match self {
+            Self::About
+            | Self::Deleted { .. }
+            | Self::List
+            | Self::Find { .. }
+            | Self::Create { .. } => None,
+            Self::Remove { volume }
+            | Self::Promise { volume, .. }
+            | Self::Renew { volume }
+            | Self::Release { volume }
+            | Self::Commit { volume, .. }
+            | Self::Read { volume, .. }
+            | Self::Stamps { volume, .. }
+            | Self::Lacks { volume, .. }
+            | Self::Stage { volume, .. }
+            | Self::Adopt { volume, .. } => Some(volume),
+        }
+    }
+
+    /// Whether the box that is asked needs more space for it.
+    #[must_use]
+    pub fn grows(&self) -> bool {
+        matches!(
+            self,
+            Self::Create { .. } | Self::Commit { .. } | Self::Stage { .. }
+        )
+    }
+
+    /// Whether it is about a volume filed as another box's.
+    #[must_use]
+    pub fn is_scoped(&self) -> bool {
+        let name = match self {
+            Self::Create { record } => Some(record.name()),
+            other => other.volume().map(Holder::name),
+        };
+        name.is_some_and(|name| Scope::is_scoped(name))
+    }
 }
 
 /// Who asks: the volume, the box writing it and the epoch it holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
-#[fields(get, set(epoch), with(epoch), build)]
+#[fields(get, set(epoch, name), with(epoch), build)]
 pub struct Holder {
     name: String,
     id: String,

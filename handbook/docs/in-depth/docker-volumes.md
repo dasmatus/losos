@@ -10,8 +10,9 @@ mdx:
 An ordinary Docker volume stays on the box that made it. When Swarm moves a
 service to another box, the service starts there with an empty volume. The
 volume driver `losos` keeps a volume in several copies, on boxes that are
-paired over [Hivemind](hivemind.md), so the data is there wherever the
-service starts. Every box in the mesh has the driver.
+paired over [Hivemind](hivemind.md) or [behind the same edge
+gateway](#same-gateway), so the data is there wherever the service starts.
+Every box in the mesh has the driver.
 
 ## Asking for one
 
@@ -52,6 +53,39 @@ empty new one must not replace it. So a new volume needs more `copies` than
 there are paired boxes that do not answer. Otherwise Docker names those boxes:
 switch them on, unpair them, or ask for more copies.
 
+## Boxes behind one edge gateway {#same-gateway}
+
+Boxes that share with the same edge gateway keep copies for each other, and
+nobody has to pair them. Turn on **Share with this network's edge gateways**
+on each box. Within about two minutes they know each other, and the Mesh page
+lists them as **Same gateway**.
+
+Such a box is trusted with less than a paired one:
+
+- It is given only volumes that the box they belong to encrypts first. A
+  volume that is not encrypted stays on paired boxes.
+- It keeps its copies apart from its own volumes, under the name of the box
+  they belong to. It can neither find nor open that box's other volumes.
+- A volume made on it is its own, even under a name another box uses.
+- It takes copies only while at least a tenth of its disk stays free.
+
+Paired boxes come first when a new volume chooses its boxes. If you pair two
+boxes that share a gateway, they are paired from then on, and a gateway cannot
+undo that.
+
+Who is on the list is the gateway's decision. With
+`losos.edgeGateway.lan.openEnrolment`, which the
+[gateway image](edge-federation.md) has on, any device on its network can join
+and be given copies. It sees encrypted data, how large it is, and the names of
+the volumes and of the boxes they belong to. It can also delete its copies or
+stop answering, as a broken disk would, and a gateway that lies can list only
+such boxes. Keep [backups](administration.md) of data you cannot lose.
+
+A gateway lists up to 64 boxes, and drops one it has not heard from for 30
+days. Gateways of one [cluster](edge-federation.md) do not share their lists.
+When you turn sharing off, the box leaves the list, and the copies it holds
+stay on its disk until it shares again.
+
 ## What happens when a box is off
 
 A write that an app has flushed to disk (`fsync`) is on a majority of the
@@ -81,8 +115,8 @@ when a majority has, `stalled` when writes are waiting.
 ## Seeing the storage {#combined-storage}
 
 The **Storage** page shows administrators **Combined storage** once a box in
-the mesh is paired with another. There is nothing to set up. It adds up the
-storage of this box and the boxes it is paired with, asks each of them again
+the mesh is paired with another or shares a gateway with one. There is nothing
+to set up. It adds up the storage of this box and those boxes, asks each of them again
 every 15 seconds, and lists what every box adds and every volume with its
 copies. A volume with copies on boxes this one is not paired with is listed
 only if this box has a copy too.
@@ -119,9 +153,10 @@ off deletes its copy by itself within a few minutes of coming back.
 ## Who can read it
 
 The copies are sent over Hivemind's sealed links and stored on each box's
-encrypted disk. They are not sealed against the boxes that hold them: a paired
-box that shares its storage can read the volumes it keeps, and a paired box
-can ask for any volume's blocks. That is unlike people's files in a hive. Pair
+encrypted disk. A volume that its own box encrypts first can be read on no
+other box. Any other volume can be read by the paired boxes: one that shares
+its storage can read the volumes it keeps, and each can ask for any volume's
+blocks. That is unlike people's files in a hive. Pair
 only boxes whose owners you trust with the services' data.
 
 On one box, a mounted volume is in a folder that only its own account's Docker

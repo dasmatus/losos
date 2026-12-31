@@ -12,6 +12,7 @@ fn record() -> Record {
         .id("a1".into())
         .blocks(16)
         .boxes(["alpha", "beta", "gamma"].map(String::from).to_vec())
+        .sealed(false)
         .done()
 }
 

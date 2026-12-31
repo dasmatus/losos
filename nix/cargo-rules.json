@@ -1634,8 +1634,8 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 21,
-      "free-function": 90,
-      "long-doc-comment": 18,
+      "free-function": 89,
+      "long-doc-comment": 17,
       "short-name": 3
     },
     "edge/registrar/src/server/ci.rs": {

@@ -1,8 +1,8 @@
 extend type Query {
-  "The boxes paired through hivemind and which of them stands in for this one."
+  "The boxes of hivemind and which of them stands in for this one."
   hiveStatus: Hive! @route(is: "GET /api/hive")
   """
-  The storage the paired boxes have together: what each box adds, how much more fits, and every
+  The storage the boxes have together: what each box adds, how much more fits, and every
   volume with its copies.
   """
   hiveStorage: HiveStorage! @route(is: "GET /api/hive/storage")
@@ -22,6 +22,15 @@ type Hive {
   standby: Boolean!
   key: String
   peers: [HivePeer!]!
+  "The other boxes behind this network's edge gateway, which nobody had to pair."
+  pool: [HivePooled!]!
+}
+
+"A box the gateway listed. It keeps sealed copies for this one and cannot read them."
+type HivePooled {
+  name: String!
+  "Its key's fingerprint, 64 hex characters."
+  key: String!
 }
 
 "Everything but `on` is null on a box that is not in the mesh."
@@ -50,6 +59,8 @@ type HiveStorageBox {
   free: Float!
   "Bytes the copies on it take."
   used: Float!
+  "It is here through this network's edge gateway, and not paired."
+  pooled: Boolean!
 }
 
 type HiveStorageVolume {

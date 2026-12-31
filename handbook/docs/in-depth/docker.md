@@ -225,7 +225,9 @@ Swarm on and off together. Which Swarm depends on the network:
 A gateway hands its worker token only to boxes of its own network, at
 `POST /cluster/lan`. The box asks again every minute, so it follows a gateway
 that got a new address or a new Swarm. `losos.edgeGateway.cluster.openJoin`
-turns this on, and the [gateway image](edge-federation.md) has it on.
+turns this on, and the [gateway image](edge-federation.md) has it on. Boxes of
+one gateway also [keep copies of each other's
+volumes](docker-volumes.md#same-gateway), at `POST /cluster/pool`.
 
 A manager decides what runs, so whoever runs a gateway on your network can
 start containers in `docker-mesh` of every box that shares with it. They run

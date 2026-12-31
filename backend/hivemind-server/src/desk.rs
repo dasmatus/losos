@@ -59,6 +59,9 @@ impl Service {
             Command::Say { topic, body } => self.words().say(topic, body).map(|()| String::new()),
             Command::Hear { topic } => self.hear(&topic).await,
             Command::Peers => self.roster().await,
+            Command::Card => Ok(self.pool_card()),
+            Command::Pool { gateway, boxes } => self.list_pool(&gateway, &boxes).await,
+            Command::Pooled => self.pooled_boxes().await,
         }
     }
 

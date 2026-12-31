@@ -100,7 +100,10 @@ diese Verbindung gemachten Schlüssel schickt, P-521 und ML-KEM-1024 zusammen.
 Jeder Rahmen nach dem Handshake wird mit AES-256-GCM unter Schlüsseln aus
 diesem Austausch versiegelt, einem je Richtung, und nummeriert, sodass eine Box
 dazwischen keinen Rahmen lesen, wiederholen, umordnen oder zurückspiegeln kann.
-Eine nicht gekoppelte Box wird beim Handshake abgewiesen.
+Eine nicht gekoppelte Box wird beim Handshake abgewiesen, außer einer [hinter
+demselben Edge-Gateway](docker-volumes.md#same-gateway), die das Gateway mit
+ihrem Schlüssel nennt. Sie erreicht verschlüsselte Kopien von Volumes und sonst
+nichts hier.
 
 ## Kandidaten
 

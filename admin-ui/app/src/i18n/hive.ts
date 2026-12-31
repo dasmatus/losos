@@ -31,6 +31,17 @@ export default defineMessages({
     sk: "Za iné zariadenie zaskočí len zariadenie, ktoré zdieľa svoje úložisko. Zapnite zdieľanie na paneli Úložisko.",
     de: "Nur eine Box, die ihren Speicher teilt, springt für eine andere ein. Schalten Sie das Teilen im Bereich Speicher ein.",
   },
+  "hive.pooled": { en: "Same gateway", sk: "Rovnaká brána", de: "Gleiches Gateway" },
+  "hive.pooledDetail": {
+    en: "Shares storage with this box",
+    sk: "Zdieľa s týmto zariadením úložisko",
+    de: "Teilt Speicher mit dieser Box",
+  },
+  "hive.pooledHint": {
+    en: "This network's edge gateway lists it, so nobody had to pair it. It keeps encrypted copies of this box's volumes and cannot read them.",
+    sk: "Uvádza ho edge brána tejto siete, takže ho nikto nemusel párovať. Uchováva šifrované kópie zväzkov tohto zariadenia a nemôže ich čítať.",
+    de: "Das Edge-Gateway dieses Netzwerks führt sie auf, daher musste sie niemand koppeln. Sie hält verschlüsselte Kopien der Volumes dieser Box und kann sie nicht lesen.",
+  },
   "hive.none": { en: "No paired boxes yet", sk: "Zatiaľ žiadne spárované zariadenia", de: "Noch keine gekoppelten Boxen" },
   "hive.peer.key": {
     en: "Its key begins {key}. Both boxes pinned each other's key when they were paired.",

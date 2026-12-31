@@ -26,7 +26,7 @@ enum Size {
 
 class Fixture {
   static box(name: string, free: number, used: number, on = true) {
-    return { name, on, shares: on, free: free * Size.Gib, used: used * Size.Gib };
+    return { name, on, shares: on, pooled: name === 'beta.local', free: free * Size.Gib, used: used * Size.Gib };
   }
 
   static storage(gammaOn: boolean) {
@@ -60,7 +60,7 @@ async function open(answer: () => unknown, admin = true) {
     json(route, { sharingMyStorage: true, hostName: 'alpha', proxyEnable: true, clusterEnable: true, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00' }),
   );
   await page.route('**/api/edge', (route) => json(route, { reachable: false, official: false, edges: [], lanSearched: true, configuredUrl: null, checkedAt: 1 }));
-  await page.route('**/api/hive', (route) => json(route, { on: true, standby: true, key: null, peers: [] }));
+  await page.route('**/api/hive', (route) => json(route, { on: true, standby: true, key: null, peers: [], pool: [] }));
   await page.route('**/api/hive/storage', (route) => json(route, answer()));
   await page.addInitScript(() => window.localStorage.setItem('losos-tour', 'seen'));
   const asked = admin ? page.waitForResponse('**/api/hive/storage') : Promise.resolve();

@@ -445,7 +445,7 @@
     "edge/registrar/src/relay.rs": 380,
     "edge/registrar/src/routes.rs": 252,
     "edge/registrar/src/secondary.rs": 407,
-    "edge/registrar/src/server.rs": 3603,
+    "edge/registrar/src/server.rs": 3554,
     "edge/registrar/src/server/llm.rs": 209,
     "edge/registrar/src/server/manage.rs": 369,
     "edge/registrar/src/server/manage/gateway.rs": 522,

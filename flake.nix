@@ -865,9 +865,9 @@
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
         losos-sharing-pause = import ./nix/tests/sharing-pause.nix { inherit pkgs; };
-        # The sharing switch with a real gateway as the Swarm's manager and the
-        # pull request's pictures, then on two boxes with no edge.
+        # The sharing switch with a gateway, one storage pool, and no gateway.
         losos-kindashared = import ./nix/tests/kindashared.nix { inherit pkgs; };
+        losos-storage-pool = import ./nix/tests/storage-pool.nix { inherit pkgs; };
         losos-sharing-toggle = import ./nix/tests/sharing-toggle.nix { inherit pkgs; };
         # LosOS Diagrams on a box with LosOS Cloud: the /lab/ move, a .canvas
         # file opened and saved back, and the pull request's pictures.

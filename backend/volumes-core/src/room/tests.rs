@@ -11,6 +11,8 @@ fn about(name: &str, peers: &[&str], free: u64) -> About {
         .shares(true)
         .free(free)
         .used(0)
+        .pool(vec![])
+        .apart(true)
         .done()
 }
 
@@ -52,4 +54,14 @@ fn copies_never_share_a_box() {
 fn too_few_boxes_have_no_room() {
     assert_eq!(Room(vec![100, 100]).for_copies(3), 0);
     assert_eq!(Room(vec![]).for_copies(0), 0);
+}
+
+#[test]
+fn a_box_with_an_older_losos_takes_no_sealed_volume() {
+    let one = about("a", &["b"], 1);
+    let old: About = serde_json::from_str(r#"{"name":"b","peers":["a"],"shares":true,"free":1}"#)
+        .expect("an older box's words");
+    assert!(one.paired_with(&old));
+    assert!(!one.knows(&old) && !old.knows(&one));
+    assert!(one.knows(&about("b", &["a"], 1)));
 }

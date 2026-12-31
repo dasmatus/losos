@@ -59,6 +59,8 @@ in
         LOSOS_HIVEMIND_STATE = "/var/lib/losos-hivemind";
         LOSOS_HIVEMIND_CONTROL = "/run/losos-hivemind/control.sock";
         LOSOS_HIVEMIND_STANDBY = if config.losos.sharingMyStorage then "1" else "0";
+        # The boxes this network's gateway listed (docker/storage-pool.nix).
+        LOSOS_HIVEMIND_POOL = if config.losos.sharingLocally then "1" else "0";
       };
       serviceConfig = {
         ExecStart = lib.getExe cfg.package;

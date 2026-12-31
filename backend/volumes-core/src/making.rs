@@ -2,7 +2,6 @@
 
 use alloc::format;
 use alloc::string::{String, ToString as _};
-use alloc::vec;
 use alloc::vec::Vec;
 
 use anyhow::{bail, ensure};
@@ -13,22 +12,29 @@ use crate::message::{Holder, Message, Reply, Request};
 use crate::naming::Clash;
 use crate::placing::{Places, Reach};
 use crate::record::Record;
-use crate::state::{About, State};
+use crate::state::State;
 
 impl<Way: Reach> Places<Way> {
-    /// Make a volume with `copies` copies, on this box and on the paired
-    /// boxes that share their storage and have the most room.
+    /// Make a volume with `copies` copies, here and on the boxes with the most
+    /// room ([`Places::choose`]).
     ///
     /// # Errors
     /// Too few boxes can hold one, or one refuses: a [`Clash`] over the name.
-    pub async fn create(&self, name: &str, blocks: u64, copies: usize) -> anyhow::Result<Record> {
-        let mut boxes = self.choose(copies)?;
+    pub async fn create(
+        &self,
+        name: &str,
+        blocks: u64,
+        copies: usize,
+        sealed: bool,
+    ) -> anyhow::Result<Record> {
+        let mut boxes = self.choose(copies, sealed)?;
         boxes.sort();
         let made = Record::build()
             .name(name.to_string())
             .id(Self::fresh_id()?)
             .blocks(blocks)
             .boxes(boxes)
+            .sealed(sealed)
             .done();
         let record = &made;
         let asks = record.boxes().iter().map(|at| async move {
@@ -54,39 +60,6 @@ impl<Way: Reach> Places<Way> {
         bail!(why)
     }
 
-    /// Boxes for `copies` copies, each paired with every other, so any of
-    /// them can write the volume when the rest is gone.
-    fn choose(&self, copies: usize) -> anyhow::Result<Vec<String>> {
-        let mut chosen = vec![self.me()];
-        let mut others: Vec<&About> = self
-            .others()
-            .iter()
-            .filter(|about| about.shares())
-            .collect();
-        others.sort_by_key(|about| (core::cmp::Reverse(about.free()), about.name()));
-        for about in others {
-            let known = chosen.iter().all(|one| one.paired_with(about));
-            if known && chosen.len() < copies {
-                chosen.push(about);
-            }
-        }
-        let away = if self.away().is_empty() {
-            String::new()
-        } else {
-            format!("; not answering: {}", self.away().join(", "))
-        };
-        ensure!(
-            chosen.len() == copies,
-            "{copies} copies need {copies} boxes that are on, share their storage and are all \
-             paired with each other, and only {} can hold one{away}",
-            chosen.len()
-        );
-        Ok(chosen
-            .into_iter()
-            .map(|about| about.name().clone())
-            .collect())
-    }
-
     /// A new volume's id: random, in hex.
     ///
     /// # Errors
@@ -101,6 +74,9 @@ impl<Way: Reach> Places<Way> {
     /// # Errors
     /// A box has it mounted, or too few boxes are in reach to be sure.
     pub async fn remove(&self, record: &Record) -> anyhow::Result<()> {
+        if record.sealed() {
+            return self.remove_own(record).await;
+        }
         let asks = record
             .boxes()
             .iter()
@@ -134,6 +110,24 @@ impl<Way: Reach> Places<Way> {
             gone >= record.majority(),
             "{gone} copies were deleted: {left}"
         );
+        Ok(())
+    }
+
+    /// Delete a volume only this box can read. Its own word is enough: the
+    /// other boxes drop their copies now, or once they hear it from here.
+    async fn remove_own(&self, record: &Record) -> anyhow::Result<()> {
+        for told in self.drop_on(record, [self.me().name()]).await {
+            told?;
+        }
+        let others = record.boxes().iter().filter(|at| *at != self.me().name());
+        for error in self
+            .drop_on(record, others)
+            .await
+            .iter()
+            .filter_map(|told| told.as_ref().err())
+        {
+            tracing::info!("{}: a copy is left for later: {error:#}", record.name());
+        }
         Ok(())
     }
 

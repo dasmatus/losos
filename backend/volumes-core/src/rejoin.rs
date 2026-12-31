@@ -25,6 +25,9 @@ impl<Port: Link> Quorum<Port> {
             let Some(state) = self.look_or_renew(&port).await else {
                 continue;
             };
+            if self.is_far(&state) {
+                continue;
+            }
             let mine = self.claim().get();
             let other = state.epoch() >= mine.epoch()
                 && (state.epoch(), state.promised()) != (mine.epoch(), mine.writer());
@@ -37,11 +40,12 @@ impl<Port: Link> Quorum<Port> {
             if state.version() == self.version() || Some(state.version()) == *self.pending() {
                 self.slots()[place].in_step().set(true);
                 tracing::info!("{}: {} is back", self.record().name(), port.box_name());
-            } else {
+            } else if !(self.is_rooted() && self.is_home(&self.slots()[place])) {
+                // Where the writer's own copy decides it is never behind.
                 behind.push(place);
             }
         }
-        if taken >= self.record().majority() {
+        if taken >= self.record().majority() && !self.is_rooted() {
             self.lose();
         }
         behind
@@ -97,7 +101,10 @@ impl<Port: Link> Quorum<Port> {
             return false;
         }
         let over = mine.epoch();
-        self.claim().raise(state.epoch() + 1);
+        let Some(next) = state.epoch().checked_add(1) else {
+            return false;
+        };
+        self.claim().raise(next);
         let volume = &self.claim().get();
         let asks = self.slots().iter().map(|slot| async {
             slot.in_step().get() && Self::promise(slot.port(), volume, over).await.is_some()

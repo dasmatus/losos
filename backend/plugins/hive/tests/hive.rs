@@ -80,6 +80,7 @@ fn the_view_marks_the_boxes_the_edge_moved_people_to() {
                 { "name": "a.local", "url": "ws://a.local:2334", "key": a, "moved": false },
                 { "name": "b.local", "url": "ws://b.local:2334", "key": b, "moved": true },
             ],
+            "pool": [],
         })
     );
 }
@@ -89,7 +90,7 @@ fn a_service_that_does_not_answer_reads_as_off() {
     let view = View::from_parts(None, Some(b"{\"key\":\"<script>\"}"), None);
     assert_eq!(
         view.json(),
-        json!({ "on": false, "standby": false, "key": null, "peers": [] })
+        json!({ "on": false, "standby": false, "key": null, "peers": [], "pool": [] })
     );
 }
 
@@ -131,4 +132,12 @@ fn only_a_whole_survey_is_passed_on() {
     ] {
         assert_eq!(Storage::told(status, &line), None);
     }
+}
+
+#[test]
+fn the_view_names_the_boxes_of_the_gateway() {
+    let words = ["shed.local", "ws://shed.local:2334", &Keys::of('d')].map(String::from);
+    let view = View::from_parts(Some(Vec::new()), None, None).with_pool(&words);
+    let pool = json!([{ "name": "shed.local", "key": Keys::of('d') }]);
+    assert_eq!(view.json()["pool"], pool);
 }
