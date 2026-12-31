@@ -439,12 +439,6 @@
   "losos.home.soon.market.body": {
     "message": "Dostanete zaplatené za disk a procesor, ktoré váš box požičiava, a miesto si môžete kúpiť od iných boxov."
   },
-  "losos.home.soon.pool.title": {
-    "message": "Jedno úložisko pre viac boxov"
-  },
-  "losos.home.soon.pool.body": {
-    "message": "Boxy za jedným edge serverom požičiavajú nevyužitý disk do jedného replikovaného úložiska."
-  },
   "losos.home.soon.company.title": {
     "message": "Hotové riešenia pre firmy"
   },
@@ -459,15 +453,6 @@
   },
   "losos.home.soon.market.edge": {
     "message": "Oficiálny edge server LosOS, cez ktorý trh obchoduje"
-  },
-  "losos.home.soon.pool.share": {
-    "message": "Šifrovaný podiel na každom boxe"
-  },
-  "losos.home.soon.pool.service": {
-    "message": "Služba úložiska na edge serveri"
-  },
-  "losos.home.soon.pool.switch": {
-    "message": "Prepínač zdieľania, ktorý sa otvorí spolu s trhom"
   },
   "losos.home.soon.company.setup": {
     "message": "Firemné nasadenie s vlastným edge serverom kancelárie"

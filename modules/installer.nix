@@ -19,7 +19,7 @@
 #
 # When `losos.installer.autorun` is true (installer ISO only), tty1 runs the
 # installer as a service in place of a login prompt, so booting the ISO starts
-# it, and it asks nothing before it erases the disks. Where the medium's
+# it. It erases the disks after a 10 second countdown any key cancels. Where the medium's
 # boot screen draws (modules/splash.nix), the installer runs under it and
 # shows its steps and how it ended on the screen's panel
 # (backend/installer-core/src/screen.rs). Elsewhere it prints them on tty1 as text.

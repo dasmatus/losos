@@ -1,8 +1,9 @@
 //! What the installer medium's boot screen shows while the install runs under
 //! it. The Plymouth theme (modules/splash/losos.script) draws a panel of rows
 //! under the salmon; this module builds those rows and `installer_io.rs` sends
-//! them. Screens: steps, network wait, and how it ended.
+//! them. Screens: the countdown, steps, network wait, and how it ended.
 
+mod countdown;
 mod ending;
 mod offer;
 mod progress;
@@ -11,6 +12,7 @@ mod sending;
 mod step;
 mod text;
 
+pub use countdown::Countdown;
 pub use ending::Ending;
 pub use offer::Offer;
 pub use progress::Progress;

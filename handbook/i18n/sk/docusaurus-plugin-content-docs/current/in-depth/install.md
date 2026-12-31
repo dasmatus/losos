@@ -57,7 +57,11 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
 
 ## Čo inštalátor robí {#what-the-installer-does}
 
-Inštalátor sa spustí sám a beží bez obsluhy. Nájde všetky pevné disky,
+Inštalátor sa spustí sám a beží bez obsluhy. Najprv odpočíta 10 sekúnd a
+ukáže disky, ktoré sa chystá vymazať. Ľubovoľný kláves inštaláciu zruší skôr,
+než sa čokoľvek zapíše, a ďalší kláves počítač reštartuje. Počítač inštalovaný
+cez sieť odpočítavanie nemá: jeho disky boli prázdne alebo ich vymazanie
+schválil správca. Inštalátor nájde všetky pevné disky,
 spojí ich do jednej skupiny zväzkov LVM, zašifruje ju cez LUKS, naformátuje
 `/persist` ako ext4 a nainštaluje systém. Sám rozhodne aj o tom, ako sa disk
 otvára pri štarte zariadenia. Ako, vysvetľuje
@@ -68,7 +72,8 @@ Na konci napíše, že LosOS je nainštalovaný, a po stlačení klávesu, keď 
 kľúč vytiahnutý, počítač reštartuje. Ak sa inštalácia zastaví, obrazovka
 napíše prečo a stlačenie klávesu ju zavrie, takže uvidíte celý výstup
 inštalátora a pod ním shell roota. Na počítači, kde úvodná obrazovka
-nenájde displej včas, inštalátor vypíše to isté na tty1 ako text.
+nenájde displej včas, inštalátor vypíše to isté na tty1 ako text a
+odpočítavanie zruší Enter.
 
 - Na počítači s čipom TPM 2.0 inštalátor hneď po formátovaní zapečatí kľúč
   disku do čipu (`systemd-cryptenroll`). Väčšina mini-PC ho má vo firmvéri,

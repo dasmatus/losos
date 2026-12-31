@@ -1400,7 +1400,8 @@ installer writes `losos.bios` into `install-target.nix` and asks nobody:
 `--bios`/`--uefi` decides, then the medium's `losos.installer.firmware`
 (`LOSOS_FIRMWARE` in an impure build), then whether `/sys/firmware/efi`
 exists (`backend/installer-core/src/firmware.rs`). Booting the medium
-therefore starts erasing disks with no key pressed. BIOS
+therefore erases the disks with no key pressed, after a 10 s countdown any key
+cancels (`backend/src/bin/losos-ctl/countdown.rs`; none over the network). BIOS
 switches `boot.nix` to GRUB and adds an EF02 partition to the first drive in
 `disko.nix`; the ESP stays `/boot` either way. `console.nix` replaces getty on
 tty1 with a banner service showing the LAN IPv4 and `<hostName>.local`.

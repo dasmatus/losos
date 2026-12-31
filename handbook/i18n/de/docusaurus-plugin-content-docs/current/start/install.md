@@ -52,9 +52,10 @@ eingebaute Festplatte im Rechner.**
    ist.
 3. Starte vom Stick. Beim Hochfahren zeigt er das LosOS-Logo, auf einem
    BIOS-Rechner über dem Bootmenü und auf einem UEFI-Rechner allein. Danach
-   beginnt der Installer von selbst und fragt nichts: **Er löscht jede fest
-   eingebaute Festplatte im Rechner**, also starte den Stick nur auf einem
-   Rechner, dessen Festplatten gelöscht werden dürfen. Er installiert für den Modus, in dem der
+   beginnt der Installer von selbst, zählt 10 Sekunden herunter und nennt die
+   Festplatten, die er gleich löscht. Drückst du in dieser Zeit eine beliebige
+   Taste, bricht er ab und löscht nichts. Sonst macht er weiter: **Er löscht
+   jede fest eingebaute Festplatte im Rechner**. Er installiert für den Modus, in dem der
    Stick selbst gestartet wurde, UEFI oder BIOS.
    [Installationsvarianten](../types/install-variants#uefi-or-bios) erklärt
    beide.

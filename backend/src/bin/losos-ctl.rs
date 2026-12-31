@@ -514,8 +514,7 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
         Ok(choice) => choice,
         Err(e) => return install_failed(splash, &e),
     };
-    let explicit_tpm = choice.explicit_tpm();
-    let tpm = match resolve_tpm(explicit_tpm, tpm_present()) {
+    let tpm = match resolve_tpm(choice.explicit_tpm(), tpm_present()) {
         Ok(tpm) => tpm,
         Err(e) => return install_failed(splash, &e),
     };
@@ -540,6 +539,9 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
             .value()
             .clone()
     }));
+    if let Some(stopped) = countdown::Gate::hold(&mut opts, splash, unattended) {
+        return stopped;
+    }
     if let Some(edge) = choice.tang_edge() {
         match InstallArgs::tang_edge(edge, opts.keyfile(), opts.tpm()) {
             Ok(tang) => opts.tang_mut().push(tang),
@@ -557,10 +559,6 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
     let result = run_install(&opts, splash)
         .inspect_err(|e| losos_ctl::install_watch::Watch::mark_failed(&format!("{e:#}")));
     let spikes = watch.map_or_default(install_report::Watch::finish);
-    let disks = opts
-        .drives()
-        .as_ref()
-        .map_or_else(|| "picked by the installer".to_owned(), |d| d.join(", "));
     match result {
         Ok(()) => {
             let installed = !opts.no_install() && opts.disko_script().is_none();
@@ -576,10 +574,12 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        Err(e) => install_failed_with(splash, &format!("{e:#}"), &disks, &spikes),
+        Err(e) => install_failed_with(splash, &format!("{e:#}"), &opts.drives_label(), &spikes),
     }
 }
 
+#[path = "losos-ctl/countdown.rs"]
+mod countdown;
 #[path = "losos-ctl/finished.rs"]
 mod finished;
 #[path = "losos-ctl/firmware_choice.rs"]

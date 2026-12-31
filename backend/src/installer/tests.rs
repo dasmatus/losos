@@ -1,6 +1,7 @@
 use super::*;
 use losos_install_core::{ClevisPolicy, Mountpoints, Removable};
 
+mod drives;
 mod edge_pin;
 mod finding;
 mod keyfile;

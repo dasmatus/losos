@@ -439,12 +439,6 @@
   "losos.home.soon.market.body": {
     "message": "Sie werden für den Speicher und die Rechenzeit bezahlt, die Ihre Box verleiht, und können Platz bei anderen Boxen kaufen."
   },
-  "losos.home.soon.pool.title": {
-    "message": "Ein Speicherpool über mehrere Boxen"
-  },
-  "losos.home.soon.pool.body": {
-    "message": "Boxen hinter einem Edge geben ihren ungenutzten Speicher in einen gemeinsamen, replizierten Pool."
-  },
   "losos.home.soon.company.title": {
     "message": "Fertige Lösungen für Firmen"
   },
@@ -459,15 +453,6 @@
   },
   "losos.home.soon.market.edge": {
     "message": "Der offizielle LosOS-Edge, über den der Marktplatz handelt"
-  },
-  "losos.home.soon.pool.share": {
-    "message": "Der verschlüsselte Anteil auf jeder Box"
-  },
-  "losos.home.soon.pool.service": {
-    "message": "Der Speicherdienst des Pools auf dem Edge"
-  },
-  "losos.home.soon.pool.switch": {
-    "message": "Der Freigabeschalter, der mit dem Marktplatz öffnet"
   },
   "losos.home.soon.company.setup": {
     "message": "Die Firmeneinrichtung mit einem eigenen Edge im Büro"

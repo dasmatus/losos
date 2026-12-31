@@ -54,7 +54,11 @@ os-release (`NAME=LosOS`, `IMAGE_VERSION`), and keeps `ID=nixos`.
 
 ## What the installer does
 
-The installer starts by itself and runs unattended. It finds every fixed
+The installer starts by itself and runs unattended. It first counts down 10
+seconds and names the disks it is about to erase. Any key cancels the install
+before anything is written, and the next key restarts the machine. A PC
+installed over the network has no countdown: its disks were empty, or an
+administrator accepted the erase. The installer finds every fixed
 disk, puts them in one LVM volume group, encrypts it with LUKS, formats
 `/persist` as ext4, and installs. It also decides by itself how the disk opens
 when the box starts. [TPM and the disk key](../reference/tpm.md#choosing-at-install)
@@ -65,7 +69,8 @@ running. At the end it says LosOS is installed and restarts the machine on a
 key press, once the stick is out. If the install stops, the screen says why,
 and a key press closes the boot screen and shows the installer's full output
 with a root shell under it. On a machine where the boot screen finds no display
-early, the installer prints the same on tty1 as text.
+early, the installer prints the same on tty1 as text, and Enter
+cancels the countdown.
 
 - On a machine with a TPM 2.0 chip, the installer seals the disk key to the
   chip right after formatting (`systemd-cryptenroll`). Most mini-PCs have one
