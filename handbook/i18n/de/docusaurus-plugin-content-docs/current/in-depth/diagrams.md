@@ -10,9 +10,10 @@ mdx:
 ![Diagramme mit einem Flussdiagramm aus LosOS Cloud: links die Ebenen, in der Mitte die Fläche mit Karten, Pfeilen und Werkzeugleiste, rechts die Eigenschaften.](@site/docs/img/diagrams-de.png)
 
 LosOS Diagrams ist eine Fläche für Flussdiagramme, Pläne, Mindmaps, Boards
-und Netzwerkzeichnungen, geschrieben als Karten und Pfeile. Seine Dateien
-sind JSON Canvas, das Format von Obsidian Canvas, also lässt sich eine
-`.canvas`-Datei ohne Verlust in beiden verwenden. Es ist ein Bildschirm der
+und Netzwerkzeichnungen, geschrieben als Karten und Pfeile. Es speichert ein
+Diagramm als eine gepackte Datei, `.canvasx`, mit den Bildern darin. Es
+öffnet und speichert auch `.canvas`, die JSON-Canvas-Dateien von Obsidian
+Canvas. Es ist ein Bildschirm der
 Admin-Oberfläche unter `/diagrams`, in der Seitenleiste unter **Diagramme**,
 und füllt das Fenster: oben eine Leiste, links die Ebenen, in der Mitte die
 Fläche mit den Werkzeugen an ihrem unteren Rand, rechts die Eigenschaften. Wie
@@ -85,17 +86,43 @@ für Obsidian benutzt. Schlüssel, die Diagrams nicht kennt, am Dokument,
 an einer Karte oder einem Pfeil, bleiben beim nächsten Speichern, wie sie
 waren.
 
-## Dateien
+## Dateien {#files}
 
 **Datei** in der oberen Leiste beginnt ein neues Diagramm, öffnet und
-speichert `.canvas`-Dateien auf deinem Rechner und exportiert das Bild als
-SVG oder PNG. Mit LosOS Cloud auf der Box öffnet und speichert es
-Diagramme auch dort, und eine `.canvas`-Datei in LosOS Cloud öffnet sich
-in Diagrams. Das Zurückspeichern nennt die Version, die es gelesen hat:
-Hat sich die Datei inzwischen geändert, wird das Speichern abgelehnt und
-nichts überschrieben. Strg+S speichert dorthin, woher das Diagramm kam.
-Ein Diagramm, das nicht in LosOS Cloud liegt, behält der Browser, bis du
-ein anderes beginnst.
+speichert Diagramme auf deinem Rechner und exportiert das Bild als SVG oder
+PNG. Mit LosOS Cloud auf der Box öffnet und speichert es Diagramme auch dort.
+In LosOS Cloud legt **Neu** und dann **Neues Diagramm** im offenen Ordner
+`Unbenanntes Diagramm.canvasx` an, und ein Klick auf ein Diagramm öffnet es
+in Diagrams. Das Zurückspeichern nennt die Version, die es gelesen hat: Hat
+sich die Datei inzwischen geändert, wird das Speichern abgelehnt und nichts
+überschrieben. Strg+S speichert dorthin, woher das Diagramm kam. Ein
+Diagramm, das nicht in LosOS Cloud liegt, behält der Browser, bis du ein
+anderes beginnst, aber ohne die Bilder in einer `.canvasx`, die du von deinem
+Rechner geöffnet hast. Speichere so ein Diagramm, bevor du die Seite schließt.
+
+Ein Diagramm ist eine von zwei Arten von Datei:
+
+- **`.canvasx`** speichert Diagrams, wenn du nichts anderes wählst: eine
+  gepackte Datei, aufgebaut wie die [gepackten Dokumente von
+  Office](../manual/office#packed-documents). Sie enthält das Diagramm als
+  JSON Canvas (`document.canvas`), eine `manifest.json`, eine Datei
+  `mimetype` und unter `media/` die Bilder auf den Karten und hinter den
+  Gruppen. Wer die Datei verschiebt, teilt oder sichert, hat die Bilder darin.
+- **`.canvas`** ist das Diagramm allein, wie Obsidian es liest. Seine Bilder
+  bleiben eigene Dateien. **Als .canvas herunterladen** im Menü **Datei**
+  erzeugt eine, und eine geöffnete `.canvas`-Datei wird wieder als `.canvas`
+  gespeichert.
+
+Gepackt werden nur Bilder. Eine Karte mit einer Notiz oder einer anderen
+Datei behält ihren Link auf diese Datei in LosOS Cloud. Die Box packt
+höchstens 48 MiB Bilder aus LosOS Cloud in ein Diagramm; was darüber
+hinausgeht, bleibt ein Link. Das Packen und Öffnen von `.canvasx` übernimmt
+LosOS Cloud, ohne LosOS Cloud lädt Diagrams also `.canvas` herunter.
+
+Auf der Box legt `losos-office --pack plan.canvas` daneben `plan.canvasx` an,
+und `losos-office --unpack plan.canvasx` macht daraus wieder eine
+`.canvas`-Datei mit ihren Bildern in einem Ordner `media`. Keines von beiden
+überschreibt eine Datei.
 
 ## Gemeinsam bearbeiten
 
@@ -103,7 +130,8 @@ Ein Diagramm aus LosOS Cloud ist live: Öffne dieselbe Datei in einem
 anderen Tab oder auf einem anderen Rechner, und alle bearbeiten ein
 Diagramm. LosOS Cloud hält es im selben Live-Raum wie eine Textdatei und
 schreibt jede Änderung einen Moment später in die Datei, also gibt es
-nichts zu speichern. Die Profilbilder aller, die es offen haben, stehen in
+nichts zu speichern. Ein Bild, das du in eine `.canvasx` einfügst, kommt sofort
+in die Datei. Die Profilbilder aller, die es offen haben, stehen in
 der oberen Leiste. Der Zeiger jeder Person bewegt sich auf der Fläche der
 anderen, mit ihrem Profilbild und Namen daneben, und ihre Auswahl ist in
 ihrer Farbe umrandet. Eine Person von einer anderen Box zeigt ihre

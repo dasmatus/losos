@@ -137,3 +137,26 @@ fn search_finds_lines_with_every_word_names_first() {
     assert_eq!(got, [("Garden plan.md", 0), ("Log.md", 0), ("Log.md", 2)]);
     assert!(Found::search(&cloud, &v, "ann", "  ").is_empty());
 }
+
+#[test]
+fn a_packed_canvas_is_listed_with_its_links() {
+    use crate::office::archive::{pack_plain, Kind};
+    if std::process::Command::new("xz")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let (_d, cloud) = cloud();
+    write(&cloud, "V/Home.md", "Home");
+    let text = r#"{"nodes":[{"type":"text","text":"See [[Ideas]]"}]}"#;
+    let packed = pack_plain(Kind::Canvas, "Map", text, &mut |_| None).unwrap();
+    cloud
+        .store
+        .write_bytes("ann", "V/Map.canvasx", &packed)
+        .unwrap();
+    let v = vault(&cloud, &Cache::default(), "ann", "V").unwrap();
+    assert_eq!(v.canvases().len(), 1);
+    assert_eq!(*v.canvases()[0].scanned().links()[0].target(), "Ideas");
+}

@@ -6,6 +6,7 @@
 import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { type CanvasDoc, card, download, edges, fresh, json, nodes, obsidian, openDiagrams, place } from './diagrams-page.ts';
+import { fakeCloud } from './diagrams-cloud.ts';
 import { launch, runner, serve, stash } from './harness.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
@@ -63,42 +64,6 @@ await check('a new diagram over an open one offers the old one back', async () =
   await clean();
 });
 
-/* LosOS Cloud in memory: a folder with a diagram and a note, ETags that
- * change on every write, ifMatch and ifNew as the real API checks them. */
-function fakeCloud() {
-  const files = new Map([
-    ['Diagrams/plan.canvas', { text: JSON.stringify(obsidian()), etag: 'v1' }],
-    ['Diagrams/notes.md', { text: '# notes', etag: 'n1' }],
-  ]);
-  const puts: { path: string | null; ifMatch: string | null; ifNew: string | null }[] = [];
-  let n = 1;
-  const entry = (path: string) => ({ id: 7, path, name: path.slice(path.lastIndexOf('/') + 1), dir: false, size: files.get(path)!.text.length, mtime: 0, etag: files.get(path)!.etag });
-  const routes = async (page: Page) => {
-    await page.route('**/cloud/api/me', (route) => json(route, 200, { login: 'matus', name: 'Matus' }));
-    await page.route('**/cloud/api/collab/doc?*', (route) => json(route, 404, { code: 'notFound' }));
-    await page.route('**/cloud/api/files?*', (route) => {
-      const path = new URL(route.request().url()).searchParams.get('path') ?? '';
-      const entries = path === '' ? [{ path: 'Diagrams', name: 'Diagrams', dir: true, size: 0, mtime: 0, etag: 'd' }] : [...files.keys()].filter((p) => p.startsWith(path + '/')).map(entry);
-      return json(route, 200, { folder: { path }, entries });
-    });
-    await page.route('**/cloud/api/files/content?*', (route) => {
-      const u = new URL(route.request().url()).searchParams;
-      const path = u.get('path')!;
-      if (route.request().method() === 'GET') {
-        const f = files.get(path);
-        return f ? route.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: `"${f.etag}"` }, body: f.text }) : json(route, 404, { code: 'notFound' });
-      }
-      puts.push({ path, ifMatch: u.get('ifMatch'), ifNew: u.get('ifNew') });
-      const there = files.get(path);
-      if (u.get('ifNew') && there) return json(route, 412, { code: 'exists' });
-      if (u.get('ifMatch') && (!there || there.etag !== u.get('ifMatch'))) return json(route, 412, { code: 'changed' });
-      files.set(path, { text: route.request().postData()!, etag: 'v' + ++n });
-      return json(route, 200, entry(path));
-    });
-  };
-  return { files, puts, routes };
-}
-
 await check('LosOS Cloud: a diagram opens from ?file= and Ctrl+S saves it back on its version', async () => {
   const cloud = fakeCloud();
   const { page, clean } = await open({ routes: cloud.routes, query: 'file=' + encodeURIComponent('Diagrams/plan.canvas') });
@@ -107,7 +72,7 @@ await check('LosOS Cloud: a diagram opens from ?file= and Ctrl+S saves it back o
   await place(page, 'tool-text', 260, 420, 'Added on the box');
   await page.keyboard.press('Control+s');
   await page.getByText(/Saved plan in LosOS Cloud/).first().waitFor();
-  assert.deepStrictEqual(cloud.puts[0], { path: 'Diagrams/plan.canvas', ifMatch: 'v1', ifNew: null });
+  assert.deepStrictEqual(cloud.puts[0], { path: 'Diagrams/plan.canvas', ifMatch: 'v1', ifNew: null, pack: false, from: null });
   const written = JSON.parse(cloud.files.get('Diagrams/plan.canvas')!.text) as CanvasDoc;
   assert.ok(written.nodes.some((x) => x.text === 'Added on the box'));
   assert.strictEqual(written['x-plugin-doc'].version, 2);
@@ -131,7 +96,7 @@ await check('LosOS Cloud: the dialog lists folders and diagrams only, and a new 
   await save.getByRole('textbox').fill('copy');
   await save.getByTestId('cloud-save').click();
   await save.waitFor({ state: 'detached' });
-  assert.deepStrictEqual(cloud.puts.at(-1), { path: 'Diagrams/copy.canvas', ifMatch: null, ifNew: '1' });
+  assert.deepStrictEqual(cloud.puts.at(-1), { path: 'Diagrams/copy.canvasx', ifMatch: null, ifNew: '1', pack: true, from: 'Diagrams/plan.canvas' });
   await clean();
 });
 

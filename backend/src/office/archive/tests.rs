@@ -50,7 +50,11 @@ fn base(kind: Kind, extra: &[(&str, &[u8], tar::EntryType)]) -> Vec<u8> {
             manifest.as_bytes(),
             tar::EntryType::Regular,
         ),
-        ("document.mdx", b"hello", tar::EntryType::Regular),
+        (
+            MemberName::document(kind),
+            b"hello",
+            tar::EntryType::Regular,
+        ),
     ];
     entries.extend_from_slice(extra);
     packed(&entries)

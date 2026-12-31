@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { File, Link, Monitor } from "@keyline-icons/react";
 import { machineOf, replicaTone } from "../canvas/machines";
+import { isPicture, pictureUrl } from "../canvas/pack";
 import type { CardNode } from "../core";
 import type { DeviceKind } from "../devices";
 import type { DiagramStore } from "../store";
@@ -93,12 +94,11 @@ export function LinkBody({ n }: { n: CardNode }) {
   );
 }
 
-export function FileBody({ n, cloud }: { n: CardNode; cloud: boolean }) {
+export function FileBody({ n, s }: { n: CardNode; s: DiagramStore }) {
   const file = n.file ?? "";
   const name = file.slice(file.lastIndexOf("/") + 1);
-  if (cloud && /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(file)) {
-    return <img className="dg-file-img" src={`/cloud/api/files/content?path=${encodeURIComponent(file)}`} alt={name} draggable={false} />;
-  }
+  const url = s.cloud && isPicture(file) ? pictureUrl(file, { held: s.held, cloudFile: s.cloudFile, elsewhere: (s.live?.from ?? null) !== null }) : null;
+  if (url !== null) return <img className="dg-file-img" src={url} alt={name} draggable={false} />;
   return (
     <div className="dg-file">
       <KeylineIcon icon={File} size={16} />

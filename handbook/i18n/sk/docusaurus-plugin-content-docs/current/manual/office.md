@@ -252,6 +252,8 @@ v `media/`. Keď súbor presuniete, zdieľate alebo zálohujete, obrázky sú v 
   ako obyčajné súbory s bezpečnými názvami a vojde sa do limitov (64 MiB
   zbalený, 160 MiB rozbalený, 32 MiB obrázok). Všetko ostatné sa odmietne.
 
+Rovnako sa balia diagramy, ako `.canvasx`: pozrite [Diagramy](../in-depth/diagrams#files).
+
 Obyčajné formáty fungujú ďalej; nič sa nepreberá, kým o to nepožiadate.
 
 ## Čo zostáva súkromné \{#what-stays-private}

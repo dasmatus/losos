@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 import { type Cam, Camera } from "./camera";
 import type { ToastButton } from "@/components/ui/use-toast";
 import type { MachinesView } from "./canvas/machines";
+import { type Held, nothingHeld } from "./canvas/pack";
 import { Core, type Picked, type Snap } from "./core";
 import type { LiveView } from "./live/session";
 import type { Ordering } from "./order";
@@ -56,6 +57,10 @@ export class DiagramStore {
   #cloudFile: { path: string; etag: string; id?: number } | null = null;
   get cloudFile() { return this.#cloudFile; }
   set cloudFile(value: { path: string; etag: string; id?: number } | null) { this.#cloudFile = value; }
+  /** The pictures of a packed diagram from this computer. */
+  #held: Held = nothingHeld();
+  get held() { return this.#held; }
+  set held(value: Held) { this.#held = value; }
   #live: LiveView | null = null;
   get live() { return this.#live; }
   set live(value: LiveView | null) { this.#live = value; }

@@ -4,6 +4,8 @@
  * then by a note's aliases. Notes are .note (MDX) and .md files; anything else in the
  * vault is an attachment named with its extension. */
 
+export { bareCanvas, isCanvas, isPackedCanvas, packedPicture } from "@/lib/canvas-files";
+
 export interface LinkParts {
   /** The note or file named, as written: no heading, no alias. */
   target: string;

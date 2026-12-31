@@ -13,19 +13,21 @@
 //! Off, the owner's list says so and every site answers 404; the list is
 //! kept, so the sites come back with the mesh.
 
+mod published;
 mod slugs;
 
 use super::super::store::Entry;
 use super::{inside, vault, Vault};
 use crate::cloud::api::{error, store_error};
 use crate::cloud::auth::Who;
-use crate::cloud::dav::{read_body, serve_file, Served};
-use crate::cloud::store::{join, Store, StoreError};
+use crate::cloud::dav::read_body;
+use crate::cloud::store::{Store, StoreError};
 use crate::cloud::{tables::Tables, Cloud};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_cloud_core::notes::Note;
 use losos_db::{params, OptionalExtension};
+use published::Published;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 pub use slugs::Slugs;
@@ -465,7 +467,6 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
     let Ok(v) = published(cloud, &site) else {
         return not_found();
     };
-    let folder = site.folder.clone().unwrap_or_default();
     let mut r = match call {
         "site" => HttpResponse::Ok().json(json!({
             "slug": site.slug,
@@ -473,41 +474,10 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
             "audience": site.audience,
             "vault": v,
         })),
-        "note" | "file" => {
-            let Some(rel) = param(req, "path").as_deref().and_then(inside) else {
-                return not_found();
-            };
-            let listed = if call == "note" {
-                v.notes()
-                    .iter()
-                    .chain(v.canvases())
-                    .any(|n| *n.path() == rel)
-            } else {
-                v.files().iter().any(|f| *f.path() == rel)
-            };
-            if !listed {
-                return not_found();
-            }
-            let full = join(&folder, &rel);
-            let e = match cloud.store.stat(&site.owner, &full) {
-                Ok(e) if !e.dir() => e,
-                _ => return not_found(),
-            };
-            let mime = if call == "note" {
-                "text/markdown; charset=utf-8"
-            } else {
-                e.mime().as_str()
-            };
-            serve_file(
-                req,
-                &cloud.store.disk_path(&site.owner, &full),
-                Served::default()
-                    .with_name(e.name())
-                    .with_content_type(mime)
-                    .with_etag(Some(e.etag()))
-                    .with_mtime(e.mtime()),
-            )
-        }
+        "note" | "file" | "picture" => match Published::new(cloud, &site, &v).answer(req, call) {
+            Some(r) => r,
+            None => return not_found(),
+        },
         "search" => {
             let q = param(req, "q").unwrap_or_default();
             HttpResponse::Ok().json(json!({ "hits": search(cloud, &site, &v, &q) }))
@@ -525,7 +495,7 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
         actix_web::http::header::CACHE_CONTROL,
         actix_web::http::header::HeaderValue::from_static("private, no-cache"),
     );
-    if call == "file" {
+    if call != "note" {
         headers.insert(
             actix_web::http::header::CONTENT_SECURITY_POLICY,
             actix_web::http::header::HeaderValue::from_static(

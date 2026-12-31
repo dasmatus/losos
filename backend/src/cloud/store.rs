@@ -230,12 +230,12 @@ pub(crate) fn mime_for(name: &str, dir: bool) -> String {
     let m = match ext.as_deref() {
         Some("txt" | "log") => "text/plain",
         Some("md" | "markdown" | "note") => "text/markdown",
-        // LosOS Office's own documents and presentations: MDX
-        // (losos-mdx), text the shared editor opens as well.
+        // LosOS Office's own documents, MDX the shared editor opens as
+        // well; with an x, and for a diagram, the packed tar.xz ones.
         Some("paper") => "text/vnd.losos.paper",
         Some("slides") => "text/vnd.losos.slides",
         Some("tmplt") => "text/vnd.losos.tmplt",
-        // Packed tar.xz variants of LosOS Office documents.
+        Some("canvasx") => "application/vnd.losos.canvas+tar+xz",
         Some("paperx") => "application/vnd.losos.paper+tar+xz",
         Some("slidesx") => "application/vnd.losos.slides+tar+xz",
         Some("tmpltx") => "application/vnd.losos.tmplt+tar+xz",

@@ -4,6 +4,7 @@
 import type { DiagramStore } from "../store";
 import { ArrangeOps } from "./arrange";
 import { CardOps } from "./cards";
+import { DownloadOps } from "./downloads";
 import { FileOps } from "./files";
 import { RoomOps } from "./room";
 
@@ -16,12 +17,15 @@ export class Ops {
   get room() { return this.#room; }
   readonly #files: FileOps;
   get files() { return this.#files; }
+  readonly #downloads: DownloadOps;
+  get downloads() { return this.#downloads; }
 
   constructor(s: DiagramStore) {
     this.#cards = new CardOps(s);
     this.#arrange = new ArrangeOps(s, this.#cards);
     this.#room = new RoomOps(s);
-    this.#files = new FileOps(s, this.#room);
+    this.#downloads = new DownloadOps(s);
+    this.#files = new FileOps(s, this.#room, this.#cards, this.#downloads);
     this.#room.load = (text, name) => this.#files.load(text, name);
   }
 }

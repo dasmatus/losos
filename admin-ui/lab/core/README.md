@@ -58,7 +58,7 @@ against any other version. The Nix build takes the CLI that matches
 | `undo()` / `redo()` | One step back or forward. |
 | `start_new()` / `rename(name)` | A new, empty diagram; a new name. |
 | `open(text, label)` | Replaces the diagram with a file's; returns `{name, skipped}`. |
-| `export()` | `{name, filename, text}`: the `.canvas` file to save. |
+| `export()` | `{name, filename, text}`: the JSON Canvas to save, and the `.canvasx` file it goes into. |
 | `take_last()` | The document to keep in the browser when anything changed, else `undefined`. |
 | `peek(text)` | The name a kept document has, for the picker. |
 | `sync(text)` | Reads the shared room's text again; the undo history is dropped, because undo is each person's own. |

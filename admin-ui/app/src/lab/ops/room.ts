@@ -6,6 +6,7 @@ import type { PresenceUser } from "@/cloud/collab/cursors";
 import { ACCENTS, type Accent, accentFor, nameOf } from "@/cloud/collab/people";
 import { t } from "@/lib/i18n";
 import { roomInfo } from "../canvas/cloud";
+import { nothingHeld } from "../canvas/pack";
 import { live, type Room, setLive } from "../live/session";
 import { LiveDiagram } from "../live/shared";
 import type { DiagramStore } from "../store";
@@ -48,6 +49,7 @@ export class RoomOps {
         opening: (text) => {
           if (!this.#load(text, info.name)) return false;
           s.cloudFile = null;
+          s.held = nothingHeld();
           return true;
         },
       },

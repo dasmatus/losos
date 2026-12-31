@@ -16,7 +16,7 @@ import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 import { CanvasView } from "@/notes/canvas-view";
 import { GraphView } from "@/notes/graph";
-import { folderOf } from "@/notes/links";
+import { folderOf, isCanvas } from "@/notes/links";
 import { anchorFor, flavourOf, loadNotes, renderNote } from "@/notes/markdown";
 import { MindMap, outline } from "@/notes/mindmap";
 import { NoteView } from "@/notes/note-view";
@@ -96,7 +96,7 @@ function noteAt(vault: Vault, pathname: string): string | null {
 
 const source: Source = {
   text: noteText,
-  fileUrl: (path) => `${API}/file?path=${encodeURIComponent(path)}`,
+  fileUrl: (path, inside) => `${API}/${inside ? "picture" : "file"}?path=${encodeURIComponent(path)}${inside ? `&name=${encodeURIComponent(inside.name)}` : ""}`,
   href: (path, sub) => pageOf(path, sub),
   search: async (q, signal) => (await siteSearch({ slug, q }, { signal })).hits,
 };
@@ -172,7 +172,7 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
   const asked = noteAt(vault, pathname);
   const path = asked ?? vault.home()?.path ?? null;
   const note = path === null ? undefined : vault.note(path);
-  const canvas = path !== null && /\.canvas$/i.test(path);
+  const canvas = path !== null && isCanvas(path);
   const [view, setView] = React.useState<View>("read");
   const wanted = note === undefined ? null : path;
   const { value: body } = useKept(`kb note ${wanted ?? ""}`, (last?: string | null) => readNote(wanted, last ?? null));

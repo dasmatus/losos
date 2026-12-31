@@ -16,11 +16,23 @@ export default defineMessages({
   "dg.cloud.name": { en: "File name", sk: "Názov súboru", de: "Dateiname" },
   "dg.cloud.notFound": { en: "That file is not in LosOS Cloud any more.", sk: "Ten súbor už v LosOS Cloud nie je.", de: "Diese Datei ist nicht mehr in LosOS Cloud." },
   "dg.cloud.openHint": {
-    en: "Your folders and the .canvas files in them.",
-    sk: "Vaše priečinky a súbory .canvas v nich.",
-    de: "Deine Ordner und die .canvas-Dateien darin.",
+    en: "Your folders and the .canvasx and .canvas files in them.",
+    sk: "Vaše priečinky a súbory .canvasx a .canvas v nich.",
+    de: "Deine Ordner und die .canvasx- und .canvas-Dateien darin.",
   },
   "dg.cloud.openTitle": { en: "Open from LosOS Cloud", sk: "Otvoriť z LosOS Cloud", de: "Aus LosOS Cloud öffnen" },
+  "dg.cloud.newFailed": { en: "Couldn't make the diagram", sk: "Diagram sa nepodarilo vytvoriť", de: "Das Diagramm konnte nicht angelegt werden" },
+  "dg.cloud.untitled": { en: "Untitled diagram", sk: "Diagram bez názvu", de: "Unbenanntes Diagramm" },
+  "dg.toast.pictureLinked": {
+    en: "The picture could not be put inside the diagram, so its card links to the one in LosOS Cloud.",
+    sk: "Obrázok sa nepodarilo vložiť do diagramu, preto jeho karta odkazuje na ten v LosOS Cloud.",
+    de: "Das Bild konnte nicht in das Diagramm gelegt werden, daher verweist seine Karte auf das in LosOS Cloud.",
+  },
+  "dg.toast.picturesLeft": {
+    en: "A .canvas file does not hold the pictures inside this diagram. Save it as .canvasx to keep them.",
+    sk: "Súbor .canvas neobsahuje obrázky z tohto diagramu. Ak ich chcete zachovať, uložte ho ako .canvasx.",
+    de: "Eine .canvas-Datei enthält die Bilder in diesem Diagramm nicht. Speichere es als .canvasx, um sie zu behalten.",
+  },
   "dg.cloud.opener": { en: "Open in LosOS Diagrams", sk: "Otvoriť v LosOS Diagrams", de: "In LosOS Diagrams öffnen" },
   "dg.cloud.replace": { en: "Replace it", sk: "Nahradiť", de: "Ersetzen" },
   "dg.cloud.replaceAsk": {

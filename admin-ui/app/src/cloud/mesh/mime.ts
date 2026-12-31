@@ -1,8 +1,10 @@
 /* What a file on another box is, told by its name: its share says no type. */
 
-/** A JSON Canvas file opens in LosOS Diagrams, edited together there too. */
+import { isCanvas } from "@/lib/canvas-files";
+
+/** A diagram opens in LosOS Diagrams, edited together there too. */
 export function isDiagram(name: string): boolean {
-  return /\.canvas$/i.test(name);
+  return isCanvas(name);
 }
 
 export function mimeOf(name: string): string {

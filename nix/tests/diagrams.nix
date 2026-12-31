@@ -11,6 +11,8 @@
 #     `?file=`, takes a new card, and the room writes it back: the file in
 #     LosOS Cloud then has the card, and the keys from other tools it came
 #     with;
+#   * a packed `.canvasx` opens with its picture, and New diagram in LosOS
+#     Cloud makes one (nix/tests/diagrams-packed.nix);
 #   * LosOS Cloud's own page lists the file, and the Diagrams dialog lists
 #     the folder, both through the box's real API.
 { pkgs }:
@@ -27,6 +29,13 @@ let
     card
     opened
     ;
+  packed = import ./diagrams-packed.nix {
+    inherit pkgs;
+    inherit (lososPkgs) losos-ctl;
+  };
+  allPlans = plans // {
+    packed = packed.plan;
+  };
 in
 
 pkgs.testers.nixosTest {
@@ -72,9 +81,10 @@ pkgs.testers.nixosTest {
       environment.etc =
         lib.mapAttrs' (
           name: file: lib.nameValuePair "losos-test/plan-${name}.json" { source = file; }
-        ) plans
+        ) allPlans
         // {
           "losos-test/launch.canvas".source = launch;
+          "losos-test/Label.canvasx".source = packed.package;
         };
       virtualisation.vlans = [ 1 ];
     };
@@ -145,14 +155,15 @@ pkgs.testers.nixosTest {
     with subtest("a diagram from another tool goes into LosOS Cloud"):
         code = curl(f"-u 'juraj:{PASSWORD}' -X MKCOL -o /dev/null -w '%{{http_code}}' '{DAV}Diagrams'")
         assert code == "201", code
-        code = curl(
-            f"-u 'juraj:{PASSWORD}' -T /etc/losos-test/launch.canvas -o /dev/null -w '%{{http_code}}' "
-            f"'{DAV}Diagrams/launch.canvas'"
-        )
-        assert code in ("201", "204"), code
+        for name in ["launch.canvas", "Label.canvasx"]:
+            code = curl(
+                f"-u 'juraj:{PASSWORD}' -T /etc/losos-test/{name} -o /dev/null -w '%{{http_code}}' "
+                f"'{DAV}Diagrams/{name}'"
+            )
+            assert code in ("201", "204"), code
 
     with subtest("the pictures"):
-        for plan in ${builtins.toJSON (builtins.attrNames plans)}:
+        for plan in ${builtins.toJSON (builtins.attrNames allPlans)}:
             capture(plan)
         handbook_pictures(laptop, f"https://{BOX}", "juraj", PASSWORD, team=box, shots=[
             {"name": "diagrams", "path": "${opened}",
@@ -169,6 +180,7 @@ pkgs.testers.nixosTest {
         copied = next(n for n in doc["nodes"] if n["id"] == "copied")
         assert copied["styleAttributes"]["shape"] == "diamond", copied
 
+    ${packed.check}
     laptop.copy_from_machine("/tmp/screens", "")
   '';
 }

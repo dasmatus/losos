@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod diagram;
+
 #[actix_web::test]
 async fn a_new_office_document_is_packed_by_the_box() {
     if std::process::Command::new("xz")

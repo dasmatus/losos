@@ -1,14 +1,17 @@
 //! `PUT /files/content?pack=1`: the body is a new LosOS Office document's
-//! MDX and `path` names its packed file (`.paperx`, `.slidesx`, `.tmpltx`).
-//! The box packs it, so a new document is one file from the start and its
-//! pictures go inside it. The page has no xz of its own to do this.
+//! MDX, or a diagram's JSON Canvas, and `path` names its packed file
+//! (`.paperx`, `.slidesx`, `.tmpltx`, `.canvasx`). The box packs it, so a new
+//! document is one file from the start and its pictures go inside it. The
+//! page has no xz of its own to do this.
 
+use super::pictures::Pictures;
 use super::{error, store_error};
 use crate::cloud::store::StoreError;
 use crate::cloud::Cloud;
-use crate::office::archive::{pack_plain, Kind, MAX_DOCUMENT};
+use crate::office::archive::{pack_plain, Kind};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpResponse};
+use losos_office_core::package::PackageLimits;
 use std::io::Read;
 use std::path::Path;
 use tempfile::NamedTempFile;
@@ -31,9 +34,17 @@ pub(super) enum Packing {
 }
 
 impl Packing {
-    /// Whether `size` bytes are more than a document may have.
-    pub(super) fn is_too_large(size: u64) -> bool {
-        usize::try_from(size).map_or(true, |size| size > MAX_DOCUMENT)
+    /// The name without its extension, and the kind, of the packed file at
+    /// `path`.
+    pub(super) fn named(path: &str) -> Option<(String, Kind)> {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let (stem, ext) = name.rsplit_once('.')?;
+        Some((stem.to_owned(), Kind::from_ext(&ext.to_ascii_lowercase())?))
+    }
+
+    /// Whether `size` bytes are more than a document of `kind` may have.
+    pub(super) fn is_too_large(kind: Kind, size: u64) -> bool {
+        usize::try_from(size).map_or(true, |size| size > PackageLimits::document(kind))
     }
 
     /// The answer to the upload.
@@ -59,10 +70,10 @@ impl Packing {
 
     /// The document in the file at `path`, never reading more of it into
     /// memory than a document may have.
-    fn document(path: &Path) -> Result<String, Packing> {
+    fn document(kind: Kind, path: &Path) -> Result<String, Packing> {
         let file = std::fs::File::open(path).map_err(Self::Unreadable)?;
         let size = file.metadata().map_err(Self::Unreadable)?.len();
-        if Self::is_too_large(size) {
+        if Self::is_too_large(kind, size) {
             return Err(Self::TooLarge);
         }
         let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
@@ -73,25 +84,27 @@ impl Packing {
     }
 
     /// Pack the uploaded `temp` for the file `path` of `login`: the packed
-    /// file and its SHA-1.
+    /// file and its SHA-1. A diagram takes its `pictures` along.
     pub(super) async fn upload(
         cloud: &Cloud,
         login: &str,
         path: &str,
         temp: NamedTempFile,
+        pictures: Pictures,
     ) -> Result<(NamedTempFile, String), Box<HttpResponse>> {
-        let name = path.rsplit('/').next().unwrap_or(path);
-        let named = name
-            .rsplit_once('.')
-            .and_then(|(stem, ext)| Some((stem.to_owned(), Kind::from_ext(ext)?)));
-        let Some((stem, kind)) = named else {
+        let Some((stem, kind)) = Self::named(path) else {
             return Err(Box::new(Self::BadName.answer()));
         };
         let packed = web::block(move || {
-            let document = Self::document(temp.path())?;
+            let document = Self::document(kind, temp.path())?;
             drop(temp);
-            pack_plain(kind, &stem, &document, &mut |_| None)
-                .map_err(|why| Self::Refused(why.to_string()))
+            let packed = match kind {
+                Kind::Canvas => pictures.pack(&stem, &document),
+                Kind::Paper | Kind::Slides | Kind::Template => {
+                    pack_plain(kind, &stem, &document, &mut |_| None)
+                }
+            };
+            packed.map_err(|why| Self::Refused(why.to_string()))
         })
         .await
         .unwrap_or(Err(Self::Stopped))

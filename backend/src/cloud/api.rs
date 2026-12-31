@@ -13,6 +13,7 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use losos_cloud_core::api::{Path, Query};
 use serde::Deserialize;
 use serde_json::json;
+use std::sync::Arc;
 
 const MAX_JSON: usize = 1 << 20;
 
@@ -79,13 +80,15 @@ mod account;
 mod content;
 mod files;
 mod packing;
+mod parcel;
+mod pictures;
 
 /// One call to `/cloud/api/…`, as each group of routes sees it.
 #[derive(Clone, Copy, losos_fields::Fields)]
 #[fields(get(method), build)]
 struct Call<'a> {
     req: &'a HttpRequest,
-    cloud: &'a Cloud,
+    cloud: &'a Arc<Cloud>,
     who: &'a Who,
     login: &'a str,
     method: &'a str,
@@ -94,7 +97,7 @@ struct Call<'a> {
 /// One call to `/cloud/api/…`.
 pub async fn handle(
     req: &HttpRequest,
-    cloud: &Cloud,
+    cloud: &Arc<Cloud>,
     who: &Who,
     body: web::Payload,
 ) -> HttpResponse {
@@ -116,6 +119,10 @@ pub async fn handle(
         Err(b) => b,
     };
     let body = match call.content(&segs, body).await {
+        Ok(r) => return r,
+        Err(b) => b,
+    };
+    let body = match call.parcel(&segs, body).await {
         Ok(r) => return r,
         Err(b) => b,
     };

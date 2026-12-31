@@ -1,5 +1,9 @@
 //! The pictures a document names in its `src="..."` attributes.
 
+mod canvas;
+
+pub use canvas::CanvasPictures;
+
 use crate::file_name::FileName;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
@@ -17,7 +21,7 @@ impl PictureSources {
     /// Whether `value` is a plain relative reference: not empty, not starting
     /// with `/`, no `:` (no URL scheme, no Windows drive), no backslash, and no
     /// `..` path component.
-    fn plain_relative(value: &str) -> bool {
+    pub(super) fn plain_relative(value: &str) -> bool {
         !value.is_empty()
             && !value.starts_with('/')
             && !value.contains(':')
