@@ -83,7 +83,7 @@ export default defineMessages({
   "dg.shape.process": { en: "Subprocess", sk: "Podproces", de: "Unterprozess" },
   "dg.style.align": { en: "Text", sk: "Text", de: "Text" },
   "dg.style.border": { en: "Border", sk: "Okraj", de: "Rand" },
-  "dg.style.ends": { en: "Points", sk: "Smer", de: "Richtung" },
+  "dg.style.ends": { en: "Direction", sk: "Smer", de: "Richtung" },
   "dg.style.head": { en: "Head", sk: "Hrot", de: "Spitze" },
   "dg.style.label": { en: "Label", sk: "Popis", de: "Beschriftung" },
   "dg.style.line": { en: "Line", sk: "Čiara", de: "Linie" },
