@@ -12,13 +12,11 @@ fn password() -> Secret {
 
 /// A box whose `smbcontrol` writes down what it was told.
 fn told() -> (Box_, PathBuf) {
-    use std::os::unix::fs::PermissionsExt;
     let mut b = setup();
     let log = b.root.join("told");
     let program = b.root.join("smbcontrol");
     let script = format!("#!/bin/sh\necho \"$*\" >> {}\n", log.display());
-    std::fs::write(&program, script).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::stand_in::StandIn::write(&program, &script);
     b.w.smbcontrol = Some(program);
     (b, log)
 }

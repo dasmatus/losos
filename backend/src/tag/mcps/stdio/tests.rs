@@ -1,8 +1,8 @@
 //! A request to a stdio MCP server ends on time, whatever the server does.
 
 use super::*;
+use crate::stand_in::StandIn;
 use serde_json::json;
-use std::os::unix::fs::PermissionsExt;
 
 struct Server {
     _dir: tempfile::TempDir,
@@ -13,8 +13,7 @@ impl Server {
     fn running(script: &str) -> (Self, StdioSession) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("server");
-        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        StandIn::write(&path, &format!("#!/bin/sh\n{script}\n"));
         let entry = McpEntry::build()
             .slug("fake".into())
             .display("Fake".into())

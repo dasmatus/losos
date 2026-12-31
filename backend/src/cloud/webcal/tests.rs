@@ -1,18 +1,16 @@
 use super::*;
-use std::os::unix::fs::PermissionsExt;
+use crate::stand_in::StandIn;
 
 /// A stand-in for curl that prints a body and the write-out line, so
 /// the parsing is tested without a network.
 fn fake_curl(dir: &Path, body: &str, tail: &str, code: i32) -> String {
     let p = dir.join("curl");
-    std::fs::write(
+    StandIn::write(
         &p,
-        format!(
+        &format!(
             "#!/bin/sh\nprintf '%s' '{body}'\nprintf '\\n<<losos-webcal>>{tail}'\nexit {code}\n"
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     p.to_string_lossy().into_owned()
 }
 

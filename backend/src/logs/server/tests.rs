@@ -2,7 +2,6 @@ use super::*;
 
 use actix_web::http::header;
 use actix_web::{test, App};
-use std::os::unix::fs::PermissionsExt;
 
 /// The spare key the reader is given.
 pub(in crate::logs) enum SpareKey {
@@ -22,7 +21,7 @@ pub(in crate::logs) fn reader(dir: &std::path::Path) -> web::Data<Reader> {
     let token = dir.join("admin-token");
     std::fs::write(&token, format!("{key}\n")).unwrap();
     let bin = dir.join("journalctl");
-    std::fs::write(
+    crate::stand_in::StandIn::write(
         &bin,
         concat!(
             "#!/bin/sh\n",
@@ -32,9 +31,7 @@ pub(in crate::logs) fn reader(dir: &std::path::Path) -> web::Data<Reader> {
             r#"echo '{"__CURSOR":"s=1;i=1","__REALTIME_TIMESTAMP":"1761739200000000","MESSAGE":"starting","PRIORITY":"5","_SYSTEMD_UNIT":"lososd.service","_PID":"42"}'"#,
             "\n"
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     web::Data::new(Reader::new(
         Journal::new(bin),
         Reader::lososd_alone(),
