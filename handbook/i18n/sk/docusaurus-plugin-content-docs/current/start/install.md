@@ -48,9 +48,10 @@ beží sám. **Vymaže všetky pevné disky v počítači.**
    prípade, pretože jeho vlastný zavádzač podpísaný nie je.
 3. Naštartujte z USB kľúča. Počas štartu ukazuje logo LosOS, na počítači
    s BIOS nad bootovacím menu a na počítači s UEFI samostatne. Potom sa
-   inštalátor spustí sám a na nič sa nepýta: **vymaže všetky pevné disky
-   v počítači**, takže USB kľúč štartujte iba na počítači, ktorého disky sa
-   môžu vymazať. Inštaluje pre režim, v ktorom naštartoval samotný USB kľúč,
+   inštalátor spustí sám, odpočíta 10 sekúnd a ukáže disky, ktoré sa chystá
+   vymazať. Ak v tom čase stlačíte ľubovoľný kláves, inštalácia sa zruší a nič
+   sa nevymaže. Inak pokračuje: **vymaže všetky pevné disky v počítači**.
+   Inštaluje pre režim, v ktorom naštartoval samotný USB kľúč,
    UEFI alebo BIOS. [Varianty inštalácie](../types/install-variants#uefi-or-bios)
    oba vysvetľujú.
 4. Čakajte. Inštalátor nájde všetky pevné disky, spojí ich do jedného

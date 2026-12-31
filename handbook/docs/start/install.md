@@ -47,8 +47,9 @@ own. **It wipes every fixed disk in the machine.**
    signed.
 3. Boot from the stick. While it starts it shows the LosOS logo, above the
    boot menu on a BIOS machine and alone on a UEFI one. The installer then
-   starts by itself and asks nothing: **it erases every fixed disk in the
-   machine**, so start the stick only on a machine whose disks may be erased.
+   starts by itself and counts down 10 seconds, naming the disks it is about
+   to erase. Press any key in that time to cancel, and nothing is erased.
+   Otherwise it goes on: **it erases every fixed disk in the machine**.
    It installs for the mode the stick itself was booted in, UEFI or BIOS.
    [Install variants](../types/install-variants#uefi-or-bios) explains the
    two.

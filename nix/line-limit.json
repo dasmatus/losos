@@ -375,7 +375,7 @@
     "backend/src/forge/transport.rs": 396,
     "backend/src/forge/wiki.rs": 363,
     "backend/src/install_report.rs": 414,
-    "backend/src/installer.rs": 396,
+    "backend/src/installer.rs": 384,
     "backend/src/installer_io.rs": 581,
     "backend/src/io_backend.rs": 3136,
     "backend/src/losos.rs": 2213,

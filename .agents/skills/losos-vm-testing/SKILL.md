@@ -44,8 +44,8 @@ Cell definitions: [references/matrix.md](references/matrix.md).
    `modules/boot.nix`. Booting only from the medium hides exactly the
    failures this skill exists to catch (a stage-1 that cannot see its
    own disk drops to an emergency shell nobody can log into).
-2. **The installer wipes disks.** As soon as it has started, with
-   no key pressed, it formats every whole, non-removable,
+2. **The installer wipes disks.** Ten seconds after it has started,
+   unless a key cancels the countdown, it formats every whole, non-removable,
    unmounted disk over 1 GiB it finds. Snapshot or copy-on-write the
    virtual disk first, and list what is attached before you start power
    on: only sacrificial virtual disks, never a host `/dev/sd*`, never
