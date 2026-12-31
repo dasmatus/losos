@@ -102,6 +102,12 @@ diesem Austausch versiegelt, einem je Richtung, und nummeriert, sodass eine Box
 dazwischen keinen Rahmen lesen, wiederholen, umordnen oder zurückspiegeln kann.
 Eine nicht gekoppelte Box wird beim Handshake abgewiesen.
 
+Eine Box, deren Personen LosOS Chat benutzen, sagt den gekoppelten Boxen auch,
+wer auf ihr ist: den Anmeldenamen jeder Person und den Namen, den sie gewählt
+hat. Das wiederholt sie jede halbe Minute, und nichts davon wird auf einer
+Festplatte gespeichert. LosOS Repos bietet diese Personen an, wenn jemand
+[ein Repository teilt](../manual/losos-repos.md#choose-who-works-on-it).
+
 ## Kandidaten
 
 Der Hive einer Person liegt auf ihrer Heimatbox, der ersten Box, zu der der

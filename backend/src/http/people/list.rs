@@ -112,6 +112,9 @@ impl PeopleList {
             match api.people.add(name, display, &email, &secret, &refs) {
                 Ok(()) => {
                     LoginMarks::note_password(&api, name);
+                    // A repository can be shared with them before they first open
+                    // LosOS Repos.
+                    LoginMarks::sync_names_later(api.clone(), Some(name.to_string()));
                     HttpResponse::Ok().json(serde_json::json!({ "name": name }))
                 }
                 Err(e) => Reply::error_response(&e),
