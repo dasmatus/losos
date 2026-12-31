@@ -176,9 +176,9 @@ the spare key, which has no account.
   buttons, links and the selected place in the sidebar, in the admin pages,
   LosOS Cloud and LosOS Repos, with or without JavaScript. Until you pick one,
   those stay teal, and LosOS gives you a colour from your name. The Pixels
-  background has that colour from the start. **Arrange your page** opens your
-  [profile page](contacts.md#profile-page), where you add accolades and a text
-  of your own.
+  background has that colour from the start. Below that is your
+  [profile page](contacts.md#profile-page), with your accolades and a text of
+  your own.
 - **Your details**: your full name. LosOS Cloud and LosOS Repos show the
   same one. Only an administrator can change your sign-in
   name.

@@ -3,7 +3,6 @@ import { Menu } from "@base-ui/react/menu";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Explained } from "@/components/hint";
-import { MenuIcon, PersonMenuLinks } from "@/components/person-menu-links";
 import { PresentingMenuItem } from "@/components/presenting";
 import { menuItemClass, PreferenceItems } from "@/components/preferences-menu";
 import { CardBackdrop } from "@/components/person-card-backdrop";
@@ -18,10 +17,9 @@ import { TourMenuItem } from "@/tour/menu-item";
 import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
 
 /* Who this tab is signed in as, and the menu under them: who they are in
- * full, the appearance and the language, their profile page, Your account,
- * Take the tour, Sign out with its keys. shadcn's Dropdown Menu on Base UI,
- * like the pin menu: its positioner and scroll lock write CSSOM, which the
- * admin CSP allows.
+ * full, the appearance and the language, Your account, Take the tour, Sign
+ * out with its keys. shadcn's Dropdown Menu on Base UI, like the pin menu:
+ * its positioner and scroll lock write CSSOM, which the admin CSP allows.
  *
  * It lives at the foot of the sidebar (components/app-sidebar.tsx); someone
  * of another box signed in to LosOS Repos uses the same menu there. `full`
@@ -44,8 +42,6 @@ export interface PersonMenuPerson {
   /** Your account, as a link element: `<a href="/settings/account" />` or a
    *  router `<Link to="/settings/account" />`. Left out, no such entry. */
   accountLink?: React.ReactElement | undefined;
-  /** Their own profile page, /people/<name>, as a link element too. */
-  profileLink?: React.ReactElement | undefined;
   /** The colour they picked for themselves, which becomes the page's accent
    *  (lib/person-accent.ts); null when they picked none, which keeps the
    *  box's teal. Left out while the page does not know yet, which keeps
@@ -175,11 +171,16 @@ export function PersonMenu({
             <PreferenceItems />
             <PresentingMenuItem />
             <Menu.Separator className="my-1 h-px bg-hair" />
-            <PersonMenuLinks profile={person.profileLink} account={person.accountLink} />
+            {person.accountLink !== undefined && (
+              <Menu.LinkItem render={person.accountLink} className={menuItemClass}>
+                <ItemIcon icon={CircleUser} />
+                <span className="flex-1">{t("settings.panes.account.label")}</span>
+              </Menu.LinkItem>
+            )}
             <TourMenuItem className={menuItemClass} />
             {signOut !== undefined && (
               <Menu.Item onClick={signOut} className={menuItemClass} data-testid="sign-out">
-                <MenuIcon icon={LogOut} />
+                <ItemIcon icon={LogOut} />
                 <span className="flex-1">{t("shell.signOut")}</span>
                 <KbdGroup keys={signOutKeys()} />
               </Menu.Item>
@@ -189,4 +190,8 @@ export function PersonMenu({
       </Menu.Portal>
     </Menu.Root>
   );
+}
+
+function ItemIcon({ icon }: { icon: typeof CircleUser }) {
+  return <KeylineIcon icon={icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
 }
