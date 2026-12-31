@@ -1,4 +1,4 @@
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { ProfileCard } from "@/components/profile-card";
 import { openReport } from "@/components/report-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -8,18 +8,18 @@ import { useCard } from "@/home/load";
 import { getMe, useMe } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
-import { Check, Flag, Pen, User } from "@keyline-icons/react";
+import { Flag, User } from "@keyline-icons/react";
 import { Reaching } from "../actions";
 import { InCommon } from "../in-common";
 import { meet } from "../who";
 import type { PagedProfile, ProfilePage } from "./api";
 import { Showcases } from "./showcases";
-import { usePage, type PageData } from "./use-page";
+import { usePage } from "./use-page";
 
 /* Someone's profile page at /people/<name>: their banner and picture, the
  * showcases they chose in the order they gave them, and beside those what
- * they share with the reader. On their own page a person writes accolades
- * and arranges the parts right there. */
+ * they share with the reader. A person writes and arranges their own page
+ * in Settings › Your account (own-parts.tsx). */
 
 export { readAhead } from "./use-page";
 
@@ -39,30 +39,13 @@ export default function PersonScreen() {
       </Empty>
     );
   }
-  return <Page key={name} profile={data.state.profile} page={data.state.page} data={data} />;
+  return <Page key={name} profile={data.state.profile} page={data.state.page} />;
 }
 
-function OwnActions({ arranging, onArrange }: { arranging: boolean; onArrange: (next: boolean) => void }) {
-  const t = useT();
-  return (
-    <>
-      <Link to="/settings/account" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-        {t("profile.card.edit")}
-      </Link>
-      <Button size="sm" aria-pressed={arranging} onClick={() => onArrange(!arranging)} data-testid="profile-arrange">
-        <KeylineIcon icon={arranging ? Check : Pen} size={15} aria-hidden="true" />
-        {t(arranging ? "profile.page.done" : "profile.page.change")}
-      </Button>
-    </>
-  );
-}
-
-function Page({ profile, page, data }: { profile: PagedProfile; page: ProfilePage; data: PageData }) {
+function Page({ profile, page }: { profile: PagedProfile; page: ProfilePage }) {
   const t = useT();
   useMe(); // what the person may use decides what is drawn
-  const [asked, setAsked] = useSearchParams();
   const own = getMe()?.name === profile.name;
-  const arranging = own && asked.get("edit") !== null;
   const met = useCard(`${profile.name} met`, true, () => meet({ name: profile.name, displayName: profile.displayName }));
   const theirs = own ? null : met;
   const said = page.accolades.length > 0 || page.words.body !== "";
@@ -73,14 +56,16 @@ function Page({ profile, page, data }: { profile: PagedProfile; page: ProfilePag
         look="wide"
         actions={
           own ? (
-            <OwnActions arranging={arranging} onArrange={(next) => setAsked(next ? { edit: "" } : {}, { replace: true })} />
+            <Link to="/settings/account" className={buttonVariants({ variant: "secondary", size: "sm" })} data-testid="profile-edit">
+              {t("profile.card.edit")}
+            </Link>
           ) : (
             theirs !== null && <Reaching met={theirs} />
           )
         }
       />
       <div className={own ? "min-w-0" : "grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]"}>
-        <Showcases profile={profile} page={page} arranging={arranging} busy={data.busy} change={data.change} />
+        <Showcases profile={profile} page={page} />
         {theirs !== null && (
           <aside className="flex min-w-0 flex-col gap-3">
             <Card className="overflow-hidden not-has-[[data-in-common]]:hidden">
