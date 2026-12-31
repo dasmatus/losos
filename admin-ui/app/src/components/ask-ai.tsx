@@ -15,6 +15,7 @@ import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
 import { checkAiRoute, featureForAskContext, useAiRoute } from "@/ai/use-ai-route";
+import { AnswerNotes } from "@/components/ask-ai-notes";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -296,12 +297,7 @@ export function AskAiDialog({
                 {run.ask.error != null && `: ${run.ask.error}`}
               </FieldError>
             )}
-            {run.state === "answering" && run.ask.cut && <p className="text-[12px] text-ink">{t("together.ai.cut")}</p>}
-            {run.state === "answering" && run.ask.repeated === true && (
-              <p className="text-[12px] text-ink" data-slot="ai-repeated">
-                {t("together.ai.repeated")}
-              </p>
-            )}
+            {run.state === "answering" && <AnswerNotes ask={run.ask} />}
           </div>
         )}
       </DialogBody>

@@ -6,6 +6,7 @@ export default defineMessages({
   "dg.card.empty": { en: "Empty card", sk: "Prázdna karta", de: "Leere Karte" },
   "dg.card.group": { en: "Group", sk: "Skupina", de: "Gruppe" },
   "dg.card.groupLabel": { en: "Group", sk: "Skupina", de: "Gruppe" },
+  "dg.untitled": { en: "Untitled diagram", sk: "Diagram bez názvu", de: "Diagramm ohne Titel" },
   "dg.edit.edgeLabel": { en: "Arrow label", sk: "Popis šípky", de: "Pfeilbeschriftung" },
   "dg.edit.groupLabel": { en: "Group name", sk: "Názov skupiny", de: "Gruppenname" },
   "dg.edit.text": { en: "Card text, in Markdown", sk: "Text karty v Markdowne", de: "Kartentext in Markdown" },

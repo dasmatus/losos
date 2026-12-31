@@ -179,6 +179,10 @@ in
           LOSOS_ASSISTANT_URL = url;
           LOSOS_ASSISTANT_CONTEXT = toString context;
           LOSOS_ASSISTANT_THINKING = if ai.thinking then "1" else "0";
+        }
+        # What Ask AI and LosOS Tag read of the box's handbook.
+        // lib.optionalAttrs (config.losos.admin.handbook != null) {
+          LOSOS_HANDBOOK_PASSAGES = "${config.losos.admin.handbook}/passages";
         };
     };
 

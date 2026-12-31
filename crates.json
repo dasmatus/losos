@@ -196,6 +196,12 @@
       "why": "LosOS Office's rules with no I/O: kinds of document, package contents, import limits. no_std + alloc."
     },
     {
+      "path": "backend/handbook-core",
+      "fmt": true,
+      "test": true,
+      "why": "Which parts of the box's handbook answer a question, for Ask AI and LosOS Tag. no_std + alloc. backend and the assistant plugin read it by path."
+    },
+    {
       "path": "backend/search-core",
       "fmt": true,
       "test": true,

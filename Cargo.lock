@@ -6812,6 +6812,7 @@ dependencies = [
  "losos-gateway-core",
  "losos-graph",
  "losos-grow",
+ "losos-handbook-core",
  "losos-host-core",
  "losos-install-core",
  "losos-installer-core",
@@ -7103,6 +7104,17 @@ dependencies = [
 name = "losos-grow"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
+
+[[package]]
+name = "losos-handbook-core"
+version = "0.9.1"
+dependencies = [
+ "libm",
+ "losos-fields",
+ "losos-search-core",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "losos-hivemind"
@@ -7404,6 +7416,7 @@ version = "0.9.1"
 dependencies = [
  "losos-ai-guard",
  "losos-fields",
+ "losos-handbook-core",
  "losos-plugin",
  "losos-states",
  "serde",

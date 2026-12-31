@@ -10,6 +10,8 @@
 #   * an ask runs with Chat off (a page's or a call's ask has no room);
 #   * the request offers the box's tools and asks for a short think;
 #   * the box runs the tools and hands their results back to the model;
+#   * a question about the box comes with the handbook's parts, and one the
+#     handbook says nothing about does not;
 #   * the answer the ask ends with is the model's second round, and a
 #     call agent's `voice` ask takes the same loop.
 { pkgs }:
@@ -42,6 +44,7 @@ pkgs.testers.nixosTest {
         LOSOS_TAG = "1";
         LOSOS_TAG_MODEL = model;
         LOSOS_TAG_URL = "http://127.0.0.1:11434";
+        LOSOS_HANDBOOK_PASSAGES = "${lososPkgs.losos-handbook}/passages";
       };
       systemd.services.tag-model-stand-in = {
         wantedBy = [ "multi-user.target" ];
@@ -124,5 +127,13 @@ pkgs.testers.nixosTest {
         assert seen["state"] == "done", seen
         assert "losos-tag" in seen["answer"], seen
         assert len(requests()) == 4
+
+    with subtest("a question about the box comes with the handbook's parts"):
+        assert "LosOS handbook" not in json.dumps(requests()[-1]["messages"]), requests()[-1]
+        seen = ask({"question": "How do I back up my box?"})
+        assert seen["state"] == "done", seen
+        told = json.dumps(requests()[4]["messages"])
+        assert "LosOS handbook" in told and "recovery code" in told, told
+        assert requests()[4].get("temperature") == 0.2, requests()[4]
   '';
 }

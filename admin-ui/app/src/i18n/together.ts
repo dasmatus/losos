@@ -136,6 +136,7 @@ export default defineMessages({
     sk: "Odpoveď sa začala opakovať, preto tu končí.",
     de: "Die Antwort begann sich zu wiederholen und endet deshalb hier.",
   },
+  "together.ai.handbook": { en: "From the handbook:", sk: "Z príručky:", de: "Aus dem Handbuch:" },
   "together.ai.answeredOnBox": { en: "Answered on the box", sk: "Odpovedalo sa na boxe", de: "Auf der Box beantwortet" },
   "together.ai.failed": {
     en: "The box's AI could not answer",

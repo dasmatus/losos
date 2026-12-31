@@ -76,14 +76,14 @@ losos-owner-core = { path = "owner-core" }
 losos-ci-core = { path = "ci-core" }
 losos-calls-core = { path = "calls-core" }
 losos-logs-core = { path = "logs-core" }
-# And for src/people.rs and src/signon/.
-losos-people-core = { path = "people-core" }
+losos-people-core = { path = "people-core" } # for src/people.rs, the next for src/signon/
 losos-sign-in-core = { path = "sign-in-core" }
 losos-convert = { path = "convert" }
 losos-cloud-core = { path = "cloud-core" }
 losos-office-core = { path = "office-core" }
 losos-workbook-core = { path = "workbook-core" }
 losos-search-core = { path = "search-core" }
+losos-handbook-core = { path = "handbook-core" } # what LosOS Tag reads of the handbook
 # losos-project/common's generic parts, shared with LosOS Desktop:
 losos-trace = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 losos-grow = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }

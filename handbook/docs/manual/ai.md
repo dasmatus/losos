@@ -84,6 +84,21 @@ holds the small model an earlier version kept there deletes it the next
 time it opens LosOS. The dialog says **Answered on the box** under each
 answer.
 
+## Questions about LosOS
+
+When you ask about LosOS or your box, Ask AI and LosOS Tag first look the
+question up in this handbook. The box has its own copy, so this works
+without the internet. The model reads up to three short parts that match,
+and the answer links them under **From the handbook**. In a chat the links
+are on the last line of the answer.
+
+The box looks in the language of the page first, then in the other two.
+When nothing in the handbook matches, the model gets only your question and
+what you showed it.
+
+The model can still get a step wrong. Read the linked page before you do
+something you can't undo, such as erasing the box.
+
 ## No loops, and thinking if you want it
 
 A model as small as Qwen 3.5 0.8B can write the same sentence again and again

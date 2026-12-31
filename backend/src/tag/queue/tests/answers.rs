@@ -117,6 +117,7 @@ fn a_builtin_turn_keeps_completed_tool_calls() {
                 .arguments(r#"{"query":"ferry"}"#.into())
                 .done()])
             .made_from(MadeFrom::Guarded)
+            .links(String::new())
             .done()
     );
 }

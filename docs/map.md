@@ -37,6 +37,7 @@ list in `ci.yml`.
 | `backend/db` | the tables of the box's services on Turso's engine, and the copy a backup takes | `backend`, the backup |
 | `backend/office-core` | LosOS Office's rules, `no_std`: packages, imports, folder ids | `backend` |
 | `backend/search-core` | the rules of the search inside files, `no_std` | `backend` |
+| `backend/handbook-core` | which parts of the box's handbook belong to a question, for Ask AI and LosOS Tag, `no_std` | `backend` |
 | `backend/workbook-core` | LosOS Sheets' file formats, `no_std`: Excel, CSV, ODF | `backend` |
 | `backend/apps-core` | an app's rules, `no_std`: its Compose file, its stack, names and ports | `backend`, `backend/store-core` |
 | `backend/store-core` | the Store's rules, `no_std`: catalogues, installs, templates | `backend` |
