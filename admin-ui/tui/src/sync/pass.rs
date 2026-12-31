@@ -111,6 +111,7 @@ impl Pass<'_> {
             .device(self.device)
             .done();
         for (at, step) in steps.iter().enumerate() {
+            self.unpaused(apply.base())?;
             let outcome = apply.step(step);
             self.note(&mut report, step, outcome, apply.base_mut())?;
             if step.counts() {
@@ -193,7 +194,7 @@ impl Pass<'_> {
         Ok(base)
     }
 
-    fn disk(error: &std::io::Error) -> Problem {
+    pub(super) fn disk(error: &std::io::Error) -> Problem {
         Problem::new("losos::sync::folder", error.to_string())
     }
 }

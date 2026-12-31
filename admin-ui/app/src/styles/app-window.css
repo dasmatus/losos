@@ -3,6 +3,8 @@
  * `data-losos-app` on <html> says there is a window to make space for:
  * `page`, `left` and `both` say which top corner the page holds the buttons in,
  * `system` leaves macOS's own their corner. */
+@import "./app-sync.css";
+
 @layer components {
   [data-losos-app-slot],
   [data-losos-app-space] {

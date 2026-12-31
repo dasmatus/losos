@@ -176,9 +176,9 @@ export default defineMessages({
     de: "Dein Name, dein Passwort und die Zwei-Faktor-Anmeldung bei LosOS Login.",
   },
   "settings.panes.account.keywords": {
-    en: "",
-    sk: "účet profil meno heslo dvojstupňové prihlásenie overovacia aplikácia prístupový kľúč kód",
-    de: "Konto Profil Name Passwort Zwei-Faktor Anmeldung Authenticator Passkey Sicherheitsschlüssel Code",
+    en: "sync files this device app",
+    sk: "účet profil meno heslo dvojstupňové prihlásenie overovacia aplikácia prístupový kľúč kód synchronizácia súbory",
+    de: "Konto Profil Name Passwort Zwei-Faktor Anmeldung Authenticator Passkey Sicherheitsschlüssel Code Abgleich Dateien",
   },
   "settings.panes.access.label": {
     en: "Access tokens",

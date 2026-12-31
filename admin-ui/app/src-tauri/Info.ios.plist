@@ -11,10 +11,13 @@
   <key>UIBackgroundModes</key>
   <array>
     <string>fetch</string>
+    <!-- mobile/ios/silence.mm, and only that -->
+    <string>audio</string>
   </array>
   <key>BGTaskSchedulerPermittedIdentifiers</key>
   <array>
     <string>us.dasmat.losos.companion.sync</string>
+    <string>us.dasmat.losos.companion.copy</string>
   </array>
 </dict>
 </plist>

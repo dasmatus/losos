@@ -29,6 +29,10 @@ impl Watch<'_> {
         let shown = super::explorer::Explorer::show(&self.pass);
         let mut goes_on = || goes_on() && self.pass.folder().wanted();
         while goes_on() {
+            if self.pass.folder().paused() {
+                self.hold(&mut goes_on, &mut seen);
+                continue;
+            }
             let started = Instant::now();
             let done = self.once(&mut seen);
             let failed = done.is_err();
@@ -38,7 +42,7 @@ impl Watch<'_> {
             }
             let rest = Watch::rest(started.elapsed(), failed);
             let until = Instant::now() + rest;
-            while goes_on() && Instant::now() < until {
+            while goes_on() && !self.pass.folder().paused() && Instant::now() < until {
                 std::thread::sleep(Duration::from_millis(250));
             }
         }
@@ -49,6 +53,19 @@ impl Watch<'_> {
         Ok(())
     }
 
+    /// Say that it is paused, and wait until it no longer is.
+    fn hold(&self, goes_on: &mut impl FnMut() -> bool, seen: &mut impl FnMut(&Status)) {
+        let folder = self.pass.folder();
+        let status = self.pass.status().with_stage(Stage::Paused);
+        if let Err(error) = status.save(folder.state()) {
+            tracing::warn!(%error, "the status could not be written");
+        }
+        seen(&status);
+        while goes_on() && folder.paused() {
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
+
     /// Sync once, with the status kept in the record.
     ///
     /// # Errors
@@ -56,7 +73,7 @@ impl Watch<'_> {
     pub fn once(&self, mut seen: impl FnMut(&Status)) -> Result<super::Report> {
         let state = self.pass.folder().state();
         let mut last = Status::load(state);
-        if matches!(last.stage(), Stage::Off | Stage::Failed) {
+        if matches!(last.stage(), Stage::Off | Stage::Paused | Stage::Failed) {
             last = self.pass.status();
             seen(&last);
         }
@@ -71,6 +88,9 @@ impl Watch<'_> {
             }
         };
         self.pass.settle(&mut tell).inspect_err(|problem| {
+            if problem.code() == "losos::sync::paused" {
+                return;
+            }
             tell(
                 &Status::default()
                     .with_stage(Stage::Failed)

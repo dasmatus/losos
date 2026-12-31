@@ -1,6 +1,8 @@
 {
   "why": {
     "cargo:rhai": "The language an administrator writes password rules in is Rhai with a few words of its own, as the owner asked.",
+    "cargo:ksni": "The LosOS app's tray icon on Linux over D-Bus. Tauri's own needs libappindicator, which no Flatpak runtime has.",
+    "cargo:tauri-plugin-single-instance": "Opening the LosOS app while it runs in the tray shows that one's window, where a second one would sync the same folder.",
     "cargo:math-core": "It draws the formulas of papers through losos-mdx; backend/formula-help-core asks the same version whether a formula can be drawn, so the editor and the page agree.",
     "cargo:actix-http": "LosOS Cloud calls its own routes inside the process, and only this crate builds the request they take.",
     "cargo:actix-service": "The trait that calls actix-web's router in the process; actix-web does not re-export all of it.",

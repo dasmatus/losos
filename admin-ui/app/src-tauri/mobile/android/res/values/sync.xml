@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sync_name">LosOS Cloud sync</string>
+    <string name="sync_looking">Looking for changes</string>
+    <string name="sync_working">Syncing, %1$d of %2$d</string>
+    <string name="sync_synced">Up to date</string>
+    <string name="sync_paused">Paused</string>
+    <string name="sync_failed">Not syncing</string>
+    <string name="sync_pause">Pause syncing</string>
+    <string name="sync_resume">Resume syncing</string>
 </resources>

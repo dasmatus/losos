@@ -291,7 +291,7 @@ The window has no title bar. The app's user agent ends in `LosOSApp/<version>
 the cookie `losos_app` (`modules/app-window.nix`), which makes the web UI keep
 places for the app (`src/components/app-slots.tsx`): the window's buttons in
 the top right corner, macOS's own over the sidebar, the app's actions on the
-Overview and the state of syncing at the bottom of the sidebar. `frame.js` fills only
+Overview and the state of syncing in Settings › Your account. `frame.js` fills only
 those. A page without them gets the buttons in the same corner.
 
 On Linux the desktop's settings decide this

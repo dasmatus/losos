@@ -6,6 +6,7 @@ mod explorer;
 mod nested;
 mod owner;
 mod pair;
+mod paused;
 #[cfg(not(target_arch = "wasm32"))]
 mod restart;
 mod shelf;
