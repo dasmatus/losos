@@ -6,20 +6,18 @@
 
 use clap::{Args, Parser, Subcommand};
 use losos_ctl::facade::{call_backend, BackendFailure};
-use losos_ctl::install_screen::{Ending, FirmwareMenu, Offer, Row, Sending};
+use losos_ctl::install_screen::{Ending, Offer, Row, Sending};
 use losos_ctl::installer::{parse_tang, resolve_tpm, staged_claim, Tang};
 use losos_ctl::installer_io::{
-    booted_in_bios, load_gpg_keys, request_edge_tang, run_install, secure_boot_state, tpm_present,
-    Flags, Splash,
+    load_gpg_keys, request_edge_tang, run_install, secure_boot_state, tpm_present, Flags, Splash,
 };
 use losos_ctl::model::Mode;
 use losos_ctl::overrides::{HostName, Overrides};
 use losos_ctl::{install_report, install_watch::ActiveWatch};
 use losos_report::{install, Progress, Report, Target};
-use std::io::{IsTerminal, Read, Write};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{Duration, Instant};
 
 #[derive(Parser)]
 #[command(
@@ -245,32 +243,6 @@ fn parse_host_name(name: &str) -> Result<String, String> {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum FirmwareMode {
-    Bios,
-    Uefi,
-    Autodetect,
-}
-
-impl FirmwareMode {
-    fn parse(choice: &str) -> Option<Self> {
-        match choice.trim() {
-            "1" => Some(Self::Bios),
-            "2" => Some(Self::Uefi),
-            "" | "3" => Some(Self::Autodetect),
-            _ => None,
-        }
-    }
-
-    fn bios_override(self) -> Option<bool> {
-        match self {
-            Self::Bios => Some(true),
-            Self::Uefi => Some(false),
-            Self::Autodetect => None,
-        }
-    }
-}
-
 /// The parsed `--drives` list.
 ///
 /// A newtype rather than `Vec<String>` because clap reads `Option<Vec<T>>` as
@@ -297,117 +269,6 @@ fn parse_drives(s: &str) -> Result<DriveList, String> {
 /// Reject an invalid mode while parsing, so no bad value ever reaches the bus.
 fn parse_mode(s: &str) -> Result<Mode, String> {
     Mode::parse(s).ok_or_else(|| "mode must be 'local' or 'mesh'".to_string())
-}
-
-/// How long the ISO's firmware menu waits before taking the default.
-///
-/// The installer medium is set-and-forget: insert it, boot, walk away. A menu
-/// that waits forever would park an unattended reinstall at the prompt, and
-/// the CI gate `nix/tests/iso-boot.py`, which never types anything, would time out
-/// waiting for the installer's DNS lookup. So no answer means autodetect.
-const FIRMWARE_MENU_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// One answer to the firmware prompt, or why there is none.
-#[derive(Debug)]
-enum MenuInput {
-    Line(String),
-    Timeout,
-    Eof,
-}
-
-fn select_firmware(explicit: Option<bool>, interactive: bool) -> std::io::Result<Option<bool>> {
-    if let Some(bios) = explicit {
-        return Ok(Some(bios));
-    }
-    if !interactive {
-        return Ok(None);
-    }
-    prompt_firmware(
-        read_stdin_line,
-        FIRMWARE_MENU_TIMEOUT,
-        &mut std::io::stdout(),
-    )
-}
-
-/// Read one line from stdin, giving up after `timeout`.
-///
-/// poll(2) rather than a reader thread: a thread left blocked in `read_line`
-/// after a timeout would keep reading the terminal for the rest of the
-/// install; disko and systemd-cryptenroll inherit it, and nothing may read
-/// from it under them. (Neither prompts any more — both modes format from
-/// the generated keyfile — but a stray reader would still eat the first
-/// line typed at a later `nmtui`.)
-/// The terminal is in canonical mode, so a readable stdin holds one whole
-/// line and `read_line` does not buffer past it.
-fn read_stdin_line(timeout: Duration) -> std::io::Result<MenuInput> {
-    use rustix::event::{poll, PollFd, PollFlags, Timespec};
-    let stdin = std::io::stdin();
-    let deadline = Instant::now() + timeout;
-    let ready = loop {
-        let left = deadline.saturating_duration_since(Instant::now());
-        let wait = Timespec::try_from(left).unwrap_or(Timespec {
-            tv_sec: i64::MAX,
-            tv_nsec: 0,
-        });
-        let mut fds = [PollFd::new(&stdin, PollFlags::IN)];
-        // A signal is not an answer: wait out the rest of the deadline.
-        let polled = poll(&mut fds, Some(&wait));
-        if polled != Err(rustix::io::Errno::INTR) {
-            break polled?;
-        }
-    };
-    if ready == 0 {
-        return Ok(MenuInput::Timeout);
-    }
-    let mut line = String::new();
-    if stdin.read_line(&mut line)? == 0 {
-        Ok(MenuInput::Eof)
-    } else {
-        Ok(MenuInput::Line(line))
-    }
-}
-
-/// The menu itself, over an injectable line source, so the timeout and the
-/// retry loop are unit-testable. A timeout or EOF picks autodetect; the
-/// deadline is overall, so retyping garbage cannot extend it.
-fn prompt_firmware(
-    mut read_line: impl FnMut(Duration) -> std::io::Result<MenuInput>,
-    timeout: Duration,
-    out: &mut impl Write,
-) -> std::io::Result<Option<bool>> {
-    let deadline = Instant::now() + timeout;
-    loop {
-        writeln!(out, "Choose the firmware mode for the installed system:")?;
-        writeln!(out, "  1) BIOS")?;
-        writeln!(
-            out,
-            "  2) UEFI (requires this installer to be booted in UEFI mode)"
-        )?;
-        writeln!(
-            out,
-            "  3) Autodetect (use the firmware that booted this installer)"
-        )?;
-        write!(
-            out,
-            "Selection [3, chosen automatically after {}s]: ",
-            timeout.as_secs()
-        )?;
-        out.flush()?;
-
-        let left = deadline.saturating_duration_since(Instant::now());
-        match read_line(left)? {
-            MenuInput::Line(line) => match FirmwareMode::parse(&line) {
-                Some(mode) => return Ok(mode.bios_override()),
-                None => writeln!(out, "Choose 1, 2, or 3.")?,
-            },
-            MenuInput::Timeout => {
-                writeln!(out)?;
-                writeln!(out, "No choice made; autodetecting.")?;
-                return Ok(None);
-            }
-            MenuInput::Eof => return Ok(None),
-        }
-    }
 }
 
 fn main() -> ExitCode {
@@ -453,39 +314,12 @@ fn main() -> ExitCode {
 
 /// Keep a line in the install log (`/run/losos-install/output.log`) and on
 /// the tty2 log console, never on tty1, where the boot screen is: used for
-/// the disk unlock choice and where it came from.
+/// the firmware and disk unlock choices and where they came from.
 fn log_only(message: &str) {
     install_report::keep_line(message);
     if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty2") {
         let _ = writeln!(tty, "{message}");
     }
-}
-
-/// The firmware menu on the splash's panel: the same three choices and the
-/// same timeout as on text, with the seconds left counting down. Keys
-/// other than 1, 2 and 3 are not Plymouth's to pass on, so there is nothing
-/// to retype; no answer is autodetect.
-fn splash_firmware(splash: Splash) -> Option<bool> {
-    let banner = secure_boot_state().banner();
-    println!(
-        "losos-install: firmware menu on the boot screen: 1 BIOS, 2 UEFI, 3 autodetect \
-         (autodetect in {} s)",
-        FIRMWARE_MENU_TIMEOUT.as_secs()
-    );
-    let key = splash.key(Some("123"), Some(FIRMWARE_MENU_TIMEOUT), |left| {
-        let secs = left.as_secs() + u64::from(left.subsec_nanos() > 0);
-        splash.show(&FirmwareMenu::rows(banner, secs));
-    });
-    let mode = key.as_deref().and_then(FirmwareMode::parse);
-    println!(
-        "losos-install: firmware mode: {}",
-        match mode {
-            Some(FirmwareMode::Bios) => "BIOS",
-            Some(FirmwareMode::Uefi) => "UEFI",
-            _ => "autodetect",
-        }
-    );
-    mode.and_then(FirmwareMode::bios_override)
 }
 
 /// Report a stopped install on stderr, and on the splash's panel too, which waits
@@ -607,17 +441,6 @@ fn offer_report(splash: Splash, rows: &[Row], target: &Target, report: &Report) 
     }
 }
 
-fn validate_firmware_choice(
-    target_bios: Option<bool>,
-    installer_bios: bool,
-) -> Result<(), &'static str> {
-    if installer_bios && target_bios == Some(false) {
-        Err("cannot install for UEFI when the installer was booted in BIOS mode; reboot the installer in UEFI mode")
-    } else {
-        Ok(())
-    }
-}
-
 fn run(cli: Cli) -> Result<(), BackendFailure> {
     let json = match cli.command {
         Command::State { .. } => call_backend("State", &())?,
@@ -673,36 +496,20 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
 /// The installer half, shared verbatim by `install` and `provision`:
 /// a provision only stages first.
 fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
-    // Line-buffering keeps the installer's progress visible when stdout is a pipe.
-    let explicit_bios = args
-        .firmware
-        .bios
-        .then_some(true)
-        .or_else(|| args.firmware.uefi.then_some(false));
     let on_installer_iso = std::env::var_os("LOSOS_INSTALLER_ISO").is_some();
-    // The medium's boot screen hosts the menu, steps, result and keys.
+    // The medium's boot screen hosts the steps, result and keys.
     let splash = Splash::detect().filter(|_| on_installer_iso && args.emit_target.is_none());
-    let interactive = on_installer_iso
-        && std::io::stdin().is_terminal()
-        && std::io::stdout().is_terminal()
-        && args.emit_target.is_none();
-    // The boot screen shows whether the firmware verified this medium.
+    // Whether the firmware verified this medium.
     if on_installer_iso {
         println!("{}", secure_boot_state().banner());
     }
-    let bios = match (splash, explicit_bios) {
-        (Some(splash), None) => splash_firmware(splash),
-        _ => match select_firmware(explicit_bios, interactive) {
-            Ok(bios) => bios,
-            Err(e) => {
-                eprintln!("losos-install: cannot read firmware selection: {e}");
-                return ExitCode::FAILURE;
-            }
-        },
+    let firmware = match args
+        .firmware
+        .decide(on_installer_iso && args.emit_target.is_none())
+    {
+        Ok(firmware) => firmware,
+        Err(e) => return install_failed(splash, &e),
     };
-    if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
-        return install_failed(splash, e);
-    }
     let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso) {
         Ok(choice) => choice,
         Err(e) => return install_failed(splash, &e),
@@ -719,7 +526,7 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
     let mut opts = Flags::build()
         .tpm(tpm)
         .tang(choice.tang().clone())
-        .bios(bios)
+        .bios(Some(firmware.is_bios()))
         .drives(args.drives.clone().map(|d| d.0))
         .no_install(args.no_install)
         .disko_script(args.disko_script.clone())
@@ -775,6 +582,8 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
 
 #[path = "losos-ctl/finished.rs"]
 mod finished;
+#[path = "losos-ctl/firmware_choice.rs"]
+mod firmware_choice;
 #[path = "losos-ctl/provision.rs"]
 mod provision;
 #[cfg(test)]

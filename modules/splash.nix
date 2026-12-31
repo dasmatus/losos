@@ -23,8 +23,7 @@
 #
 # The installer medium boots under the same screen. There the panel is the
 # installer's (modules/installer.nix, backend/installer-core/src/screen.rs): the
-# firmware menu answered with a key press, the steps as they run, and how
-# the install ended. Without a display it runs in text on tty1 as before.
+# steps as they run, and how the install ended. Without a display it runs in text on tty1 as before.
 {
   config,
   lib,

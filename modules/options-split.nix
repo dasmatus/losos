@@ -6,6 +6,7 @@
   imports = [
     ./options-ai.nix
     ./options-docker.nix
+    ./options-installer.nix
     ./options-chat-gifs.nix
     ./options-identity-rqlite.nix
     ./options-retired.nix
