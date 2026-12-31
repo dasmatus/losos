@@ -13,6 +13,10 @@ export interface ContactSuggestion {
   matrixId: string | null;
   meshAddress: string | null;
   contactId: string | null;
+  /** Their account in this box's LosOS Repos. */
+  account: string | null;
+  /** The box they are on, when it is another one. */
+  boxName: string | null;
 }
 
 export interface Search {
