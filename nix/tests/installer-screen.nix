@@ -183,6 +183,7 @@ pkgs.testers.nixosTest {
         chip.succeed("touch /run/losos-go")
         chip.wait_for_text("The disks are ready")
         chip.screenshot("chip-finished")
-        chip.succeed("cryptsetup luksDump /dev/persist-vg/persist | grep -q systemd-tpm2")
+        dump = chip.succeed("${pkgs.cryptsetup}/bin/cryptsetup luksDump /dev/persist-vg/persist")
+        assert "systemd-tpm2" in dump, dump
   '';
 }
