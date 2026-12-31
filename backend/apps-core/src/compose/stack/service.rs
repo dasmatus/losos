@@ -19,6 +19,8 @@ pub(super) struct Service<'a> {
     name: &'a str,
     shaped: &'a Value,
     uid: u32,
+    /// It runs as a user the file or the image names, not as `uid`.
+    own_user: bool,
     /// The folder the app's mounted files are laid out in.
     files: &'a str,
     /// It holds a port of the box.
@@ -67,7 +69,8 @@ impl Service<'_> {
         let mounts = self.mounts()?;
         let keeps = mounts.iter().any(Self::is_kept);
         service.insert("volumes".into(), Value::Array(mounts));
-        for (kind, mode) in [("secrets", 0o400), ("configs", 0o444)] {
+        let secret = if self.own_user { 0o444 } else { 0o400 };
+        for (kind, mode) in [("secrets", secret), ("configs", 0o444)] {
             let shares: Vec<Value> = self.list(kind).map(|one| self.share(one, mode)).collect();
             if !shares.is_empty() {
                 service.insert(kind.into(), Value::Array(shares));

@@ -7,6 +7,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/hint";
 import { FieldError, Input } from "@/components/ui/input";
+import { SuggestInput } from "@/components/ui/suggest-input";
 import { useT } from "@/lib/i18n-react";
 import { pathKey, type Changes, type Path } from "@/screens/settings/values-form";
 import { ServiceValues } from "./service-values";
@@ -52,8 +53,10 @@ export function ServiceConfigForm({
   disabled: boolean;
 }) {
   const t = useT();
-  const knownId = React.useId();
-  const known = ServiceValues.suggestions(installRef).filter(({ name }) => !rows.some((row) => row.key === name));
+  const known = ServiceValues.suggestions(installRef).map(({ name, about }) => ({
+    value: name,
+    about: about === undefined ? undefined : t(about),
+  }));
 
   const update = (id: string, patch: Partial<ConfigRow>): void => {
     onChange(rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -66,11 +69,6 @@ export function ServiceConfigForm({
           <span>{t("storeServices.install.configuration")}</span>
         </Hint>
       </legend>
-      <datalist id={knownId}>
-        {known.map(({ name, about }) => (
-          <option key={name} value={name} label={about === undefined ? undefined : t(about)} />
-        ))}
-      </datalist>
       {rows.map((row) => (
         <div key={row.id} data-testid="store-service-config-row">
           <div className="flex items-end gap-2">
@@ -78,14 +76,14 @@ export function ServiceConfigForm({
               <span className="text-[12px] text-ink">
                 {t("storeServices.install.key")}
               </span>
-              <Input
+              <SuggestInput
                 value={row.key}
-                list={knownId}
+                suggestions={known.filter(({ value }) => !rows.some((other) => other !== row && other.key === value))}
                 autoComplete="off"
                 spellCheck={false}
                 className="h-8 font-mono text-[12.5px]"
                 data-testid="store-service-config-key"
-                onChange={(event) => update(row.id, { key: event.target.value })}
+                onValueChange={(key) => update(row.id, { key })}
               />
             </label>
             <label className="flex min-w-0 flex-1 flex-col gap-1">

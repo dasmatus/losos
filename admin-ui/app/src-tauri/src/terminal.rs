@@ -51,7 +51,7 @@ impl Terminal {
         }
     }
 
-    /// Say on the native page what is missing; `losos` is downloaded there.
+    /// Say on the native page what is missing; `losos` is installed there.
     pub(crate) fn missing(window: &WebviewWindow, refused: Failure) {
         let desk = window.state::<Desk>();
         if let Some((_, visit)) = desk.place() {

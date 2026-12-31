@@ -1,7 +1,7 @@
 //! The labels of an app's service.
 
 use super::super::scalar::Scalar;
-use crate::apps::Refusal;
+use crate::apps::{Refusal, ShapeCtx};
 use alloc::{
     collections::BTreeMap,
     format,
@@ -14,18 +14,23 @@ pub(super) struct Labels;
 
 impl Labels {
     /// The labels `service` keeps: its own as text, without any under
-    /// `traefik.` or `losos.`, which are the box's to set, and the app's name.
+    /// `traefik.` or `losos.`, which are the box's to set, and whose it is.
     pub(super) fn kept(
         service: &str,
         value: Option<Value>,
-        release: &str,
+        ctx: &ShapeCtx,
     ) -> Result<Value, Refusal> {
         let mut labels = Self::read(service, value)?;
         labels.retain(|key, _| {
             let key = key.trim().to_ascii_lowercase();
             !key.starts_with("traefik.") && !key.starts_with("losos.")
         });
-        labels.insert("losos.app".into(), release.to_string());
+        let whose = if ctx.is_service() {
+            "losos.store.id"
+        } else {
+            "losos.app"
+        };
+        labels.insert(whose.into(), ctx.release().clone());
         Ok(json!(labels))
     }
 

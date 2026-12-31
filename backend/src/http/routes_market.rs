@@ -28,6 +28,11 @@ impl Routes {
                 web::post().to(AppRoutes::post_app_compose),
             )
             .route(
+                "/api/apps/compose/{release}",
+                web::get().to(AppRoutes::get_app_compose),
+            )
+            .route("/api/apps/check", web::post().to(AppRoutes::post_app_check))
+            .route(
                 "/api/apps/remove",
                 web::post().to(AppRoutes::post_app_remove),
             )

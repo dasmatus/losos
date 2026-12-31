@@ -47,7 +47,8 @@ import { EditorQuickActions, ReaderQuickActions } from "../../quick-text";
 import { PageMenu } from "../paper/page-menu";
 import { activeAt, formatKeys, headingAt, run, type Action, type Words } from "./format";
 import { linkAt } from "./context";
-import { Filmstrip, Presenter, SlideView } from "./slide";
+import { Presenter } from "./presenter";
+import { Filmstrip, SlideView } from "./slide";
 import { deleteSlideAt, duplicateSlideAt, isDeck, moveSlideAt, slideAt, splitSlides } from "./slides";
 import { MarkdownToolbar } from "./toolbar";
 import { ShortcutsDialog } from "../paper/shortcuts";
@@ -321,9 +322,8 @@ export function MarkdownOffice({ entry: first, meta, onClose }: { entry: Entry; 
 
       <div className="relative flex min-h-0 flex-1" aria-busy={!loaded}>
         {deck && (
-          // The strip scrolls in the height the window leaves it. Without
-          // min-h-0 the column grows with the slides and the shell clips them.
-          <aside className="flex h-full min-h-0 w-52 shrink-0 flex-col overflow-hidden border-r border-hair bg-surface max-md:hidden">
+          // Without min-h-0 the column grows with the slides and the shell clips them.
+          <aside className="flex h-full min-h-0 w-52 shrink-0 flex-col overflow-hidden border-r border-hair bg-sunk max-md:hidden">
             <Filmstrip slides={slides} current={current} resolver={resolver} onPick={goToSlide} onPresent={() => setPresenting(current)} view={view} />
           </aside>
         )}
@@ -364,7 +364,7 @@ export function MarkdownOffice({ entry: first, meta, onClose }: { entry: Entry; 
           <section ref={slideRef} className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto bg-sunk p-6" data-testid="md-stage">
             <ReaderQuickActions container={slideRef} app="office" path={entry.path} title={entry.name} />
             {slides[current] !== undefined && (
-              <SlideView slide={slides[current]} resolver={resolver} className="max-w-full rounded-card shadow-card ring-1 ring-line" current />
+              <SlideView slide={slides[current]} resolver={resolver} className="max-w-full" current />
             )}
           </section>
         )}
