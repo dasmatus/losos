@@ -1,10 +1,13 @@
-/* The two Neon Functions beside the cache proxy, for `neon deploy`. */
+/* The two Neon Functions and the bucket beside the cache proxy, for `neon deploy`. */
 import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
   functions: {
     history: { name: "Cache history", source: "src/history.ts" },
     releases: { name: "Release list", source: "src/releases.ts" },
+  },
+  buckets: {
+    uploads: { access: "private" },
   },
   triggers: {
     // The proxy keeps itself awake from 07:00 to 19:00 UTC (render.yaml), so

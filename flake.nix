@@ -257,8 +257,7 @@
                 losos.installer.package = self.packages.${system}.losos-ctl;
                 losos.installer.uiPackage = self.packages.${system}.losos-admin-ui;
                 # Booting the ISO runs the installer on tty1, under the boot
-                # screen where it draws, which presents the firmware-mode menu
-                # before destructive work.
+                # screen where it draws, and erases the disks unasked.
                 losos.installer.autorun = true;
                 # The GitHub App problem reports sign in with: CI's Actions
                 # variable LOSOS_ABRT_VAR, read only by an `--impure` build
@@ -332,17 +331,15 @@
             common.nixosModules.branding
             ./modules/branding.nix
             ./modules/live-branding.nix
-            # The boot screen, which hosts the installer: its menu, its
-            # steps and how it ended on the panel under the salmon.
+            # The boot screen, which hosts the installer: its steps
+            # and how it ended on the panel under the salmon.
             ./modules/splash.nix
           ];
         };
         # Edge-prefilled installer medium: `iso` whose autorun install seals
         # the disk key to the TPM2 AND the edge this medium was built for
-        # (modules/options.nix, losos.installer.tangEdge). The questions stay
-        # the questions: the firmware menu still waits out its 30 s, and an
-        # explicit flag an operator types onto `losos-install` outranks the
-        # prefill. What the medium does not do is silently fall back: a box
+        # (modules/options.nix, losos.installer.tangEdge). A flag an operator
+        # types onto `losos-install` outranks the prefill. What the medium does not do is silently fall back: a box
         # with no chip stops with the reason, it does not install weaker
         # than the medium was built for.
         #
@@ -380,8 +377,7 @@
         # in its install-target.nix and never needs an edge, to unlock or to
         # run (modules/edgeless.nix, handbook/docs/in-depth/edgeless.md). The
         # fallback for a mesh that must work before the edge does: boxes find
-        # each other by mDNS on their own network. The firmware menu and its
-        # 30 s stay; `--tang-edge` is refused (modules/installer.nix). A
+        # each other by mDNS on their own network. `--tang-edge` is refused (modules/installer.nix). A
         # distinct label and file name, like `iso-edge`.
         iso-edgeless = self.nixosConfigurations.iso.extendModules {
           modules = [

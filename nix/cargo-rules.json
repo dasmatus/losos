@@ -590,9 +590,8 @@
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-ctl.rs": {
-      "constant": 1,
-      "free-function": 14,
-      "long-doc-comment": 6,
+      "free-function": 9,
+      "long-doc-comment": 4,
       "short-name": 2
     },
     "backend/src/bin/losos-mail.rs": {
@@ -1104,7 +1103,7 @@
     },
     "backend/src/installer_io.rs": {
       "free-function": 12,
-      "long-doc-comment": 10
+      "long-doc-comment": 9
     },
     "backend/src/io_backend.rs": {
       "constant": 13,

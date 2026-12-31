@@ -85,7 +85,7 @@
 
 .soonGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 /* Not here yet: the recessed fill and a dashed rule instead of a raised
@@ -194,11 +194,6 @@
 }
 
 /* ── Narrower screens: the SPA's own breakpoint, then a phone ─────────── */
-@media (max-width: 996px) {
-  .soonGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 640px) {
   .page {
     padding: 0.5rem 1rem 3rem;
