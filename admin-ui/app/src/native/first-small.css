@@ -1,0 +1,35 @@
+/* The app's first screens in a window smaller than a phone, as a tiling
+ * desktop makes them. After first-salmon.css. */
+
+/* A strip of a window: the sentence and the buttons in sight together. */
+@media (max-height: 340px) {
+  .first-say {
+    font-size: clamp(22px, 11vh, 36px);
+  }
+  .first-page .wizard-step {
+    padding-block: 8px;
+  }
+  .first-actions {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .first-action,
+  .first-choose {
+    min-height: 40px;
+    padding-inline: 16px;
+    font-size: 16px;
+  }
+  .first-code {
+    gap: 2px 14px;
+    margin-top: 8px;
+    font-size: 15px;
+  }
+}
+
+/* A column of one: the certificate's groups keep four to a row. */
+@media (max-width: 340px) {
+  .first-code {
+    column-gap: 10px;
+    font-size: 15px;
+  }
+}

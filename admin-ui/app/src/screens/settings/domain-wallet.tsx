@@ -210,7 +210,7 @@ export function DomainWallet({
                 placeholder={t("panes.market.usdc.password")}
                 value={password}
                 disabled={off}
-                className="w-[13rem]"
+                className="w-[min(13rem,45vw)]"
                 onChange={(event) => setPassword(event.target.value)}
               />
               <Button type="submit" size="sm" disabled={off || password.length === 0}>
