@@ -1,7 +1,4 @@
 {
-  "backend/state-core/src/autoprovision/tests.rs": {
-    "em-dash": 1
-  },
   "backend/state-core/src/recovery.rs": {
     "em-dash": 1
   },

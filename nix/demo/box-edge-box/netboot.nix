@@ -32,7 +32,7 @@ let
   machines = import ./machines.nix { inherit pkgs lososPkgs; };
   medium = import ./netboot-medium.nix {
     inherit pkgs lososPkgs common;
-    flakeUrl = "http://192.168.77.4/losos.git";
+    flakeUrl = "git://192.168.77.4/losos.git";
   };
 
   # The part of the tree the installer touches before it formats a disk.
@@ -49,7 +49,6 @@ let
         git -c user.name=t -c user.email=t@example.test commit -qm tree
         mkdir $out
         git clone -q --bare . $out/losos.git
-        git -C $out/losos.git update-server-info
       '';
 
   box = name: {
@@ -104,13 +103,14 @@ pkgs.testers.nixosTest {
           dhcp-authoritative = true;
         };
       };
-      services.nginx = {
+      services.gitDaemon = {
         enable = true;
-        virtualHosts.default = {
-          default = true;
-          root = repository;
-        };
+        exportAll = true;
+        basePath = "${repository}";
       };
+      # The repository belongs to root and the server runs as `git`.
+      programs.git.enable = true;
+      programs.git.config.safe.directory = "*";
       virtualisation = {
         memorySize = 512;
         inherit (machines) vlans;

@@ -64,7 +64,7 @@ let
         on+=("--interface=$card" "--dhcp-range=$address,proxy")
       done <<<"$here"
       dnsmasq --keep-in-foreground --conf-file=/dev/null --pid-file= \
-        --log-facility=- --log-dhcp --port=0 \
+        --log-facility=- --log-dhcp --port=0 --leasefile-ro \
         "''${on[@]}" --except-interface=lo --bind-dynamic --dhcp-no-override \
         --enable-tftp --tftp-root=${files} --tftp-no-fail \
         --pxe-service=x86PC,LosOS,undionly.kpxe \
@@ -72,9 +72,12 @@ let
         --pxe-service=X86-64_EFI,LosOS,snponly.efi &
       # Until the switch goes off or the edge gets another address: the path
       # unit starts this again while the switch is on.
-      while [ -e ${marker} ] && kill -0 $! 2>/dev/null; do
+      while [ -e ${marker} ] && [ "$(networks)" = "$here" ]; do
+        if ! kill -0 $! 2>/dev/null; then
+          wait $!
+          exit 1
+        fi
         sleep 2
-        [ "$(networks)" = "$here" ] || break
       done
       kill $! 2>/dev/null || true
       wait || true

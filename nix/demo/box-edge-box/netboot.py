@@ -73,8 +73,15 @@ def digest(path):
 def installs_with_the_settings(machine):
     boot(machine)
     work = "/tmp/losos-flake"
-    machine.wait_until_succeeds(f"grep -q 'cloud.enable = false' {work}/modules/overrides.nix", timeout=900)
-    machine.wait_until_succeeds(f"test -s {work}/modules/install-target.nix", timeout=300)
+    for wait in (
+        f"grep -qs 'cloud.enable = false' {work}/modules/overrides.nix",
+        f"test -s {work}/modules/install-target.nix",
+    ):
+        try:
+            machine.wait_until_succeeds(wait, timeout=300)
+        except Exception:
+            print(machine.execute("cat /run/losos-install/output.log; journalctl -b -o cat -u 'losos-*' | tail -40")[1])
+            raise
     laid = machine.succeed(f"cat {work}/modules/overrides.nix {work}/modules/install-target.nix")
     print(laid)
     assert "losos.sharingLocally = true;" in laid
