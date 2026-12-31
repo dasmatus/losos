@@ -11,6 +11,8 @@ extend type Query {
   readme(owner: String!, repo: String!, ref: String): Contents! @route(is: "GET /api/v1/repos/{owner}/{repo}/readme")
   "The commits up to `sha`, a branch or a commit, newest first."
   commits(owner: String!, repo: String!, sha: String, limit: Int): [Commit!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/commits")
+  "One commit and what it changes; `sha` may be the start of its id. `ref` is the branch it was opened from."
+  commit(owner: String!, repo: String!, sha: String!, ref: String): CommitPage! @route(is: "GET /api/v1/repos/{owner}/{repo}/commits/{sha}")
   "Every check on a commit."
   checks(owner: String!, repo: String!, sha: String!): Checks! @route(is: "GET /api/v1/repos/{owner}/{repo}/commits/{sha}/statuses")
   "The worktrees people marked in the repository."
@@ -18,6 +20,8 @@ extend type Query {
 }
 
 extend type Mutation {
+  "Takes a branch back to how it was at one of its commits, with a new commit on top."
+  commitRestore(owner: String!, repo: String!, sha: String!, input: RestoreInput!): Commit! @route(is: "POST /api/v1/repos/{owner}/{repo}/commits/{sha}/restore")
   "Sets a check on a commit."
   checkSet(owner: String!, repo: String!, sha: String!, input: CheckInput!): Checks! @route(is: "POST /api/v1/repos/{owner}/{repo}/statuses/{sha}")
   "Marks a branch as the worktree of one of the caller's computers."
@@ -76,6 +80,28 @@ type Commit {
   body: String!
 }
 
+"A commit and the files it changes against its first parent."
+type CommitPage {
+  sha: String!
+  author: CommitAuthor!
+  date: String!
+  subject: String!
+  body: String!
+  "None for a first commit, more than one for a merge."
+  parents: [String!]!
+  files: [FileDiff!]!
+  "The branch asked with `ref`, or the default one; null when it does not hold the commit."
+  branch: BranchSince
+}
+
+type BranchSince {
+  name: String!
+  "The commit the branch is at."
+  sha: String!
+  "How many commits the branch has after this one."
+  ahead_by: Int!
+}
+
 type CommitAuthor {
   name: String!
   email: String!
@@ -123,4 +149,10 @@ input WorktreeInput {
   name: String!
   computer: String
   branch: String!
+}
+
+input RestoreInput {
+  branch: String!
+  "The branch's commit the caller saw; refused if it has moved."
+  head_commit_id: String!
 }

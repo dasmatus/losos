@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n-react";
 import { git, GitError, type NewLine, type Pull, type Repo, type ReviewEvent } from "../api";
 import { DiffFiles, type ReviewHooks } from "../diff";
 import { short } from "../format";
-import { CommitTable } from "../history";
+import { CommitTable } from "../commit/table";
 import { ErrorAlert, failed } from "../parts";
 import { ask } from "../questions";
 import { useMe } from "../store";
@@ -19,7 +19,7 @@ import { useRead } from "../use-read";
 export function PullCommits({ repo, pr }: { repo: Repo; pr: Pull }) {
   const commits = useRead(ask.pullCommits(repo.owner.login, repo.name, pr.number));
   if (commits.data === null) return <ErrorAlert error={commits.error} />;
-  return <CommitTable commits={commits.data} />;
+  return <CommitTable repo={repo} branch={pr.head.ref} commits={commits.data} />;
 }
 
 type PanelProps = { repo: Repo; pr: Pull; pending: readonly NewLine[]; clearPending: () => void; reload: () => void };

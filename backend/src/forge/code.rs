@@ -14,7 +14,7 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
-    scope
+    super::commits::Commits::routes(scope)
         .route("/repos/{owner}/{repo}/branches", web::get().to(branches))
         .route(
             "/repos/{owner}/{repo}/contents",
@@ -28,7 +28,7 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route("/repos/{owner}/{repo}/commits", web::get().to(commits))
 }
 
-fn dir_of(state: &State, repo: &Repo) -> PathBuf {
+pub(super) fn dir_of(state: &State, repo: &Repo) -> PathBuf {
     state.config().repo_path(repo.owner(), repo.name())
 }
 
@@ -48,7 +48,12 @@ fn commit_for(state: &State, repo: &Repo, rev: Option<&str>) -> Result<Option<St
     Ok(state.git().commit_of(&dir_of(state, repo), rev)?)
 }
 
-fn readable(req: &HttpRequest, state: &State, owner: &str, name: &str) -> Result<Repo, Fail> {
+pub(super) fn readable(
+    req: &HttpRequest,
+    state: &State,
+    owner: &str,
+    name: &str,
+) -> Result<Repo, Fail> {
     let c = server::caller(req, state)?;
     seen_by_nobody(state, &c)?;
     need_scope(&c, "repository", false)?;

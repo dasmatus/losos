@@ -85,6 +85,7 @@ class RepoPages {
     else if (page === "pulls" && rest[0] !== undefined) this.#pull(Number(rest[0]), rest[1]);
     else if (page === "pulls") start(ask.pulls(...at, this.#params.get("state") === "closed" ? "closed" : "open"), ask.pullCounts(...at));
     else if (page === "compare") this.#compare();
+    else if (page === "commits" && rest[0] !== undefined) start(ask.commit(...at, rest[0], ref));
     else if (page === "commits") start(ask.branches(...at), ask.commits(...at, ref));
     else if (page === "branches") start(ask.branches(...at));
     else if (page === "worktrees") start(ask.worktrees(...at), ask.pulls(...at, "open"));
