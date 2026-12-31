@@ -31,6 +31,11 @@ test('a page is cut at its headings, with the ids the site gives them', () => {
   ]);
 });
 
+test('no tag is left by taking another one out', () => {
+  const [one] = sectionsOf('A <scr<b>ipt>bold</b> <!<!-- x -->-- y -->word, `<b>` stays.');
+  expect(one!.text).toBe('A bold word, `<b>` stays.');
+});
+
 test('a long text is cut between paragraphs first', () => {
   const [one, two] = ['one '.repeat(20).trim(), 'two '.repeat(20).trim()];
   expect(parts(`${one}\n\n${two}`, 100)).toEqual([one, two]);
