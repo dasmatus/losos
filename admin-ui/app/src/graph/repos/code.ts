@@ -1,7 +1,7 @@
 /* Made by scripts/graph.ts from backend/src/forge/graph/schema/code.graphql: change that. */
 
 import { repos, type AskOptions } from "../repos";
-import type { Branch, CheckInput, Checks, Commit, Contents, Worktree, WorktreeInput } from "./code-types";
+import type { Branch, CheckInput, Checks, Commit, CommitPage, Contents, RestoreInput, Worktree, WorktreeInput } from "./code-types";
 
 /** The branches, the default one first. */
 export function branches<T = Branch[]>(given: { owner: string; repo: string }, options: AskOptions = {}): Promise<T> {
@@ -28,6 +28,11 @@ export function commits<T = Commit[]>(given: { owner: string; repo: string; sha?
   return repos.ask("commits", "query commits($owner: String!, $repo: String!, $sha: String, $limit: Int) { commits(owner: $owner, repo: $repo, sha: $sha, limit: $limit) { sha author { name email } date subject body } }", given, options);
 }
 
+/** One commit and what it changes; `sha` may be the start of its id. `ref` is the branch it was opened from. */
+export function commit<T = CommitPage>(given: { owner: string; repo: string; sha: string; ref?: string | null }, options: AskOptions = {}): Promise<T> {
+  return repos.ask("commit", "query commit($owner: String!, $repo: String!, $sha: String!, $ref: String) { commit(owner: $owner, repo: $repo, sha: $sha, ref: $ref) { sha author { name email } date subject body parents files { filename previous_filename status additions deletions binary patch too_large content_changed mode_change } branch { name sha ahead_by } } }", given, options);
+}
+
 /** Every check on a commit. */
 export function checks<T = Checks>(given: { owner: string; repo: string; sha: string }, options: AskOptions = {}): Promise<T> {
   return repos.ask("checks", "query checks($owner: String!, $repo: String!, $sha: String!) { checks(owner: $owner, repo: $repo, sha: $sha) { state statuses { context state description targetUrl creator created updated } } }", given, options);
@@ -36,6 +41,11 @@ export function checks<T = Checks>(given: { owner: string; repo: string; sha: st
 /** The worktrees people marked in the repository. */
 export function worktrees<T = Worktree[]>(given: { owner: string; repo: string }, options: AskOptions = {}): Promise<T> {
   return repos.ask("worktrees", "query worktrees($owner: String!, $repo: String!) { worktrees(owner: $owner, repo: $repo) { id owner { login is_bot full_name } computer name branch head branch_exists behind_branch updated_at } }", given, options);
+}
+
+/** Takes a branch back to how it was at one of its commits, with a new commit on top. */
+export function commitRestore<T = Commit>(given: { owner: string; repo: string; sha: string; input: RestoreInput }, options: AskOptions = {}): Promise<T> {
+  return repos.ask("commitRestore", "mutation commitRestore($owner: String!, $repo: String!, $sha: String!, $input: RestoreInput!) { commitRestore(owner: $owner, repo: $repo, sha: $sha, input: $input) { sha author { name email } date subject body } }", given, options);
 }
 
 /** Sets a check on a commit. */

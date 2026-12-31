@@ -912,7 +912,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   to main (rules in `.github/scripts/scrub-message.py`), pushing branches
   with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key and tags with the CI token.
   `stale-branches.yml` deletes, each Sunday, branches with no commit in 30
-  days that no open PR uses as head or base, never `channel/*`.
+  days that no open PR uses as head or base, never `channel/*`, `app-repos` or the branch
+  Render deploys the demo edge from (`KEEP`).
   `failed-runs.yml` deletes, each day, unsuccessful workflow runs whose
   commit is no longer a branch tip or an open PR's head.
   `branch-update.yml` merges `main` (or the branch below, in a stack)

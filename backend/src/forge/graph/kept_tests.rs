@@ -34,6 +34,7 @@ impl Table {
             include_str!("../api.rs"),
             include_str!("../api/tokens.rs"),
             include_str!("../code.rs"),
+            include_str!("../commits.rs"),
             include_str!("../pulls.rs"),
             include_str!("../pulls/listing.rs"),
             include_str!("../reviewer/api.rs"),
