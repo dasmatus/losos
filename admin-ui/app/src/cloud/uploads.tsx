@@ -15,6 +15,7 @@ export function UploadsPanel() {
   const uploads = useUploads();
   if (uploads.length === 0) return null;
   const active = uploads.filter((u) => u.state === "sending" || u.state === "waiting").length;
+  const asking = uploads.filter((u) => u.state === "exists").length;
   const sent = uploads.reduce((n, u) => n + (u.state === "done" ? u.total : u.state === "sending" ? u.sent : 0), 0);
   const total = uploads.filter((u) => u.state !== "cancelled").reduce((n, u) => n + u.total, 0);
 
@@ -27,7 +28,7 @@ export function UploadsPanel() {
     >
       <header className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
         <p className="flex-1 text-[13px] font-medium">
-          {active > 0 ? t("cloud.upload.sending", { count: active }) : t("cloud.upload.finished")}
+          {active > 0 ? t("cloud.upload.sending", { count: active }) : asking > 0 ? t("cloud.upload.asking", { count: asking }) : t("cloud.upload.finished")}
         </p>
         <Button size="icon-xs" variant="ghost" aria-label={t("cloud.close")} title={t("cloud.close")} onClick={clearFinished} disabled={active > 0}>
           <KeylineIcon icon={X} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
@@ -67,18 +68,20 @@ function Row({ u }: { u: Upload }) {
       {u.state === "sending" && <Progress value={u.total > 0 ? (u.sent / u.total) * 100 : null} label={u.name} />}
       {u.state === "failed" && <p className="text-[12px] text-crit">{u.error}</p>}
       {u.state === "exists" && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <p className="mr-auto text-[12px] text-warn">{t("cloud.upload.exists")}</p>
-          <Button size="xs" variant="secondary" onClick={() => replace(u.id)}>
-            {t("cloud.upload.replace")}
-          </Button>
-          <Button size="xs" variant="secondary" onClick={() => void keepBoth(u.id)}>
-            {t("cloud.upload.keepBoth")}
-          </Button>
-          <Button size="xs" variant="ghost" onClick={() => cancel(u.id)}>
-            {t("cloud.upload.skip")}
-          </Button>
-        </div>
+        <>
+          <p className="text-[12px] text-warn">{t("cloud.upload.exists")}</p>
+          <div className="flex items-center gap-1.5">
+            <Button size="xs" variant="secondary" onClick={() => replace(u.id)}>
+              {t("cloud.upload.replace")}
+            </Button>
+            <Button size="xs" variant="secondary" onClick={() => void keepBoth(u.id)}>
+              {t("cloud.upload.keepBoth")}
+            </Button>
+            <Button size="xs" variant="ghost" onClick={() => cancel(u.id)}>
+              {t("cloud.upload.skip")}
+            </Button>
+          </div>
+        </>
       )}
     </li>
   );

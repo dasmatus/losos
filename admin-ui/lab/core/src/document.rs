@@ -4,7 +4,7 @@
 use crate::diagram::{Diagram, Text};
 use crate::fail::Fail;
 use crate::file::Parsed;
-use crate::model::Canvas;
+use crate::model::{Canvas, Unread};
 use crate::style::Limit;
 use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
@@ -30,12 +30,16 @@ impl Diagram {
         ));
         self.adopt_name(doc.extra_mut());
         let placed = self.read_fragment(&doc, false, (0.0, 0.0));
+        let unread = Unread::of(&doc, self.canvas());
+        self.canvas_mut().set_unread(unread.into());
         self.canvas_mut().set_extra(doc.into_extra().into());
         Ok(json!({ "name": self.name(), "skipped": placed.skipped() }))
     }
 
-    /// The whole diagram as a JSON Canvas document.
+    /// The whole diagram as a JSON Canvas document, with what a file held
+    /// that is not drawn.
     pub(crate) fn document(&self) -> Value {
+        let unread = self.canvas().unread();
         let mut m = Map::clone(self.canvas().extra());
         m.insert(
             "nodes".into(),
@@ -43,6 +47,7 @@ impl Diagram {
                 .nodes()
                 .iter()
                 .map(|node| node.json())
+                .chain(unread.nodes().iter().cloned())
                 .collect(),
         );
         m.insert(
@@ -51,6 +56,7 @@ impl Diagram {
                 .edges()
                 .iter()
                 .map(|edge| edge.json())
+                .chain(unread.edges().iter().cloned())
                 .collect(),
         );
         if !self.name().is_empty() {

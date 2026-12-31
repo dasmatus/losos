@@ -14,7 +14,7 @@ import { t } from "@/lib/i18n";
 import { roomServer } from "../canvas/cloud";
 import { isErr, type Snap } from "../core";
 import type { DiagramStore } from "../store";
-import type { LiveView, Room } from "./session";
+import { type LiveView, type Room, setLive } from "./session";
 import { lineEdits } from "./line-edits";
 import { readPeers } from "./peers";
 
@@ -72,10 +72,16 @@ export class LiveDiagram {
     if (!synced) return;
     this.view({ state: "live" });
     if (this.joined) return;
-    this.joined = true;
     const opening = this.room.opening;
-    if (opening) this.agree(() => opening(this.text.toString()));
-    else if (this.text.length === 0) this.write(this.s.core.export().text, Origin.Local);
+    // Text that is no diagram stays as it is: whatever is on this canvas
+    // belongs to another file, so this page leaves the room instead.
+    if (opening && !this.agree(() => opening(this.text.toString()))) {
+      setLive(null);
+      return;
+    }
+    this.joined = true;
+    if (opening) return;
+    if (this.text.length === 0) this.write(this.s.core.export().text, Origin.Local);
     else this.pull();
   }
 
@@ -86,7 +92,7 @@ export class LiveDiagram {
   }
 
   /** Runs `change` without echoing it, then notes what the core writes now. */
-  private agree(change: () => boolean): void {
+  private agree(change: () => boolean): boolean {
     this.busy = true;
     let ok = false;
     try {
@@ -96,11 +102,12 @@ export class LiveDiagram {
     }
     if (!ok) {
       this.tidyLater(1500);
-      return;
+      return false;
     }
     this.synced = this.s.core.export().text;
     this.seenSnap = this.s.snap;
     if (this.synced !== this.text.toString()) this.tidyLater(400);
+    return true;
   }
 
   /** The whole shared text into the core. */
