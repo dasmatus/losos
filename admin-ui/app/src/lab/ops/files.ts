@@ -9,7 +9,8 @@ import { exportPng, exportSvg } from "../canvas/export";
 import { live, setLive } from "../live/session";
 import { download, Limit, writeLast } from "../files";
 import { type DiagramStore, nothingPicked } from "../store";
-import { answer } from "./answer";
+import { isErr } from "../core";
+import { answer, problem } from "./answer";
 import type { RoomOps } from "./room";
 
 export class FileOps {
@@ -26,10 +27,32 @@ export class FileOps {
     setLive(null);
     s.core.startNew();
     s.cloudFile = null;
+    s.unopened = null;
     s.ui = { ...s.ui, sel: nothingPicked(), editing: null, arm: null };
     s.refresh();
     s.fit();
     if (before !== null) s.toast(t("dg.toast.startedNew"), { label: t("dg.toast.bringBack"), onClick: () => this.bringBack(before.text, before.file) });
+  }
+
+  /** Why `text` is no diagram, or null. The open one stays as it is. */
+  refused(text: string): string | null {
+    const r = this.s.core.peek(text);
+    if (!isErr(r)) return null;
+    return r.error === "notACanvas" ? t("dg.unopened.broken") : problem(r);
+  }
+
+  /** The open diagram, when this browser may hold the only copy of it: call
+   *  before another file takes its place, and the answer after. */
+  replacing(): () => void {
+    const s = this.s;
+    if (s.snap.nodes.length === 0 || s.live?.state === "live") return () => {};
+    const text = s.core.export().text;
+    const file = s.cloudFile;
+    return () => {
+      const now = s.core.export();
+      if (now.text === text) return;
+      s.toast(t("dg.toast.openedOver", { name: now.name }), { label: t("dg.toast.bringBack"), onClick: () => this.bringBack(text, file) });
+    };
   }
 
   private bringBack(text: string, file: DiagramStore["cloudFile"]): void {
@@ -45,6 +68,7 @@ export class FileOps {
     const s = this.s;
     const r = answer(s, s.core.open(text, fileName));
     if (!r) return false;
+    s.unopened = null;
     s.ui = { ...s.ui, sel: nothingPicked(), editing: null, arm: null };
     s.refresh();
     s.fit();
@@ -73,28 +97,36 @@ export class FileOps {
     s.refresh();
   }
 
-  private problem(e: unknown): string {
+  private failure(e: unknown): string {
     if (e instanceof CloudFail && ["signIn", "notFound", "full"].includes(e.code)) return t(`dg.cloud.${e.code as "signIn"}`);
     return t("dg.cloud.failed");
   }
 
+  /** Opens a file of LosOS Cloud; false, with a toast, when it cannot. */
   async openCloud(path: string): Promise<boolean> {
+    const why = await this.fromCloud(path);
+    if (why !== null) this.s.toast(why);
+    return why === null;
+  }
+
+  /** Opens a file of LosOS Cloud, or answers why not. The diagram that is
+   *  open, and its room, are left only once the new one can be read. */
+  async fromCloud(path: string): Promise<string | null> {
     const s = this.s;
     try {
       const f = await readFile(path);
-      if (f.text.length > Limit.FileBytes) {
-        s.toast(t("dg.err.tooBig"));
-        return false;
-      }
+      const why = this.refused(f.text);
+      if (why !== null) return why;
+      const replaced = this.replacing();
       setLive(null);
-      if (!this.load(f.text, path.slice(path.lastIndexOf("/") + 1))) return false;
+      if (!this.load(f.text, path.slice(path.lastIndexOf("/") + 1))) return t("dg.unopened.broken");
       s.cloudFile = { path, etag: f.etag, ...(f.id === undefined ? {} : { id: f.id }) };
       s.emit("model");
       if (f.id !== undefined) void this.room.join(f.id);
-      return true;
+      replaced();
+      return null;
     } catch (e) {
-      s.toast(this.problem(e));
-      return false;
+      return this.failure(e);
     }
   }
 
@@ -113,7 +145,7 @@ export class FileOps {
       return "saved";
     } catch (e) {
       if (e instanceof CloudFail && (e.status === 412 || e.code === "exists")) return "changed";
-      s.toast(this.problem(e));
+      s.toast(this.failure(e));
       return "failed";
     }
   }

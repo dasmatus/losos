@@ -75,7 +75,8 @@ to the new one.
 Shapes, borders, text alignment, line styles and arrow heads are written as
 `styleAttributes` with the names the Advanced Canvas plugin for Obsidian
 uses. Keys that Diagrams does not know, on the document, a card or an
-arrow, are kept as they were when the file is saved again.
+arrow, are kept as they were when the file is saved again. So is a whole
+card or arrow it cannot draw: Diagrams says how many it does not show.
 
 ## Files
 
@@ -85,7 +86,11 @@ Cloud on the box it also opens and saves diagrams there, and a `.canvas`
 file in LosOS Cloud opens in Diagrams. Saving back names the version it
 read, so if the file changed meanwhile, the save is refused and nothing is
 overwritten. Ctrl+S saves to wherever the diagram came from. A diagram not
-in LosOS Cloud is kept in the browser until you start another.
+in LosOS Cloud is kept in the browser until you start or open another, and
+**Bring the old one back** returns to it for a few seconds after that.
+
+If a file cannot be read, Diagrams says so in place of the canvas and writes
+nothing to it.
 
 ## Editing together
 
@@ -140,7 +145,8 @@ box's own files. The page draws the canvas as SVG.
 - `tests/diagrams.browser.ts` checks the canvas under the page's own
   policy (cards, arrows, snapping, groups, undo, an Obsidian file, the
   pictures), `tests/diagrams-files.browser.ts` the files and LosOS Cloud,
-  and `tests/diagrams-live.browser.ts` two people in one room.
+  `tests/diagrams-address.browser.ts` a file picked in LosOS Cloud and one
+  that cannot be read, and `tests/diagrams-live.browser.ts` two people in one room.
   `nix/tests/diagrams.nix` boots a box and takes the screenshots, and
   `nix/tests/diagrams-together.nix` boots two boxes, shares a diagram from
   one to the other and has both people draw in it.

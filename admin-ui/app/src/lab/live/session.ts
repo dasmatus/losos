@@ -19,7 +19,8 @@ export interface Room {
   share?: string;
   readOnly: boolean;
   from: LiveView["from"];
-  /** For a file nothing here has opened yet: the room's text opens it. */
+  /** For a file nothing here has opened yet: the room's text opens it, or
+   *  the answer is false and the room is left as it was. */
   opening?: (text: string) => boolean;
 }
 

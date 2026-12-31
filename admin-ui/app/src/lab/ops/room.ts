@@ -9,12 +9,12 @@ import { roomInfo } from "../canvas/cloud";
 import { live, type Room, setLive } from "../live/session";
 import { LiveDiagram } from "../live/shared";
 import type { DiagramStore } from "../store";
+import type { FileOps } from "./files";
 
 export class RoomOps {
-  /** Set by FileOps: reads a room's text in as a fresh diagram. */
-  #load: (text: string, name: string) => boolean = () => false;
-  get load() { return this.#load; }
-  set load(value: (text: string, name: string) => boolean) { this.#load = value; }
+  /** Set by Ops: reads a room's text in as a fresh diagram. */
+  #files: Pick<FileOps, "load" | "refused" | "replacing"> | null = null;
+  set files(value: Pick<FileOps, "load" | "refused" | "replacing">) { this.#files = value; }
 
   constructor(private readonly s: DiagramStore) {}
 
@@ -29,15 +29,14 @@ export class RoomOps {
     this.start({ file: id, readOnly: info.perm === "read", from: null }, me);
   }
 
-  /** A diagram someone on another box shared with the person here. */
-  async openShared(share: string, id: number): Promise<boolean> {
+  /** A diagram someone on another box shared with the person here, or why it
+   *  cannot be opened. */
+  async openShared(share: string, id: number): Promise<string | null> {
     const s = this.s;
     const info = await roomInfo(id, share);
-    if (!info || info.perm === "none") {
-      s.toast(t("dg.cloud.notFound"));
-      return false;
-    }
+    if (!info || info.perm === "none") return t("dg.cloud.notFound");
     const me = await this.presence(info.me);
+    const replaced = this.#files?.replacing();
     setLive(null);
     this.start(
       {
@@ -46,14 +45,17 @@ export class RoomOps {
         readOnly: info.perm === "read",
         from: { name: info.name, owner: info.owner, box: info.box },
         opening: (text) => {
-          if (!this.#load(text, info.name)) return false;
+          const why = this.#files?.refused(text) ?? null;
+          if (why !== null) s.unopened = { name: info.name, why };
+          if (why !== null || !this.#files?.load(text, info.name)) return false;
           s.cloudFile = null;
+          replaced?.();
           return true;
         },
       },
       me,
     );
-    return true;
+    return null;
   }
 
   leave(): void {
