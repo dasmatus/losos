@@ -41,7 +41,7 @@ const fullPatterns = [
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
-const pkgs = ["flake.nix", "nix/packages.nix", "nix/bun-deps.nix", "nix/common.nix", ...bunWorkspace];
+const pkgs = ["flake.nix", "nix/packages.nix", "nix/release.nix", "nix/bun-deps.nix", "nix/common.nix", ...bunWorkspace];
 
 const tuiReads = [
   "admin-ui/app/src/i18n/*",

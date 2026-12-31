@@ -21,7 +21,7 @@ let
     build (
       {
         pname = name;
-        version = "0.1.0";
+        version = import ./release.nix;
         inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
         buildAndTestSubdir = "backend/t3-agent";
         cargoBuildFlags = [
