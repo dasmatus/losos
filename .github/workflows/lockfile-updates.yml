@@ -2,9 +2,19 @@ name: lockfile-updates
 
 on:
   schedule:
-    # ~04:17 UTC Mondays, offset from the main scheduled CI run.
-    - cron: "17 4 * * 1"
+    # ~04:17 UTC every day, after the channel cuts (channels.yml), so a cut is
+    # never the first build on a fresh nixpkgs.
+    - cron: "17 4 * * *"
   workflow_dispatch:
+
+# ── What this is ────────────────────────────────────────────────────────────
+#
+# Refreshes every lock file on main once a day: flake.lock, devenv.lock,
+# Cargo.lock, bun.lock and edge/contracts/foundry.lock, with the pins and
+# hashes that follow them, and moves the tree to the next minor version. The result is one pull request from
+# bot/lockfile-updates that merges itself once its checks pass. When the merge
+# has passed CI on main too, minor-release.yml releases it as the next minor.
+# A refresh that fails its checks is replaced by the next day's.
 
 concurrency:
   group: lockfile-updates
@@ -13,10 +23,14 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
+  actions: read
+
+env:
+  BRANCH: bot/lockfile-updates
 
 jobs:
   update:
-    name: "bot: weekly lockfile refresh"
+    name: "bot: daily lockfile refresh"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -25,34 +39,27 @@ jobs:
           # resulting push/PR can trigger downstream CI.
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+      - name: see whether the last refresh is still under way
+        id: turn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          waits="$(bun .github/scripts/refresh-turn.ts "$BRANCH")"
+          echo "waits=$waits" >> "$GITHUB_OUTPUT"
+          if [ -n "$waits" ]; then echo "::notice::No refresh today: $waits."; fi
       - uses: ./.github/actions/setup-nix
-      # flake.lock and devenv.{yaml,lock} are coupled: the flake's nixpkgs rev
-      # must be copied into devenv.yaml before devenv.lock is regenerated.
+        if: steps.turn.outputs.waits == ''
+      # flake.lock and devenv.{yaml,lock} are coupled: the revs of nixpkgs and
+      # rust-overlay must be in devenv.yaml before devenv.lock is regenerated.
       - name: refresh lockfiles
+        if: steps.turn.outputs.waits == ''
         run: |
           set -euo pipefail
 
           nix flake update
 
-          python3 - <<'PY'
-          import json
-          import re
-          from pathlib import Path
-
-          rev = json.loads(Path("flake.lock").read_text())["nodes"]["nixpkgs"]["locked"]["rev"]
-          path = Path("devenv.yaml")
-          text = path.read_text()
-          updated, count = re.subn(
-              r"(^\s+url:\s+github:NixOS/nixpkgs/)[0-9a-f]{40}(\s*$)",
-              rf"\g<1>{rev}\g<2>",
-              text,
-              count=1,
-              flags=re.MULTILINE,
-          )
-          if count != 1:
-              raise SystemExit("failed to sync devenv.yaml nixpkgs revision")
-          path.write_text(updated)
-          PY
+          bun .github/scripts/devenv-pins.ts
 
           # The devenv CLI comes from a nixpkgs whose build of it is on
           # cache.nixos.org, not from the one just locked: devenv 2.4.0 does
@@ -67,17 +74,7 @@ jobs:
           nixpkgs_rev="$(jq -r '.nodes.nixpkgs.locked.rev' flake.lock)"
           nix run "github:NixOS/nixpkgs/${devenv_nixpkgs}#devenv" -- update
 
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          flake_rev = json.loads(Path("flake.lock").read_text())["nodes"]["nixpkgs"]["locked"]["rev"]
-          devenv_rev = json.loads(Path("devenv.lock").read_text())["nodes"]["nixpkgs"]["locked"]["rev"]
-          if flake_rev != devenv_rev:
-              raise SystemExit(
-                  f"devenv.lock drifted from flake.lock: {devenv_rev} != {flake_rev}"
-              )
-          PY
+          bun nix/check-pins.ts
 
           # The browser tests run Playwright against nixpkgs' own browsers, and
           # nix/tests/{admin-ui,design-system}.nix refuse to evaluate when the
@@ -86,18 +83,26 @@ jobs:
           playwright="$(nix eval --raw "github:NixOS/nixpkgs/${nixpkgs_rev}#playwright-driver.version")"
           export playwright
 
-          nix develop -c bash -euo pipefail -c '
+          # .#ci, not the default shell: that one installs the git hooks, and
+          # the commit below would run all of them inside this job. The pull
+          # request's CI is the gate. `--recursive` reaches the packages of the
+          # workspace; without it only the root's own dependencies move. The
+          # minimum age is Dependabot's cooldown, three days in seconds.
+          nix develop .#ci -c bash -euo pipefail -c '
             for member in admin-ui/app admin-ui/design-system/react; do
               (cd "$member" && bun pm pkg set "devDependencies.playwright=$playwright")
             done
             cargo update
-            bun update --ignore-scripts
+            bun update --recursive --ignore-scripts --minimum-release-age=259200
           '
+          bun .github/scripts/foundry-lock.ts
       # The new lock files vendor to new hashes; without this step the pull
       # request carries the old ones and every package that vendors them fails.
       - name: refresh the hashes the lock files pin
+        if: steps.turn.outputs.waits == ''
         run: python3 .github/scripts/fix-hashes.py --base HEAD
       - name: open or update pull request
+        if: steps.turn.outputs.waits == ''
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           LOCKFILE_UPDATE_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
@@ -109,41 +114,34 @@ jobs:
             exit 1
           fi
 
-          branch=bot/weekly-lockfile-updates
+          branch="$BRANCH"
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
 
-          git add \
-            flake.lock \
-            devenv.yaml \
-            devenv.lock \
-            Cargo.lock \
-            bun.lock \
-            package.json \
-            admin-ui/app/package.json \
-            admin-ui/design-system/react/package.json \
-            handbook/package.json \
-            edge/contracts/wallet/package.json \
-            nix/bun-deps.nix \
-            nix/cargo-git-hashes.json \
-            nix/packages.nix \
-            nix/tests/admin-ui.nix \
-            nix/tests/design-system.nix
+          # Tracked files alone: node_modules and build output stay out.
+          git add --update
 
           if git diff --cached --quiet; then
             echo "lockfiles already up to date"
             exit 0
           fi
 
+          bun .github/scripts/next-minor.ts
+          bun nix/check-crates.ts
+          git add --update
+
           body="$(mktemp)"
           cat >"$body" <<'EOF'
           ## Summary
           - refresh the repository lockfiles
           - keep `flake.lock`, `devenv.yaml` and `devenv.lock` in sync
-          - refresh Cargo and Bun lockfiles
+          - cover Nix, devenv, Cargo, Bun and Foundry
+          - move the tree to the next minor version
+
+          It merges itself once its checks pass, and `minor-release.yml` then releases it as the next minor. If a check fails, tomorrow's refresh replaces this one, unless someone has added a commit to it.
           EOF
-          git commit -m "chore: weekly lockfile updates"
+          git commit -m "chore(deps): refresh the lockfiles"
           auth_header="$(
             printf 'x-access-token:%s' "$LOCKFILE_UPDATE_TOKEN" | base64 -w0
           )"
@@ -170,13 +168,17 @@ jobs:
           )"
           if [ -n "$number" ]; then
             gh pr edit "$number" \
-              --title "chore: weekly lockfile updates" \
+              --title "chore(deps): refresh the lockfiles" \
               --body-file "$body"
           else
             head_ref="${GITHUB_REPOSITORY_OWNER}:$branch"
             gh pr create \
               --base "$DEFAULT_BRANCH" \
               --head "$head_ref" \
-              --title "chore: weekly lockfile updates" \
+              --title "chore(deps): refresh the lockfiles" \
               --body-file "$body"
           fi
+          # With the personal token: a merge made with the workflow's own starts
+          # no CI on main, and the release waits for that run.
+          gh pr merge "$branch" --auto --squash ||
+            echo "::warning::Auto-merge is not on; the pull request waits for a person."

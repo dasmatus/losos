@@ -19,6 +19,10 @@ on:
           - stable
         required: true
         default: prerelease
+      commit:
+        description: "Commit of main to release, by its full hash. Empty: main's newest."
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -60,6 +64,7 @@ jobs:
         id: version
         env:
           VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
           tag="v${VERSION#v}"
@@ -71,7 +76,15 @@ jobs:
             echo "::error::Tag $tag already exists. Releases are write-once; choose a new version."
             exit 1
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          commit="${COMMIT:-$(git rev-parse HEAD)}"
+          if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$commit" HEAD; then
+            echo "::error::$commit is no commit of main. Give its full hash."
+            exit 1
+          fi
+          {
+            echo "tag=$tag"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
       # The scrub never moves a tag from v1.0.0 on, so the tag has to be made
       # on a commit the scrub has finished with.
       - name: wait for the history scrub
@@ -84,11 +97,13 @@ jobs:
             echo "::error::history-scrub has not finished on main's newest commit $head (its newest run: $newest). Run this again once it has."
             exit 1
           fi
-      # First the draft, so that a build never finds a tag without one. One
-      # that was written by hand for this tag is kept, with its notes.
+      # First the draft, so that a build never finds a tag without one. GitHub
+      # fills its notes with the pull requests since the last release. One that
+      # was written by hand for this tag is kept, with its notes.
       - name: make the draft
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ steps.version.outputs.commit }}
           CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
@@ -97,7 +112,7 @@ jobs:
           found=$(gh api "repos/$REPO/releases?per_page=100" | jq -c --arg t "$TAG" 'map(select(.tag_name == $t)) | .[0] // empty')
           if [ -z "$found" ]; then
             gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f name="$TAG" \
-              -f target_commitish="$(git rev-parse HEAD)" -F draft=true -F prerelease="$prerelease" --jq .html_url
+              -f target_commitish="$COMMIT" -F generate_release_notes=true -F draft=true -F prerelease="$prerelease" --jq .html_url
           elif [ "$(jq .draft <<<"$found")" = true ]; then
             gh api -X PATCH "repos/$REPO/releases/$(jq .id <<<"$found")" -F prerelease="$prerelease" --jq .html_url
           else
@@ -107,15 +122,16 @@ jobs:
       - name: make the tag
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ steps.version.outputs.commit }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "LosOS $TAG" HEAD
+          git tag -a "$TAG" -m "LosOS $TAG" "$COMMIT"
           git push origin "refs/tags/$TAG"
           {
             echo "## $TAG is building"
             echo
-            echo "The release is a draft: write its notes under [Releases](${GITHUB_SERVER_URL}/${REPO}/releases)."
+            echo "The release is a draft: edit its notes under [Releases](${GITHUB_SERVER_URL}/${REPO}/releases)."
             echo "[Publish release](${GITHUB_SERVER_URL}/${REPO}/actions/workflows/publish-release.yml) publishes it once every file is on it."
           } >> "$GITHUB_STEP_SUMMARY"

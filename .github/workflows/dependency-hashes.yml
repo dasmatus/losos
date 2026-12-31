@@ -16,7 +16,7 @@ name: dependency-hashes
 # stale hash and prints the right one.
 #
 # A push made with GITHUB_TOKEN starts no workflow. LOCKFILE_UPDATE_TOKEN, the
-# token the weekly lockfile job pushes with, does; without it the job starts
+# token the daily lockfile job pushes with, does; without it the job starts
 # ci.yml on the branch itself.
 #
 # A pull request can still reach main with a stale hash: it was merged while

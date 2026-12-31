@@ -115,7 +115,7 @@ it, and pushes the real hashes back to the branch as one commit. It runs as `pul
 Dependabot branch gets a token that can push, and for the same reason it
 never takes a fork's branch. With the `LOCKFILE_UPDATE_TOKEN` secret its
 push starts CI on the branch like any other; without it the job starts
-`ci.yml` itself. The weekly `lockfile-updates.yml` runs the same script
+`ci.yml` itself. The daily `lockfile-updates.yml` runs the same script
 before it opens its pull request. Run it by hand from the Actions tab with a
 branch name, and tick `all` to check every lock file.
 
@@ -126,6 +126,26 @@ checks the lock files changed in the last five merges, and when one is stale
 opens a pull request from a `bot/dependency-hashes-<sha>` branch with the fix
 and closes any older one it made. It never pushes to `main`, which takes
 signed commits only.
+
+`lockfile-updates.yml` refreshes every lock file each day at 04:17 UTC: Nix
+(`flake.lock`), devenv, Cargo, Bun and Foundry (`edge/contracts/foundry.lock`).
+npm packages have to be three days old, as for Dependabot. It writes the next
+minor version into the tree with the refresh (`.github/scripts/next-minor.ts`),
+opens one pull request from `bot/lockfile-updates` and turns auto-merge on.
+The next day's refresh replaces a pull request that failed its checks. It
+leaves one alone while CI still runs on it, or once a person has added a commit
+to it. A new package manager needs its line in that workflow, and a new
+Foundry library its repository in `.github/scripts/foundry-lock.ts`.
+
+`minor-release.yml` then releases that version by starting `release.yml`. It
+waits until the newest finished CI run on `main` is green as a whole, advisory
+jobs included, and the release before it is complete, with every file. Run it
+by hand from the Actions tab to read what the next release waits for, or
+locally:
+
+```sh
+GITHUB_REPOSITORY=dasmatus/losos bun .github/scripts/minor-release.ts --check
+```
 
 `stale-branches.yml` deletes stale branches every Sunday:
 any branch whose last commit is older than 30 days (the `STALE_BRANCH_DAYS`
