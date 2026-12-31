@@ -34,8 +34,8 @@ impl SecureBoot {
         }
     }
 
-    /// The line the installer prints above its firmware menu, so the person
-    /// at the screen sees whether the medium they booted was verified.
+    /// The line the installer prints above its steps, so the person at
+    /// the screen sees whether the medium they booted was verified.
     #[must_use]
     pub fn banner(self) -> &'static str {
         match self {

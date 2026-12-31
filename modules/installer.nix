@@ -19,9 +19,9 @@
 #
 # When `losos.installer.autorun` is true (installer ISO only), tty1 runs the
 # installer as a service in place of a login prompt, so booting the ISO starts
-# it and its firmware-mode menu before any destructive work. Where the medium's
+# it, and it asks nothing before it erases the disks. Where the medium's
 # boot screen draws (modules/splash.nix), the installer runs under it and
-# shows its menu, its steps and how it ended on the screen's panel
+# shows its steps and how it ended on the screen's panel
 # (backend/installer-core/src/screen.rs). Elsewhere it prints them on tty1 as text.
 # tty2 is reserved for live command logs; tty3 to tty6 log root in to a shell.
 #
@@ -39,8 +39,7 @@
 # nixosConfigurations.netboot), the autorun unit runs `losos-autoprovision`
 # (`losos-ctl provision`) instead of the stock install: it takes the settings
 # from the edge that booted the PC, whose address is on the kernel's command
-# line, and installs only when the disks are empty or an admin accepted the
-# PC. The firmware menu stays ahead of every destructive step.
+# line, and installs only on empty disks or once an admin accepted the PC.
 {
   pkgs,
   lib,
@@ -150,10 +149,13 @@ let
     "--set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"
   ];
 
-  # The medium's unlock preset (losos.installer.unlock): nothing for `auto`,
-  # so the installer decides by itself. A flag typed on the CLI outranks it.
-  unlockEnv =
-    lib.optionals (config.losos.installer.unlock != "auto") [
+  # The medium's presets (options-installer.nix): nothing for `auto`, so the
+  # installer decides by itself. A flag typed on the CLI outranks them.
+  presetEnv =
+    lib.optionals (config.losos.installer.firmware != "auto") [
+      "--set-default LOSOS_FIRMWARE ${config.losos.installer.firmware}"
+    ]
+    ++ lib.optionals (config.losos.installer.unlock != "auto") [
       "--set-default LOSOS_UNLOCK ${lib.escapeShellArg config.losos.installer.unlock}"
     ]
     ++ lib.optionals (config.losos.installer.unlockTang != null) [
@@ -228,7 +230,7 @@ let
       ''
         install -Dm755 ${lib.getExe inner} $out/bin/${binName}
         wrapProgram $out/bin/${binName} --prefix PATH : ${tools} \
-          ${lib.concatStringsSep " " (gitEnv ++ reportEnv ++ meshEnv ++ unlockEnv ++ registrarEnv)} \
+          ${lib.concatStringsSep " " (gitEnv ++ reportEnv ++ meshEnv ++ presetEnv ++ registrarEnv)} \
           --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${
             lib.optionalString (
               bundledFlakeUrl != null
@@ -242,13 +244,10 @@ let
 in
 {
   config = lib.mkIf (ctl != null) {
-    # The flavor is the autorun's default and nowhere else's: without the
-    # autorun there is no unattended install for --tang-edge to prefetch.
+    # Without the autorun there is no unattended install to prefill.
     # A named URL that is empty or relative would die mid-unattended-install
-    # on the edge's own check (losos-installer-core, EdgeKey::address) after
-    # the 30 s firmware menu, warranty wiped onto whatever disk was in the
-    # slot. Unset is mDNS. Eval-time here, where CI's check job reaches it,
-    # beats run-time there.
+    # on the edge's own check (losos-installer-core, EdgeKey::address).
+    # Unset is mDNS. CI's check job reaches this one.
     assertions = [
       {
         assertion = config.losos.installer.unlock == "tang" -> config.losos.installer.unlockTang != null;

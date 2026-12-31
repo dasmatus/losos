@@ -14,6 +14,8 @@ pub struct Progress {
     current: usize,
     drives: Vec<String>,
     tpm: bool,
+    /// What the firmware did about Secure Boot, in one line.
+    secure_boot: &'static str,
     /// Seconds spent waiting for the network so far, while waiting.
     network_wait: Option<u64>,
     /// Short, truthful sub-activity inside the current step.
@@ -28,6 +30,7 @@ impl Progress {
         let mut rows = vec![
             Row::Head("Installing LosOS".into()),
             Row::Muted(format!("Onto {}", self.drives.join(", "))),
+            Row::Muted(self.secure_boot.into()),
             Row::Gap,
         ];
         for (index, step) in self.steps.iter().enumerate() {
