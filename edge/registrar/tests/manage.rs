@@ -9,6 +9,8 @@ mod fleet;
 mod gateway;
 #[path = "manage/graph.rs"]
 mod graph;
+#[path = "manage/netboot.rs"]
+mod netboot;
 #[path = "manage/statistics.rs"]
 mod statistics;
 
@@ -76,11 +78,9 @@ async fn start_with(
                 opts.set_port_range(range);
             }
             opts.set_manage(Some(
-                ManageOpts::build()
-                    .key_file(dir.path_str("manage-key"))
-                    .ui_dir(ui)
-                    .traefik_metrics(traefik_metrics)
-                    .done(),
+                ManageOpts::keyed(dir.path_str("manage-key"))
+                    .with_ui_dir(ui)
+                    .with_traefik_metrics(traefik_metrics),
             ));
         },
     )
@@ -349,13 +349,7 @@ process_start_time_seconds 1.7926e+09
 #[tokio::test]
 async fn the_page_drafts_edge_settings_for_the_owner_to_sign() {
     let edge = Edge::start_custom("manage-edge-settings", &[], |opts, dir| {
-        opts.set_manage(Some(
-            ManageOpts::build()
-                .key_file(dir.path_str("manage-key"))
-                .ui_dir(None)
-                .traefik_metrics(None)
-                .done(),
-        ));
+        opts.set_manage(Some(ManageOpts::keyed(dir.path_str("manage-key"))));
         opts.set_gateway(Some(common::claimed_gateway(&dir.join("gateway"))));
     })
     .await;

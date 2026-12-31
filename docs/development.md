@@ -163,6 +163,14 @@ drawn in `text-ink`, and an explanation goes in a `<Hint>` tooltip
 `bun nix/check-gray.ts --list` prints each finding with its line, and the
 counts in `nix/gray-text.json` may only fall.
 
+`nix/check-prompts.ts` refuses a system prompt without the rule on wording.
+The web UI's font, Slop Sans, underlines stock AI phrases, and
+`losos_ai_guard::Writing` (`losos_ai_core::writing` in `ai-core`) holds the one
+text that tells a model to avoid them. Build a system message with
+`Writing::with(prompt)`, or with `Writing::left_to(prompt)` where the caller has
+decided and says why: the Repos reviewer's search for bugs goes without it,
+because its small model then reported bugs in correct code.
+
 Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
 clippy's default, counting neither blank lines nor comments) are denied by
 `cargo losos-rules --clippy`, which passes its other arguments to
@@ -376,6 +384,12 @@ collection, the boot-menu cap, the unlock mode, the `#install` fragment.
 same evaluation a few attributes per process, which CI's eval job and
 `check-flake` use. One process evaluating every VM test passes 13 GiB, more
 than a GitHub runner has. Either way it fails without building anything.
+
+`losos-nginx-headers` (`nix/tests/nginx-headers.nix`) runs in the same way. An
+nginx location with an `add_header` of its own drops every header its server
+sends, so such a location must repeat the security headers listed in
+`modules/nginx-headers.nix`. The check names the location that leaves one out.
+gixy checks the same list again when `nginx.conf` is built.
 
 ## Pull requests
 

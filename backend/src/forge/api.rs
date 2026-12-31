@@ -25,9 +25,12 @@ use losos_forge_core::repos::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::future::ready;
 
+mod deleting;
 mod tokens;
 
+use deleting::Deleting;
 use tokens::Tokens;
 
 /// What the version route says — the tag the tree is (backend/build.rs
@@ -46,7 +49,10 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
         .route("/repos/search", web::get().to(search_repos))
         .route("/repos/{owner}/{repo}", web::get().to(get_repo))
         .route("/repos/{owner}/{repo}", web::patch().to(edit_repo))
-        .route("/repos/{owner}/{repo}", web::delete().to(delete_repo))
+        .route(
+            "/repos/{owner}/{repo}",
+            web::delete().to(|req, path, state| ready(Deleting::route(&req, &path, &state))),
+        )
         .route(
             "/repos/{owner}/{repo}/collaborators",
             web::get().to(collaborators),
@@ -392,35 +398,6 @@ async fn edit_repo(
         .repo_by_id(repo.id())?
         .ok_or_else(|| Fail::not_found("repository"))?;
     Ok(HttpResponse::Ok().json(repo_json(&req, &state, &repo, p)))
-}
-
-async fn delete_repo(
-    req: HttpRequest,
-    path: web::Path<(String, String)>,
-    state: web::Data<State>,
-) -> Answer {
-    let c = server::caller(&req, &state)?;
-    need_scope(&c, "repository", true)?;
-    let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
-    Managing::Delete.by(p)?;
-    state.store().delete_repo(repo.id())?;
-    let dir = state.config().repo_path(repo.owner(), repo.name());
-    if let Err(e) = std::fs::remove_dir_all(&dir) {
-        tracing::warn!(dir = %dir.display(), error = ?e, "the repository's folder stayed");
-    }
-    super::store::Stores::remove(&dir);
-    let wiki = state.config().wiki_path(repo.owner(), repo.name());
-    if wiki.exists() {
-        if let Err(e) = std::fs::remove_dir_all(&wiki) {
-            tracing::warn!(dir = %wiki.display(), error = ?e, "the wiki's folder stayed");
-        }
-        super::store::Stores::remove(&wiki);
-    }
-    tracing::info!(
-        repo = format!("{}/{}", repo.owner(), repo.name()),
-        "repository deleted"
-    );
-    Ok(HttpResponse::NoContent().finish())
 }
 
 async fn collaborators(

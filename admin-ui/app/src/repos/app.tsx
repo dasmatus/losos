@@ -6,6 +6,7 @@ import { PageColumn } from "@/components/app-shell";
 import { GitError } from "./api";
 import { startReading } from "./ahead";
 import { ErrorAlert, NotFound } from "./parts";
+import { CommitView } from "./commit";
 import { BranchesView, CommitsView } from "./history";
 import { CodeView } from "./code";
 import { CompareView } from "./compare";
@@ -67,7 +68,7 @@ function GitShell() {
   // changed files have their tree: they take the width of the screen. `pathname` names the address on the box;
   // Git's own paths drop the `/git` base.
   const local = reposPathname(useLocation().pathname);
-  const wide = local.startsWith("/issues") || /\/pulls\/\d+\/files$/u.test(local);
+  const wide = local.startsWith("/issues") || /\/pulls\/\d+\/files$|^\/[^/]+\/[^/]+\/commits\/./u.test(local);
   if (signedOut) return <SignedOut />;
   return (
     <PageColumn wide={wide}>
@@ -87,6 +88,7 @@ function GitShell() {
           <Route path="/:owner/:repo/pulls/:number/files" element={<PullView tab="files" />} />
           <Route path="/:owner/:repo/compare" element={<CompareView />} />
           <Route path="/:owner/:repo/commits" element={<CommitsView />} />
+          <Route path="/:owner/:repo/commits/:sha" element={<CommitView />} />
           <Route path="/:owner/:repo/branches" element={<BranchesView />} />
           <Route path="/:owner/:repo/worktrees" element={<WorktreesView />} />
           <Route path="/:owner/:repo/settings" element={<SettingsView />} />

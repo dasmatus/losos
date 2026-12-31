@@ -49,6 +49,8 @@ impl Tour {
         for field in ["repo", "branches", "commits", "rootFolder", "readme"] {
             self.notes(field, json!({})).await;
         }
+        let one = json!({ "sha": sha, "ref": "fix" });
+        self.notes("commit", one).await;
         let file = json!({ "path": "docs/plan b.md", "ref": "fix" });
         let file = self.notes("contents", file).await;
         assert_eq!(file["text"], "one\ntwo\n");
@@ -66,10 +68,21 @@ impl Tour {
         let mark = self.notes("worktreeMark", mark).await;
         self.notes("worktrees", json!({})).await;
         self.pull(&sha).await;
+        self.back().await;
         let mark = json!({ "id": mark["id"] });
         self.notes("worktreeForget", mark).await;
         let bob = json!({ "login": "bob" });
         self.notes("collaboratorRemove", bob).await;
+    }
+
+    /// `main` goes back to its first commit.
+    async fn back(&mut self) {
+        let log = self.notes("commits", json!({})).await;
+        let log = log.as_array().unwrap();
+        let input = json!({ "branch": "main", "head_commit_id": log[0]["sha"] });
+        let first = &log[log.len() - 1]["sha"];
+        let back = json!({ "sha": first, "input": input });
+        self.notes("commitRestore", back).await;
     }
 
     async fn pull(&mut self, sha: &str) {

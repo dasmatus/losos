@@ -54,7 +54,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
               autoCapitalize="off"
               autoCorrect="off"
               disabled={disabled}
-              className="w-[13rem]"
+              className="w-[min(13rem,45vw)]"
               aria-invalid={nameProblem !== null}
               aria-describedby={nameProblem === null ? undefined : nameErrorId}
               onChange={(event) => form.set("hostName", event.target.value)}

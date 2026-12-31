@@ -10,6 +10,7 @@ extern crate std;
 
 pub mod access;
 pub mod accounts;
+pub mod commits;
 pub mod events;
 pub mod git;
 pub mod github;

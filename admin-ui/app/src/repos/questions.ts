@@ -2,6 +2,7 @@ import { getProfiles } from "@/lib/api";
 import { lastKept } from "@/kept/use-kept";
 import { loadMdx } from "@/mdx/wasm";
 import { chatRunsHere, git, type Pull } from "./api";
+import { readCommit } from "./commit/api";
 import { countPulls, listPulls, stackOf } from "./pull-list/api";
 import { talk } from "./talk-api";
 import { tracker, type Filter, type Home } from "./tracker/api";
@@ -59,6 +60,8 @@ export const ask = {
   contents: (o: string, r: string, path: string, ref: string) => question("contents", [o, r, path, ref], () => git.contents(o, r, path, ref)),
   readme: (o: string, r: string, ref: string) => question("readme", [o, r, ref], () => git.readme(o, r, ref).catch(() => null)),
   commits: (o: string, r: string, ref: string) => question("commits", [o, r, ref], () => git.commits(o, r, ref)),
+  /** One commit and its changes; `ref` is the branch it was opened from. */
+  commit: (o: string, r: string, sha: string, ref: string) => question("commit", [o, r, sha, ref], () => readCommit(o, r, sha, ref)),
   worktrees: (o: string, r: string) => question("worktrees", [o, r], () => git.worktrees(o, r)),
   compare: (o: string, r: string, base: string, head: string) => question("compare", [o, r, base, head], () => git.compare(o, r, base, head)),
   checks: (o: string, r: string, sha: string) => card("checks", [o, r, sha], () => git.checks(o, r, sha)),

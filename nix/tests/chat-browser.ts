@@ -15,7 +15,7 @@
 const exists = (file: string): Promise<boolean> => Bun.file(file).exists();
 const { chromium } = await import(Bun.env.CHAT_PLAYWRIGHT ?? "playwright");
 const { layoutShots } = await import("./chat-layout-shots.ts");
-const { unlockLabels, unlockWithKey } = await import("./chat-unlock.ts");
+const { keepWithPasskey, refuseFirst, unlockLabels, unlockWithKey } = await import("./chat-unlock.ts");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
 const HOST = Bun.env.CHAT_HOST ?? "teambox.local";
@@ -137,7 +137,7 @@ async function handbook(key: string) {
     Bun.spawnSync(["mkdir", "-p", `${out}/handbook/${lang}`]);
     // The unlock's toast, which can come after the messages, would sit
     // over the top bar in the picture.
-    const toast = page.locator("[data-toast]").filter({ hasText: unlockLabels[lang][3] });
+    const toast = page.locator("[data-toast]").filter({ hasText: unlockLabels[lang][2] });
     await toast.waitFor();
     await toast.waitFor({ state: "hidden" });
     await page.mouse.move(1279, 899); // off every message's buttons
@@ -160,7 +160,7 @@ async function off() {
 }
 
 async function on() {
-  const owner = await person("juraj");
+  const owner = await refuseFirst(await person("juraj"));
   await owner.goto(`${ORIGIN}/`);
   await chatLink(owner).waitFor();
   await film(owner, "chat-on", `${HOST}/`, "the admin pages of a box with no mesh and no edge: Chat in the sidebar", "click", { chat: chatLink(owner) });
@@ -169,9 +169,8 @@ async function on() {
   await owner.waitForURL(`${ORIGIN}/chat/**`);
   await owner.getByRole("heading", { name: "Conversations" }).waitFor();
 
-  // The message keys set themselves up, sealed with the passkey; the box
-  // got a seal, and the recovery key behind it is shown on request.
-  await owner.locator('[data-trust="ready"]').waitFor();
+  // Juraj's passkey takes a click, Eva's sets itself up. The box gets a seal.
+  await keepWithPasskey(owner, (name) => shot(owner, name));
   if ((await (await owner.request.get(`${ORIGIN}/api/chat/keys`)).json()).seals?.length !== 1) throw new Error("no seal on the box");
   await owner.getByRole("button", { name: "Message keys" }).click();
   await owner.getByRole("button", { name: "Show recovery key" }).click();
@@ -337,6 +336,7 @@ async function on() {
   await second.getByRole("heading", { name: "Conversations" }).waitFor();
   await second.getByRole("button", { name: /Eva/ }).first().click();
   await second.getByRole("log").getByText(/no key for this message/).first().waitFor();
+  await shot(second, "second-device-locked");
   await unlockWithKey(second, unlockLabels.en, key);
   await second.getByRole("log").getByText("Morning Eva, the boot times are in SL-1.").waitFor();
   await shot(second, "second-device");

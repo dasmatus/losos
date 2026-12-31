@@ -134,10 +134,17 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   configuration — `losos.autoprovision.enable` keeps every local-mesh
   box's `modules/overrides.nix` in step through lososd's reconciler over a
   hivemind folder of paired boxes (`backend/src/mesh_folder.rs`, each box
-  writes its own signed copy, `mesh_sign` gates a take), and
-  `nixosConfigurations.netboot` (flake.nix) is the install medium for
-  machines the mesh netboots: its autorun runs `losos-ctl provision`,
-  `losos-ctl install` with the mesh's configuration fetched first.
+  writes its own signed copy, `mesh_sign` gates a take).
+- New PCs (`modules/edge-netboot.nix`, `modules/netboot-offer.nix`,
+  `backend/gateway-core/src/installs/`, `edge/registrar/src/server/manage/installs/`,
+  `backend/src/provision/`): while the switch on the edge's page is on, the
+  registrar broadcasts a DISCOVER (UDP 4793) and each sharing box offers its
+  `nixosConfigurations.netboot` image with its signed settings. dnsmasq on the
+  edge answers PXE beside the network's own DHCP server and sends iPXE
+  (`nix/netboot-loader.nix`); the PC loads a box's image, whose autorun is
+  `losos-ctl provision`. Empty disks install with no press; a PC with anything
+  on a disk waits for Accept, and nothing is written before that.
+  `nix/demo/box-edge-box/netboot.nix` boots it.
 - `flake.nix` builds two systems from one module set: `iso` (options, disko,
   installer) and `install` (everything). `specialArgs.self` lets
   `defaults.nix` wire `losos-ctl` and `losos-admin-ui` in.
@@ -898,7 +905,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   to main (rules in `.github/scripts/scrub-message.py`), pushing branches
   with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key and tags with the CI token.
   `stale-branches.yml` deletes, each Sunday, branches with no commit in 30
-  days that no open PR uses as head or base, never `channel/*`.
+  days that no open PR uses as head or base, never `channel/*`, `app-repos` or the branch
+  Render deploys the demo edge from (`KEEP`).
   `failed-runs.yml` deletes, each day, unsuccessful workflow runs whose
   commit is no longer a branch tip or an open PR's head.
   `branch-update.yml` merges `main` (or the branch below, in a stack)
@@ -1060,6 +1068,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 31. No gray text on a screen (`nix/check-gray.ts`): words are `text-ink`, an
     explanation is a `<Hint>` (`ui::hint` in the no-JS pages), an icon is
     `text-glyph`. `nix/gray-text.json` may only fall.
+32. Every AI feature's system prompt is built with `Writing::with`
+    (`losos_ai_guard`, `losos_ai_core::writing`), the one text that says LosOS
+    draws answers in Slop Sans and asks for wording it does not underline.
+    `nix/check-prompts.ts` fails on a system message without it.
 
 ## Rationalizations to reject
 

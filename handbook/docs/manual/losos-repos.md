@@ -34,7 +34,8 @@ A repository's pages are in the sidebar:
 - **Worktrees** lists the checkouts that push to the repository (see
   below).
 - **Settings** renames the repository, changes its description and who
-  can see it. Only the repository's owner and its admins see it.
+  can see it, and deletes it. Only the repository's owner and its admins see
+  it.
 
 ![LosOS Repos's first page: the repositories, each with a badge for who can see it, and New repository.](../img/git-repos.png)
 
@@ -71,7 +72,20 @@ private repository also needs a
 contents, issues, pull requests and checks. A large public one needs a token
 too, because without one GitHub answers only 60 questions an hour. The box does
 not store the token. A line above the repository says how far the import is. If
-it stops, delete the repository and import it again.
+GitHub does not answer, the box asks again three times, over about three minutes.
+If the import still stops, [delete the repository](#delete-a-repository) and
+import it again.
+
+### Delete a repository
+
+At the end of a repository's **Settings**, press **Delete this repository**, type
+its name and press **Delete**. The code, the pull requests, the issues and the
+wiki are deleted for everyone, and nothing brings them back. If the repository is
+still being imported, the import stops.
+
+Its project in [Issues](issues) goes too, unless you renamed the project, linked
+another repository to it or gave it an issue that belongs to no repository. Copies
+that people cloned stay on their computers.
 
 ## Clone and push
 
@@ -97,6 +111,18 @@ credential helper:
 speedrun clone https://<name>.local/repos/notshared/notes
 speedrun sync push https://<name>.local/repos/notshared/notes
 ```
+
+## Commits
+
+Click a commit to open its page, from **Commits**, from the last commit of a
+branch, or from a pull request. The page shows who made the commit and when,
+its whole message, its parent, and every line it changed.
+
+- **Files at this commit** shows the repository's files as they were then.
+- **Go back to this commit** puts all files of the branch back to how they
+  were at that commit. LosOS Repos adds a new commit for it, so the later
+  commits stay in the history, and you can go back to one of those the same
+  way. Only people who can push see it.
 
 ## Issues
 

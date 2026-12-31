@@ -125,11 +125,14 @@ enum Command {
     },
     /// The losos auto-installer. Destructive: it repartitions every target disk.
     Install(InstallArgs),
-    /// The netboot flavor of the installer: take the mesh's modified box
-    /// configuration from its mirror, install with it, and record this box
-    /// on the mirror. Same flags as install. Destructive exactly like it:
-    /// it repartitions every target disk.
-    Provision(ProvisionArgs),
+    /// The installer of a PC that booted from the network: take the settings
+    /// of the boxes there from the edge and install with them. A PC whose
+    /// disks hold data waits until an admin accepts it on the edge's page.
+    Provision(provision::ProvisionArgs),
+    /// Answer an edge's DISCOVER: prepare the network install image and offer
+    /// it. Run by losos-netboot-offer.service with the socket on stdin.
+    #[command(hide = true)]
+    OfferImage,
     /// Check, as lososd does for an official edge, that an edge's https://
     /// name validates under DNSSEC and its HTTPS record carries an Encrypted
     /// Client Hello key. Runs locally with lososd's resolver settings
@@ -240,28 +243,6 @@ fn parse_host_name(name: &str) -> Result<String, String> {
                 .to_string(),
         )
     }
-}
-
-/// Flags for autoprovision: where the mesh's modified box configuration is
-/// and what to call this machine, then everything the installer itself takes.
-#[derive(Args)]
-struct ProvisionArgs {
-    /// The mesh's configuration mirror (a git URL). Default: the medium's
-    /// (`LOSOS_MESH_CONFIG_URL`, the module's losos.autoprovision.mirror).
-    #[arg(long)]
-    mirror: Option<String>,
-    /// A name of this machine's own on the mirror: lowercase letters, digits
-    /// and dashes. Default: the medium's (`LOSOS_MESH_CONFIG_BOX`), then
-    /// `box-<first 8 hex of the machine id>`.
-    #[arg(long)]
-    name: Option<String>,
-    /// A key the mirror's configuration must be signed with
-    /// (`ed25519:<base64>`, a mesh box's `key` in GET /api/config). Repeat
-    /// for more. Default: the medium's (`LOSOS_MESH_TRUSTED_KEYS`).
-    #[arg(long = "mesh-key", value_name = "KEY")]
-    mesh_keys: Vec<String>,
-    #[command(flatten)]
-    install: InstallArgs,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -452,10 +433,13 @@ fn main() -> ExitCode {
 
     // The two local, destructive commands run their own flow.
     if let Command::Provision(provision) = &cli.command {
-        return provision_flow(provision);
+        return provision.run();
+    }
+    if matches!(cli.command, Command::OfferImage) {
+        return provision::ProvisionArgs::offer_image();
     }
     if let Command::Install(args) = &cli.command {
-        return install_flow(args);
+        return install_flow(args, false);
     }
 
     match run(cli) {
@@ -679,7 +663,7 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
         }
         // Handled before the bus is ever touched.
         Command::Install(_) => unreachable!("install is dispatched in main"),
-        Command::Provision(_) => unreachable!("provision is dispatched in main"),
+        Command::Provision(_) | Command::OfferImage => unreachable!("dispatched in main"),
         Command::EdgeDomain { .. } => unreachable!("edge-domain is dispatched in main"),
     };
     println!("{json}");
@@ -688,7 +672,7 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
 
 /// The installer half, shared verbatim by `install` and `provision`:
 /// a provision only stages first.
-fn install_flow(args: &InstallArgs) -> ExitCode {
+fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
     // Line-buffering keeps the installer's progress visible when stdout is a pipe.
     let explicit_bios = args
         .firmware
@@ -719,8 +703,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
         return install_failed(splash, e);
     }
-    let screen = unlock_choice::Screen::of(splash, interactive);
-    let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso, screen) {
+    let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso) {
         Ok(choice) => choice,
         Err(e) => return install_failed(splash, &e),
     };
@@ -780,6 +763,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
                     .splash(splash)
                     .installed(installed)
                     .tpm(opts.tpm())
+                    .unattended(unattended)
                     .done()
                     .show(&spikes);
             }
@@ -789,74 +773,10 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     }
 }
 
-/// A provision is an install that first takes the mesh's word for what the
-/// box runs: the mirror's shared configuration is staged before the
-/// destructive work, and the install half lays it into the clone
-/// (backend/src/installer.rs) and records the box on the mirror.
-fn provision_flow(provision: &ProvisionArgs) -> ExitCode {
-    use losos_ctl::autoprovision::{BoxName, Mesh, MeshVar, StagePath};
-
-    let url = provision
-        .mirror
-        .clone()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            MeshVar::MirrorUrl
-                .value()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        });
-    let Some(url) = url else {
-        eprintln!(
-            "autoprovision: no mesh mirror named (pass --mirror URL, or build the medium with losos.autoprovision.mirror); `losos-ctl install` installs a stock box"
-        );
-        return ExitCode::FAILURE;
-    };
-    let name = provision
-        .name
-        .clone()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            MeshVar::BoxName
-                .value()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        })
-        .unwrap_or_else(|| {
-            let id = std::fs::read_to_string("/etc/machine-id").unwrap_or_default();
-            BoxName::from_machine_id(&id)
-        });
-    if let Err(why) = BoxName::check(&name) {
-        eprintln!("autoprovision: {why}");
-        return ExitCode::FAILURE;
-    }
-    // The provision plan needs the stage, the mirror and the name; it gets
-    // them the same way a plain install gets its work dir: the environment
-    // the driver owns.
-    let stage = std::path::PathBuf::from(StagePath::Dir.as_str());
-    let keys = if provision.mesh_keys.is_empty() {
-        Mesh::keys_from(MeshVar::TrustedKeys.value().as_deref())
-    } else {
-        Mesh::keys_from(Some(&provision.mesh_keys.join(" ")))
-    };
-    match losos_ctl::installer_io::stage_provision(&url, &name, &stage, &keys) {
-        Ok(stage) => {
-            std::env::set_var(MeshVar::MirrorUrl.name(), &url);
-            std::env::set_var(MeshVar::BoxName.name(), &name);
-            std::env::set_var(MeshVar::Stage.name(), &stage);
-            install_flow(&provision.install)
-        }
-        Err(e) => {
-            eprintln!("autoprovision: {e:#}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
 #[path = "losos-ctl/finished.rs"]
 mod finished;
+#[path = "losos-ctl/provision.rs"]
+mod provision;
 #[cfg(test)]
 #[path = "losos-ctl/tests.rs"]
 mod tests;

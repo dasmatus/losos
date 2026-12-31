@@ -37,3 +37,15 @@ fn a_garbage_file_is_an_empty_list() {
     std::fs::write(&path, "not json at all").unwrap();
     assert_eq!(load(&path), Vec::new());
 }
+
+#[test]
+fn the_box_opened_last_is_the_last_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("boxes.json");
+    assert_eq!(Saved::last(&path), None);
+    remember(&path, "https://a.local", None).unwrap();
+    remember(&path, "https://b.local", Some("ab".into())).unwrap();
+    assert_eq!(Saved::last(&path).as_deref(), Some("https://b.local"));
+    remember(&path, "https://a.local", None).unwrap();
+    assert_eq!(Saved::last(&path).as_deref(), Some("https://a.local"));
+}

@@ -7,6 +7,8 @@ use losos_widget::ENTRY_FILE;
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::writing::Writing;
+
 /// What the builder writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -67,7 +69,7 @@ impl Kind {
     }
 
     /// The prompt as chat messages: the text after each `<!-- role -->`
-    /// marker is one turn.
+    /// marker is one turn. The system turn carries the rule on wording.
     #[must_use]
     pub fn messages(self) -> Vec<Value> {
         let mut messages: Vec<Value> = Vec::new();
@@ -75,7 +77,13 @@ impl Kind {
         let mut text = String::new();
         let mut flush = |role: Option<&str>, text: &mut String| {
             if let Some(role) = role {
-                messages.push(json!({ "role": role, "content": text.trim_end_matches('\n') }));
+                let said = text.trim_end_matches('\n');
+                let content = if role == "system" {
+                    Writing::with(said)
+                } else {
+                    String::from(said)
+                };
+                messages.push(json!({ "role": role, "content": content }));
             }
             text.clear();
         };

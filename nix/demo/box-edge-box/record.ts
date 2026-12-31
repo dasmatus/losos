@@ -35,6 +35,8 @@ interface Event {
   n: number;
   step: string;
   caption: string;
+  /* The edge's pages to photograph instead of the usual ones (netboot.py). */
+  pages?: string[];
 }
 
 async function mesh(n: number, step: string, box: string) {
@@ -58,16 +60,16 @@ async function mesh(n: number, step: string, box: string) {
   return file;
 }
 
-async function edgePage(n: number) {
+async function edgePage(n: number, path = '/manage/', ready = 'boxb') {
   const key = (await Bun.file(join(dir, 'edge.key')).text()).trim();
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, locale: 'en-US' });
   await page.addInitScript((th: string) => window.localStorage.setItem('losos-theme', th), theme);
-  await page.goto('http://127.0.0.1:18443/manage/', { waitUntil: 'networkidle', timeout: 120000 });
+  await page.goto(`http://127.0.0.1:18443${path}`, { waitUntil: 'networkidle', timeout: 120000 });
   await page.locator('input').first().fill(key);
   await page.locator('button[type=submit]').first().click();
-  await page.getByText('boxb').first().waitFor({ timeout: 60000 }).catch(() => log('edge page: boxb not listed'));
+  await page.getByText(ready).first().waitFor({ timeout: 60000 }).catch(() => log(`edge page: ${ready} not listed`));
   await sleep(1500);
-  const file = join(dir, `${String(n).padStart(2, '0')}-edge-manage.png`);
+  const file = join(dir, `${String(n).padStart(2, '0')}-edge-${path.split('/').at(-1) || 'manage'}.png`);
   await page.screenshot({ path: file });
   await page.close();
   return file;
@@ -81,16 +83,19 @@ for (;;) {
     const ev = JSON.parse(lines[done]) as Event;
     log(`step ${ev.n}: ${ev.caption}`);
     const files = [];
-    for (const box of ['boxa', 'boxb']) {
+    for (const path of ev.pages ?? []) {
+      try { files.push(await edgePage(ev.n, path, 'New PCs')); } catch (e) { log(`edge: ${e.message}`); }
+    }
+    for (const box of ev.pages ? [] : ['boxa', 'boxb']) {
       try { files.push(await mesh(ev.n, ev.step, box)); } catch (e) { log(`${box}: ${e.message}`); }
     }
-    if (['3', '5'].includes(ev.step)) {
+    if (!ev.pages && ['3', '5'].includes(ev.step)) {
       try { files.push(await edgePage(ev.n)); } catch (e) { log(`edge: ${e.message}`); }
     }
     await append(join(dir, 'shots.jsonl'), JSON.stringify({ ...ev, files }) + '\n');
     await Bun.write(join(dir, `ack-${ev.n}`), '');
     done += 1;
-    if (ev.step === '7') break;
+    if (!ev.pages && ev.step === '7') break;
   } else {
     if (await exists(join(dir, 'vm-finished'))) break;
     await sleep(1000);

@@ -30,10 +30,11 @@ interface Calls {
 }
 
 /* What `probe` answers about the box's certificate. */
-type ProbeKind = 'public' | 'self-signed' | 'changed' | 'silent';
+type ProbeKind = 'public' | 'self-signed' | 'known' | 'changed' | 'silent' | 'waiting';
 
-/** What the app knows when it opens: boxes, or nothing at all. */
-type Boxes = 'some' | 'none' | 'edge' | 'edge-saved';
+/** What the app knows when it opens: boxes, or nothing at all. `last` is a
+ *  start after a box was opened, `last-losos` one with `losos` to sign in. */
+type Boxes = 'some' | 'none' | 'edge' | 'edge-saved' | 'last' | 'last-losos';
 
 /* The fake Tauri: commands answered from `signedIn`, every call recorded. */
 export async function open(
@@ -79,14 +80,16 @@ export async function open(
             const requested = String(args.url);
             const url = requested.startsWith('https://') ? requested : box;
             if (probeKind === 'silent') throw { code: 'losos::unreachable', message: `Cannot reach ${url}: Dns Failed`, help: null };
+            if (probeKind === 'waiting') return new Promise(() => {});
+            if (probeKind === 'known') return { url, certificate: pin, pinned: pin, changed: false };
             if (probeKind === 'changed') return { url, certificate: pin, pinned: '0'.repeat(64), changed: true };
             if (probeKind === 'public') return { url, certificate: null, pinned: null, changed: false };
             return { url, certificate: pin, pinned: null, changed: false };
           }
           case 'desk':
-            return { url: null, name: null, running: false, steps: [], tools: [], problem: null };
+            return { url: null, name: null, running: false, steps: [], tools: [], problem: null, straight: boxes.startsWith('last') ? 'https://homebox.local' : null };
           case 'losos_state':
-            return { published: false, found: false };
+            return { published: boxes === 'last-losos', found: false };
           case 'open_box':
           case 'set_title':
           case 'set_glass':

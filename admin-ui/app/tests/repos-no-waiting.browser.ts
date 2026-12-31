@@ -60,6 +60,7 @@ const reading: Step[] = [
   ['its commits', link(/^Commits/, '[data-pull-page]'), '[data-pull-page] [data-commits]'],
   ['its changes', link(/^Files changed/, '[data-pull-page]'), '[data-file-diff]'],
   ['the commits', tab('Commits'), '[data-commits]'],
+  ['a commit', link('Plant earlier'), '[data-commit] ~ [data-diff] [data-file-diff]'],
   ['the branches', tab('Branches'), '[data-branches]'],
 ];
 
