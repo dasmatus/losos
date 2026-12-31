@@ -158,5 +158,16 @@ await check('a browser shows no trace of it', async () => {
   await close();
 });
 
+await check('a tile 300 pixels wide keeps a setting and its field side by side', async () => {
+  const { page, close } = await open({ controls: 'none', width: 300, path: '/settings/network' });
+  const label = page.getByText('This box is called', { exact: true });
+  await label.waitFor();
+  const lines = await label.evaluate((at) => at.getClientRects().length);
+  assert.ok(lines <= 2, `the label takes ${lines} lines`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await shot(page, 'app-window-tile');
+  await close();
+});
+
 await stop();
 finish();
