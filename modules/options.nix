@@ -2369,37 +2369,29 @@ in
     # signed ones from the boxes it is paired with, so the boxes of a local
     # mesh run the same settings.
     #
-    # A netbooted machine has no paired box yet, so it installs from a git
-    # mirror (`losos-ctl provision`, the `provision` branch: shared overrides
-    # and each box's facts under `boxes/<name>/`). The netboot installer
-    # (`nixosConfigurations.netboot`) ends its autorun there; the mirror can
-    # also be named by hand (`losos-autoprovision --mirror URL`).
+    # A new PC has no paired box yet: it boots from the network, and the
+    # edge there hands it a box's image and settings (`losos-ctl provision`,
+    # modules/{edge-netboot,netboot-offer}.nix).
     autoprovision.enable = lib.mkOption {
       type = lib.types.bool;
       default = config.losos.autoprovision.mirror != null;
-      defaultText = lib.literalExpression "config.losos.autoprovision.mirror != null";
+      defaultText = lib.literalExpression "false";
       description = ''
-        Keep this box's modified configuration (modules/overrides.nix, the
-        one file lososd writes for its owner) in step with the boxes of the
-        mesh it is paired with in hivemind, so every box of the local mesh
-        runs the same settings. Take the newest signed configuration after
-        the gates every Apply goes through, and write this box's own when it
-        is newer; on a clash, the later signature wins. Needs hivemind; on
-        by default for a box provisioned from a mirror.
+        Keep this box's settings (modules/overrides.nix, the one file lososd
+        writes for its owner) in step with the boxes it is paired with in
+        hivemind, so every box of the local mesh runs the same settings. Take
+        the newest signed settings after the gates every Apply goes through,
+        and write this box's own when they are newer; on a clash, the later
+        signature wins. Needs hivemind.
       '';
     };
+    # Retired (nix/options-retired.nix): new PCs get their settings from the
+    # edge. A box that names a mirror still keeps in step.
     autoprovision.mirror = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = ''
-        The git URL a netbooted machine of this mesh is provisioned from:
-        reachable without a prompt (plain http(s), a bare repository on a
-        file path, or an ssh address with no key questions). Everything on
-        it is public within the mesh, so it carries no secret, and its
-        configuration must be signed by a key in
-        losos.autoprovision.trustedKeys. Installed boxes keep in step over
-        hivemind, not through it.
-      '';
+      visible = false;
+      description = "Retired: new PCs get their settings from the edge that boots them.";
     };
     autoprovision.trustedKeys = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -2412,7 +2404,7 @@ in
         copy with it; a copy that is unsigned, signed by another key, older
         than what the box has, or that changes a setting
         only the owner sets on each box (the upgrade source, binary caches,
-        the mirror itself, the edge, the hardening) is refused. This list is
+        autoprovision itself, the edge, the hardening) is refused. This list is
         the one autoprovision setting a take carries, so enrol a new box once
         on any trusted box and the others learn it.
       '';
@@ -2422,27 +2414,22 @@ in
       default = config.losos.hostName;
       defaultText = lib.literalExpression "config.losos.hostName";
       description = ''
-        The name of this box's copy in the mesh's folder and of its record on
-        the mirror's boxes/ directory, and what a provisioned box calls itself by
-        default (losos-ctl provision --name). Lowercase letters, digits
-        and dashes, at most 32 characters.
+        The name of this box's copy in the mesh's folder. Lowercase letters,
+        digits and dashes, at most 32 characters.
       '';
     };
 
     # The medium flavor: the autorun runs `losos-ctl provision` instead of
-    # `losos-ctl install`, the mirror comes from the environment (never
-    # baked into a released medium — a self-hosted one sets it), and the
-    # netboot parts of `nixosConfigurations.netboot` are built off this.
+    # `losos-ctl install` (`nixosConfigurations.netboot`).
     autoprovision.medium = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        The installer medium provisions: its autorun runs `losos-autoprovision`
-        against the mesh's configuration mirror (losos.autoprovision.mirror,
-        read at boot from the environment, or `losos-autoprovision --mirror`
-        by hand). Meaningful only with `losos.installer.autorun`, which
-        extends the netboot medium; the stick still shows the firmware menu,
-        and the destructive work stays behind it.
+        The installer medium provisions: its autorun runs `losos-autoprovision`,
+        which takes the settings from the edge that booted the PC. Meaningful
+        only with `losos.installer.autorun`, which extends the netboot medium;
+        the medium still shows the firmware menu, and the destructive work
+        stays behind it.
       '';
     };
     autoprovision.tang = lib.mkOption {

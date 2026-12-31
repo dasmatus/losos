@@ -73,8 +73,9 @@ einen [Token](https://github.com/settings/personal-access-tokens), der seinen
 Inhalt, Issues, Pull-Requests und Checks lesen darf. Ein großes öffentliches
 braucht ihn auch, denn ohne ihn beantwortet GitHub nur 60 Anfragen pro Stunde.
 Die Box speichert den Token nicht. Eine Zeile über dem Repository sagt, wie weit
-der Import ist. Bricht er ab, [lösche das Repository](#delete-a-repository) und
-importiere es erneut.
+der Import ist. Antwortet GitHub nicht, fragt die Box noch dreimal nach, etwa drei
+Minuten lang. Bricht der Import trotzdem ab,
+[lösche das Repository](#delete-a-repository) und importiere es erneut.
 
 ### Ein Repository löschen \{#delete-a-repository}
 

@@ -54,12 +54,18 @@ impl Site {
         site.program(
             "curl",
             &format!(
-                "for last; do :; done\ncat >> {answers}.settings\nfile=$(printf %s \"$last\" | sed 's,https://api.github.com/repos/octo/garden,at,; s,[/?&],_,g')\n\
+                "for last; do :; done\ncat >> {answers}.settings\n\
+                 if [ -e {answers}.silent ] && case \"$last\" in *issues*) true;; *) false;; esac; then rm {answers}.silent; exit 7; fi\nfile=$(printf %s \"$last\" | sed 's,https://api.github.com/repos/octo/garden,at,; s,[/?&],_,g')\n\
                  if [ -e \"{answers}/$file\" ]; then cat \"{answers}/$file\"; code=200; else case $file in *page=*) printf '[]'; code=200;; *) code=404;; esac; fi\n\
                  printf '\\n<<losos-outside>>%s' $code"
             ),
         );
         site
+    }
+
+    /// The next question about issues gets no answer.
+    pub(super) fn fall_silent(&self) {
+        std::fs::write(self.dir.join("api.silent"), "").unwrap();
     }
 
     /// Handing over the code takes until `go_on`.

@@ -25,6 +25,8 @@
 //! GET|POST|DELETE /manage/api/admins…   Bearer <key>: the admins (`admins`)
 //! …      /manage/api/{people,roles,rules}… Bearer <key>: who uses the boxes, and the
 //!                                       sign-in rules (`people`)
+//! …      /manage/api/netboot…           Bearer <key>: new PCs that boot from the
+//!                                       network (`installs`)
 //! GET|POST /manage/api/sign-in…         an admin's way in (`sign_in`)
 //! POST /manage/api/graphql              Bearer <key>: all but the relay, as GraphQL (`graph`)
 //! ```
@@ -57,14 +59,16 @@ mod box_call;
 mod fleet;
 mod gateway;
 mod graph;
+mod installs;
 mod page;
 mod people;
 mod relayed;
 mod sign_in;
 mod staff;
+mod statistics;
 use crate::action::Action;
 use crate::opts::ManageOpts;
-use crate::stats::{self, Reading, Ring};
+use crate::stats::Ring;
 use box_call::{Answer, ManagedBox};
 use relayed::Relayed;
 use staff::{Staff, Who};
@@ -106,12 +110,19 @@ pub(crate) struct Manage {
     people: people::Crew,
     /// The admins with a name, and who is signed in.
     staff: Staff,
+    /// The PCs this edge installs over the network.
+    installs: installs::Installs,
 }
 
 impl Manage {
-    /// What runs beside the page: Traefik's counters, and the boxes' settings.
+    /// What runs beside the page: Traefik's counters, the boxes' settings and
+    /// the search for boxes that offer an image.
     pub(super) async fn background(self: Arc<Self>, state: AppState) {
-        tokio::join!(scrape_loop(self.clone()), fleet::Keeper::run(&state, &self));
+        tokio::join!(
+            self.read_counters(),
+            fleet::Keeper::run(&state, &self),
+            self.installs.discover(),
+        );
     }
 
     /// Read the key, or make it when the file is missing.
@@ -142,6 +153,7 @@ impl Manage {
             fleet: fleet::Fleet::load(&Path::new(opts.key_file()).with_file_name("fleet.json"))?,
             people: people::Crew::load(&Path::new(opts.key_file()).with_file_name("people.json"))?,
             staff: Staff::load(&Path::new(opts.key_file()).with_file_name("admins.json"))?,
+            installs: installs::Installs::load(opts)?,
         })
     }
 
@@ -271,6 +283,7 @@ pub(super) fn router(state: AppState) -> Router {
         .route("/assets/{*file}", get(page::Page::asset))
         .route("/theme-boot.js", get(page::Page::theme_boot))
         .merge(sign_in::SignIn::routes())
+        .merge(installs::Netboot::routes())
         .merge(graph::ManageApi::routes(&state))
         .layer(DefaultBodyLimit::max(MAX_RELAY_BODY))
         .with_state(state)
@@ -304,83 +317,10 @@ async fn boxes(State(st): State<AppState>, headers: HeaderMap) -> Response {
     Json(serde_json::json!({ "boxes": rows })).into_response()
 }
 
-/// Read Traefik's counters every [`stats::SCRAPE_EVERY`] for as long as the
-/// registrar runs. Spawned by `serve` when the page has a metrics URL.
-async fn scrape_loop(manage: Arc<Manage>) {
-    let Some(url) = manage.metrics.clone() else {
-        return;
-    };
-    let mut tick = tokio::time::interval(stats::SCRAPE_EVERY);
-    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut warned = false;
-    loop {
-        tick.tick().await;
-        let read = async {
-            let resp = manage
-                .http
-                .get(&url)
-                .timeout(SCRAPE_TIMEOUT)
-                .send()
-                .await
-                .and_then(reqwest::Response::error_for_status)?;
-            resp.text().await
-        }
-        .await;
-        let now = unix_now();
-        let mut ring = manage
-            .stats
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match read {
-            Ok(text) => {
-                ring.record(Reading::from_samples(&stats::parse(&text)), now);
-                warned = false;
-            }
-            Err(e) => {
-                if !warned {
-                    tracing::warn!(target: Action::Serve.target(), "reading Traefik's metrics at {url}: {e}");
-                    warned = true;
-                }
-                ring.failed(format!("Traefik's counters could not be read at {url}"));
-            }
-        }
-    }
-}
-
-/// One read of Traefik's counters; they are a few kilobytes on loopback.
-const SCRAPE_TIMEOUT: Duration = Duration::from_secs(5);
-
 fn unix_now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
-}
-
-/// What Traefik counted: the Statistics page's document (`crate::stats`).
-async fn statistics(State(st): State<AppState>, headers: HeaderMap) -> Response {
-    let Some(manage) = st.manage.clone() else {
-        return off();
-    };
-    if !manage.signed_in(&headers) {
-        return unauthorized();
-    }
-    if manage.metrics.is_none() {
-        return Json(serde_json::json!({
-            "available": false,
-            "reason": "this edge does not read Traefik's counters",
-            "since": null,
-            "totals": {}, "codes": {}, "protocols": {},
-            "perMinute": [], "routes": [],
-        }))
-        .into_response();
-    }
-    let hosts = st.discovery.hosts_by_service();
-    let doc = manage
-        .stats
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .document(&hosts, unix_now());
-    Json(doc).into_response()
 }
 
 /// One call to a managed box's lososd, through the box's tunnel.

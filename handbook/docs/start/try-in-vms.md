@@ -63,6 +63,22 @@ To show it to someone step by step, add `--pause`. The light demo then waits
 at each step and prints where to open each box's Mesh page and the edge's
 page in a browser.
 
+## Add a new PC
+
+With the full demo running, plug an empty PC into its network and watch it
+install itself ([Autoprovision](../in-depth/autoprovision.md)):
+
+1. On box 1's Mesh page, turn on sharing with this network's edge gateways.
+2. On the edge's page, open **New PCs** and switch on **Install LosOS on new
+   PCs**. Wait until a box shows **Image ready**.
+3. Start the PC:
+
+   ```sh
+   bash ~/.local/share/losos-demo/stage2.sh pc
+   ```
+
+The images contain this from the first release after 0.9.1.
+
 ## The official edge
 
 The boxes have the address of one more edge than the one in the demo:

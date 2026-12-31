@@ -117,12 +117,6 @@ impl Console {
             }
             Extra::NameBox(work, name) => Console::name_box(work, name),
             Extra::HandOver(path, text) => atomic_write(path, text.as_bytes()),
-            Extra::RegisterProvision(stage, work, mirror, name) => {
-                self.set_activity(Some("Recording the box on the mirror"));
-                Console::register_provision(stage, work, mirror, name);
-                self.set_activity(None);
-                Ok(())
-            }
         }
     }
 

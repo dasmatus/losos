@@ -7,51 +7,80 @@ mdx:
 
 # Autoprovision, including the netboot medium
 
-Autoprovision is the LosOS installer for machines the mesh boots from the
-network, plus the sync that keeps the modified box configuration the same on
-every box of the local mesh. The three pieces:
+Autoprovision installs LosOS on new PCs over the network. Plug a PC into the
+network your boxes are on, start it, and it installs itself with your boxes'
+settings. It also keeps the settings the same on every box of the local mesh.
 
-* `losos-ctl provision`: `losos-ctl install` with one extra step in front.
-  the machine takes the mesh's configuration from a *mirror*, so a box that
-  provisions runs what the mesh runs, not the stock defaults.
-* `nixosConfigurations.netboot`: the netboot variant of the install medium,
-  kernel, initrd and squashfs store for a PXE/iPXE client, whose autorun ends
-  in `losos-ctl provision`.
-* `losos.autoprovision.enable`: the box-side sync. lososd keeps this box's
-  `modules/overrides.nix` the same as on the boxes it is paired with in
-  [hivemind](hivemind.md), so a change applied on one box reaches the others.
+An [edge gateway](edge-federation.md) on that network does the asking. The
+boxes prepare the image.
 
-## The mirror
+## New PCs over the network
 
-The mirror is only for machines that have no system yet: a netbooted machine
-has no paired box to ask. Installed boxes keep the same configuration over
-hivemind ([How the boxes keep the same
-configuration](#how-the-boxes-stay-in-step)). It is one branch of one git URL,
-reachable without a prompt from every box of the mesh (plain http(s), a bare
-repository on a file path, or an ssh address the daemon opens with no key
-questions). Everything on it is shared within the mesh and nothing on it is
-secret: LUKS keys and tokens never leave the box they belong to.
+Turn it on once for each network: open the edge gateway's page, go to **New
+PCs** and switch on **Install LosOS on new PCs**. From then on:
 
-```
-refs/heads/provision
-├── modules/overrides.nix                the mesh's modified configuration
-└── boxes/
-    ├── box-9f13c4ad/install-target.nix  a provisioned box's own hardware
-    ├── box-9f13c4ad/overrides.nix       the configuration it was installed with
-    └── mattbox/…
-```
+* a PC whose disks are all empty installs by itself. Nobody has to press
+  anything, on the PC or on the page;
+* a PC with something on any of its disks waits, and appears on the page with
+  **Accept**. Nothing is written to it before that. After two minutes without
+  an answer it starts its own system. Accept it later and it installs at its next
+  start from the network. Installing erases all its fixed disks.
 
-A machine netbooted to provision is named `box-<first 8 hex of the machine
-id>` unless an operator asks for a name (`losos-autoprovision --name
-lease-3`). Within a mesh box's LosOS Repos this is one more private repository
-clone: create a repository there for the mirror, or point at any git remote
-the mesh reaches.
+A disk counts as empty when its first and last 16 MiB hold only zeros or only
+ones. A new disk does. One that held a system does not, unless it was erased.
+
+In the PC's firmware settings, network boot has to be on and come before the
+disk, or be chosen from its boot menu. Secure Boot has to be off. The PC needs a
+wired connection, enough memory to hold the installer (4 GiB), and the internet, because
+the installer fetches LosOS.
+
+A PC that is switched off, or that starts from its own disk, does not ask the
+network for anything, so the edge gateway cannot list it.
+
+### What happens on the network
+
+1. While the switch is on, the edge gateway broadcasts a DISCOVER (UDP port
+   4793). It repeats it every 10 seconds until a box answers, then every five
+   minutes.
+2. Each box that shares with the network's gateways, or has
+   `losos.autoprovision.enable` on, builds the install image from its own copy
+   of LosOS and answers with an offer: where the image is, and its signed
+   settings. The first build can take a while. The page shows **Preparing the
+   image** until it is done.
+3. A PC that starts from the network asks for a boot file. The network's own
+   DHCP server still gives it the address, and the edge gateway adds which file to
+   load. Your router's settings stay as they are.
+4. The PC loads the image from a box. Its installer looks at the disks, asks
+   the edge gateway for the settings and checks their signature.
+5. It installs as from a USB stick, restarts, and starts from its own disk. The
+   edge gateway sends an installed PC to its own disk from then on, even if it asks
+   the network first.
+
+The new box takes the settings of the box that offered the image, but not its name.
+It trusts that box's key for later changes. The boxes that are already there
+trust the new one only after you add its key ([Signatures](#signatures)).
+
+### Turn it on only where you trust the network
+
+* Any PC that starts from the network while the switch is on gets the image and
+  your boxes' settings. Neither holds a password, a token or a disk key.
+* The boot itself is not signed, as with any PC started from the network, so
+  another machine on that network could answer first.
+* The edge gateway answers every PC that boots from the network. If another
+  server on it already does that, the two will compete.
+* The new box joins as any box does on a gateway with open enrolment.
+
+Turn the switch off when you are done, and nothing answers PCs any more. An edge
+on the internet never offers this: `losos.edgeGateway.netboot.enable` is on only
+in the edge gateway image.
+
+To see it without a spare PC, run the [demo in VMs](../start/try-in-vms.md) and
+add a PC to it.
 
 ## Signatures
 
-Every configuration is checked before a box takes it, so neither the mirror
-nor a paired box has to be trusted: plain `git://` or `http://` is as safe as
-ssh. Every box with the sync on has its own Ed25519 key (the `mesh-config-key`
+Every configuration is checked before a box takes it. Every box with the sync
+on, and every box that offers an image to new PCs, has its own Ed25519 key (the `mesh-config-key`
 credential, on the Credentials pane), and every configuration it writes has a
 signature beside it, `modules/overrides.nix.sig`, over the text, the box's
 name and the moment it wrote it.
@@ -85,62 +114,37 @@ losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:�
 
 `trustedKeys` is the one autoprovision setting a box takes from another box,
 so the other boxes get the list from that box's next write. The first time,
-each box trusts only itself, so set the list on every box once, or provision
-the others from a mirror that already lists it.
+each box trusts only itself, so set the list on every box once. A PC installed
+over the network already trusts the box its image came from.
 
-## Provisioning a netbooted machine
+## The installer by hand
 
-Boot the machine with the netboot image's `boot.ipxe`, or run the command by
-hand on any installer medium:
+The image is `nixosConfigurations.netboot`: the installer as a kernel and an
+initrd that hold the whole system. It ends in `losos-ctl provision`, which is
+`losos-ctl install` with the questions to the edge gateway in front:
 
-```
+```sh
 nix build .#nixosConfigurations.netboot.config.system.build.netbootImage
-# serve the result over http, point iPXE at boot.ipxe, and
-# replace SERVER in it with the netboot server
 ```
 
-What one provision does, in order:
+`provision` takes the same choices as an install: how the disk opens
+(`--tpm`/`--no-tpm`, `--tang`/`--tang-edge`), the firmware (`--bios`/`--uefi`)
+and the drives. It stops before it writes to a disk when the settings are not
+signed by the box that offered them, or do not pass the checks an Apply runs.
 
-1. Read the mirror (`git ls-remote`, then a shallow fetch of the `provision`
-   branch) and take its `modules/overrides.nix`. A mirror with no branch, a
-   branch with no configuration, a configuration not signed by a key the
-   medium was given (`--mesh-key ed25519:…`, or `LOSOS_MESH_KEYS` in the
-   environment of the medium's build), one whose own `trustedKeys` does not
-   list the key that signed it, or one that does not pass the same shape
-   check an Apply runs on the box stops here, before disks.
-2. The firmware menu, unchanged from the stick: it waits out its 30 seconds
-   and shows what it will do.
-3. The normal installer plan, with one extra step: the mesh's
-   `modules/overrides.nix` is copied into the flake clone next to the
-   generated `modules/install-target.nix`, so the install builds the mesh's
-   settings.
-4. After the tree is on the disk, the box records itself on the mirror, as
-   `boxes/<name>/` on a new commit over the branch's head (fast-forward only,
-   so when two machines provision at once, the second push is rejected and
-   overwrites nothing). A mirror that cannot take a record is a warning, never
-   a failed install.
-
-Anything the install flags accept, `provision` accepts: the disk-opening
-choices (`--tpm`/`--no-tpm`, `--tang`/`--tang-edge`, `--bios`/`--uefi`, the
-drive list) and `--no-install`. It refuses the test paths a prebuilt disko
-script or `--emit-target` forms, because those do not build the box's tree.
-
-The medium can prefill its mesh's own choices, so nobody types at the box:
+An image can carry your own choice for the disk key: with
 `losos.autoprovision.tang` (or `LOSOS_TANG=URL#THUMBPRINT[,more]` in the
-environment of the build) has the autorun install with `--tang`, the disk key
-sealed to the TPM2 *and* the named Clevis Tang server (`tang-show-keys` on
-that server prints the thumbprint). A box provisioned that way cannot be
-opened from its disk alone, from the first boot; `--tpm`, `--tang-edge` and
-every other typed flag still overrides the prefill.
+environment of the build) it installs with `--tang`, so the key is sealed to the
+TPM2 *and* that Clevis Tang server (`tang-show-keys` on the server prints the
+thumbprint). A box installed that way cannot be opened from its disk alone.
 
 ## How the boxes keep the same configuration {#how-the-boxes-stay-in-step}
 
 Every box with `losos.autoprovision.enable` runs hivemind and holds the mesh's
 configuration folder in it. Pair the boxes once, as any two hivemind boxes
 pair (one shows a code, the other types it); from then on each box gathers the
-folder from the boxes it is paired with over their encrypted link. A box
-provisioned from a mirror has the sync on by default; on any other box turn it
-on on **Settings → Advanced**, or from a terminal:
+folder from the boxes it is paired with over their encrypted link. Turn
+the sync on on **Settings → Advanced**, or from a terminal:
 
 ```sh
 losos options set autoprovision.enable true
@@ -168,9 +172,7 @@ Adopting a copy runs the checks under [Signatures](#signatures) and then the
 same checks as every Apply: the shape check, the option document and the edge
 gate. If anything is refused, it stays refused and the reason appears in the
 History pane's mesh line (`GET /api/config`, field `mesh`). When the folder
-holds no signed copy yet, the first box to check writes its own. And when a
-provisioned box installs a configuration that later changes, the next sync
-writes it and every box rebuilds with it. That is the purpose of the sync.
+holds no signed copy yet, the first box to check writes its own.
 
 ## The interplay
 
@@ -184,5 +186,6 @@ one state lock, so they cannot write at the same time:
   are never written there.
 
 Taking a mesh's configuration means running what the boxes you trust sign:
-`losos.autoprovision.enable` is off unless the box was provisioned from a
-mirror or you turn it on, and it reaches only the boxes you paired.
+`losos.autoprovision.enable` is off until you turn it on, and it reaches only
+the boxes you paired. A PC installed over the network has it on if the box
+its settings came from has.

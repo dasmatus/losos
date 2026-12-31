@@ -99,16 +99,11 @@ pub struct Options {
     /// credential (`report-client-id`), handed to the installed box. None
     /// on a medium built without one.
     report_client_id: Option<String>,
-    /// The stage `losos-ctl provision` laid the mesh's configuration into.
-    /// `Some` makes the plan chasing the provision variant: the staged
-    /// overrides are laid into the clone, and the finished box is recorded on
-    /// the mirror the install came from. The CLI is what guarantees the pair
-    /// (stage, mirror, name) is complete; the planner re-checks it.
+    /// Where `losos-ctl provision` staged another box's settings
+    /// ([`crate::provision`]): the plan lays them into the clone.
     provision_stage: Option<PathBuf>,
-    /// The mirror the provision came from (`crate::autoprovision::MirrorPath::Branch`).
-    mirror: Option<String>,
-    /// The name this provisioned box takes on the mirror.
-    box_name: Option<String>,
+    /// The key those settings are signed with, which the new box trusts.
+    mesh_keys: Vec<String>,
     /// Install the box with no edge (`--edgeless`, `losos.edgeless`,
     /// modules/edgeless.nix): written into install-target.nix so every later
     /// rebuild of `#install` keeps it. Never with an edge's Tang key.
@@ -131,8 +126,7 @@ pub const REPORT_CLIENT_ID_HANDOVER: &str = "/mnt/persist/var/lib/losos/report-c
 pub enum Extra {
     /// A line on the console.
     Log(String),
-    /// Put the mesh's staged configuration into the clone: `stage`'s
-    /// `overrides.nix` becomes the clone's own [`crate::autoprovision::MirrorPath::Overrides`],
+    /// Put the staged settings into the clone: `stage`'s `overrides.nix` becomes the clone's own [`crate::autoprovision::MeshPath::Overrides`],
     /// ahead of a `nixos-install` evaluation that builds it. Source
     /// directory, clone.
     LayProvision(PathBuf, PathBuf),
@@ -141,10 +135,6 @@ pub enum Extra {
     NameBox(PathBuf, String),
     /// Hand a file to the installed box: the report client ID.
     HandOver(PathBuf, String),
-    /// Record the box on the mirror: stage, work dir, mirror, name. The
-    /// clone already has the configuration to record; the push never makes
-    /// an install fail.
-    RegisterProvision(PathBuf, PathBuf, String, String),
 }
 
 /// What a keyfile install costs, in one line the owner sees on the console. The
@@ -219,6 +209,7 @@ impl Options {
             )
             .firmware(self.firmware)
             .gpg_keys(&self.gpg_keys)
+            .mesh_keys(&self.mesh_keys)
             .done()
     }
 
@@ -234,11 +225,6 @@ impl Options {
             );
         }
         if self.provision_stage.is_some() {
-            // The CLI is what assembles the trio the plan needs; this keeps
-            // the planner honest against a caller that skipped its half.
-            if self.mirror.is_none() || self.box_name.as_deref().is_none_or(str::is_empty) {
-                return Err("a provision needs --mirror and a name".to_string());
-            }
             if self.disko_script.is_some() {
                 // The script flow formats from a fixed file and stops: there
                 // is no clone to lay the mesh's configuration into, and a
@@ -249,7 +235,7 @@ impl Options {
                 );
             }
             if self.emit_target.is_some() {
-                return Err("provision cannot write a target file and stop; it installs the mesh's configuration".to_string());
+                return Err("provision cannot write a target file and stop; it installs with the mesh's settings".to_string());
             }
         }
         if self.edgeless && self.tang.iter().any(|t| t.required) {
@@ -297,22 +283,7 @@ impl Options {
         let mut after = Vec::new();
         if script.is_none() {
             if let Some(stage) = &self.provision_stage {
-                let (mirror, name) = (
-                    self.mirror.clone().unwrap_or_default(),
-                    self.box_name.clone().unwrap_or_default(),
-                );
-                before.push(Extra::Log(format!(
-                    "autoprovision: installing the mesh's configuration ({mirror}) as {name}"
-                )));
                 before.push(Extra::LayProvision(stage.clone(), work.clone()));
-                // After the configuration is on the disk, so the record the
-                // mirror gains is one of a box that exists.
-                after.push(Extra::RegisterProvision(
-                    stage.clone(),
-                    work.clone(),
-                    mirror,
-                    name,
-                ));
             }
             if !self.host_name.is_empty() {
                 before.push(Extra::Log(format!(

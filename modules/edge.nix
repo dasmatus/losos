@@ -203,9 +203,8 @@ let
       )
   );
 
-  # The one static route: register.<domain> → the registrar's loopback API.
-  # Has a cert before any appliance registers (avoids the register/route
-  # chicken-and-egg). The registrar never rewrites this file.
+  # The one static route: register.<domain> to the registrar's loopback API. It
+  # has its certificate before any box registers, and nothing rewrites it.
   #
   # Note that this router has no path rule, so it also fronts the mesh join
   # route (POST /cluster/join). That route is therefore on the public
@@ -882,6 +881,7 @@ in
     ./edge-mesh.nix
     ./edge-ports.nix
     ./edge-sign-in.nix
+    ./edge-netboot.nix
   ];
 
   config = lib.mkIf enabled {

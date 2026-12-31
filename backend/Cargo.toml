@@ -30,8 +30,7 @@ actix-service = "2"
 # runtime. The daemon uses the async side on tokio.
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "net", "process", "io-util"] }
-# Job ids are "%Y%m%d%H%M%S-<pid>-<counter>"; the counter is what keeps two
-# jobs queued in the same second apart.
+# Job ids hold the time and a counter, which keeps two of one second apart.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 
@@ -53,6 +52,7 @@ losos-wire-core = { path = "wire-core" } # fields, answers and refusals of the w
 losos-admission-core = { path = "admission-core" } # who may call which route
 losos-host-core = { path = "host-core" } # git, curl and disk commands
 losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
+losos-gateway-core = { path = "gateway-core" } # new PCs: DISCOVER, offers and leases
 losos-graph = { path = "graph" } # over a service's own routes (src/graph.rs, src/{cloud,forge}/graph/)
 losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }

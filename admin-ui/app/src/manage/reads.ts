@@ -8,12 +8,16 @@ import { fleet } from "@/graph/manage/fleet";
 import type { Fleet, FleetBox } from "@/graph/manage/fleet-types";
 import { gateway } from "@/graph/manage/gateway";
 import type { Gateway } from "@/graph/manage/gateway-types";
+import { newPcs } from "@/graph/manage/netboot";
+import type { NewPcs } from "@/graph/manage/netboot-types";
 import { failed, pageRead, type Failed } from "@/screens/settings/box-read";
 import { statisticsRead } from "@/statistics/use-statistics";
 
 export enum Pace {
   /** How far each box is changes by itself; keep the page current. */
   Boxes = 10_000,
+  /** A PC that starts from the network asks within seconds. */
+  NewPcs = 3_000,
 }
 
 export type BoxesState = Failed | { kind: "ready"; boxes: ManagedBox[]; fleet: FleetBox[] };
@@ -39,6 +43,14 @@ export type AdminsState = Failed | { kind: "ready"; answer: GatewayAdmins };
 export const adminsRead = pageRead<AdminsState>("edge admins", {
   ask: async () => ({ kind: "ready", answer: await admins() }),
   refused: (error, last) => (last?.kind === "ready" ? last : failed(error)),
+});
+
+export type NewPcsState = Failed | { kind: "ready"; answer: NewPcs };
+
+export const newPcsRead = pageRead<NewPcsState>("edge new pcs", {
+  ask: async () => ({ kind: "ready", answer: await newPcs() }),
+  refused: (error, last) => (last?.kind === "ready" ? last : failed(error)),
+  next: () => Pace.NewPcs,
 });
 
 /** What the edge's own Traefik counted. */

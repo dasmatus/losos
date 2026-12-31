@@ -12,13 +12,7 @@ async fn an_official_edge_asked_to_manage_boxes_does_not_start() {
     let keep = kept.clone();
     // The same options run as a local gateway, so only `official` is at fault.
     let edge = Edge::start_custom("manage-official", &[], move |opts, dir| {
-        opts.set_manage(Some(
-            ManageOpts::build()
-                .key_file(dir.path_str("manage-key"))
-                .ui_dir(None)
-                .traefik_metrics(None)
-                .done(),
-        ));
+        opts.set_manage(Some(ManageOpts::keyed(dir.path_str("manage-key"))));
         *keep.lock().unwrap() = Some(opts.clone());
     })
     .await;

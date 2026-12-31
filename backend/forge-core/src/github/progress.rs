@@ -106,6 +106,19 @@ impl Trouble {
         }
     }
 
+    /// How many units of patience to wait before the same question is asked
+    /// again, after it failed `times` in a row. `None` is the end: asking
+    /// again helps only when GitHub did not answer.
+    #[must_use]
+    pub const fn wait(self, times: usize) -> Option<u32> {
+        match (self, times) {
+            (Trouble::Network, 1) => Some(5),
+            (Trouble::Network, 2) => Some(30),
+            (Trouble::Network, 3) => Some(120),
+            _ => None,
+        }
+    }
+
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {

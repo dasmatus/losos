@@ -6,8 +6,9 @@
 # `modules/overrides.nix`. The folder is a hivemind folder
 # (backend/src/mesh_folder.rs, modules/hivemind.nix) every box holds and
 # gathers from the boxes it is paired with; each box writes only its own
-# copy. A netbooted machine, which has no paired box yet, installs from the
-# git mirror instead (`losos.autoprovision.mirror`, `losos-ctl provision`).
+# copy. A new PC, which has no paired box yet, gets its settings from a box
+# through the edge that boots it (modules/netboot-offer.nix, `losos-ctl
+# provision`).
 #
 # Nobody's word is taken unchecked: every copy carries its box's Ed25519
 # signature (`backend/src/mesh_sign.rs`, the key is the `mesh-config-key`
@@ -17,8 +18,7 @@
 # alone, and then the same gates an Apply goes through
 # (`backend/src/losos.rs` `gate_overrides`).
 #
-# The installer side lives in the same module set's `modules/installer.nix`
-# (the environment its `losos-autoprovision` wrapper carries) and in the
+# The installer side lives in `modules/installer.nix` and in the
 # netboot flavor of the medium (`nixosConfigurations.netboot`, flake.nix).
 {
   lib,
@@ -37,6 +37,8 @@ let
   badKeys = builtins.filter (k: !keyOk k) cfg.trustedKeys;
 in
 {
+  imports = [ ./netboot-offer.nix ];
+
   config = lib.mkMerge [
     {
       assertions = [
@@ -70,23 +72,19 @@ in
         LOSOS_MESH_KEY_FILE = "%d/mesh-config-key";
       };
 
-      # The key this box signs its copy in the folder with. Not rotatable:
+    })
+
+    (lib.mkIf (on || config.lososInternal.offersImage) {
+      # The key this box signs its copy in the folder with, and the settings
+      # it hands a new PC (netboot-offer.nix). Not rotatable:
       # every other box lists its public half, and a new value would leave
       # them refusing this box until the owner enrolled it again.
       losos.credentials.entries.mesh-config-key = {
         app = "mesh";
         description = "The box's key for the mesh's configuration folder: it signs every configuration this box writes there.";
         format = "hex-32";
-        services = [ "lososd" ];
+        services = lib.optional on "lososd";
       };
-
-    })
-
-    # The mirror a provision of this mesh runs against, for an operator
-    # standing at a netbooted box (`losos-autoprovision` names it so no typed
-    # address is needed, and `--mirror` outranks it anyway).
-    (lib.mkIf (on && cfg.mirror != null) {
-      environment.variables.LOSOS_MESH_CONFIG_URL = cfg.mirror;
     })
   ];
 }

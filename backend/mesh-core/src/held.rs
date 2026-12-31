@@ -1,6 +1,6 @@
-//! The settings a take from the mesh mirror may not change: what the box
+//! The settings a take from the mesh may not change: what the box
 //! trusts, and where it fetches code from. One compromised box must not turn
-//! a signed mirror into root on the others, so the owner sets these on each
+//! a signed configuration into root on the others, so the owner sets these on each
 //! box. A held setting missing on one side is a change too: it falls back to
 //! its default there.
 
@@ -97,7 +97,7 @@ impl Held {
     }
 
     /// The first held option whose value differs between this box's
-    /// `overrides.nix` and the mirror's, or `None` when a take keeps them all.
+    /// `overrides.nix` and the mesh's, or `None` when a take keeps them all.
     #[must_use]
     pub fn first_change(local: &str, remote: &str) -> Option<String> {
         Overrides::new(local)
