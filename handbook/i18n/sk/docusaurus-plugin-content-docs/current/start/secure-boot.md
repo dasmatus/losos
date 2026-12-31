@@ -41,8 +41,6 @@ alebo `Secure Boot: disabled ...`, keď firmvér nič nekontroloval, alebo
 USB kľúč naštartovaný v režime BIOS neoveruje nič, rovnako ako pri
 akomkoľvek inom štarte cez BIOS.
 
-![Kroky inštalátora na podpísanom USB kľúči: Secure Boot je zapnutý, firmvér overil podpis tohto média.](@site/docs/img/installer-screen-steps.png)
-
 :::warning[Nainštalované zariadenie potrebuje Secure Boot vypnutý]
 Čo pokryté **nie je**, je nainštalovaný systém. Zariadenie štartuje cez
 GRUB zo svojho vlastného disku. Podpísaný nie je ani tento zavádzač,

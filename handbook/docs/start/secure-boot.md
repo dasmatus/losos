@@ -41,8 +41,6 @@ or `Secure Boot: disabled ...` when the firmware checked nothing, or
 feature. Nothing verifies a stick booted in BIOS mode, the same as any other
 BIOS boot.
 
-![The installer's steps on a signed stick: Secure Boot enabled, the firmware verified this medium's signature.](../img/installer-screen-steps.png)
-
 :::warning[The installed box needs Secure Boot off]
 What is **not** covered is the installed system. The box boots with
 GRUB from its own disk. Neither that loader nor the kernels its

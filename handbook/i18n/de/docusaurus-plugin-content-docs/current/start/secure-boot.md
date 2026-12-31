@@ -43,8 +43,6 @@ oder `Secure Boot: disabled ...`, wenn die Firmware nichts geprüft hat, oder
 UEFI-Funktion. Einen im BIOS-Modus gestarteten Stick prüft nichts, genau wie
 bei jedem anderen BIOS-Start.
 
-![Die Schritte des Installers auf einem signierten Stick: Secure Boot eingeschaltet, die Firmware hat die Signatur dieses Mediums geprüft.](@site/docs/img/installer-screen-steps.png)
-
 :::warning[Die installierte Box braucht Secure Boot aus]
 **Nicht** abgedeckt ist das installierte System. Die Box startet mit
 GRUB von ihrer eigenen Festplatte. Weder dieser Bootloader noch die
