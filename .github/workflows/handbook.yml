@@ -99,10 +99,10 @@ permissions:
   # Reading ci's artifacts for the cache copy.
   actions: read
 
-# A run after a failed or cancelled CI run deploys nothing, so it has its own group.
+# A run after a failed CI run deploys nothing: own group. A push to main cancels no started deploy.
 concurrency:
   group: handbook-${{ github.ref }}${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
