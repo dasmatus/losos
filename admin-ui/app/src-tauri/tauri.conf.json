@@ -45,7 +45,7 @@
     },
     "iOS": {
       "minimumSystemVersion": "15.0",
-      "frameworks": ["BackgroundTasks"]
+      "frameworks": ["AVFoundation", "BackgroundTasks"]
     },
     "android": {
       "minSdkVersion": 24
