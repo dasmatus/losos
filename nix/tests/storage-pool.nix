@@ -87,6 +87,7 @@ let
       environment.systemPackages = [
         pkgs.curl
         pkgs.jq
+        lososPkgs.losos-hivemind
       ];
       virtualisation.memorySize = lib.mkForce 2560;
     };
