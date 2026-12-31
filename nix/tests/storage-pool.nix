@@ -23,10 +23,12 @@ let
   uiBefore = withoutLab (lososPkgs.losos-admin-ui.overrideAttrs { src = before; });
 
   # Only what a box needs here: lososd compiles each plugin at its start.
-  few = pkgs.runCommand "losos-plugins-few" { } ''
-    mkdir $out
-    cp ${lososPkgs.losos-plugins}/{hive,swarmnet,look,pages,pins}.{json,wasm} $out/
-  '';
+  few =
+    names:
+    pkgs.runCommand "losos-plugins-few" { } ''
+      mkdir $out
+      cp ${lososPkgs.losos-plugins}/{hive,${names}}.{json,wasm} $out/
+    '';
 
   lan = {
     imports = [ ./patient.nix ];
@@ -70,7 +72,7 @@ let
         tpm.enable = false;
         sharingLocally = lib.mkDefault true;
         backend.package = lososPkgs.losos-ctl;
-        backend.plugins = few;
+        backend.plugins = few (if name == "alpha" then "swarmnet,look,pages,pins" else "swarmnet");
         hivemind.package = lososPkgs.losos-hivemind;
         docker.enable = true;
         docker.volumes.package = lososPkgs.losos-volumes;
