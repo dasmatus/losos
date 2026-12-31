@@ -122,6 +122,15 @@
         "tailwindcss": "4.3.5",
       },
     },
+    "tools/cache-functions": {
+      "name": "losos-cache-functions",
+      "dependencies": {
+        "@neon/functions": "0.12.2",
+      },
+      "devDependencies": {
+        "@neon/config": "1.20.2",
+      },
+    },
   },
   "overrides": {
     "braces": "file:./handbook/vendor/braces",
@@ -674,6 +683,12 @@
     "@mediapipe/tasks-vision": ["@mediapipe/tasks-vision@1.5.0", "", {}, "sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@0.2.12", "", { "dependencies": { "@emnapi/core": "^1.4.3", "@emnapi/runtime": "^1.4.3", "@tybys/wasm-util": "^0.10.0" } }, "sha512-ZVWUcfwY4E/yPitQJl481FjFo3K22D6qF0DuFH6Y/nbnE11GY5uguDxZMGXPQ8WQ0128MXQD7TnfHyK4oWoIJQ=="],
+
+    "@neon/config": ["@neon/config@1.20.2", "", { "dependencies": { "@neon/sdk": "8.0.2", "jiti": "^2.7.0", "zod": "^4.5.4" } }, "sha512-qGTRerd1OkS87gPom96Mhh2WBcIAEacz7F4ZeGr1ybAAr5hD6Wq5Qohc5v3u9U1GOUvC10IuTPcDpc3nZsg2mg=="],
+
+    "@neon/functions": ["@neon/functions@0.12.2", "", { "peerDependencies": { "effect": "*", "hono": "^4.7.8" }, "optionalPeers": ["effect", "hono"] }, "sha512-SsNXbuNY3u7Izt99JDCYf9iIdogTLO0aqVi3N+2SAoIREjgGT5I6l27givJxmek4WeR0P4OgRO/S4bz0Dt7CnA=="],
+
+    "@neon/sdk": ["@neon/sdk@8.0.2", "", {}, "sha512-vkvxROBXgTs+WNQwnnep1oJ3fnFoqC6uX6DOKmg1Ta6gAOUOyMJavEjxjVl2M7OlrOCZ3v8YXZZf3IhyJr0Xrg=="],
 
     "@noble/ciphers": ["@noble/ciphers@1.3.0", "", {}, "sha512-2I0gnIVPtfnMw9ee9h1dJG7tp81+8Ob3OJb3Mv37rx5L40/b0i7djjCVvGOVqc9AEIQyvyu1i6ypKdFw8R8gQw=="],
 
@@ -1799,6 +1814,8 @@
 
     "losos-admin-ui": ["losos-admin-ui@workspace:admin-ui/app"],
 
+    "losos-cache-functions": ["losos-cache-functions@workspace:tools/cache-functions"],
+
     "losos-ds": ["losos-ds@workspace:admin-ui/design-system/react"],
 
     "losos-wallet-check": ["losos-wallet-check@workspace:edge/contracts/wallet"],
@@ -2718,6 +2735,8 @@
     "yjs": ["yjs@13.6.33", "", { "dependencies": { "lib0": "^0.2.99" } }, "sha512-q/UYvr1gOk4XII+Cu1CW2dINjYqJJFifTzogEaIARznrvX7uOlHsdTEXcnOBMuIsrCGEEKdNxi74kyMLZlKVfw=="],
 
     "yocto-queue": ["yocto-queue@1.2.2", "", {}, "sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ=="],
+
+    "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "zwitch": ["zwitch@2.0.4", "", {}, "sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A=="],
 
