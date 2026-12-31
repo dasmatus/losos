@@ -23,4 +23,9 @@ export default defineMessages({
     sk: "Počítače a telefóny, ktoré synchronizujú vaše súbory.",
     de: "Die Computer und Handys, die deine Dateien synchronisieren.",
   },
+  "cloud.upload.asking": {
+    en: { one: "{count} file needs an answer", other: "{count} files need an answer" },
+    sk: { one: "{count} súbor čaká na odpoveď", few: "{count} súbory čakajú na odpoveď", many: "{count} súborov čaká na odpoveď", other: "{count} súborov čaká na odpoveď" },
+    de: { one: "{count} Datei braucht eine Antwort", other: "{count} Dateien brauchen eine Antwort" },
+  },
 });

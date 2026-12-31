@@ -52,7 +52,7 @@ export function ToolBar() {
             const e = entries[0];
             if (e) {
               const c = store().camera.centre();
-              void ops().files.place(e.path, c.x, c.y);
+              void ops().cards.place(e.path, c.x, c.y);
             }
           }}
         />

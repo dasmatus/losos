@@ -46,6 +46,12 @@ assert must (
 ) "an edgeless box that shares does not form a Swarm with its paired boxes";
 assert must (!(runs alone "losos-swarm-gateway")) "an edgeless box waits for a gateway";
 assert must (
+  runs on "losos-storage-pool" && on.systemd.timers ? losos-storage-pool
+) "a sharing box does not ask its gateway which boxes share with it";
+assert must (
+  !(runs off "losos-storage-pool") && !(runs alone "losos-storage-pool")
+) "a box that shares nothing, or has no gateway, asks for a storage pool";
+assert must (
   !(told unnamed ? LOSOS_SWARM_BOX)
 ) "a box that still has the name every box starts with takes part in a Swarm";
 assert must (

@@ -14,7 +14,7 @@ import { paperCloud } from './paper-cloud.ts';
 import { twoScreens } from './two-screens.ts';
 
 const { origin, close } = await serve({ csp: true });
-const browser = await launch();
+const browser = await launch({ whole: true });
 const { check, finish } = runner();
 const { openPaper, closeRooms } = paperCloud(browser, origin);
 

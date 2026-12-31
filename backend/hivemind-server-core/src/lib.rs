@@ -17,6 +17,7 @@ pub mod handshake;
 pub mod hello;
 pub mod hex;
 pub mod host_name;
+pub mod listed;
 pub mod pairing;
 pub mod peer;
 pub mod public;

@@ -6,10 +6,11 @@ use super::Record;
 #[test]
 fn a_record_from_another_box_is_checked() {
     let good = Record {
-        name: "n".repeat(160),
+        name: "n".repeat(240),
         id: "1".repeat(64),
         blocks: 1,
         boxes: vec!["a".into()],
+        sealed: false,
     };
     assert!(good.valid());
     let with = |change: fn(&mut Record)| {
@@ -42,6 +43,7 @@ fn a_box_votes_once() {
         id: "1".into(),
         blocks: 1,
         boxes: boxes.iter().map(|name| (*name).to_string()).collect(),
+        sealed: false,
     };
     assert!(on(&["alpha", "beta", "gamma"]).valid());
     for bad in [

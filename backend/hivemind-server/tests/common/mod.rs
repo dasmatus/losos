@@ -23,6 +23,11 @@ pub(crate) struct Running {
 
 impl Running {
     pub(crate) async fn start(dir: &Path, name: &str) -> Self {
+        Self::started(dir, name).await.0
+    }
+
+    /// The box, and the service it runs.
+    pub(crate) async fn started(dir: &Path, name: &str) -> (Self, Arc<Service>) {
         let links = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let url = format!("ws://{}", links.local_addr().expect("addr"));
         let control = dir.join(format!("{name}.sock"));
@@ -47,18 +52,22 @@ impl Running {
                 .objects(objects.clone())
                 .pairing(Pairing::default())
                 .standby(name != "home.local")
-                .shelf(Some(Arc::new(Shelf::new(copies, Shelf::usual_lease()))))
+                .pooled(name != "home.local")
+                .shelf(Some(Arc::new(
+                    Shelf::new(copies, Shelf::usual_lease()).with_reserve(0),
+                )))
                 .words(Words::default())
                 .done(),
         );
         tokio::spawn(service.clone().desk(desk));
         tokio::spawn(service.clone().volume_desk(volume_desk));
-        tokio::spawn(service.run(links));
-        Self {
+        tokio::spawn(service.clone().run(links));
+        let running = Self {
             control,
             url,
             objects,
-        }
+        };
+        (running, service)
     }
 
     pub(crate) async fn ask(&self, line: &str) -> String {

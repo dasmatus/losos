@@ -82,16 +82,16 @@
     let
       system = "x86_64-linux";
       pkgs0 = nixpkgs.legacyPackages.${system};
-      # Work around nixpkgs vmTools/initrdUtils omitting zlib while kmod links
-      # libz.so.1 at this pin, which breaks every useBootLoader disk image.
-      pkgs = pkgs0 // {
-        vmTools = pkgs0.vmTools.override {
-          kmod = pkgs0.kmod.overrideAttrs (old: {
+      # nixpkgs' vmTools omits zlib while kmod links libz.so.1 at this pin, which
+      # breaks every useBootLoader image. VM tests take pkgs from the fixed point.
+      pkgs = pkgs0.extend (_: prev: {
+        vmTools = prev.vmTools.override {
+          kmod = prev.kmod.overrideAttrs (old: {
             buildInputs = builtins.filter (p: (p.pname or "") != "zlib") (old.buildInputs or [ ]);
             mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dzlib=disabled" ];
           });
         };
-      };
+      });
       # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
       rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
@@ -861,9 +861,9 @@
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
         losos-sharing-pause = import ./nix/tests/sharing-pause.nix { inherit pkgs; };
-        # The sharing switch with a real gateway as the Swarm's manager and the
-        # pull request's pictures, then on two boxes with no edge.
+        # The sharing switch with a gateway, one storage pool, and no gateway.
         losos-kindashared = import ./nix/tests/kindashared.nix { inherit pkgs; };
+        losos-storage-pool = import ./nix/tests/storage-pool.nix { inherit pkgs; };
         losos-sharing-toggle = import ./nix/tests/sharing-toggle.nix { inherit pkgs; };
         # LosOS Diagrams on a box with LosOS Cloud: the /lab/ move, a .canvas
         # file opened and saved back, and the pull request's pictures.
@@ -1010,7 +1010,7 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
-        # LosOS Repos: the configuration's round trip, clone and push.
+        losos-language-servers = import ./nix/tests/language-servers.nix { inherit pkgs; };
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
         losos-repos-outside = import ./nix/tests/repos-outside.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request merged, the worktrees.

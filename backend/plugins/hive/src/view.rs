@@ -17,6 +17,14 @@ pub(crate) struct Peer {
     moved: bool,
 }
 
+/// A box the network's edge gateway listed; it keeps copies of volumes this
+/// box seals, and nothing else.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Listed {
+    name: String,
+    key: String,
+}
+
 /// The whole answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
@@ -27,6 +35,7 @@ pub struct View {
     /// This box's key's fingerprint, as its paired boxes know it.
     key: Option<String>,
     peers: Vec<Peer>,
+    pool: Vec<Listed>,
 }
 
 impl View {
@@ -35,11 +44,12 @@ impl View {
     pub fn read() -> Self {
         let file = |key: &str| Fs::read_optional(&Config::get_or(key, "")).ok().flatten();
         let candidates = file("candidatesFile").map(|b| String::from_utf8_lossy(&b).into_owned());
-        Self::from_parts(
+        let view = Self::from_parts(
             Service::ask(&["peers"]).ok(),
             file("edgeFile").as_deref(),
             candidates.as_deref(),
-        )
+        );
+        view.with_pool(&Service::ask(&["pooled"]).unwrap_or_default())
     }
 
     /// `peers` is the answer's words (name, url, key, repeated), `None`
@@ -76,6 +86,21 @@ impl View {
             standby: edge["standby"].as_bool().unwrap_or(false),
             key,
             peers,
+            pool: Vec::new(),
+        }
+    }
+
+    /// With the boxes the gateway listed: name, url and key, repeated.
+    #[must_use]
+    pub fn with_pool(self, words: &[String]) -> Self {
+        let boxes = words.as_chunks::<3>().0.iter();
+        let pool = boxes.map(|[name, _, key]| Listed {
+            name: name.clone(),
+            key: key.clone(),
+        });
+        Self {
+            pool: pool.collect(),
+            ..self
         }
     }
 
@@ -86,6 +111,13 @@ impl View {
             .iter()
             .map(|p| json!({ "name": p.name, "url": p.url, "key": p.key, "moved": p.moved }))
             .collect();
-        json!({ "on": self.on, "standby": self.standby, "key": self.key, "peers": peers })
+        let pool = self.pool.iter();
+        let pool: Vec<Value> = pool
+            .map(|one| json!({ "name": one.name, "key": one.key }))
+            .collect();
+        json!({
+            "on": self.on, "standby": self.standby, "key": self.key,
+            "peers": peers, "pool": pool,
+        })
     }
 }

@@ -243,7 +243,9 @@ Ein Gateway gibt sein Worker-Token nur Boxen des eigenen Netzwerks, unter
 `POST /cluster/lan`. Die Box fragt jede Minute neu und folgt so einem Gateway,
 das eine neue Adresse oder einen neuen Swarm hat.
 `losos.edgeGateway.cluster.openJoin` schaltet das ein, und im
-[Gateway-Image](edge-federation.md) ist es an.
+[Gateway-Image](edge-federation.md) ist es an. Boxen eines Gateways [halten auch
+Kopien der Volumes der anderen](docker-volumes.md#same-gateway), über
+`POST /cluster/pool`.
 
 Ein Manager entscheidet, was läuft. Wer in deinem Netzwerk ein Gateway
 betreibt, kann also in `docker-mesh` jeder Box, die mit ihm teilt, Container

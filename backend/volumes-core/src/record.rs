@@ -12,7 +12,14 @@ use crate::block::Size;
 #[derive(
     Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, losos_fields::Fields,
 )]
-#[fields(get, set(name), with(name, id, boxes), take(id), build)]
+#[fields(
+    get(name, id, blocks, boxes),
+    copy(sealed),
+    set(name),
+    with(name, id, boxes, sealed),
+    take(id),
+    build
+)]
 pub struct Record {
     name: String,
     /// Random, so a volume made again under an old name is another volume.
@@ -20,6 +27,9 @@ pub struct Record {
     blocks: u64,
     /// The boxes that hold a copy, by hivemind name, sorted.
     boxes: Vec<String>,
+    /// Only the box that made it can read it: every other holds ciphertext.
+    #[serde(default)]
+    sealed: bool,
 }
 
 impl Record {
@@ -37,12 +47,12 @@ impl Record {
 
     /// Whether `name` may name a volume, and so a file: Docker's own rule,
     /// letters, digits, `_`, `.` and `-`, starting with a letter or digit.
-    /// An account's 128 fit with its own name before them.
+    /// An account's 128 fit with its own name and a box's before them.
     #[must_use]
     pub fn valid_name(name: &str) -> bool {
         let first = name.chars().next();
         first.is_some_and(|letter| letter.is_ascii_alphanumeric())
-            && name.len() <= 160
+            && name.len() <= 240
             && name
                 .chars()
                 .all(|letter| letter.is_ascii_alphanumeric() || "_.-".contains(letter))

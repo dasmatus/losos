@@ -1,7 +1,7 @@
 name: Linux AppImage
 
-# The LosOS app for Linux as one AppImage needing only glibc 2.35+ (built in
-# Ubuntu 22.04, smoke-started in five bare distros with screenshots kept; see
+# The LosOS app for Linux as one AppImage needing only glibc 2.36+ (built in
+# Debian 12, smoke-started in five bare distros with screenshots kept; see
 # admin-ui/app/scripts/linux-appimage.sh and .github/scripts/appimage-smoke.sh).
 # On a version tag or Run workflow with a tag, it attaches to that release with
 # its .sha256, built from the workflow commit; dry_run builds and tests only.
@@ -61,10 +61,10 @@ jobs:
       tag: ${{ inputs.tag }}
 
   build:
-    name: "AppImage: build on Ubuntu 22.04"
+    name: "AppImage: build on Debian 12"
     needs: losos
     runs-on: ubuntu-24.04
-    container: ubuntu:22.04
+    container: debian:12
     defaults:
       run:
         shell: bash
@@ -95,18 +95,16 @@ jobs:
           apt-get install -y --no-install-recommends build-essential pkg-config file \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libssl-dev patchelf xdg-utils binutils squashfs-tools \
-            libegl-mesa0 libgl1-mesa-dri libgles2 libopengl0 fonts-dejavu-core
+            libegl-mesa0 libgl1-mesa-dri libgles2 libopengl0 fonts-dejavu-core xauth xvfb
       - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: appimage-${{ hashFiles('Cargo.lock', 'admin-ui/app/src-tauri/Cargo.lock') }}
-          restore-keys: appimage-
-      # The crates' version is part of the build: the app sends its own in its
-      # user agent.
-      - uses: ./.ci/.github/actions/stamp-release
+          key: appimage-debian12-${{ hashFiles('Cargo.lock', 'admin-ui/app/src-tauri/Cargo.lock') }}
+          restore-keys: appimage-debian12-
+      - uses: ./.ci/.github/actions/stamp-release # the app's user agent has it
         with:
           tag: ${{ inputs.tag }}
       - uses: actions/download-artifact@v8
@@ -127,9 +125,11 @@ jobs:
           fi
           bash "$GITHUB_WORKSPACE/.ci/admin-ui/app/scripts/linux-appimage.sh" "$GITHUB_WORKSPACE/out/$name" "$GITHUB_WORKSPACE/losos-cli/losos" "$config"
           cd "$GITHUB_WORKSPACE/out"
-          sha256sum "$name" > "$name.sha256"
-          cat "$name.sha256"
+          sha256sum "$name" | tee "$name.sha256"
           echo "file=$name" >> "$GITHUB_OUTPUT"
+      - name: the web engine it carries goes full screen
+        if: hashFiles('admin-ui/app/src-tauri/tests/full_screen.rs') != '' # an older tag has no test
+        run: xvfb-run -a cargo test -p losos-app --locked --release --features tauri/custom-protocol --test full_screen -- --ignored
       - uses: actions/upload-artifact@v7
         with:
           name: losos-app-appimage
@@ -172,7 +172,7 @@ jobs:
           set -euo pipefail
           sha=$(cut -d' ' -f1 < "out/$FILE.sha256")
           link="**[$FILE](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE)**, \`sha256 $sha\`"
-          how="One file with everything it needs inside: make it executable (\`chmod +x\`) and run it. It starts on any 64-bit Linux from 2022 on (glibc 2.35, as in Ubuntu 22.04 and Debian 12) with nothing else installed. Where FUSE is missing, as in a container, run it with \`--appimage-extract-and-run\`."
+          how="One file with everything it needs inside: make it executable (\`chmod +x\`) and run it. It starts on any 64-bit Linux with glibc 2.36 or newer, such as Debian 12 and Ubuntu 24.04, with nothing else installed. Where FUSE is missing, as in a container, run it with \`--appimage-extract-and-run\`."
           export RELEASE_BODY="### LosOS for Linux"$'\n\n'"$link"$'\n\n'"$how"
           cd out
           ../.github/scripts/attach-release-asset.sh desktop-linux "$FILE" "$FILE.sha256"

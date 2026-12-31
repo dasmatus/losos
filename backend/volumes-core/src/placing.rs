@@ -30,25 +30,26 @@ pub trait Reach: Send + Sync + 'static {
     fn random() -> anyhow::Result<[u8; 16]>;
 }
 
-/// This box and the ones it is paired with, as they answered just now.
+/// This box and the ones it is paired or pooled with, as they answered just
+/// now.
 #[derive(losos_fields::Fields)]
 #[fields(get(me, others, away))]
 pub struct Places<Way> {
     me: About,
     others: Vec<About>,
-    /// Paired boxes that did not answer.
+    /// Those that did not answer.
     away: Vec<String>,
     way: Way,
 }
 
 impl<Way: Reach> Places<Way> {
-    /// Ask this box's hivemind and every paired box about themselves.
+    /// Ask this box's hivemind and every box it knows about themselves.
     ///
     /// # Errors
     /// This box's hivemind does not answer.
     pub async fn look(way: Way) -> anyhow::Result<Self> {
         let me = Self::about(&way.to("", "")).await?;
-        let asks = me.peers().iter().map(|name| async {
+        let asks = me.known().map(|name| async {
             let about = Self::about(&way.to(name, me.name())).await;
             // One that answers as another box is none to count on.
             let itself = about.ok().filter(|about| *about.name() == *name);
@@ -94,7 +95,10 @@ impl<Way: Reach> Places<Way> {
         let asks = self.reached().map(|about| async {
             let answer = self.link(about.name()).ask_soon(Request::List).await;
             match answer.map(Message::into_head) {
-                Ok(Reply::Volumes { records }) => records,
+                Ok(Reply::Volumes { mut records }) => {
+                    records.retain(|record| self.vouched(record, about.name()));
+                    records
+                }
                 _ => Vec::new(),
             }
         });
@@ -118,17 +122,26 @@ impl<Way: Reach> Places<Way> {
         let asks = self.reached().map(|about| async {
             let state = self.state(about.name(), name).await;
             state
-                .map(|state| Some((state?.record().clone(), about.name().clone())))
+                .map(|state| Some((state?.into_record(), about.name().clone())))
                 .map_err(|_| about.name().clone())
         });
         let mut found: BTreeMap<Record, Vec<String>> = BTreeMap::new();
         let mut silent = self.away.clone();
         for answer in join_all(asks).await {
             match answer {
-                Ok(Some((record, at))) => found.entry(record).or_default().push(at),
-                Ok(None) => {}
+                Ok(Some((record, at))) if self.vouched(&record, &at) => {
+                    found.entry(record).or_default().push(at);
+                }
+                Ok(_) => {}
                 Err(name) => silent.push(name),
             }
+        }
+        // This box's word is enough for a volume only it can read.
+        let own = found
+            .iter()
+            .find(|(record, told_by)| record.sealed() && told_by.contains(self.me.name()));
+        if let Some(own) = own.map(|(record, _)| record.clone()) {
+            found.retain(|record, _| *record == own);
         }
         let mut alive = Vec::new();
         for (record, told_by) in found {
@@ -160,18 +173,5 @@ impl<Way: Reach> Places<Way> {
             }
             other => bail!("{at}: {other:?}"),
         }
-    }
-
-    /// Whether most of a volume's boxes were told to delete it. A box that
-    /// merely has no copy, such as one set up anew, proves nothing: the
-    /// copy in hand may be the last one.
-    pub async fn was_deleted(&self, record: &Record) -> bool {
-        let asks = record.boxes().iter().map(|at| async {
-            let id = record.id().clone();
-            let answer = self.link(at).ask_soon(Request::Deleted { id }).await;
-            matches!(answer.map(Message::into_head), Ok(Reply::Done { .. }))
-        });
-        let told = join_all(asks).await.into_iter().filter(|told| *told);
-        told.count() >= record.majority()
     }
 }

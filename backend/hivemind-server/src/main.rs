@@ -105,6 +105,7 @@ async fn main() -> ExitCode {
             .objects(state.join("objects"))
             .pairing(Pairing::default())
             .standby(Config::var("LOSOS_HIVEMIND_STANDBY", "0") == "1")
+            .pooled(Config::var("LOSOS_HIVEMIND_POOL", "0") == "1")
             .shelf(shelf)
             .words(Words::default())
             .done(),

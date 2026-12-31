@@ -4,6 +4,7 @@
 use actix_web::web;
 
 use crate::forge::pictures::{linked::LinkedPictures, Pictures};
+use crate::forge::sources::Sources;
 use crate::forge::{api, matrix, tracker, wiki};
 
 /// Those routes.
@@ -22,6 +23,10 @@ impl Kept {
             .route(
                 "/repos/{owner}/{repo}/raw/{commit}/{file:.*}",
                 web::get().to(Pictures::at_commit),
+            )
+            .route(
+                "/repos/{owner}/{repo}/sources/{commit}/{language}",
+                web::get().to(Sources::at_commit),
             )
             .route(
                 "/repos/{owner}/{repo}/issues/{number}/picture",

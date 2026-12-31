@@ -77,7 +77,9 @@ v miestnej sieti. Stará adresa `/lab/` vás pošle na novú.
 Tvary, okraje, zarovnanie textu, štýly čiar a hroty šípok sa zapisujú ako
 `styleAttributes` s názvami, ktoré používa doplnok Advanced Canvas pre
 Obsidian. Kľúče, ktoré Diagramy nepoznajú, na dokumente, karte alebo
-šípke, ostanú pri ďalšom uložení tak, ako boli.
+šípke, ostanú pri ďalšom uložení tak, ako boli. Rovnako ostane celá karta
+alebo šípka, ktorú Diagramy nevedia nakresliť: povedia, koľko ich
+nezobrazujú.
 
 ## Súbory {#files}
 
@@ -88,9 +90,10 @@ zariadení ich otvára a ukladá aj tam. V LosOS Cloud vytvorí **Nové** a poto
 kliknutie na diagram ho otvorí v Diagramoch. Uloženie späť uvádza verziu,
 ktorú prečítalo, takže ak sa súbor medzitým zmenil, uloženie sa odmietne a
 nič sa neprepíše. Ctrl+S uloží tam, odkiaľ diagram prišiel. Diagram, ktorý
-nie je v LosOS Cloud, uchováva prehliadač, kým nezačnete iný, no bez obrázkov
-zo súboru `.canvasx` otvoreného z vášho počítača. Taký diagram uložte skôr,
-ako stránku zatvoríte.
+nie je v LosOS Cloud, uchováva prehliadač, kým nezačnete alebo neotvoríte
+iný, a tlačidlo **Vrátiť predošlý** sa k nemu ešte niekoľko sekúnd vie vrátiť.
+Obrázky zo súboru `.canvasx` otvoreného z vášho počítača prehliadač
+neuchováva. Taký diagram uložte skôr, ako stránku zatvoríte.
 
 Diagram je jeden z dvoch druhov súboru:
 
@@ -113,6 +116,9 @@ na ten súbor v LosOS Cloud. Zariadenie zbalí do jedného diagramu najviac
 Na zariadení vytvorí `losos-office --pack plan.canvas` vedľa neho
 `plan.canvasx` a `losos-office --unpack plan.canvasx` z neho spraví znova
 súbor `.canvas` s obrázkami v priečinku `media`. Nič neprepíšu.
+
+Ak sa súbor nedá prečítať, Diagramy to povedia namiesto plátna a nič doň
+nezapíšu.
 
 ## Spoločná úprava
 
@@ -166,8 +172,9 @@ vlastných súborov zariadenia. Stránka kreslí plátno ako SVG.
   0.2.127) a potom `bun run dev` obslúži stránku na `/diagrams`.
 - `tests/diagrams.browser.ts` skontroluje plátno pod vlastnou politikou
   stránky (karty, šípky, prichytávanie, skupiny, Späť, súbor z Obsidianu,
-  obrázky), `tests/diagrams-files.browser.ts` súbory a LosOS Cloud a
-  `tests/diagrams-live.browser.ts` dvoch ľudí v jednej miestnosti.
+  obrázky), `tests/diagrams-files.browser.ts` súbory a LosOS Cloud,
+  `tests/diagrams-address.browser.ts` súbor vybraný v LosOS Cloud a súbor,
+  ktorý sa nedá prečítať, a `tests/diagrams-live.browser.ts` dvoch ľudí v jednej miestnosti.
   `nix/tests/diagrams.nix` spustí zariadenie a urobí snímky obrazovky a
   `nix/tests/diagrams-together.nix` spustí dve zariadenia, zdieľa diagram z
   jedného na druhé a nechá oboch ľudí v ňom kresliť.

@@ -11,6 +11,7 @@ fn a_mounted_volume_tells_how_safe_it_is() {
         .id("a1".into())
         .blocks(16)
         .boxes(boxes.to_vec())
+        .sealed(false)
         .done();
     let away = record.shown("db", None);
     assert_eq!(away["Status"]["state"], "ready");

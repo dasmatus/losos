@@ -3,9 +3,9 @@
 //! so a writer that lost its place can change nothing.
 
 mod names;
+mod space;
 
 use std::collections::HashMap;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -35,13 +35,15 @@ pub(crate) struct Held {
 
 /// The folder of this box's copies.
 #[derive(losos_fields::Fields)]
-#[fields(get(root, held), copy(lease), edit(held))]
+#[fields(get(root, held), copy(lease, reserve), edit(held))]
 pub struct Shelf {
     root: PathBuf,
     /// How long a silent writer keeps its place.
     lease: Duration,
     held: Mutex<Copies>,
     since: Instant,
+    /// How many hundredths of the disk other boxes' copies leave free.
+    reserve: u64,
 }
 
 /// The copies in use, by volume, each with its volume's id. The id never
@@ -56,6 +58,7 @@ impl Shelf {
             lease,
             held: Mutex::default(),
             since: Instant::now(),
+            reserve: 10,
         }
     }
 
@@ -66,20 +69,6 @@ impl Shelf {
 
     pub(crate) fn file(&self, name: &str) -> PathBuf {
         self.root.join(format!("{name}.volume"))
-    }
-
-    /// Free bytes where the copies are kept.
-    #[must_use]
-    pub fn free(&self) -> u64 {
-        rustix::fs::statvfs(&self.root).map_or(0, |disk| disk.f_bavail * disk.f_frsize)
-    }
-
-    /// Bytes the copies take on the disk, their journals included.
-    #[must_use]
-    pub fn used(&self) -> u64 {
-        let files = std::fs::read_dir(&self.root).into_iter().flatten();
-        let sizes = files.filter_map(|file| Some(file.ok()?.metadata().ok()?.blocks() * 512));
-        sizes.sum()
     }
 
     /// The copy of `name`, opened on first use. Its last writer counts as
@@ -158,7 +147,7 @@ impl Shelf {
         }
     }
 
-    fn record(&self, name: &str) -> anyhow::Result<Option<Record>> {
+    pub(crate) fn record(&self, name: &str) -> anyhow::Result<Option<Record>> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         if self.is_old(name)? {
             return Ok(Some(self.look_old(name)?.owner()?.0));

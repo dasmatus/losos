@@ -86,7 +86,8 @@ Formen, Ränder, Textausrichtung, Linienarten und Pfeilspitzen werden als
 `styleAttributes` mit den Namen geschrieben, die das Plugin Advanced Canvas
 für Obsidian benutzt. Schlüssel, die Diagrams nicht kennt, am Dokument,
 an einer Karte oder einem Pfeil, bleiben beim nächsten Speichern, wie sie
-waren.
+waren. Das gilt auch für eine ganze Karte oder einen Pfeil, den Diagrams
+nicht zeichnen kann: Diagrams sagt, wie viele es nicht anzeigt.
 
 ## Dateien {#files}
 
@@ -99,8 +100,10 @@ in Diagrams. Das Zurückspeichern nennt die Version, die es gelesen hat: Hat
 sich die Datei inzwischen geändert, wird das Speichern abgelehnt und nichts
 überschrieben. Strg+S speichert dorthin, woher das Diagramm kam. Ein
 Diagramm, das nicht in LosOS Cloud liegt, behält der Browser, bis du ein
-anderes beginnst, aber ohne die Bilder in einer `.canvasx`, die du von deinem
-Rechner geöffnet hast. Speichere so ein Diagramm, bevor du die Seite schließt.
+anderes beginnst oder öffnest, und **Vorheriges zurückholen** bringt es danach
+noch ein paar Sekunden lang zurück. Die Bilder in einer `.canvasx`, die du von
+deinem Rechner geöffnet hast, behält der Browser nicht. Speichere so ein
+Diagramm, bevor du die Seite schließt.
 
 Ein Diagramm ist eine von zwei Arten von Datei:
 
@@ -125,6 +128,9 @@ Auf der Box legt `losos-office --pack plan.canvas` daneben `plan.canvasx` an,
 und `losos-office --unpack plan.canvasx` macht daraus wieder eine
 `.canvas`-Datei mit ihren Bildern in einem Ordner `media`. Keines von beiden
 überschreibt eine Datei.
+
+Lässt sich eine Datei nicht lesen, sagt Diagrams das anstelle der Fläche
+und schreibt nichts in sie.
 
 ## Gemeinsam bearbeiten
 
@@ -185,7 +191,9 @@ Box. Die Seite zeichnet die Fläche als SVG.
 - `tests/diagrams.browser.ts` prüft die Fläche unter der eigenen Policy der
   Seite (Karten, Pfeile, Einrasten, Gruppen, Rückgängig, eine
   Obsidian-Datei, die Bilder), `tests/diagrams-files.browser.ts` die
-  Dateien und LosOS Cloud und `tests/diagrams-live.browser.ts` zwei Leute
+  Dateien und LosOS Cloud,
+  `tests/diagrams-address.browser.ts` eine in LosOS Cloud gewählte Datei
+  und eine unlesbare und `tests/diagrams-live.browser.ts` zwei Leute
   in einem Raum. `nix/tests/diagrams.nix` startet eine Box und macht die
   Bildschirmfotos, und `nix/tests/diagrams-together.nix` startet zwei
   Boxen, teilt ein Diagramm von einer zur anderen und lässt beide darin

@@ -57,7 +57,7 @@ against any other version. The Nix build takes the CLI that matches
 | `templates()` / `insert_template(key, lang, x, y)` | The built-in templates, and one placed with its words in `lang`. |
 | `undo()` / `redo()` | One step back or forward. |
 | `start_new()` / `rename(name)` | A new, empty diagram; a new name. |
-| `open(text, label)` | Replaces the diagram with a file's; returns `{name, skipped}`. |
+| `open(text, label)` | Replaces the diagram with a file's; returns `{name, skipped}`. What it cannot draw is kept and goes back into the file. |
 | `export()` | `{name, filename, text}`: the JSON Canvas to save, and the `.canvasx` file it goes into. |
 | `take_last()` | The document to keep in the browser when anything changed, else `undefined`. |
 | `peek(text)` | The name a kept document has, for the picker. |

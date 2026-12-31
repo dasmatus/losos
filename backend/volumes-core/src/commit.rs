@@ -53,6 +53,7 @@ impl<Port: Link> Quorum<Port> {
     /// # Errors
     /// Another box took the volume over, so this writer is done.
     pub async fn commit(&mut self) -> Result<(), Lost> {
+        self.root();
         let from = self.version();
         let to = from.next(self.claim().get().epoch());
         self.set_pending(Some(to));
@@ -71,7 +72,7 @@ impl<Port: Link> Quorum<Port> {
             );
             let done = self.send(&commit).await;
             self.keep(&done);
-            if self.in_step() >= self.record().majority() {
+            if self.is_enough() {
                 self.set_version(to);
                 self.set_pending(None);
                 return Ok(());

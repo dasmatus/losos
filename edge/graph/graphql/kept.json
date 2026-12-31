@@ -8,6 +8,7 @@
     "POST /passport/attest": "The open gateway check, before a box trusts the edge.",
     "POST /passport/settings": "The owner's signed settings file; the signature is the proof, and no box sends it.",
     "POST /cluster/lan": "Asked by a box of the gateway's own network, which it may be the first time the gateway hears of.",
+    "POST /cluster/pool": "Asked by a box of the gateway's own network, which it may be the first time the gateway hears of.",
     "GET /netboot/boot": "Asked by a PC's network boot program, which speaks iPXE scripts.",
     "GET /netboot/lease/{token}": "Asked by the installer, before the PC is a box.",
     "POST /netboot/offer": "A box's answer to a DISCOVER, which may be the first time the edge hears of it. It holds a whole settings file.",

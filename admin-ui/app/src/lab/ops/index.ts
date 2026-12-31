@@ -2,6 +2,7 @@
  * the diagram, re-read it, move the selection" lives in one place. */
 
 import type { DiagramStore } from "../store";
+import { AddressOps } from "./address";
 import { ArrangeOps } from "./arrange";
 import { CardOps } from "./cards";
 import { DownloadOps } from "./downloads";
@@ -19,14 +20,17 @@ export class Ops {
   get files() { return this.#files; }
   readonly #downloads: DownloadOps;
   get downloads() { return this.#downloads; }
+  readonly #address: AddressOps;
+  get address() { return this.#address; }
 
   constructor(s: DiagramStore) {
     this.#cards = new CardOps(s);
     this.#arrange = new ArrangeOps(s, this.#cards);
     this.#room = new RoomOps(s);
     this.#downloads = new DownloadOps(s);
-    this.#files = new FileOps(s, this.#room, this.#cards, this.#downloads);
-    this.#room.load = (text, name) => this.#files.load(text, name);
+    this.#files = new FileOps(s, this.#room, this.#downloads);
+    this.#room.files = this.#files;
+    this.#address = new AddressOps(s, this.#files, this.#room);
   }
 }
 

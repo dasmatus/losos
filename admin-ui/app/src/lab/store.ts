@@ -38,6 +38,12 @@ export interface Ui {
   props: boolean;
 }
 
+/** The file's name and why it did not open. */
+export interface Unopened {
+  name: string;
+  why: string;
+}
+
 export function nothingPicked(): Picked {
   return { nodes: [], edges: [] };
 }
@@ -62,6 +68,10 @@ export class DiagramStore {
   #held: Held = nothingHeld();
   get held() { return this.#held; }
   set held(value: Held) { this.#held = value; }
+  /** A file that could not be opened, shown in place of the canvas. */
+  #unopened: Unopened | null = null;
+  get unopened() { return this.#unopened; }
+  set unopened(value: Unopened | null) { this.#unopened = value; }
   #live: LiveView | null = null;
   get live() { return this.#live; }
   set live(value: LiveView | null) { this.#live = value; }

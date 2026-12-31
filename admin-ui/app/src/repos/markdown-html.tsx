@@ -4,6 +4,8 @@
  * which runs nothing, and turned into React elements through an explicit
  * element/attribute allowlist. No markup reaches the page as markup.
  *
+ * What a writer asks of an element's look goes through markdown-style.ts.
+ *
  * Interceptions preserve Git behaviour: suggestion fences, issue refs,
  * @mentions, in-app links, table alignment as classes (CSP), and
  * javascript: links unwrapped. */
@@ -13,11 +15,15 @@ import { Link } from "react-router-dom";
 import { gp } from "./paths";
 import { isRecording } from "./tracker/files";
 import type { Ctx } from "./markdown-ctx";
+import { inApp, isWikisRoute, mentionFromHref, safeHref } from "./markdown-links";
 import { MarkdownPicture, type PictureProps } from "./markdown-picture";
+import { placedLink, placedPicture } from "./markdown-place";
 import { refs } from "./markdown-refs";
-import { drawnTags } from "./markdown-tags";
+import { ChosenPicture, sourcesOf } from "./markdown-sources";
+import { styleOf } from "./markdown-style";
+import { classOf, drawnTags, tagOf } from "./markdown-tags";
 import { MentionChip } from "@/components/mention-chip";
-import { isMentionHref, type Mention } from "@/lib/mentions";
+import { isMentionHref } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import {
@@ -29,7 +35,7 @@ import {
   CodeBlockTitle,
 } from "@/components/ui/code-block";
 
-const VOID = new Set(["br", "hr", "img", "input"]);
+const VOID = new Set(["br", "hr", "img", "input", "wbr"]);
 
 const ATTRIBUTES: Record<string, string> = {
   class: "className",
@@ -54,38 +60,6 @@ const ATTRIBUTES: Record<string, string> = {
   xmlns: "xmlns",
   encoding: "encoding",
 };
-
-const OTHER_DOCUMENTS = ["/api/", "/auth/", "/basic/", "/chat/", "/cloud/", "/repos/", "/handbook/", "/kb/", "/manage/", "/wiki/"];
-
-function mentionFromHref(href: string, label: string): Mention {
-  if (href.startsWith("/repos/issues/")) {
-    const key = href.slice("/repos/issues/".length).split(/[/?#]/)[0] ?? label;
-    return { kind: "issue", id: `md:${href}`, label, detail: key, href, key };
-  }
-  if (href.startsWith("/mail")) return { kind: "mail", id: `md:${href}`, label, detail: "", href };
-  if (href.startsWith("/chat")) return { kind: "chat", id: `md:${href}`, label, detail: "", href };
-  if (href.startsWith("/repos/")) return { kind: "git", id: `md:${href}`, label, detail: "", href };
-  return { kind: "file", id: `md:${href}`, label, detail: "", href, dir: false };
-}
-
-function inApp(href: string): boolean {
-  return href.startsWith("/") && !href.startsWith("//") && !OTHER_DOCUMENTS.some((p) => href === p.slice(0, -1) || href.startsWith(p));
-}
-
-// /wikis is an admin-UI root route, not a Git page: keep it unprefixed.
-function isWikisRoute(path: string): boolean {
-  return path === "/wikis" || path.startsWith("/wikis/");
-}
-
-function safeHref(url: string): string | null {
-  // The MDX crate maps javascript: targets to "#"; unwrap those instead of
-  // keeping a dead link. Legitimate in-page anchors keep a fragment name.
-  if (url === "#") return null;
-  if (/^(https?:|mailto:)/iu.test(url)) return url;
-  if (url.startsWith("/") && !url.startsWith("//")) return url;
-  if (url.startsWith("#") && url.length > 1) return url;
-  return null;
-}
 
 export function parse(html: string): ChildNode[] {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
@@ -154,7 +128,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const el = node as Element;
-    const tag = el.localName;
+    const tag = tagOf(el);
 
     if (tag === "pre") {
       const code = el.firstElementChild?.localName === "code" ? el.firstElementChild : el.querySelector("code");
@@ -166,6 +140,9 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
       out.push(<MarkdownCodeBlock key={key} text={text} lang={code ? langFromCode(code) : ""} />);
       return;
     }
+
+    // One that chooses for the picture beside it.
+    if (tag === "source") return;
 
     const children = (): React.ReactNode[] => draw([...el.childNodes], ctx, false);
     if (!drawnTags.has(tag)) {
@@ -184,13 +161,18 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
       if (name !== undefined) {
         if (name === "checked" || name === "disabled" || name === "open") props[name] = true;
         else props[name] = attr.value;
-      } else if (attr.name.startsWith("data-") || attr.name.startsWith("aria-")) {
+      } else if ((attr.name.startsWith("data-") && !attr.name.startsWith("data-md-")) || attr.name.startsWith("aria-")) {
         props[attr.name] = attr.value;
       }
     }
 
+    props.className = cn(classOf(el), props.className as string | undefined) || undefined;
+    const style = styleOf(el);
+    if (style !== undefined) props.style = style;
+
     if (tag === "a") {
-      const href = typeof props.href === "string" ? props.href : "";
+      const written = typeof props.href === "string" ? props.href : "";
+      const href = placedLink(ctx.place, written);
       const safe = safeHref(href);
       if (safe === null) {
         // Unwrap unsafe links (javascript: mapped by crate) - keep children.
@@ -202,7 +184,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
         out.push(<audio key={key} src={safe} controls preload="metadata" className="max-w-full" aria-label={el.textContent ?? ""} />);
         return;
       }
-      if (isMentionHref(safe)) {
+      if (href === written && isMentionHref(safe)) {
         const label = (el.textContent ?? "").replace(/^@/, "").trim() || safe;
         out.push(<MentionChip key={key} mention={mentionFromHref(safe, label)} href={safe} />);
         return;
@@ -211,7 +193,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
       if (/^https?:/iu.test(safe) || /^mailto:/iu.test(safe)) {
         props.rel = "noreferrer noopener";
         props.target = "_blank";
-      } else if (inApp(safe)) {
+      } else if (href !== written || inApp(safe)) {
         const { key: _k, href: _to, rel: _r, target: _t, ...rest } = props;
         out.push(
           <Link key={key} to={safe.startsWith("/") ? (isWikisRoute(safe) ? safe : gp(safe)) : safe} {...rest}>
@@ -261,7 +243,10 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
 
     if (tag === "img") {
       const { src = "", alt = "", title, className } = props as Partial<PictureProps>;
-      out.push(<MarkdownPicture key={key} src={src} alt={alt} title={title} className={className} page={ctx.pictures} linked={el.closest("a") !== null} />);
+      const about = { alt, title, className, style, page: ctx.pictures, linked: el.closest("a") !== null };
+      const sources = sourcesOf(el, (address) => placedPicture(ctx.place, address));
+      const own = placedPicture(ctx.place, src);
+      out.push(sources.length === 0 ? <MarkdownPicture key={key} src={own} {...about} /> : <ChosenPicture key={key} src={own} sources={sources} {...about} />);
       return;
     }
 

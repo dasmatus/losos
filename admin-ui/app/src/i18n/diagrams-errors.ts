@@ -128,4 +128,14 @@ export default defineMessages({
     de: "Diese Datei ist zu groß zum Öffnen.",
   },
   "dg.err.tooLong": { en: "That text is too long.", sk: "Tento text je príliš dlhý.", de: "Dieser Text ist zu lang." },
+  "dg.unopened.again": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
+  "dg.unopened.broken": {
+    en: "What is in it is not a diagram, or part of it is missing.",
+    sk: "Jeho obsah nie je diagram alebo z neho časť chýba.",
+    de: "Der Inhalt ist kein Diagramm, oder ein Teil davon fehlt.",
+  },
+  "dg.unopened.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
+  "dg.unopened.shared": { en: "The shared diagram", sk: "Zdieľaný diagram", de: "Das geteilte Diagramm" },
+  "dg.unopened.title": { en: "{name} did not open", sk: "Nepodarilo sa otvoriť: {name}", de: "{name} wurde nicht geöffnet" },
+  "dg.unopened.unchanged": { en: "Nothing was written to the file.", sk: "Do súboru sa nič nezapísalo.", de: "An der Datei wurde nichts geändert." },
 });

@@ -79,6 +79,7 @@ losos-logs-core = { path = "logs-core" }
 # And for src/people.rs and src/signon/.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
+losos-code-hints-core = { path = "code-hints-core" }
 losos-convert = { path = "convert" }
 losos-cloud-core = { path = "cloud-core" }
 losos-office-core = { path = "office-core" }
@@ -221,8 +222,7 @@ std = "lososd and its sibling programs: actix-web, tokio, D-Bus, databases, file
 [lints]
 workspace = true
 
-# The library is src/lib.rs (losos_ctl) and each binary is
-# src/bin/<name>.rs: Cargo finds them all, so none is listed here.
+# Cargo finds src/lib.rs (losos_ctl) and each src/bin/<name>.rs by itself.
 
 [[bin]]
 name = "losos-forum"

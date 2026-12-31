@@ -127,6 +127,7 @@ async fn a_box_with_a_new_name_still_tells_of_its_old_copies() {
         .id("old".into())
         .blocks(16)
         .boxes(["before", "box1"].map(String::from).to_vec())
+        .sealed(false)
         .done();
     let made = hive.mesh().hosts()[0]
         .shelf()
@@ -158,6 +159,7 @@ async fn a_volume_on_boxes_this_one_does_not_know_is_not_called_stalled() {
         .id("far".into())
         .blocks(16)
         .boxes(["box2", "far1", "far2"].map(String::from).to_vec())
+        .sealed(false)
         .done();
     *hive.lie().lock().expect("lie") = Some(far);
     let survey = Told::survey(&hive).await;

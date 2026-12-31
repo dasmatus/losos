@@ -88,10 +88,11 @@ export default defineMessages({
     de: "Dieser Browser kann keine Dateien speichern.",
   },
   "dg.toast.nothingToExport": { en: "The diagram is empty.", sk: "Diagram je prázdny.", de: "Das Diagramm ist leer." },
+  "dg.toast.openedOver": { en: "Opened {name}.", sk: "Otvorené: {name}.", de: "{name} geöffnet." },
   "dg.toast.openedSkipped": {
-    en: { one: "Opened {name}. One item was not readable and was left out.", other: "Opened {name}. {count} items were not readable and were left out." },
-    sk: { one: "Otvorené: {name}. Jedna položka sa nedala prečítať a vynechala sa.", few: "Otvorené: {name}. {count} položky sa nedali prečítať a vynechali sa.", many: "Otvorené: {name}. {count} položiek sa nedalo prečítať a vynechali sa.", other: "Otvorené: {name}. {count} položiek sa nedalo prečítať a vynechali sa." },
-    de: { one: "{name} geöffnet. Ein Element war nicht lesbar und fehlt.", other: "{name} geöffnet. {count} Elemente waren nicht lesbar und fehlen." },
+    en: { one: "Opened {name}. One item is not shown. What Diagrams does not know stays in the file.", other: "Opened {name}. {count} items are not shown. What Diagrams does not know stays in the file." },
+    sk: { one: "Otvorené: {name}. Jedna položka sa nezobrazuje. Čo Diagramy nepoznajú, zostáva v súbore.", few: "Otvorené: {name}. {count} položky sa nezobrazujú. Čo Diagramy nepoznajú, zostáva v súbore.", many: "Otvorené: {name}. {count} položiek sa nezobrazuje. Čo Diagramy nepoznajú, zostáva v súbore.", other: "Otvorené: {name}. {count} položiek sa nezobrazuje. Čo Diagramy nepoznajú, zostáva v súbore." },
+    de: { one: "{name} geöffnet. Ein Element wird nicht angezeigt. Was Diagramme nicht kennt, bleibt in der Datei.", other: "{name} geöffnet. {count} Elemente werden nicht angezeigt. Was Diagramme nicht kennt, bleibt in der Datei." },
   },
   "dg.toast.pasteSkipped": {
     en: { one: "{count} pasted part was not valid and left out.", other: "{count} pasted parts were not valid and left out." },

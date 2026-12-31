@@ -104,8 +104,7 @@ impl AdminApi {
             if let Err(e) = people.give_addresses(&mail_domain) {
                 tracing::warn!(error = ?e, "people's addresses could not be written");
             }
-            // The Windows shares' accounts live on /run: written again at
-            // every start.
+            // The Windows shares' accounts live on /run, which a reboot empties.
             if let Err(e) = people.sync_windows() {
                 tracing::warn!(error = ?e, "the Windows shares could not be written");
             }
@@ -173,9 +172,8 @@ impl AdminApi {
                     .app_data(api.clone())
                     .app_data(repairs.clone())
                     // actix reads at most 256 KiB into `web::Bytes` by default.
-                    // The cap is the largest `maxBody` a plugin route asks for,
-                    // or a profile picture's; `PluginRoute::serve` and
-                    // profiles.rs check their own limits.
+                    // The cap is the largest `maxBody` of a plugin route or a
+                    // picture; both check their own limits too.
                     .app_data(web::PayloadConfig::new(payload_cap))
                     .configure(Routes::store)
                     .configure(Routes::box_settings)
