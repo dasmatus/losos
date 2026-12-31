@@ -21,6 +21,7 @@ use crate::frame::Frame;
 use crate::lan::Lan;
 use crate::titlebar::Titlebar;
 use crate::window::scale::Scale;
+use crate::window::Window;
 use crate::{Failure, Start};
 
 /// The gate, once the app has started it.
@@ -59,8 +60,8 @@ impl Guard {
             .windows
             .iter()
             .find(|window| window.label == "main")
-            .ok_or("the window named main is missing")?
-            .clone();
+            .map(Window::tiled)
+            .ok_or("the window named main is missing")?;
         let bar = Titlebar::ask(app);
         let controls = bar.controls();
         let mut builder = WebviewWindowBuilder::from_config(app, &config)?
