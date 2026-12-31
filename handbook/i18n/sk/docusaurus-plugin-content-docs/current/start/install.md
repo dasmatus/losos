@@ -67,6 +67,8 @@ beží sám. **Vymaže všetky pevné disky v počítači.**
    v prehliadači na ľubovoľnom počítači v tej istej sieti a pokračujte podľa
    [Prvého spustenia](first-run).
 
+![Odpočítavanie pred inštaláciou: LosOS sa nainštaluje o 4 sekundy, disk, ktorý vymaže, a že ľubovoľný kláves inštaláciu zruší.](@site/docs/img/installer-screen-countdown.png)
+
 ![Kroky inštalátora pod lososom, bežiaci krok je označený. Tento počítač ešte nemá sieť, takže obrazovka hovorí, aby ste zapojili kábel, a nemá čip TPM, takže hovorí, kam ide kľúč disku.](@site/docs/img/installer-screen-steps.png)
 
 ![Koniec inštalácie: LosOS je nainštalovaný, vyberte USB kľúč a stlačením ľubovoľného klávesu reštartujte.](@site/docs/img/installer-screen-done.png)
