@@ -76,13 +76,14 @@ kľúč sa musí dostať aj na to zariadenie: kľúč, ktorý synchronizuje vá�
 telefón alebo správca hesiel, funguje všade, kde ste doň prihlásení.
 Bezpečnostný kľúč funguje tam, kam ho zapojíte.
 
-Ak sa prehliadač nespýta sám, chat ukáže malé tlačidlo **Odomknúť správy**
-(alebo **Uchovať kľúče správ** na prvom zariadení). Kliknite naň a
-potvrďte prístupový kľúč.
+Ak sa prehliadač nespýta sám alebo ste jeho výzvu zavreli, otvorte pod
+zoznamom konverzácií **Kľúče správ**, kliknite na **Použiť prístupový
+kľúč** a potvrďte ho. Správa, ktorú toto zariadenie ešte nevie prečítať,
+má pri sebe tlačidlo **Kľúče správ**, ktoré otvorí to isté miesto.
 
 Prístupový kľúč patrí jednej adrese boxu. Ak chat otvoríte na inej adrese
 (napríklad cez IP adresu namiesto mena `.local`) alebo v prehliadači,
-ktorý nevie zapečatiť kľúče prístupovým kľúčom, to isté tlačidlo otvorí
+ktorý nevie zapečatiť kľúče prístupovým kľúčom, použite iný spôsob v časti
 **Kľúče správ**: napíšte tam kľúč na obnovenie, alebo nové zariadenie
 potvrďte z toho, ktoré už používate, tak, že porovnáte emoji, ktoré ukážu
 obe. Keď napíšete kľúč na obnovenie, chat zapečatí kľúče prístupovým
