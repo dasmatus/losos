@@ -37,11 +37,10 @@
 #
 # With `losos.autoprovision.medium` too (the netboot medium,
 # nixosConfigurations.netboot), the autorun unit runs `losos-autoprovision`
-# — `losos-ctl provision`, the mesh's configuration from the mirror — instead
-# of the stock install, and the mirror comes with the medium
-# (losos.autoprovision.mirror, or `--mirror` by hand). Same assertions hold:
-# the flavor is the autorun's, and the firmware menu stays ahead of every
-# destructive step.
+# (`losos-ctl provision`) instead of the stock install: it takes the settings
+# from the edge that booted the PC, whose address is on the kernel's command
+# line, and installs only when the disks are empty or an admin accepted the
+# PC. The firmware menu stays ahead of every destructive step.
 {
   pkgs,
   lib,
@@ -58,11 +57,9 @@ let
   edgeless = config.losos.installer.edgeless;
   bundledFlakeUrl = config.losos.installer.bundledFlakeUrl;
 
-  # Provision flavor: the autorun ends in `losos-ctl provision` (the mirror
-  # comes from the environment at boot), and everywhere else the stock
-  # installer runs.
+  # Provision flavor: the autorun ends in `losos-ctl provision`, and
+  # everywhere else the stock installer runs.
   provision = config.losos.autoprovision.medium;
-  mirror = config.losos.autoprovision.mirror;
 
   # The medium's edge: what `--tang-edge` with no address asks when a URL
   # is set, and what the flavor asserts below is a usable address. Unset on
@@ -140,21 +137,12 @@ let
 
   # The box's first commit has to outlive a power cut right after it.
   gitEnv = lib.mapAttrsToList (name: value: "--set ${name} ${value}") (import ../nix/durable-git.nix);
-  # The mesh's configuration mirror (losos.autoprovision.mirror), as a
-  # set-default: a medium built for a mesh carries the address, and
-  # `--mirror` still outranks it. Nothing when the medium has none —
-  # `losos-autoprovision` asks for one at run time (`--mirror`), or the
-  # operator's `$LOSOS_MESH_CONFIG_URL` answers.
-  mirrorEnv =
-    lib.optionals (mirror != null) [
-      "--set-default LOSOS_MESH_CONFIG_URL ${lib.escapeShellArg mirror}"
-    ]
-    # The keys the mirror's configuration must be signed with
-    # (losos.autoprovision.trustedKeys on the medium); `--mesh-key` outranks
-    # them, and a medium with none provisions nothing until one is typed.
-    ++ lib.optionals (config.losos.autoprovision.trustedKeys != [ ]) [
-      "--set-default LOSOS_MESH_TRUSTED_KEYS ${lib.escapeShellArg (lib.concatStringsSep " " config.losos.autoprovision.trustedKeys)}"
-    ];
+  # The keys a provision's settings must be signed with
+  # (losos.autoprovision.trustedKeys on the medium). A medium with none takes
+  # the key that comes with the settings.
+  meshEnv = lib.optionals (config.losos.autoprovision.trustedKeys != [ ]) [
+    "--set-default LOSOS_MESH_TRUSTED_KEYS ${lib.escapeShellArg (lib.concatStringsSep " " config.losos.autoprovision.trustedKeys)}"
+  ];
 
   # Only the edge-prefilled medium names an edge: `--tang-edge` with no
   # address reads this. An empty or relative address is refused above.
@@ -162,10 +150,10 @@ let
     "--set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"
   ];
 
-  # The medium's unlock preset (losos.installer.unlock): nothing for `ask`,
-  # so the installer's screen asks. A flag typed on the CLI outranks it.
+  # The medium's unlock preset (losos.installer.unlock): nothing for `auto`,
+  # so the installer decides by itself. A flag typed on the CLI outranks it.
   unlockEnv =
-    lib.optionals (config.losos.installer.unlock != "ask") [
+    lib.optionals (config.losos.installer.unlock != "auto") [
       "--set-default LOSOS_UNLOCK ${lib.escapeShellArg config.losos.installer.unlock}"
     ]
     ++ lib.optionals (config.losos.installer.unlockTang != null) [
@@ -188,8 +176,8 @@ let
     exec ${ctl}/bin/losos-ctl install "$@"
   '';
 
-  # The provision flavor of the same: the flags are the installer's, and the
-  # mesh's configuration mirror comes with the medium (or --mirror).
+  # The provision flavor of the same: the flags are the installer's, and
+  # `--lease` names the settings when the command line does not.
   losos-autoprovision = pkgs.writeShellScriptBin "losos-autoprovision" ''
     ${lib.optionalString autorun "export LOSOS_INSTALLER_ISO=1"}
     exec ${ctl}/bin/losos-ctl provision "$@"
@@ -240,7 +228,7 @@ let
       ''
         install -Dm755 ${lib.getExe inner} $out/bin/${binName}
         wrapProgram $out/bin/${binName} --prefix PATH : ${tools} \
-          ${lib.concatStringsSep " " (gitEnv ++ reportEnv ++ mirrorEnv ++ unlockEnv ++ registrarEnv)} \
+          ${lib.concatStringsSep " " (gitEnv ++ reportEnv ++ meshEnv ++ unlockEnv ++ registrarEnv)} \
           --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${
             lib.optionalString (
               bundledFlakeUrl != null

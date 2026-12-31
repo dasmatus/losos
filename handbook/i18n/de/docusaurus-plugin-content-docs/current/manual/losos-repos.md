@@ -34,8 +34,8 @@ Die Seiten eines Repositorys stehen in der Seitenleiste:
   einem Branch zeigt, was er hat und der Standard-Branch nicht.
 - **Worktrees** zeigt die Checkouts, die in das Repository pushen (siehe
   unten).
-- **Einstellungen** benennt das Repository um und ändert seine
-  Beschreibung und wer es sieht. Nur der Besitzer des Repositorys und seine
+- **Einstellungen** benennt das Repository um, ändert seine
+  Beschreibung und wer es sieht, und löscht es. Nur der Besitzer des Repositorys und seine
   Admins sehen sie.
 
 ![Die erste Seite von LosOS Repos: die Repositorys, jedes mit einem Abzeichen, wer es sieht, und Neues Repository.](@site/docs/img/git-repos-de.png)
@@ -73,7 +73,20 @@ einen [Token](https://github.com/settings/personal-access-tokens), der seinen
 Inhalt, Issues, Pull-Requests und Checks lesen darf. Ein großes öffentliches
 braucht ihn auch, denn ohne ihn beantwortet GitHub nur 60 Anfragen pro Stunde.
 Die Box speichert den Token nicht. Eine Zeile über dem Repository sagt, wie weit
-der Import ist. Bricht er ab, lösche das Repository und importiere es erneut.
+der Import ist. Antwortet GitHub nicht, fragt die Box noch dreimal nach, etwa drei
+Minuten lang. Bricht der Import trotzdem ab,
+[lösche das Repository](#delete-a-repository) und importiere es erneut.
+
+### Ein Repository löschen \{#delete-a-repository}
+
+Drücke am Ende der **Einstellungen** eines Repositorys **Dieses Repository
+löschen**, gib seinen Namen ein und drücke **Löschen**. Der Code, die
+Pull-Requests, die Issues und das Wiki werden für alle gelöscht und lassen sich
+nicht wiederherstellen. Wird das Repository noch importiert, endet der Import.
+
+Auch sein Projekt unter [Issues](issues) wird gelöscht, außer du hast es
+umbenannt, ein weiteres Repository damit verknüpft oder ein Issue darin
+angelegt, das zu keinem Repository gehört. Geklonte Kopien bleiben auf den Computern der Leute.
 
 ## Klonen und pushen \{#clone-and-push}
 

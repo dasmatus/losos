@@ -63,7 +63,7 @@ impl Ask {
     fn answer(self, window: &WebviewWindow) -> Result<Value, Failure> {
         let desk = window.state::<Desk>();
         match self {
-            Ask::Desk => Ok(json!(desk.view())),
+            Ask::Desk => Ok(json!(desk.start(|| Shared::last(window)))),
             Ask::LososState => {
                 let published = Setup::published();
                 let found = published && Setup::find(window)?.is_some();

@@ -5,6 +5,7 @@
 #
 #   * a repository of GitHub is imported: code, issue, pull request of a fork,
 #     comment and check, under their own numbers;
+#   * deleted, nothing of it is left, and it can be imported again;
 #   * a linked picture reaches the reader through the box, and one that
 #     somebody's text points at the box's own network does not;
 #   * losos-repos itself still reaches neither site.
@@ -164,6 +165,16 @@ pkgs.testers.nixosTest {
         assert "/repos/octo/garden/issues" in site.succeed("grep token$ /tmp/folder/asked")
         box.fail("grep -rq github_pat_only_for_the_garden /var/lib/losos-repos")
         box.fail("journalctl -b | grep -v COMMAND | grep -q github_pat_only_for_the_garden")
+
+    with subtest("deleted, it can be imported again under its name"):
+        assert forge("repoDelete", repos_at("notshared/garden"), owner) is True
+        box.fail("ls -d /var/lib/losos-repos/repositories/notshared/garden*")
+        assert forge("trackerHome", {}, owner)["projects"] == []
+        assert forge("repoImport", {"input": given}, owner)["name"] == "garden"
+        retry(over)
+        again = forge("pull", {**repos_at("notshared/garden"), "number": 9}, owner)
+        assert again["title"] == "Water less", again
+        assert len(forge("trackerHome", {}, owner)["projects"]) == 1
 
     def picture(url):
         path = f"127.0.0.1:3000/api/v1/repos/notshared/garden/issues/9/picture?url={url}"

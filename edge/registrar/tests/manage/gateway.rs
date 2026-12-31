@@ -112,13 +112,7 @@ async fn box_forgotten(edge: &Edge, key: &str) {
 #[tokio::test]
 async fn the_gateway_is_set_up_from_the_page_with_the_key() {
     let edge = Edge::start_custom("manage-gateway", &[], |opts, dir| {
-        opts.set_manage(Some(
-            ManageOpts::build()
-                .key_file(dir.path_str("manage-key"))
-                .ui_dir(None)
-                .traefik_metrics(None)
-                .done(),
-        ));
+        opts.set_manage(Some(ManageOpts::keyed(dir.path_str("manage-key"))));
         opts.set_enrol_dir(Some(dir.path_str("enrolled")));
         opts.set_uplink(Some(
             losos_registrar::relay::UplinkOpts::build()

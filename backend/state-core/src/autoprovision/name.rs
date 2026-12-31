@@ -1,9 +1,9 @@
-//! The name a machine takes in the mesh.
+//! The name a box takes in the mesh.
 
 use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::String;
 
-/// A machine's name on the mirror and in the mesh's folder.
+/// A box's name in the mesh's folder.
 pub struct BoxName;
 
 impl BoxName {
@@ -22,21 +22,8 @@ impl BoxName {
             Ok(name)
         } else {
             Err(format!(
-                "--name must be lowercase letters, digits and dashes, at most 32 characters, got {name:?}"
+                "a box's name must be lowercase letters, digits and dashes, at most 32 characters, got {name:?}"
             ))
-        }
-    }
-
-    /// The name of a machine nobody named, `box-<8 hex>` from its machine
-    /// ID. A missing or short ID gives `mesh-box`, which would collide, so a
-    /// name an operator gives beats it.
-    #[must_use]
-    pub fn from_machine_id(id: &str) -> String {
-        let hex: String = id.chars().filter(char::is_ascii_hexdigit).take(8).collect();
-        if hex.len() < 8 {
-            "mesh-box".to_string()
-        } else {
-            format!("box-{hex}")
         }
     }
 }

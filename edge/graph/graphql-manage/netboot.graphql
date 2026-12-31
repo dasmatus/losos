@@ -1,0 +1,53 @@
+extend type Query {
+  "The PCs that asked to boot from the network, and the boxes that offer them an image."
+  newPcs: NewPcs! @route(is: "GET /manage/api/netboot")
+}
+
+extend type Mutation {
+  "Install PCs that boot from the network, or stop. One with empty disks installs by itself."
+  newPcsOpen(input: NewPcsOpenInput!): NewPcs! @route(is: "POST /manage/api/netboot")
+  "Install LosOS on a PC whose disks hold data, which erases them."
+  newPcAccept(mac: String!, input: NewPcAcceptInput!): NewPcs! @route(is: "POST /manage/api/netboot/pcs/{mac}")
+  "Send a PC to its own disk from now on."
+  newPcDecline(mac: String!): NewPcs! @route(is: "POST /manage/api/netboot/pcs/{mac}/decline")
+  "Take a PC off the list. It is a new one when it asks again."
+  newPcForget(mac: String!): NewPcs! @route(is: "DELETE /manage/api/netboot/pcs/{mac}")
+}
+
+type NewPcs {
+  "Whether this edge can install PCs at all."
+  available: Boolean!
+  open: Boolean!
+  boxes: [ImageOffer!]!
+  pcs: [NewPc!]!
+}
+
+"A box that answered the edge's DISCOVER."
+type ImageOffer {
+  name: String!
+  "`ready`, or `preparing` while it builds the image."
+  state: String!
+}
+
+type NewPc {
+  mac: String!
+  "The maker and the model, as the PC says them."
+  model: String!
+  "Seconds since 1970."
+  askedAt: Float!
+  "`waiting`, `accepted`, `done` or `declined`."
+  state: String!
+  "Whether its disks hold data, so an admin has to accept it first."
+  used: Boolean!
+  "The box whose image and settings it gets."
+  from: String
+}
+
+input NewPcsOpenInput {
+  open: Boolean!
+}
+
+input NewPcAcceptInput {
+  "The box whose image and settings the PC gets."
+  from: String!
+}

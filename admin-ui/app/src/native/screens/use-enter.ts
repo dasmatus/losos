@@ -10,6 +10,8 @@ export interface Entering {
   stage: Stage | null;
   url: string;
   enter: (url: string, accepted: string | null) => Promise<void>;
+  /** The same at a start, which downloads nothing nobody asked for. */
+  reenter: (url: string) => Promise<void>;
   again: () => void;
   /** Open the box as a computer without `losos` does: LosOS Login asks. */
   without: () => void;
@@ -25,12 +27,12 @@ export function useEnter(last: View): Entering {
   );
   const stuck = (refused: unknown) => setStage({ kind: "stuck", said: words(refused) });
 
-  const enter = async (url: string, accepted: string | null) => {
+  const go = async (url: string, accepted: string | null, get: boolean) => {
     setTarget({ url, accepted });
     setStage({ kind: "signing" });
     try {
       const { published, found } = await desk.state();
-      if (!published) {
+      if (!published || (!found && !get)) {
         await glue.openBox(url, accepted);
         return;
       }
@@ -45,10 +47,13 @@ export function useEnter(last: View): Entering {
     }
   };
 
+  const enter = (url: string, accepted: string | null) => go(url, accepted, true);
+
   return {
     stage,
     url: target.url,
     enter,
+    reenter: (url) => go(url, null, false),
     again: () => void enter(target.url, target.accepted),
     without: () => void glue.openBox(target.url, target.accepted).catch(stuck),
     leave: () => setStage(null),

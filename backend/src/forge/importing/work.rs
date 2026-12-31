@@ -1,6 +1,8 @@
 //! One import, step by step.
 
+use super::again::Again;
 use super::github::Github;
+use super::under_way::Going;
 use super::Stop;
 use crate::forge::db::{Repo, Rows};
 use crate::forge::server::State;
@@ -16,14 +18,18 @@ pub(super) struct Work<'a> {
     state: &'a State,
     repo: &'a Repo,
     github: &'a Github,
+    going: &'a Going,
 }
 
 impl Work<'_> {
     /// All of it. What stopped it is kept for the pages.
     pub(super) fn run(&self) {
         let store = self.state.store();
-        let kept = match self.steps() {
+        // A failure after the repository went is no news to anyone.
+        let went = self.steps();
+        let kept = match self.still_wanted().and(went) {
             Ok(()) => store.set_import(self.repo.id(), Phase::Done),
+            Err(Stop::CalledOff) => return,
             Err(Stop::Said(trouble)) => store.stop_import(self.repo.id(), trouble),
             Err(Stop::Broke(error)) => {
                 tracing::error!(error = ?error, "an import from GitHub broke");
@@ -36,7 +42,21 @@ impl Work<'_> {
     }
 
     fn begin(&self, phase: Phase) -> Result<(), Stop> {
+        self.still_wanted()?;
         Ok(self.state.store().set_import(self.repo.id(), phase)?)
+    }
+
+    /// Asked before every write, since GitHub may take minutes to answer.
+    fn still_wanted(&self) -> Result<(), Stop> {
+        if self.going.is_called_off() {
+            return Err(Stop::CalledOff);
+        }
+        Ok(())
+    }
+
+    /// One question to GitHub, asked again when no answer comes.
+    fn ask<T>(&self, question: impl Fn(&Github) -> Result<T, Trouble>) -> Result<T, Stop> {
+        Again::new(self.going, self.github.patience()).ask(|| question(self.github))
     }
 
     fn dir(&self) -> PathBuf {
@@ -47,7 +67,8 @@ impl Work<'_> {
     fn steps(&self) -> Result<(), Stop> {
         let mut rows = Rows::new(self.state.store(), self.repo.id());
         self.begin(Phase::Code)?;
-        if let Some(bundle) = self.github.code().map_err(Stop::Said)? {
+        if let Some(bundle) = self.ask(Github::code)? {
+            self.still_wanted()?;
             self.state.git().take_bundle(&self.dir(), bundle)?;
         }
         self.begin(Phase::Issues)?;
@@ -74,9 +95,10 @@ impl Work<'_> {
         // GitHub lists reviews of one pull request at a time, so only the
         // open ones, whose verdicts still count, are asked about.
         for pull in &open {
-            let reviews = self.github.list(Page::Reviews(pull.number()));
-            let reviews = reviews.map_err(Stop::Said)?.into_entries();
-            rows.reviews(pull.number(), &reviews)?;
+            let asked = Page::Reviews(pull.number());
+            let reviews: Listed<_> = self.ask(|github| github.list(asked))?;
+            self.still_wanted()?;
+            rows.reviews(pull.number(), &reviews.into_entries())?;
         }
         self.pages(Page::LineComments, |lines| Ok(rows.lines(&lines)?))?;
         self.begin(Phase::Checks)?;
@@ -94,8 +116,9 @@ impl Work<'_> {
         mut keep: impl FnMut(Vec<T>) -> Result<(), Stop>,
     ) -> Result<(), Stop> {
         for number in 1.. {
-            let listed: Listed<T> = self.github.list(page(number)).map_err(Stop::Said)?;
+            let listed: Listed<T> = self.ask(|github| github.list(page(number)))?;
             let more = listed.more();
+            self.still_wanted()?;
             keep(listed.into_entries())?;
             if !more {
                 break;
@@ -131,17 +154,15 @@ impl Work<'_> {
         let mut found = Vec::new();
         for page in 1.. {
             let asked = Page::CheckRuns(commit, page);
-            let runs: CheckRuns = self.github.one(asked).map_err(Stop::Said)?;
+            let runs: CheckRuns = self.ask(|github| github.one(asked))?;
             found.extend(runs.check_runs().iter().map(Check::status));
             if runs.check_runs().len() < Page::length() {
                 break;
             }
         }
-        let marks: Marks = self
-            .github
-            .one(Page::Statuses(commit))
-            .map_err(Stop::Said)?;
+        let marks: Marks = self.ask(|github| github.one(Page::Statuses(commit)))?;
         found.extend(marks.statuses());
+        self.still_wanted()?;
         let fit = found.iter().filter(|status| status.fault().is_none());
         for status in fit {
             let store = self.state.store();

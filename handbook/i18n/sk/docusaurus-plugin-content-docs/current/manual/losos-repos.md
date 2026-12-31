@@ -33,8 +33,8 @@ Stránky repozitára sú v bočnom paneli:
   čo v nej je a v predvolenej vetve nie.
 - **Pracovné stromy** zobrazujú checkouty, ktoré do repozitára pushujú
   (pozri nižšie).
-- **Nastavenia** premenujú repozitár, zmenia jeho popis a to, kto ho vidí.
-  Vidí ich len vlastník repozitára a jeho správcovia.
+- **Nastavenia** premenujú repozitár, zmenia jeho popis a to, kto ho vidí,
+  a odstránia ho. Vidí ich len vlastník repozitára a jeho správcovia.
 
 ![Prvá stránka LosOS Repos: repozitáre, každý s odznakom, kto ho vidí, a tlačidlo Nový repozitár.](@site/docs/img/git-repos-sk.png)
 
@@ -68,8 +68,22 @@ Zadajte adresu repozitára, napríklad `https://github.com/owner/name`. Súkromn
 repozitár potrebuje aj [token](https://github.com/settings/personal-access-tokens),
 ktorý smie čítať jeho obsah, úlohy, pull requesty a kontroly. Potrebuje ho aj
 veľký verejný repozitár, lebo bez neho GitHub odpovie len na 60 otázok za hodinu.
-Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak sa
-zastaví, odstráňte repozitár a importujte ho znova.
+Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak
+GitHub neodpovie, box sa spýta ešte trikrát v priebehu asi troch minút. Ak sa
+import aj tak zastaví, [odstráňte repozitár](#delete-a-repository) a importujte
+ho znova.
+
+### Odstránenie repozitára \{#delete-a-repository}
+
+Na konci **Nastavení** repozitára stlačte **Odstrániť tento repozitár**, napíšte
+jeho názov a stlačte **Odstrániť**. Kód, pull requesty, úlohy a wiki sa odstránia
+pre všetkých a nedajú sa obnoviť. Ak sa repozitár ešte importuje, import sa
+zastaví.
+
+Odstráni sa aj jeho projekt v [Úlohách](issues), ak ste ho nepremenovali,
+nepripojili k nemu iný repozitár a nepridali doň úlohu, ktorá nepatrí žiadnemu
+repozitáru.
+Kópie, ktoré si ľudia naklonovali, zostanú v ich počítačoch.
 
 ## Klonovanie a push \{#clone-and-push}
 

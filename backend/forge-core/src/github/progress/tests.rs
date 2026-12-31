@@ -1,5 +1,6 @@
 use super::{Phase, Trouble};
 use crate::outside::Answer;
+use alloc::vec::Vec;
 
 #[test]
 fn github_says_what_is_wrong() {
@@ -24,4 +25,18 @@ fn the_words_are_read_back() {
     }
     assert_eq!(Trouble::parse("limit"), Trouble::Limit);
     assert_eq!(Trouble::parse("odd"), Trouble::Box);
+}
+
+#[test]
+fn only_a_silent_github_is_asked_again_and_not_for_ever() {
+    let waits: Vec<_> = (1..=4).map(|times| Trouble::Network.wait(times)).collect();
+    assert_eq!(waits, [Some(5), Some(30), Some(120), None]);
+    for trouble in [
+        Trouble::Missing,
+        Trouble::Token,
+        Trouble::Limit,
+        Trouble::Box,
+    ] {
+        assert_eq!(trouble.wait(1), None, "{trouble:?}");
+    }
 }

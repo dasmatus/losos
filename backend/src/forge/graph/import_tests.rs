@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 /// The repository once its import has ended.
-async fn ended(tour: &mut Tour) -> Value {
+pub(super) async fn ended(tour: &mut Tour) -> Value {
     for _ in 0..200 {
         let repo = tour
             .eva("repo", json!({ "owner": "eva", "repo": "garden" }))
@@ -114,4 +114,21 @@ async fn what_stops_it_is_said() {
     assert_eq!(made["data"]["repoImport"]["name"], "garden");
     let repo = ended(&mut tour).await;
     assert_eq!(repo["importing"]["trouble"], "network");
+}
+
+#[actix_web::test]
+async fn one_answer_that_never_came_does_not_stop_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let site = Site::at(tmp.path());
+    site.fill();
+    site.fall_silent();
+    let mut tour = Tour::at(tmp.path()).await;
+    let input = json!({ "input": { "address": "octo/garden" } });
+    tour.eva("repoImport", input).await;
+    let repo = ended(&mut tour).await;
+    assert_eq!(repo["importing"], Value::Null, "{repo}");
+    assert!(
+        !tmp.path().join("api.silent").exists(),
+        "it was silent once"
+    );
 }

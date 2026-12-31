@@ -3,11 +3,11 @@
 #
 # Booting the stick runs the installer on tty1. Where the boot screen draws,
 # the installer runs under it and its panel is the installer's screen: the
-# firmware menu answered with a key, the unlock menu on a machine with a TPM2
-# chip, the steps, and how it ended. Where it
-# does not, tty1 shows the same in text. Both are wiring facts (who owns
-# tty1, who reads the keyboard, what is left on the screen afterwards) that
-# only a booted machine shows.
+# firmware menu answered with a key, the steps, and how it ended. How the disk
+# is unlocked is never asked: with a TPM2 chip the key is sealed to it. Where
+# the boot screen does not draw, tty1 shows the same in text. Both are wiring
+# facts (who owns tty1, who reads the keyboard, what is left on the screen
+# afterwards) that only a booted machine shows.
 #
 # The installer runs through its --disko-script seam, as in nix/tests/install.nix,
 # with a script that holds until the test lets it go, so the running step
@@ -70,7 +70,8 @@ pkgs.testers.nixosTest {
     boot.initrd.kernelModules = [ "bochs" ];
   };
 
-  # A TPM2 chip in the machine: the unlock menu follows the firmware menu.
+  # A TPM2 chip in the machine: the steps follow the firmware menu
+  # just the same, and the disk key goes to the chip.
   nodes.chip = {
     imports = [ medium ];
     boot.initrd.kernelModules = [ "bochs" ];
@@ -170,19 +171,19 @@ pkgs.testers.nixosTest {
         text.succeed("chvt 3")
         text.wait_until_tty_matches("3", "root@")
 
-    with subtest("with a chip, the unlock menu, which offers no Tang server"):
+    with subtest("with a chip, nobody is asked how the disk opens"):
         text.shutdown()
         chip.start()
         menu_shown(chip, 1)
         press(chip, "1", lambda: "firmware mode: BIOS" in chip.get_tty_text("1"))
-        chip.wait_until_tty_matches("1", "unlock menu on the boot screen")
-        chip.sleep(8)
-        chip.screenshot("unlock-menu")
-        assert "Tang" not in chip.get_tty_text("1")
-        press(chip, "3", lambda: "unlock: A key on" in chip.get_tty_text("1"))
+        # The steps come next, well inside the 30 s a second menu would wait.
+        chip.wait_until_tty_matches("1", "target drives: /dev/vdb", timeout=15)
         chip.wait_for_text("Erasing and encrypting")
+        chip.screenshot("chip-progress")
         chip.succeed("touch /run/losos-go")
         chip.wait_for_text("The disks are ready")
-        chip.wait_for_text("TPM chip holds")
+        chip.screenshot("chip-finished")
+        dump = chip.succeed("${pkgs.cryptsetup}/bin/cryptsetup luksDump /dev/persist-vg/persist")
+        assert "systemd-tpm2" in dump, dump
   '';
 }

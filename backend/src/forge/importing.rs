@@ -13,14 +13,20 @@ use github::Github;
 use losos_forge_core::github::{About, NewImport, Page, Source, Trouble};
 use losos_forge_core::Names;
 use std::sync::{Mutex, PoisonError};
+use under_way::UnderWay;
 use work::Work;
 
+mod again;
 mod github;
+mod under_way;
 mod work;
 
 /// Imports run one after another: each may take the box's memory and line.
 #[derive(Default)]
-pub(crate) struct Importing(Mutex<()>);
+pub(crate) struct Importing {
+    turn: Mutex<()>,
+    under_way: UnderWay,
+}
 
 impl Importing {
     pub(super) fn routes(scope: actix_web::Scope) -> actix_web::Scope {
@@ -44,6 +50,12 @@ impl Importing {
             .map_err(|error| Fail::from(anyhow::anyhow!("{error}")))??;
         let made = api::repo_json(&req, &state, &repo, Permission::Admin);
         Ok(HttpResponse::Created().json(made))
+    }
+
+    /// The repository is going, so whatever is still on its way there stops:
+    /// the next repository made may get the same id and the same folder.
+    pub(super) fn call_off(&self, repo_id: i64) {
+        self.under_way.call_off(repo_id);
     }
 
     /// Ask GitHub what the repository is, make one like it, and leave the
@@ -73,20 +85,24 @@ impl Importing {
             None => Fail::bad(error.to_string()),
         })?;
         state.store().start_import(repo.id(), source)?;
+        let going = state.importing().under_way.begin(repo.id());
         let (state, made) = (state.clone(), repo.clone());
         std::thread::spawn(move || {
-            let turn = state.importing().0.lock();
+            let turn = state.importing().turn.lock();
             let _turn = turn.unwrap_or_else(PoisonError::into_inner);
-            Work::new(&state, &made, &github).run();
+            Work::new(&state, &made, &github, &going).run();
+            state.importing().under_way.end(made.id(), &going);
         });
         Ok(repo)
     }
 }
 
-/// Why a step did not finish: something the person can be told, or the
-/// box's own fault, for the log.
+/// Why a step did not finish: something the person can be told, nobody
+/// waiting for it any more, or the box's own fault, for the log.
 pub(crate) enum Stop {
     Said(Trouble),
+    /// The repository was deleted meanwhile.
+    CalledOff,
     Broke(anyhow::Error),
 }
 
@@ -95,3 +111,6 @@ impl<E: Into<anyhow::Error>> From<E> for Stop {
         Stop::Broke(error.into())
     }
 }
+
+#[cfg(test)]
+mod tests;

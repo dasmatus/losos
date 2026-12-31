@@ -143,11 +143,11 @@ impl ServeOpts {
 
     pub(super) fn read_manage(rest: &[String]) -> Option<ManageOpts> {
         arg(rest, "--manage-key-file").map(|file| {
-            ManageOpts::build()
-                .key_file(file.to_string())
-                .ui_dir(arg(rest, "--manage-ui").map(str::to_string))
-                .traefik_metrics(arg(rest, "--manage-traefik-metrics").map(str::to_string))
-                .done()
+            ManageOpts::keyed(file.to_string())
+                .with_ui_dir(arg(rest, "--manage-ui").map(str::to_string))
+                .with_traefik_metrics(arg(rest, "--manage-traefik-metrics").map(str::to_string))
+                .with_netboot_marker(arg(rest, "--netboot-marker").map(str::to_string))
+                .with_netboot_discover(arg(rest, "--netboot-discover").map(str::to_string))
         })
     }
 }

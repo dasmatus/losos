@@ -73,13 +73,14 @@ passkey has to reach that device: a passkey your phone or password
 manager keeps in sync works everywhere you are signed in to it. A
 security key works where you plug it in.
 
-If your browser does not ask by itself, chat shows a small **Unlock
-messages** button (or **Keep my message keys** on your first device).
-Click it and confirm the passkey.
+If your browser does not ask by itself, or you closed its prompt, open
+**Message keys** below the list of conversations, click **Use a passkey**
+and confirm it. A message this device cannot read yet has a **Message
+keys** button beside it that opens the same place.
 
 A passkey belongs to one address of the box. If you open chat under
 another address (say its IP address instead of its `.local` name), or in
-a browser that cannot seal keys with a passkey, the same button opens
+a browser that cannot seal keys with a passkey, use the other ways in
 **Message keys**: type your recovery key there, or confirm the new device
 from one you already use by comparing the emoji both show. Once you
 type the recovery key, chat seals the keys with a passkey for that

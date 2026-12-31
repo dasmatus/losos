@@ -18,5 +18,10 @@ fn the_question_goes_to_the_chat_endpoint() {
         model: "m",
     };
     assert_eq!(head.address(), "http://head:8080/v1/chat/completions");
-    assert_eq!(head.question("which?")["messages"][1]["content"], "which?");
+    let question = head.question("which?");
+    assert_eq!(question["messages"][1]["content"], "which?");
+    assert!(question["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .ends_with(Writing::rule()));
 }
