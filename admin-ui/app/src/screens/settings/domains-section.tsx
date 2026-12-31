@@ -145,7 +145,7 @@ export function DomainsSection({ locked }: { locked: boolean }) {
               autoCapitalize="off"
               autoCorrect="off"
               disabled={disabled || full}
-              className="w-[13rem]"
+              className="w-[min(13rem,45vw)]"
               onChange={(event) => setDraft(event.target.value)}
             />
             <Button type="submit" size="sm" disabled={disabled || full || draft.trim().length === 0}>
