@@ -68,9 +68,10 @@ pkgs.testers.nixosTest {
     docker = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
     notshared = "runuser -u notshared --"
 
-    def post(body):
+    def post(body, status="200"):
         out = box.succeed(f"{api}/api/apps/compose -X POST -H 'Content-Type: application/json' --data @${bodies}/{body}.json -w '\\n%{{http_code}}'")
-        assert out.endswith("200"), out
+        assert out.endswith(status), out
+        return out
 
     def phase(release, wanted, timeout=1800):
         deadline = time.monotonic() + timeout
@@ -86,9 +87,8 @@ pkgs.testers.nixosTest {
 
     with subtest("text that would leave its value is refused before any stack"):
         for name in ["image", "platform", "command"]:
-            post(f"bad-{name}")
-            app = phase(f"bad-{name}", "failed", timeout=600)
-            print(app["message"])
+            print(post(f"bad-{name}", status="400"))
+            assert f"bad-{name}" not in box.succeed(f"{api}/api/apps")
             box.fail(f"test -e {held}/app-bad-{name}")
         box.fail("test -e /pwned")
 
