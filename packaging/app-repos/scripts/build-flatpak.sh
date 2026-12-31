@@ -64,6 +64,8 @@ mv "$downloads/squashfs-root" "$build/files/appimage"
 # The hook of v0.9.1 and older misses the runtime's GPU driver and draws on the CPU.
 install -m 644 "$ROOT/admin-ui/app/scripts/appimage-hook.sh" \
   "$build/files/appimage/apprun-hooks/losos-fallbacks.sh"
+# The app does not use the terminal client in a Flatpak (sandbox.rs).
+rm -f "$build/files/appimage/usr/libexec/losos"
 install -m 755 "$PACKAGING/flatpak/losos-app" "$build/files/bin/losos-app"
 # The runtime has libsecret but not its command, and without it no token is kept.
 install -m 755 "$(command -v secret-tool)" "$build/files/libexec/secret-tool"

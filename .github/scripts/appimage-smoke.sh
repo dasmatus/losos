@@ -3,7 +3,8 @@
 # nothing installed on top of the image: no WebKitGTK, GTK, X11 libraries,
 # fonts, Mesa or FUSE tools. The container borrows the runner's X server
 # through its socket, and the kernel's /dev/fuse as any desktop has it. It passes when the app is still running
-# after the wait and no library failed to load; the screen is saved.
+# after the wait and no library failed to load, and the
+# terminal client it carries runs too; the screen is saved.
 #
 # Usage: appimage-smoke.sh APPIMAGE IMAGE SCREENSHOT
 #   needs docker, Xvfb and ImageMagick's import on the runner.
@@ -43,6 +44,10 @@ if [[ "$state" != "running 0" ]]; then
 fi
 if grep -q 'error while loading shared libraries\|cannot open shared object' <<<"$log"; then
   echo "::error::a library failed to load on $image"
+  exit 1
+fi
+if ! docker exec "$name" sh -c '/tmp/.mount_*/usr/libexec/losos --version'; then
+  echo "::error::the losos in the AppImage does not run on $image"
   exit 1
 fi
 echo "the app is running on $image"

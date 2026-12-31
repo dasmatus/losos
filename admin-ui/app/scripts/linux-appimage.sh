@@ -17,15 +17,22 @@
 #
 # Run from admin-ui/app on Ubuntu 22.04 (the oldest glibc the file should
 # start on) as root, with the packages appimage.yml's build job installs.
-# Usage: scripts/linux-appimage.sh OUT_FILE [TAURI_CONFIG_JSON]
+# LOSOS_BINARY is the static terminal client (.#losos-static), which the app
+# installs on the person's computer.
+# Usage: scripts/linux-appimage.sh OUT_FILE LOSOS_BINARY [TAURI_CONFIG_JSON]
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  printf 'usage: %s OUT_FILE [TAURI_CONFIG_JSON]\n' "$0" >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  printf 'usage: %s OUT_FILE LOSOS_BINARY [TAURI_CONFIG_JSON]\n' "$0" >&2
   exit 2
 fi
 out="$(realpath -m "$1")"
-config="${2:-}"
+losos="$(realpath "$2")"
+config="${3:-}"
+if readelf -d "$losos" | grep -q '(NEEDED)'; then
+  echo "::error::$losos links a shared library; it must run on any Linux" >&2
+  exit 1
+fi
 
 runtime_tag=20251108
 runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
@@ -50,6 +57,9 @@ bun x @tauri-apps/cli@2.13.0 "${args[@]}" -- --locked
 
 appdir="$target/release/bundle/appimage/LosOS.AppDir"
 test -x "$appdir/AppRun.wrapped" || { echo "no AppDir at $appdir" >&2; exit 1; }
+# Not in usr/bin, which AppRun puts on PATH: the app must install this one,
+# not run it from a folder that goes when the app closes.
+install -D -m 755 "$losos" "$appdir/usr/libexec/losos"
 lend="$appdir/usr/lib/losos-lend"
 mesa="$appdir/usr/lib/losos-mesa"
 fonts="$appdir/usr/share/losos-fonts"
