@@ -1,0 +1,26 @@
+[package]
+name = "losos-plugin-mason"
+description = "lososd plugin: Mason's language servers, kept on the box for the browser to run"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+losos-fields = { path = "../../fields" }
+losos-plugin.workspace = true
+losos-states.workspace = true
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+serde_json.workspace = true
+sha2 = { version = "0.11", default-features = false }
+
+[package.metadata.losos]
+std-dependency = "losos-plugin, the SDK, links std"
+
+[lints]
+workspace = true

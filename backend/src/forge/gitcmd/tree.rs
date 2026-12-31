@@ -44,6 +44,23 @@ impl Git {
         Ok(TreeEntry::parse_files(&out))
     }
 
+    /// The files of a commit that match one of `patterns`, as a `.tar.gz`.
+    pub(crate) fn archive(
+        &self,
+        repo: &Path,
+        commit: &str,
+        patterns: &[String],
+    ) -> anyhow::Result<Vec<u8>> {
+        let mut args = vec!["archive", "--format=tar.gz", commit, "--"];
+        args.extend(patterns.iter().map(String::as_str));
+        let out = self.at(repo, &args).stdin(Stdio::null()).output()?;
+        // Asked for its error alone: what it printed is no text.
+        if !out.status.success() {
+            Self::printed("archive", &out)?;
+        }
+        Ok(out.stdout)
+    }
+
     /// The first `max` bytes of a blob, and its whole size.
     pub(crate) fn blob(
         &self,

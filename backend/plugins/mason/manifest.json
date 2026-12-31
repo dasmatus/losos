@@ -1,0 +1,26 @@
+{
+  "name": "mason",
+  "description": "Mason's language servers, kept on the box for the browser to run.",
+  "routes": [
+    { "method": "GET", "path": "/api/mason/servers" },
+    { "method": "POST", "path": "/api/mason/servers/{name}/install" }
+  ],
+  "files": [
+    { "path": "${LOSOS_MASON_DIR:-/var/lib/losos-mason}", "access": "rw" },
+    { "path": "${LOSOS_RUST_ANALYZER_WEB:-}", "access": "ro" }
+  ],
+  "http": [
+    "${LOSOS_MASON_ORIGIN:-https://github.com}",
+    "https://release-assets.githubusercontent.com",
+    "${LOSOS_NPM_ORIGIN:-https://registry.npmjs.org}"
+  ],
+  "locks": ["mason"],
+  "timers": [{ "name": "start" }, { "name": "update", "every": 86400 }],
+  "limits": { "memoryMiB": 256, "timeoutSecs": 60, "jobSecs": 600, "jobs": 3 },
+  "config": {
+    "folder": "${LOSOS_MASON_DIR:-/var/lib/losos-mason}",
+    "registry": "${LOSOS_MASON_ORIGIN:-https://github.com}",
+    "npm": "${LOSOS_NPM_ORIGIN:-https://registry.npmjs.org}",
+    "rustAnalyzer": "${LOSOS_RUST_ANALYZER_WEB:-}"
+  }
+}

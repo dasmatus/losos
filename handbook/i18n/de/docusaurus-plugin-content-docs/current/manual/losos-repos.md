@@ -185,7 +185,9 @@ Ein Pull-Request hat drei Reiter:
 - **Geänderte Dateien** zeigt die Änderungen, Datei für Datei. Die Dateiliste
   findet eine Datei nach ihrem Namen und bringt dich zu ihr. **Untereinander**
   zeigt alte und neue Zeilen untereinander, **Nebeneinander** nebeneinander.
-  Ein geändertes Bild siehst du vorher und nachher.
+  Ein geändertes Bild siehst du vorher und nachher. **Hinweise anzeigen** nennt
+  die Parameter in Aufrufen (siehe
+  [Hinweise in geändertem Code](#hints-in-changed-code)).
 
 Wer ihn geöffnet hat und alle, die pushen dürfen, können Titel, Ziel-Branch und
 Beschreibung ändern. Das Menü an einem Kommentar ändert oder löscht deinen
@@ -195,6 +197,34 @@ Pull-Request oder dieses Issue.
 
 **Zugewiesen** und **Labels** stehen rechts, darunter die Issues, die das Mergen
 schließt.
+
+### Hinweise in geändertem Code \{#hints-in-changed-code}
+
+Schalte unter **Geänderte Dateien** **Hinweise anzeigen** ein, dann steht vor
+jedem Wert in einem Aufruf der Name des Parameters:
+`water(litres: 12, minutes: 45)`. Die Hinweise stehen nur in den neuen Zeilen,
+und beim Kopieren einer Zeile bleiben sie weg. Den Schalter gibt es, wenn ein
+Pull-Request, ein Vergleich oder ein Commit Rust, TypeScript, JavaScript oder
+Python ändert.
+
+Die Namen kommen von einem Sprachserver: rust-analyzer für Rust, der von
+TypeScript für TypeScript und JavaScript, basedpyright für Python. Er läuft in
+deinem Browser und nicht auf der Box. Dein Browser lädt dafür den Code des
+Repositorys bei diesem Commit und braucht einige Hundert Megabyte Speicher. Ein
+Repository mit mehr als 64 MB solchem Code ist zu groß. Am längsten dauert
+Rust, beim Code von LosOS etwa zehn Sekunden auf einem Laptop. Der Server hat
+keinen Zugriff auf deine Anmeldung und keinen auf das Netz. Aufrufe eines
+Pakets, das nicht im Repository liegt, bekommen keine Namen, und Aufrufe in
+einem Rust-Makro wie `vec![…]` auch nicht.
+
+Die Box holt einen Sprachserver, wenn jemand die Hinweise zum ersten Mal
+einschaltet. Sie sucht die Version im Register von
+[Mason](https://mason-registry.dev), das auch Editoren benutzen, lädt das Paket
+von npm, prüft und behält es. Einmal am Tag sieht sie nach einer neueren
+Version. rust-analyzer kommt mit LosOS. Die meisten Sprachserver von Mason sind
+Programme für Linux, macOS und Windows, die ein Browser nicht ausführen kann,
+deshalb installiert die Box diese drei. Wer nicht angemeldet ist, sieht Hinweise
+nur von Servern, die die Box schon hat.
 
 ### Review \{#review}
 

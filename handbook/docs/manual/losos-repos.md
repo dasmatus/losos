@@ -179,7 +179,8 @@ A pull request has three tabs:
 - **Files changed** shows the changes, file by file. The list of files finds
   one by name and takes you to it. **Unified** shows old and new lines under
   each other, **Split** next to each other. A changed picture is shown before
-  and after.
+  and after. **Show hints** names the parameters in calls (see
+  [Hints in changed code](#hints-in-changed-code)).
 
 The author and everyone who can push can change the title, the branch it goes
 into and the description. The menu on a comment changes or deletes your own;
@@ -188,6 +189,32 @@ an administrator of the repository can delete anyone's. A changed comment says
 
 **Assignees** and **Labels** are on the right, with the issues that merging
 closes under them.
+
+### Hints in changed code
+
+Turn on **Show hints** on **Files changed** to see the name of a parameter in
+front of the value a call gives it: `water(litres: 12, minutes: 45)`. The hints
+are in the new lines only, and copying a line leaves them out. The switch is
+there when a pull request, a comparison or a commit changes Rust, TypeScript,
+JavaScript or Python.
+
+The names come from a language server: rust-analyzer for Rust, TypeScript's own
+for TypeScript and JavaScript, basedpyright for Python. It runs in your browser
+and not on the box, so your browser loads the repository's code at that commit
+and needs a few hundred megabytes of memory. A repository with more than 64 MB
+of such code is too large. Rust takes the longest, about ten seconds on a
+laptop for LosOS's own code. The server has no access to your sign-in or to
+the network. Calls to a package that is not in the repository get no names, and
+neither do calls inside a Rust macro such as `vec![…]`.
+
+The box gets a language server the first time somebody turns the hints on. It
+looks up the version in the registry of
+[Mason](https://mason-registry.dev), which editors use too, downloads the
+package from npm, checks it and keeps it. Once a day it looks for a newer
+version. rust-analyzer comes with LosOS. Most of Mason's language servers are
+programs for Linux, macOS and Windows, which a browser cannot run, so these
+three are the ones the box installs. A visitor who has not signed in sees
+hints only from servers the box already has.
 
 ### Review
 
