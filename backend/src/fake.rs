@@ -18,11 +18,13 @@ mod commits;
 mod fresh;
 mod history;
 mod quirk;
+mod sources;
 mod store_wire;
 mod worlds;
 
 pub use commits::{FakeAppCommit, FakeCommit};
 pub use quirk::Quirk;
+pub use sources::FakeSources;
 
 /// What a fake grow step does to the filesystem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,8 +78,7 @@ pub struct FakeLosos {
     /// `None` models a box built without the install job.
     apps: Option<crate::apps::Config>,
     app_records: Vec<crate::apps::Record>,
-    /// What `save_app_source` was handed, by app.
-    app_sources: std::collections::BTreeMap<String, (String, Vec<(String, String)>)>,
+    sources: FakeSources,
     /// Every job started, in order.
     app_jobs: Vec<(String, crate::apps::Action)>,
     /// Apps whose job the fake reports as still running.
@@ -288,17 +289,6 @@ impl Losos for FakeLosos {
 
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {
         Ok(self.app_records.clone())
-    }
-
-    fn save_app_source(
-        &mut self,
-        release: &str,
-        compose: &str,
-        files: &[(String, String)],
-    ) -> anyhow::Result<()> {
-        self.app_sources
-            .insert(release.to_string(), (compose.to_string(), files.to_vec()));
-        Ok(())
     }
 
     fn save_app_record(&mut self, record: &crate::apps::Record) -> anyhow::Result<()> {

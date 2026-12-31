@@ -12,8 +12,11 @@ pub(super) enum ServiceKey {
 }
 
 impl ServiceKey {
-    pub(super) fn of(key: &str) -> Self {
+    /// How `key` is treated in an app, or in a service of the Store, which
+    /// may run as a user of its image.
+    pub(super) fn of(key: &str, of_the_store: bool) -> Self {
         match key {
+            "user" if of_the_store => Self::Read,
             "image" | "command" | "entrypoint" | "working_dir" | "read_only" | "depends_on"
             | "stop_signal" | "stop_grace_period" | "init" | "platform" | "pull_policy"
             | "shm_size" | "stdin_open" | "tty" => Self::Kept,

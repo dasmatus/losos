@@ -1,6 +1,7 @@
 //! The app commands against the fake: records, removal, Compose.
 
 use super::*;
+use crate::compose::Edition;
 use crate::losos::Losos;
 
 fn record(release: &str, kind: AppKind, front_port: u16) -> Record {
@@ -76,9 +77,9 @@ fn a_compose_app_is_recorded_as_notshared_on_podman_and_its_files_saved() {
     assert_eq!(out["title"], "Board");
     assert_eq!(out["phase"], "installing");
     assert_eq!(out["frontPort"], 30000);
-    let (compose, files) = &f.app_sources()["board"];
-    assert!(compose.contains("image: board:1"));
-    assert_eq!(files.len(), 2);
+    let saved = f.sources().text(SourceOf::App("board"), Edition::Saved);
+    assert!(saved.unwrap().compose().contains("image: board:1"));
+    assert_eq!(saved.unwrap().files().len(), 2);
     assert_eq!(*f.app_jobs(), vec![("board".to_string(), Action::Install)]);
 
     // A change while the job runs waits; after it, it goes through and

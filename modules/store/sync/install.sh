@@ -54,11 +54,30 @@ for id in $ids; do
     if [[ -e "$held/account" && "$(< "$held/account")" != "$runAs" ]]; then
       take_down "$file"
     fi
-    said=$(losos-store-service-stack "$tmp/$id.json" "$runAs" "$data/$id" "$held" \
-      "$traefikDir/losos-store-$id.yml")
+    own=""
+    if [[ "$(jq -r .own "$tmp/$id.json")" == true ]]; then
+      own="$state/sources/$id/source"
+      if ! trusted "$own/compose.yaml"; then
+        report_deploy "$state/deploys/$id.json" failed "The Compose file of this service is gone."
+        expected+=("$file")
+        continue
+      fi
+    fi
+    # What the box refuses leaves the version that runs.
+    if ! said=$(losos-store-service-stack "$tmp/$id.json" "$runAs" "$data/$id" "$held" \
+      "$traefikDir/losos-store-$id.yml" "$own" 2> "$tmp/$id.err"); then
+      cat "$tmp/$id.err" >&2
+      report_deploy "$state/deploys/$id.json" failed "$(tail -n 1 "$tmp/$id.err" | cut -c 1-400)"
+      expected+=("$file")
+      continue
+    fi
     printf '%s\n' "$runAs" > "$held/account"
-    [[ "$said" != changed ]] || changed+=("$unit.service")
-    [[ "$said" != waiting ]] || waiting+=("$unit.service")
+    case "$said" in
+      changed) changed+=("$unit.service") ;;
+      waiting) waiting+=("$unit.service") ;;
+      # It runs already, whatever was asked for in between.
+      *) report_deploy "$state/deploys/$id.json" running ;;
+    esac
     # Its values are in the stack and Swarm's secrets; an older box kept
     # them here.
     rm -rf "$state/credentials/$id"

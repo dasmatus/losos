@@ -31,6 +31,9 @@ generator never receives those fields.
 | --- | --- |
 | `<quadletDir>/losos-store-mcp-<id>.container` | one unit per MCP, into `losos-store-quadlets.target` (wanted by `multi-user.target`) |
 | `/var/lib/losos-stacks/held/store-<id>/next/` | 0700 root, the stack of a service that is new or changed; `losos-store-stack@<id>` sends it and keeps it as `current`. A database's password is a Swarm secret and is in no file once it runs |
+| `/var/lib/losos-stacks/held/store-<id>/stores/` | 0700 root, the Compose file of the service as the Store has it, and its secrets as files, for the editor to start from |
+| `/var/lib/losos/store/sources/<id>/source/` | 0700 root, the Compose file an administrator wrote for the service; its record then has `compose: {revision, storesPort}`. The sync shapes it with `losos-app-shape --service`; a refusal is reported and leaves the version that runs |
+| `/var/lib/losos/store/sources/<id>/source.worked/` | the last of those files that ran |
 | `<stateDir>/credentials/<id>/env` | 0600, an MCP's values from `values` — loaded with `LoadCredential=store-values.env:` and read with `EnvironmentFile=%d/store-values.env`; no unit file ever contains a value |
 | `<stateDir>/mcp/<id>.json` | MCP discovery manifest, no secrets |
 | `<stateDir>/services/<id>.json` | service discovery manifest |
