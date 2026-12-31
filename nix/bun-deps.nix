@@ -30,8 +30,9 @@ let
   ];
 in
 pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "losos-node-modules";
-  version = "0";
+  # No version: the hash alone says which modules these are, and a release
+  # that leaves bun.lock as it is keeps them.
+  name = "losos-node-modules";
   src = lib.fileset.toSource {
     inherit root;
     fileset = lib.fileset.unions (

@@ -83,6 +83,10 @@ erwähnen oder auf ihn antworten, und schreibt sonst nichts. In einem Raum nur
 mit dir und dem Assistenten beantwortet er alles. In den Einstellungen des
 Raums kannst du ihn wieder entfernen.
 
+Eine Frage zu LosOS oder zur Box [sucht er zuerst in diesem
+Handbuch](./ai.md#questions-about-losos), und die letzte Zeile der Antwort
+verlinkt die Seiten.
+
 Ein Assistent liest nur die Räume, in denen er Mitglied ist. Vor der Antwort
 liest er die letzten Nachrichten des Raums, auch das, was die anderen
 Assistenten dort gesagt haben, du musst dich also nicht wiederholen. Bis auf

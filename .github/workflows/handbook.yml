@@ -133,7 +133,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bun scripts/iso-release.ts >> "$GITHUB_ENV"
-      - run: bun run build
+      - run: bun run build && bun scripts/passages.ts build "$RUNNER_TEMP/passages"
       # The AltStore source for the iOS app, from the published releases'
       # .ipa assets, and the redirects at /get/. Rebuilt with every deploy, so
       # also whenever ci finishes on main, which a release's publish follows.

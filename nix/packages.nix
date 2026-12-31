@@ -254,7 +254,7 @@ let
   # (admin-ui/app/scripts/basic-classes.mjs), and git ignores them.
   losos-basic-classes = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-basic-classes";
-    version = "0.1.0";
+    version = import ./release.nix;
     src = lib.fileset.toSource {
       root = ./..;
       fileset = lib.fileset.unions [
@@ -308,7 +308,7 @@ images
 
   losos-admin-ui = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-admin-ui";
-    version = "0.1.0";
+    version = import ./release.nix;
 
     # admin-ui/app, not admin-ui/. The source ROOT is the exclusion: it is what
     # keeps admin-ui/design-system/react out of the closure, and unlike the

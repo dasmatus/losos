@@ -174,7 +174,8 @@ nástrojov.
 - **Karty a šípky v Diagramoch**: **Opýtať sa AI**, keď karty obsahujú
   text, farba, úprava textu jednej karty, šípka medzi dvoma kartami,
   zoskupenie, duplikovanie a odstránenie. Každé tlačidlo robí to isté ako
-  klávesy a panely plátna, takže ho jedno Späť vráti.
+  klávesy a panely plátna, takže ho jedno Späť vráti. Opýtať sa AI číta text
+  kariet, názvy skupín, obsah označenej skupiny a šípky medzi kartami.
 
 Keď na zariadení beží Pošta alebo Chat, lišta nad textom pošle slová aj
 e-mailom alebo v chate. **Opýtať sa AI** sa ukazuje iba vtedy, keď je AI

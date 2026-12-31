@@ -38,7 +38,16 @@ export interface AssistantAsk {
   thinking: boolean;
   /** The answer started to repeat itself and was cut there. */
   repeated: boolean;
+  /** What it read of the box's handbook, the best place first. */
+  pages: HandbookPlace[];
   error: string | null;
+}
+
+export interface HandbookPlace {
+  /** The page, and the heading after a ›. */
+  title: string;
+  /** Its address on the box, below /handbook/. */
+  href: string;
 }
 
 export interface AssistantAskInput {

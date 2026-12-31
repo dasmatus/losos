@@ -1,6 +1,7 @@
 //! The streamed chat request: tools and reasoning only for a model that has
 //! them, and nothing Ollama would refuse.
 
+use losos_ai_guard::Steady;
 use serde_json::{json, Value};
 
 use super::Capabilities;
@@ -13,12 +14,17 @@ pub struct ChatRequest<'a> {
     messages: &'a [Value],
     tools: &'a [Value],
     can: Capabilities,
+    /// Whether the answer has to keep to the steps it was given.
+    steady: bool,
 }
 
 impl ChatRequest<'_> {
     #[must_use]
     pub fn body(&self) -> Value {
         let mut body = json!({ "model": self.model, "stream": true, "messages": self.messages });
+        if self.steady {
+            Steady::ask(&mut body);
+        }
         if self.can.thinking() {
             // A short think picks better search words than none, and "low"
             // thinks about half as long as "medium" for the same calls.

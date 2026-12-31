@@ -64,7 +64,10 @@ administrator's password rules on Rhai, `no_std`, also built for wasm32) with
 host,market,mcp,mesh,owner,wire}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
 `mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/repair-core` (what a repair with OpenCode may send and change, `no_std`), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
-search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
+search, re-exported by `backend/src`; files, HTTP and SQLite stay there),
+`backend/handbook-core` (which parts of the box's handbook belong to a
+question, for Ask AI and LosOS Tag; `handbook/scripts/passages.ts` writes
+the parts, `LOSOS_HANDBOOK_PASSAGES` names their folder) and
 `backend/convert` (number conversions they share), `backend/hivemind`
 and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
 Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps
@@ -1112,7 +1115,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     `nix/tree-rules.json`.
 30. A list of old violations is never raised by hand.
     `nix/check-baselines.ts` compares each with main's; a renamed file keeps
-    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29, 31 and this
+    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29, 31, 33 and this
     in one go, and CI's `pins` job blocks a merge on it.
 31. No gray text on a screen (`nix/check-gray.ts`): words are `text-ink`, an
     explanation is a `<Hint>` (`ui::hint` in the no-JS pages), an icon is
@@ -1121,6 +1124,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     (`losos_ai_guard`, `losos_ai_core::writing`), the one text that says LosOS
     draws answers in Slop Sans and asks for wording it does not underline.
     `nix/check-prompts.ts` fails on a system message without it.
+33. `nix/version.nix` is the one version of LosOS. A Nix package of ours says
+    `version = import ./release.nix;`, a `package.json` names none
+    (`nix/check-versions.ts`), the crates inherit the workspace's
+    (`nix/check-crates.ts`), and `release.yml` makes no tag that differs.
+    Move it with `bun .github/scripts/stamp-version.ts vX.Y.Z`, never by hand.
 
 ## Rationalizations to reject
 

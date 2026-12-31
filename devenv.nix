@@ -323,7 +323,7 @@ in
   # The code rules, so a person can maintain this without help (hooks and CI run them too).
   scripts.check-code.exec = ''bun "$DEVENV_ROOT/nix/check-code.ts" "$@"'';
   scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
-  scripts.check-code.description = "Run check-lines, check-rules, the tree's rules and the check that no baseline was raised.";
+  scripts.check-code.description = "Run check-lines, check-rules, check-versions, the tree's rules and the check that no baseline was raised.";
   scripts.check-rules.exec = ''bun "$DEVENV_ROOT/nix/check-rules.ts" "$@"'';
   scripts.check-rules.description = "Assert the code rules for TypeScript and for text (--update after a cleanup).";
 

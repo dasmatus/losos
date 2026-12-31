@@ -1295,7 +1295,6 @@
     },
     "backend/src/tag/unsloth.rs": {
       "constant": 1,
-      "free-function": 1,
       "long-doc-comment": 1
     },
     "backend/src/textsearch/extract.rs": {

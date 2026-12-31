@@ -78,6 +78,10 @@ odpovedá na správy, ktoré ho oslovia cez `@`, spomenú ho alebo odpovedajú n
 jeho správu, a inak nič nepíše. V miestnosti, kde ste iba vy a asistent,
 odpovedá na všetko. Odobrať ho môžete v nastaveniach miestnosti.
 
+Otázku o LosOS alebo o zariadení najprv [vyhľadá v tejto
+príručke](./ai.md#questions-about-losos) a v poslednom riadku odpovede sú
+odkazy na stránky.
+
 Asistent číta iba miestnosti, ktorých je členom. Pred odpoveďou si
 prečíta posledné správy miestnosti vrátane toho, čo povedali ostatní
 asistenti, takže sa nemusíte opakovať. Okrem otázok, ktoré dostane, drží to, čo
