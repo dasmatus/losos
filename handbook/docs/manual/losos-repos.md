@@ -27,7 +27,9 @@ A repository's pages are in the sidebar:
 
 - **Code** shows the files of a branch, with the README under them. Pick
   another branch at the top, or open a file to read it with line numbers.
-  Markdown files are shown as text with formatting.
+  Markdown files are shown as text with formatting. HTML and `style`
+  attributes in them work too, and pictures and links are found from the
+  file's own folder. Scripts, forms and `<style>` blocks are left out.
 - **Pull requests** lists the open and the closed ones.
 - **Commits** and **Branches** show the history. **Compare** on a branch
   shows what it has that the default branch has not.
