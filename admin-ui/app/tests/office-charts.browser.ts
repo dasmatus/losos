@@ -128,17 +128,17 @@ await check('a slide draws its chart in each time it is shown', async () => {
   await presenter.waitFor();
   await page.keyboard.press('Home');
   await presenter.getByRole('heading', { name: 'Results' }).waitFor();
-  await watchStates(page, '.paper-show-full figure.mdx-chart');
+  await watchStates(page, '[data-testid=present-stage] figure.mdx-chart');
   await page.keyboard.press('ArrowRight');
-  await presenter.locator('.paper-show-full path.mdx-chart-line').waitFor();
-  await page.waitForFunction(() => document.querySelector<HTMLElement>('.paper-show-full figure.mdx-chart')?.dataset['chart'] === 'drawn');
+  await presenter.locator('[data-testid=present-stage] path.mdx-chart-line').waitFor();
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-testid=present-stage] figure.mdx-chart')?.dataset['chart'] === 'drawn');
   const first = await states(page);
   assert.ok(first.states.includes('drawing') && first.animated, `states: ${first.states.join(',')}`);
   await page.keyboard.press('ArrowLeft');
   await presenter.getByRole('heading', { name: 'Results' }).waitFor();
-  await watchStates(page, '.paper-show-full figure.mdx-chart');
+  await watchStates(page, '[data-testid=present-stage] figure.mdx-chart');
   await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => document.querySelector<HTMLElement>('.paper-show-full figure.mdx-chart')?.dataset['chart'] === 'drawn');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-testid=present-stage] figure.mdx-chart')?.dataset['chart'] === 'drawn');
   const again = await states(page);
   assert.ok(again.states.includes('drawing'), `states: ${again.states.join(',')}`);
   // The strip's pictures stay still.
