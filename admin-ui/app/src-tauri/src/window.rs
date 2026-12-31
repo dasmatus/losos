@@ -5,6 +5,7 @@
 pub(crate) mod glass;
 pub(crate) mod scale;
 
+use tauri::utils::config::WindowConfig;
 use tauri::WebviewWindow;
 
 use crate::Failure;
@@ -13,6 +14,18 @@ use crate::Failure;
 pub(crate) struct Window;
 
 impl Window {
+    /// The window as tauri.conf.json has it, on Linux without a least size:
+    /// a tiling desktop gives it a tile as small as it likes, and squeezes
+    /// the picture of a window that draws itself larger.
+    pub(crate) fn tiled(config: &WindowConfig) -> WindowConfig {
+        let least = |side: Option<f64>| side.filter(|_| !cfg!(target_os = "linux"));
+        WindowConfig {
+            min_width: least(config.min_width),
+            min_height: least(config.min_height),
+            ..config.clone()
+        }
+    }
+
     /// The native header: the title bar's text on the desktop.
     pub(crate) fn title(window: &WebviewWindow, title: &str) -> Result<(), Failure> {
         window

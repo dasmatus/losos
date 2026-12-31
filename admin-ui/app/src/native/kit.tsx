@@ -14,6 +14,7 @@ import "@/screens/wizard/wizard-page.css";
 import "@/screens/wizard/wizard-foot.css";
 import "./first.css";
 import "./first-salmon.css";
+import "./first-small.css";
 
 /** The whole window. `bar` is the strip the window is dragged by. */
 export function Stage({ bar, children }: { bar: React.ReactNode; children: React.ReactNode }) {
@@ -106,7 +107,7 @@ export function Pick({
 
 /** The gap in the sentence the person fills in. */
 export function NameField({ more, ...props }: React.ComponentProps<"input"> & { more?: React.ReactNode }) {
-  const field = <input className={cn("first-name", more !== undefined && "max-w-[calc(100%-1em)]")} autoCapitalize="off" autoCorrect="off" spellCheck={false} {...props} />;
+  const field = <input className={cn("first-name", more !== undefined && "max-w-[calc(100%-1.4em)]")} autoCapitalize="off" autoCorrect="off" spellCheck={false} {...props} />;
   return more === undefined ? field : <span className="whitespace-nowrap">{field}<More text={more} /></span>;
 }
 
