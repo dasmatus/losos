@@ -130,8 +130,9 @@ signed commits only.
 `stale-branches.yml` deletes stale branches every Sunday:
 any branch whose last commit is older than 30 days (the `STALE_BRANCH_DAYS`
 repository variable overrides it), except the default branch, `gh-pages`,
-`release/*`, the release channels `channel/*`, and branches that are the
-head or base of an open pull request.
+`release/*`, the release channels `channel/*`, `app-repos` (the site's app
+downloads), `t3/deploy-edge-gateway-render` (Render deploys the demo edge from
+it), and branches that are the head or base of an open pull request.
 Each deletion applies only while the branch still has the tip the run checked,
 so a branch pushed to during the run is kept. The job summary lists the deleted
 branches, with the
