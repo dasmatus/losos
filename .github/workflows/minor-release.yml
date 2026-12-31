@@ -1,0 +1,58 @@
+name: Minor release
+
+# A lockfile refresh (lockfile-updates.yml) that reached main becomes the next
+# minor release: 1.0.0, 1.1.0, 1.2.0. This starts release.yml for it once
+#
+#   - the newest finished CI run on main passed, with the refresh in it;
+#   - the newest release is complete: published, with every file;
+#   - no other release is being started.
+#
+# A published release cannot be taken back, so CI has to be green as a whole,
+# advisory jobs included. What does not hold today is looked at again when the
+# next run named below ends. Run it by hand with `check` to see what the next
+# release waits for.
+
+on:
+  workflow_run:
+    workflows: [ci, Publish release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      check:
+        description: "Only say what the next release waits for"
+        type: boolean
+        default: true
+
+concurrency:
+  group: minor-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: "release: the next minor after a lockfile refresh"
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      # Drafts are only listed for a token that can write.
+      contents: write
+      # Starting release.yml.
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: start the release, or say what it waits for
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK: ${{ inputs.check && '--check' || '' }}
+        run: |
+          set -euo pipefail
+          bun .github/scripts/minor-release.ts "$CHECK" | tee -a "$GITHUB_STEP_SUMMARY"

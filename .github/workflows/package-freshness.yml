@@ -7,7 +7,7 @@ name: package-freshness
 # providing: usually by taking a newer nixpkgs pin, or by carrying a short-lived
 # targeted override until nixpkgs catches up.
 #
-# This is a monitor, not an auto-bumper. The weekly lockfile refresh already
+# This is a monitor, not an auto-bumper. The daily lockfile refresh already
 # moves the nixpkgs pin; this workflow supplies the signal that a package needs
 # attention sooner than that cadence, or that nixpkgs itself is behind.
 

@@ -12,14 +12,20 @@ Right before the first release from v1.0.0 on, v1.0.0-rc.1 included, turn on Git
 
 GitHub applies the setting to every release published after it is turned on, whatever its version. Older releases stay as they are. A v1.0.0 or later release that GitHub did not lock is put back into a draft, and the workflow fails and says so.
 
-## Publish a new version
+## Minor releases
+
+A lockfile refresh that reaches `main` becomes the next minor release without anyone starting it: v1.0.0, v1.1.0, v1.2.0. `docs/ci-and-releases.md` says what it waits for. Its notes are the list of merged pull requests, and can be edited at any time. To stop these releases, disable the **Minor release** workflow under Actions.
+
+A release that lacks a file holds back every minor release after it. Re-run its failed build, or publish it with `leave_out`.
+
+## Publish a new version by hand
 
 1. Open **Actions → Release → Run workflow** on the `main` branch.
 2. Enter the version, such as `1.0.0` or `1.0.0-rc.1`. Do not reuse a version; the workflow adds the leading `v`.
 3. Choose **stable** or **prerelease**, then run the workflow.
-4. Write the notes on the draft it makes. Title and notes can also be edited after publication; files and tag cannot.
+4. Edit the notes on the draft it makes; they start as the list of merged pull requests. Title and notes can also be edited after publication; files and tag cannot.
 
-The workflow makes the draft, then an annotated tag at the current `main` commit. It pushes the tag with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key, because GitHub starts no workflows for a tag pushed with a workflow's own token. The tag starts the installer, the apps and the terminal client, and each puts its files on the draft.
+The workflow makes the draft, then an annotated tag at the current `main` commit, or at the older one given as `commit`. It pushes the tag with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key, because GitHub starts no workflows for a tag pushed with a workflow's own token. The tag starts the installer, the apps and the terminal client, and each puts its files on the draft.
 
 **Publish release** runs each time one of those builds ends. It publishes the draft once every file in `.github/scripts/release-files.ts` is there, signatures included, and every file matches the checksum beside it. `GITHUB_REPOSITORY=dasmatus/losos bun .github/scripts/publish-release.ts --check v1.0.0` says what a release still lacks and changes nothing.
 
