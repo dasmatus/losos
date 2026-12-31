@@ -56,7 +56,9 @@ Adresse `/lab/` leitet dich zur neuen weiter.
   eine andere Karte, oder auf leere Fläche für eine neue Karte dort. Ein
   Pfeil hat eine Beschriftung, eine Farbe, einen Verlauf (Bogen, gerade
   oder rechtwinklig), eine durchgezogene, gepunktete oder gestrichelte
-  Linie und eine Spitze an jedem Ende.
+  Linie und eine Spitze an jedem Ende. Für einen Pfeil in beide
+  Richtungen klick ihn an und wähl in der Leiste darüber **Richtung** und
+  **Beide Richtungen**.
 - **Ebenen.** Die linke Leiste listet jede Karte, die oberste zuerst, mit
   den Karten einer Gruppe darunter. Ein Klick wählt eine Karte aus, ein
   Doppelklick schreibt hinein.

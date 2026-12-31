@@ -38,6 +38,11 @@ export function LandingPage({ form }: { form: SettingsForm }) {
   return (
     <>
       <PageHeader title={t("shell.nav.apps")}>
+        {!form.locked && (
+          <Link to="/apps/compose" className={buttonVariants({ size: "sm", variant: "secondary" })}>
+            {t("compose.newShort")}
+          </Link>
+        )}
         <Button size="sm" disabled={form.locked || mine.full} onClick={make} data-testid="your-apps-make">
           <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("userApps.make")}

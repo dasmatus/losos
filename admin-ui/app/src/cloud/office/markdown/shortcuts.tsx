@@ -42,6 +42,8 @@ export const MD_GROUPS: ReadonlyArray<Group> = [
       ["paper.slide.moveUp", "Ctrl Shift Up"],
       ["paper.slide.moveDown", "Ctrl Shift Down"],
       ["office.tool.present", "F"],
+      ["present.keys.notes", "N"],
+      ["present.keys.split", "P"],
     ],
   ],
 ];

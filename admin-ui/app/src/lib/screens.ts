@@ -25,6 +25,7 @@ const settings = () => import("@/screens/Settings");
 const office = () => import("@/screens/Office");
 const sheets = () => import("@/screens/Sheets");
 const ownApps = () => import("@/apps/screens");
+const compose = () => import("@/apps/compose/screen");
 const mail = () => import("@/mail/app");
 const wikis = () => import("@/wikis/app");
 const contacts = () => import("@/contacts/app");
@@ -46,6 +47,7 @@ export const Office = React.lazy(office);
 export const Sheets = React.lazy(sheets);
 export const AppScreen = React.lazy(() => ownApps().then((m) => ({ default: m.AppScreen })));
 export const AppEditorScreen = React.lazy(() => ownApps().then((m) => ({ default: m.AppEditorScreen })));
+export const ComposeScreen = React.lazy(() => compose().then((m) => ({ default: m.ComposeScreen })));
 export const Mail = React.lazy(mail);
 export const Wikis = React.lazy(wikis);
 export const Contacts = React.lazy(contacts);
@@ -74,6 +76,7 @@ export const TvView = React.lazy(() => import("@/tv/view"));
 /* The first that matches a path is its screen. */
 const byPath: readonly [RegExp, Import<ScreenModule>][] = [
   [/^\/(\?|$)/, home],
+  [/^\/apps\/compose(\?|$)/, compose],
   [/^\/apps\/./, ownApps],
   [/^\/(storage|mesh|machines|apps|settings)(\/|\?|$)/, settings],
   [/^\/office(\/|\?|$)/, office],

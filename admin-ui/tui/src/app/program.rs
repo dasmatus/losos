@@ -1,6 +1,6 @@
 //! The `losos` command on this computer, for the `LosOS` app: found, or
-//! downloaded from the latest release into `~/.local/bin`, where git's
-//! credential helper and the AI tools keep finding it.
+//! copied out of the app into `~/.local/bin`, where git's credential helper
+//! and the AI tools keep finding it.
 
 use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
@@ -10,8 +10,7 @@ use std::time::Duration;
 
 use super::running::Running;
 use crate::problem::{Problem, Result};
-use crate::self_update::install::{Agent, Download, Install};
-use crate::self_update::release::{Machine, Release};
+use crate::self_update::install::Install;
 use crate::tr;
 
 /// A `losos` that knows `losos auth`.
@@ -21,13 +20,13 @@ pub struct Program {
 }
 
 impl Program {
-    /// Whether releases carry a `losos` for this kind of computer.
+    /// Whether there is a `losos` for this kind of computer.
     #[must_use]
     pub fn published(os: &str, arch: &str) -> bool {
         (os, arch) == ("linux", "x86_64")
     }
 
-    /// Where a download goes.
+    /// Where the app puts it.
     #[must_use]
     pub fn home(home: &Path) -> PathBuf {
         home.join(".local/bin/losos")
@@ -45,15 +44,18 @@ impl Program {
             .find(Program::new_enough)
     }
 
-    /// Download the latest release's `losos` for `machine`, check it as
-    /// `losos self-update` does and put it under `home`.
+    /// Copy the app's `losos` to `home`: an `AppImage` is unmounted when it
+    /// closes, and git and the AI tools start `losos` later.
     ///
     /// # Errors
-    /// When that fails, or the release predates `losos auth`.
-    pub fn download(api_base: &str, home: &Path, machine: &Machine) -> Result<Program> {
-        let agent = Agent::agent();
-        let release = Download::fetch_release(&agent, &Release::url(api_base, None), None)?;
-        let bytes = Download::program(&agent, &release, machine)?;
+    /// When it cannot be read or written, or does not start where it was put.
+    pub fn install(carried: &Path, home: &Path) -> Result<Program> {
+        let bytes = std::fs::read(carried).map_err(|error| {
+            Problem::new(
+                "losos::app::carried",
+                format!("could not read {}: {error}", carried.display()),
+            )
+        })?;
         let path = Program::home(home);
         if path.exists() {
             Install::check_writable_install(&path)?;
@@ -71,9 +73,10 @@ impl Program {
         if program.new_enough() {
             return Ok(program);
         }
+        let place = program.path.display().to_string();
         Err(Problem::new(
-            "losos::app::too_old",
-            tr!("tui.app.tooOld", version = release.tag_name()),
+            "losos::app::no_start",
+            tr!("tui.app.noStart", path = place),
         ))
     }
 
@@ -159,7 +162,7 @@ impl Program {
     }
 
     /// `start` again while the file is busy: a program another thread starts
-    /// holds a fresh download open for a moment.
+    /// holds a fresh copy open for a moment.
     fn patiently<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
         for _ in 0..40 {
             match start() {

@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { useLayer } from "@/components/ui/layer-context";
+import { menuPanel, menuRow } from "@/components/ui/menu-look";
 import { cn } from "@/lib/utils";
 
 /* shadcn/ui's Dropdown Menu from its base registry, on Base UI and the
@@ -29,12 +30,7 @@ function DropdownMenuContent({
       <MenuPrimitive.Positioner side={side} sideOffset={sideOffset} align={align} className="isolate z-50 outline-none">
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
-          className={cn(
-            "min-w-[12rem] rounded-card border border-line bg-surface p-1 text-[13px] text-ink shadow-pop outline-none",
-            "origin-(--transform-origin) transition-[opacity,scale] duration-100 ease-out",
-            "data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
-            className,
-          )}
+          className={cn(menuPanel, "min-w-[12rem]", className)}
           {...props}
         >
           {children}
@@ -48,11 +44,7 @@ function DropdownMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
-      className={cn(
-        "flex cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 outline-none select-none",
-        "data-highlighted:bg-sunk data-disabled:pointer-events-none data-disabled:opacity-50",
-        className,
-      )}
+      className={cn(menuRow, className)}
       {...props}
     />
   );

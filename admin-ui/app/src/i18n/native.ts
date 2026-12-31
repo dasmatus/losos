@@ -5,11 +5,6 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "native.connect.title": { en: "Connect to your box", sk: "Pripojte sa k zariadeniu", de: "Mit deiner Box verbinden" },
   "native.enter.title": { en: "Signing in", sk: "Prihlasovanie", de: "Anmeldung" },
-  "native.enter.getting": {
-    en: "Downloading losos, the terminal client…",
-    sk: "Sťahujem losos, terminálového klienta…",
-    de: "Lade losos herunter, den Terminal-Client …",
-  },
   "native.enter.stuck": { en: "losos could not sign in", sk: "losos sa nepodarilo prihlásiť", de: "losos konnte sich nicht anmelden" },
   "native.enter.again": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
   "native.enter.without": { en: "Open without it", sk: "Otvoriť bez neho", de: "Ohne ihn öffnen" },

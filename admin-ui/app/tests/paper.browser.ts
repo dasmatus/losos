@@ -320,7 +320,9 @@ await check('a presentation has its slides in a strip and plays full screen', as
   await page.getByTestId('paper-present').click();
   const presenter = page.getByTestId('paper-presenter');
   await presenter.waitFor();
+  await page.keyboard.press('n');
   await presenter.getByText('4 / 4').waitFor();
+  await page.keyboard.press('n');
   await page.keyboard.press('Home');
   await presenter.getByRole('heading', { name: 'Trip plan' }).waitFor();
   await page.keyboard.press('ArrowRight');
@@ -598,15 +600,13 @@ await check('the presenter shows the next slide and a clock', async () => {
   const { page, context, errors } = await openPaper('Trip.slides', DECK);
   await page.getByTestId('paper-present').click();
   const presenter = page.getByTestId('paper-presenter');
-  await presenter.waitFor();
-  await presenter.getByTestId('paper-present-next').waitFor();
-  // Present starts where the cursor is, which is the last slide on a fresh
-  // open. Go to the first one; the console then shows the slide after it.
+  // Present starts at the cursor's slide, the last one on a fresh open.
   await page.keyboard.press('Home');
-  await presenter.getByText('Gear', { exact: true }).first().waitFor();
-  await presenter.getByTestId('paper-present-timer').getByText(/^\d\d:\d\d$/).waitFor();
+  await page.keyboard.press('n');
+  await presenter.getByTestId('present-next').getByText('Gear', { exact: true }).waitFor();
+  await presenter.getByTestId('present-clock').getByText(/^\d\d:\d\d$/).waitFor();
   await page.keyboard.press('ArrowRight');
-  await presenter.getByText('Route', { exact: true }).first().waitFor();
+  await presenter.getByTestId('present-next').getByText('Route', { exact: true }).waitFor();
   await page.keyboard.press('ArrowRight');
   await presenter.getByText('Last slide').waitFor();
   await page.keyboard.press('Escape');

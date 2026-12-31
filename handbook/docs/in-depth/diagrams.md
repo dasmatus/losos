@@ -50,7 +50,8 @@ to the new one.
 - **Arrows.** Hover a card and drag from the dot on any side onto another
   card, or onto empty canvas for a new card there. An arrow takes a label,
   a colour, a route (curved, straight or square), a solid, dotted or dashed
-  line and a head at either end.
+  line and a head at either end. For a two-way arrow, click it and choose
+  **Direction**, then **Both ways**, in the bar over it.
 - **Layers.** The left panel lists every card, the top one first, with the
   cards inside a group under it. A click picks a card, a double click types
   into it.

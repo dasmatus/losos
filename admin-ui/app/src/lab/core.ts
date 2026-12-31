@@ -109,7 +109,7 @@ export class Core {
     return this.read<{ moved: string[] }>(this.d.move_cards(JSON.stringify(ids), dx, dy, gesture));
   }
   resize(id: string, rect: Rect, gesture: number) {
-    const r = [rect.x, rect.y, rect.width, rect.height].map(Math.round);
+    const r = { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
     return this.read<{ ok: true }>(this.d.resize(id, JSON.stringify(r), gesture));
   }
   remove(what: Picked) {

@@ -592,7 +592,7 @@ pub(crate) fn export(
 pub(crate) fn suggest(store: &Store, login: &str, q: &str, want: Want) -> Result<Matches> {
     let q = Folded::of(q.trim());
     let mut out = Matches::default();
-    if want == Want::Box {
+    if want.skips_the_book() {
         return Ok(out);
     }
     for s in list(store, login)? {
@@ -602,7 +602,7 @@ pub(crate) fn suggest(store: &Store, login: &str, q: &str, want: Want) -> Result
         }
         let fits = match want {
             Want::Any => true,
-            Want::Box => false,
+            Want::Box | Want::Repos => false,
             Want::Email => !c.emails().is_empty(),
             Want::Matrix => !c.matrix().is_empty(),
             Want::Mesh => !c.mesh().is_empty(),
@@ -620,16 +620,7 @@ pub(crate) fn suggest(store: &Store, login: &str, q: &str, want: Want) -> Result
         };
         out.matches_mut().push(Ranked::new(
             rank,
-            Suggestion::build()
-                .key(format!("contact:{}", s.id))
-                .source("contact".into())
-                .name(c.name().clone())
-                .picture(s.photo.clone())
-                .emails(c.emails().iter().map(|e| e.value().clone()).collect())
-                .matrix_id((!c.matrix().is_empty()).then(|| c.matrix().clone()))
-                .mesh_address((!c.mesh().is_empty()).then(|| c.mesh().clone()))
-                .contact_id(Some(s.id.clone()))
-                .done(),
+            Suggestion::contact(&s.id, c, s.photo.clone()),
         ));
     }
     Ok(out)
