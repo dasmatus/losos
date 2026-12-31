@@ -1,0 +1,15 @@
+{
+  "name": "losos-cache-functions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test ./tests",
+    "build": "bun --bun build.ts"
+  },
+  "dependencies": {
+    "@neon/functions": "0.12.2"
+  },
+  "devDependencies": {
+    "@neon/config": "1.20.2"
+  }
+}

@@ -1,6 +1,7 @@
 /* Made by scripts/graph.ts from backend/src/forge/graph/schema/code.graphql: change that. */
 
 import type { Login } from "./accounts-types";
+import type { FileDiff } from "./pulls-types";
 
 export interface Branch {
   name: string;
@@ -51,6 +52,27 @@ export interface Commit {
   body: string;
 }
 
+export interface CommitPage {
+  sha: string;
+  author: CommitAuthor;
+  date: string;
+  subject: string;
+  body: string;
+  /** None for a first commit, more than one for a merge. */
+  parents: string[];
+  files: FileDiff[];
+  /** The branch asked with `ref`, or the default one; null when it does not hold the commit. */
+  branch: BranchSince | null;
+}
+
+export interface BranchSince {
+  name: string;
+  /** The commit the branch is at. */
+  sha: string;
+  /** How many commits the branch has after this one. */
+  ahead_by: number;
+}
+
 export interface CommitAuthor {
   name: string;
   email: string;
@@ -98,4 +120,10 @@ export interface WorktreeInput {
   name: string;
   computer?: string | null;
   branch: string;
+}
+
+export interface RestoreInput {
+  branch: string;
+  /** The branch's commit the caller saw; refused if it has moved. */
+  head_commit_id: string;
 }
