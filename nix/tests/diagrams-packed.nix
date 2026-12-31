@@ -80,8 +80,8 @@ in
         {
           name = "new-menu";
           path = "/cloud/files/Diagrams";
+          waitFor.selector = "[data-entry='Label.canvasx']";
           steps = [
-            { waitFor.selector = "[data-entry='Label.canvasx']"; }
             { click.selector = "[data-new=menu]"; }
           ];
           settle = 800;
@@ -89,6 +89,7 @@ in
         {
           name = "new-diagram";
           path = "/cloud/files/Diagrams";
+          waitFor.selector = "[data-entry='Label.canvasx']";
           steps = [
             { click.selector = "[data-new=menu]"; }
             {
