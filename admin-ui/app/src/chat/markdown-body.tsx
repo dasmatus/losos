@@ -334,7 +334,7 @@ function renderAnchor(el: Element, props: Record<string, unknown>, ctx: ConvertC
     delete mentionProps.rel;
     return [React.createElement("a", { ...mentionProps, key: k }, ...elementChildren(el, ctx))];
   }
-  if (/^(https?:|mailto:)/iu.test(href)) {
+  if (/^(https?:|mailto:|\/handbook\/)/iu.test(href)) {
     return [React.createElement("a", { ...props, key: k, href, target: "_blank", rel: "noopener noreferrer" }, ...elementChildren(el, ctx))];
   }
   return renderText(el.textContent ?? "", ctx);

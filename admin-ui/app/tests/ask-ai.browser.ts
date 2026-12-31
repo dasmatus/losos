@@ -48,6 +48,30 @@ await check('the box thinks first, then answers, and says it was the box', async
   await context.close();
 });
 
+await check('the pages of the handbook it read are linked under the answer', async () => {
+  const pages = [
+    { title: 'Backup and erase › Restoring', href: '/handbook/manual/backup-and-erase/#restoring' },
+    { title: 'Elsewhere', href: 'https://example.com/' },
+  ];
+  const answers = [
+    { id: 'a1', state: 'running', answer: 'Open', cut: false, pages },
+    { id: 'a1', state: 'done', answer: Answer.Text, cut: false, pages },
+  ];
+  const { page, context } = await openDoc(browser, origin, { assistant: true, answers });
+  await type(page, 'How do I restore a backup?');
+  await pickLast(page, 6);
+  await page.locator('[data-slot=quick-actions] [data-action="quick-ask-ai"]').click();
+  const dialog = page.locator('[data-slot=ask-ai]');
+  await dialog.getByRole('button', { name: 'Summarise' }).click();
+  await dialog.locator('[data-slot=ai-answer]', { hasText: Answer.Text }).waitFor();
+  const links = dialog.locator('[data-slot=ai-handbook] a');
+  assert.equal(await links.count(), 1);
+  assert.equal(await links.textContent(), pages[0]!.title);
+  assert.equal(await links.getAttribute('href'), pages[0]!.href);
+  assert.equal(await links.getAttribute('target'), '_blank');
+  await context.close();
+});
+
 await check('a copy of the old in-browser model is deleted', async () => {
   const context = await browser.newContext();
   const page = await context.newPage();

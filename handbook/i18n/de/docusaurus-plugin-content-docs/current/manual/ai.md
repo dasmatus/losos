@@ -93,6 +93,22 @@ heruntergeladen. Ein Browser, in dem noch das kleine Modell einer älteren
 Version liegt, löscht es beim nächsten Öffnen von LosOS. Unter jeder
 Antwort steht im Dialog **Auf der Box beantwortet**.
 
+## Fragen zu LosOS \{#questions-about-losos}
+
+Wenn du etwas über LosOS oder deine Box fragst, suchen „KI fragen“ und LosOS
+Tag die Frage zuerst in diesem Handbuch. Die Box hat eine eigene Kopie, also
+geht das auch ohne Internet. Das Modell liest höchstens drei kurze passende
+Teile, und die Antwort verlinkt sie unter **Aus dem Handbuch**. Im Chat
+stehen die Links in der letzten Zeile der Antwort.
+
+Die Box sucht zuerst in der Sprache der Seite, dann in den beiden anderen.
+Passt nichts im Handbuch, bekommt das Modell nur deine Frage und das, was du
+ihm gezeigt hast.
+
+Das Modell kann sich bei einem Schritt trotzdem irren. Lies die verlinkte
+Seite, bevor du etwas tust, das sich nicht rückgängig machen lässt, etwa die
+Box löschen.
+
 ## Keine Schleifen, und Nachdenken, wenn du willst \{#no-loops-and-thinking-if-you-want-it}
 
 Ein so kleines Modell wie Qwen 3.5 0.8B kann denselben Satz ohne Ende immer

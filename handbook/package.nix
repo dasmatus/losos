@@ -55,11 +55,13 @@ pkgs.stdenvNoCC.mkDerivation {
     runHook postConfigure
   '';
   # `bun run build` is `docusaurus build` on Bun's runtime, which fails on
-  # a broken link.
+  # a broken link. The passages are what the box's own AI reads of the
+  # handbook (backend/handbook-core); a heading that is not there fails it.
   buildPhase = ''
     runHook preBuild
     export HOME=$TMPDIR
     bun run build
+    bun scripts/passages.ts build build/passages
     runHook postBuild
   '';
   # $out is the built site: index.html at the top, hashed assets under

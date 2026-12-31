@@ -6,6 +6,12 @@ export default defineMessages({
   "dg.card.empty": { en: "Empty card", sk: "Prázdna karta", de: "Leere Karte" },
   "dg.card.group": { en: "Group", sk: "Skupina", de: "Gruppe" },
   "dg.card.groupLabel": { en: "Group", sk: "Skupina", de: "Gruppe" },
+  "dg.summary": {
+    en: "Summarise this in a few sentences.\nGo through the arrows one by one, with the names as they are written on the cards.",
+    sk: "Zhrň to v niekoľkých vetách.\nPrejdi šípky jednu po druhej a názvy píš tak, ako sú na kartách.",
+    de: "Fass das in ein paar Sätzen zusammen.\nGeh die Pfeile einzeln durch und schreib die Namen so, wie sie auf den Karten stehen.",
+  },
+  "dg.untitled": { en: "Untitled diagram", sk: "Diagram bez názvu", de: "Diagramm ohne Titel" },
   "dg.edit.edgeLabel": { en: "Arrow label", sk: "Popis šípky", de: "Pfeilbeschriftung" },
   "dg.edit.groupLabel": { en: "Group name", sk: "Názov skupiny", de: "Gruppenname" },
   "dg.edit.text": { en: "Card text, in Markdown", sk: "Text karty v Markdowne", de: "Kartentext in Markdown" },
