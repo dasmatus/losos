@@ -2,7 +2,7 @@ name: stale-branches
 
 on:
   schedule:
-    # ~05:41 UTC Sundays, clear of lockfile-updates (Mondays 04:17).
+    # ~05:41 UTC Sundays, clear of lockfile-updates (daily 04:17).
     - cron: "41 5 * * 0"
   workflow_dispatch:
     inputs:
