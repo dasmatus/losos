@@ -39,19 +39,23 @@ nie je v poriadku. Pozrite si [Zaseknuté na výzve na heslo](../troubleshooting
 
 ## UEFI alebo BIOS \{#uefi-or-bios}
 
-Toto je jediná otázka, ktorú inštalátor kladie. Oba režimy štartujú cez
-GRUB. **UEFI** ho dá do ESP. **BIOS** pridá 1 MiB bootovací oddiel na prvom
-disku.
-**Autodetect** zvolí režim, v ktorom bol naštartovaný USB kľúč, a ponuka ho
-po 30 sekundách vyberie sama, takže inštalácia prebehne aj bez obsluhy. UEFI
-vyžaduje, aby bol v režime UEFI naštartovaný aj samotný USB kľúč. Na kľúči
-naštartovanom v režime BIOS inštalátor UEFI odmietne skôr, ako zmení akýkoľvek
-disk. BIOS je hlavne pre virtuálne stroje. V režime UEFI je USB kľúč podpísaný
+Na toto sa inštalátor nepýta. Inštaluje pre režim, v ktorom bol naštartovaný
+USB kľúč, pretože iba o ňom vie, že na počítači funguje. Oba režimy štartujú
+cez GRUB. **UEFI** ho dá do ESP. **BIOS** pridá 1 MiB bootovací oddiel na
+prvom disku.
+
+Ak chcete režim pevne určiť pre USB kľúč, ktorý si zostavíte sami, nastavte
+`losos.installer.firmware` na `bios` alebo `uefi`, alebo ho zostavte
+s `LOSOS_FIRMWARE=bios` v prostredí a s `--impure`. Inštalácia spustená ručne
+prijíma `losos-install --bios` alebo `--uefi` a tieto voľby majú pred USB
+kľúčom prednosť. UEFI vyžaduje, aby bol v režime UEFI naštartovaný aj samotný
+USB kľúč. Na kľúči naštartovanom v režime BIOS inštalátor UEFI odmietne skôr,
+ako zmení akýkoľvek disk.
+
+BIOS je hlavne pre virtuálne stroje. V režime UEFI je USB kľúč podpísaný
 a firmvér so zapísaným certifikátom LosOS ho overí. Vlastný zavádzač
 nainštalovaného zariadenia podpísaný nie je, takže zariadenie potrebuje vypnutý
 Secure Boot. Pozrite si [Secure Boot a podpísané médiá](../start/secure-boot).
-
-![Ponuka firmvéru inštalátora pod lososom: 1 BIOS, 2 UEFI, 3 Autodetect, ktorá sa po 30 sekundách spustí sama.](@site/docs/img/installer-screen-menu.png)
 
 ## Tri médiá \{#the-three-media}
 

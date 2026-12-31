@@ -32,7 +32,7 @@ das Programm, das sie gleich startet, gegen die Zertifikate in ihrer Liste
 
 ![Ein Stick, dessen System-Image nach dem Signieren verändert wurde: Der Bootloader lehnt ihn mit THE MEDIUM HAS BEEN ALTERED ab und gibt den erwarteten und den gefundenen Hash aus.](@site/docs/img/secure-boot-refused-tampered.png)
 
-Der Installer sagt dann zusammen mit seinem Firmware-Menü, was passiert ist:
+Der Installer sagt dann über seinen Schritten, was passiert ist:
 
 ```
 Secure Boot: enabled. The firmware verified this medium's signature.
@@ -42,8 +42,6 @@ oder `Secure Boot: disabled ...`, wenn die Firmware nichts geprüft hat, oder
 `Secure Boot: not available (legacy BIOS boot)`. Secure Boot ist eine
 UEFI-Funktion. Einen im BIOS-Modus gestarteten Stick prüft nichts, genau wie
 bei jedem anderen BIOS-Start.
-
-![Der erste Bildschirm des Installers auf einem signierten Stick: Secure Boot eingeschaltet, die Firmware hat die Signatur dieses Mediums geprüft.](@site/docs/img/installer-menu.png)
 
 :::warning[Die installierte Box braucht Secure Boot aus]
 **Nicht** abgedeckt ist das installierte System. Die Box startet mit

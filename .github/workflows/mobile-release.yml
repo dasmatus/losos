@@ -2,9 +2,9 @@ name: Mobile release
 
 # The phone app's production builds, on every version tag, beside the ISO
 # the release lane publishes (.github/workflows/ci.yml's release-media
-# job). It does not create or publish the release: ci.yml drafts and
-# publishes it, and the jobs here wait for it and attach to the draft or
-# to a release published without immutability (attach-release-asset.sh).
+# job). It does not create or publish the release: the jobs here attach to
+# the draft, or to a release published without immutability
+# (attach-release-asset.sh), and publish-release.yml publishes the draft.
 #
 # Android signs with the repo secrets ANDROID_KEYSTORE_BASE64 (the upload
 # key's PKCS12 store), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
@@ -54,7 +54,7 @@ jobs:
     # Mobile lane: advisory, never blocks.
     continue-on-error: true
     # The release attach waits up to four hours for the tag's release,
-    # which ci.yml drafts only after the ISO chain has built.
+    # which for a tag pushed by hand ci.yml drafts after the ISO is built.
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       fail-fast: false
@@ -200,7 +200,7 @@ jobs:
             ${{ steps.stage-apk.outputs.apk }}.sha256
           if-no-files-found: error
           retention-days: 14
-      # ci.yml owns the release's life (draft, ISO, publish); this only
+      # publish-release.yml publishes the draft once it is complete; this only
       # waits for the release to exist and adds the APK to it. A dry run
       # stops at the artifact above.
       - name: attach the APK to the tag's release

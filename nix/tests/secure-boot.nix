@@ -277,12 +277,12 @@ pkgs.testers.nixosTest {
 
 
     def firmware(iso, vars_template, name):
-        """A machine booting `iso` from a USB stick under OVMF with Secure Boot.
-
-        The variable store is copied, because the firmware writes to it (boot
-        entries) and the template lives in the store. SMM and the secure
-        pflash property are what OVMF's Secure Boot build needs; without
-        them the firmware never leaves its own setup."""
+        """A machine with an empty disk booting `iso` from a USB stick under
+        OVMF with Secure Boot. The variable store is copied, because the
+        firmware writes to it. Without SMM and the secure pflash property
+        OVMF's Secure Boot build never leaves its own setup."""
+        disk = os.path.join(os.getcwd(), f"{name}-disk.raw")
+        open(disk, "wb").truncate(8 << 30)
         vars_file = os.path.join(os.getcwd(), f"{name}-vars.fd")
         shutil.copyfile(vars_template, vars_file)
         os.chmod(vars_file, 0o644)
@@ -291,6 +291,7 @@ pkgs.testers.nixosTest {
             " -global driver=cfi.pflash01,property=secure,value=on"
             f" -drive if=pflash,format=raw,unit=0,readonly=on,file=${ovmf.firmware}"
             f" -drive if=pflash,format=raw,unit=1,file={vars_file}"
+            f" -drive if=virtio,format=raw,file={disk}"
             f" -drive if=none,id=stick,format=raw,readonly=on,file={iso}"
             " -device qemu-xhci -device usb-storage,drive=stick,bootindex=0"
         )
@@ -311,9 +312,8 @@ pkgs.testers.nixosTest {
         m = firmware(signed_iso, "${lososVars}", "signed")
         m.start()
         m.wait_for_unit("multi-user.target")
-        # The installer's menu, with its Secure Boot line, is on the splash.
-        m.wait_until_tty_matches("1", "firmware menu on the boot screen")
-        time.sleep(8)  # the panel's opening, well inside the menu's 30 s
+        m.wait_until_tty_matches("1", "target drives: /dev/vda")
+        time.sleep(8)  # the panel's opening, with the Secure Boot line
         m.screenshot("01-signed-tty1-installer")
 
         status = m.succeed("bootctl status")
