@@ -1010,7 +1010,7 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
-        # LosOS Repos: the configuration's round trip, clone and push.
+        losos-language-servers = import ./nix/tests/language-servers.nix { inherit pkgs; };
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
         losos-repos-outside = import ./nix/tests/repos-outside.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request merged, the worktrees.

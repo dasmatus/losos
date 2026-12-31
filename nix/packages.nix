@@ -214,7 +214,7 @@ let
         "hive"
         "swarmnet"
         "t3code"
-        "services"
+        "services" "mason"
         "basic"
         "pages"
       ],

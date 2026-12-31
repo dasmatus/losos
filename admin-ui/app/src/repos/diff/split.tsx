@@ -75,6 +75,7 @@ function Half({ side, place, table, at }: HalfProps) {
   const edge = side === "new" && "border-l border-line";
   if (row === undefined) return <td colSpan={2} className={cn("bg-sunk/60", edge)} data-side={side} />;
   const tone = rowTone(row.kind);
+  const pieces = table.pieces[place ?? -1] ?? [];
   return (
     <>
       <td className={cn("px-2 text-right align-top text-ink select-none", tone, edge)}>{side === "old" ? row.old : row.new}</td>
@@ -82,7 +83,7 @@ function Half({ side, place, table, at }: HalfProps) {
         {at !== null && table.review?.canComment === true && (
           <CommentButton row={row} onClick={() => table.setComposing(anchorKey(at))} />
         )}
-        <LineText row={row} pieces={table.pieces[place ?? -1] ?? []} />
+        <LineText row={row} pieces={side === "new" ? pieces : pieces.filter(({ hint }) => hint !== true)} />
       </td>
     </>
   );

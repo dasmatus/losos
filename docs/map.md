@@ -66,6 +66,7 @@ list in `ci.yml`.
 | `backend/code-help-core` | help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, `no_std` | `admin-ui/tui`, and the web UI as wasm |
 | `backend/yaml-help-core` | help while Mesh CI workflows, Compose files and cloud-init are written, `no_std` | `admin-ui/tui`, `backend/code-help-core` |
 | `backend/formula-help-core` | help while the formulas of Sheets and of papers are written, `no_std` | `admin-ui/tui`, and the web UI as wasm |
+| `backend/code-hints-core` | which files of a repository a language server is given, and the crates in them, `no_std` | `backend`, `nix/rust-analyzer-web` |
 | `backend/lsp-core` | the Language Server Protocol over those languages without its streams, `no_std` | `admin-ui/tui` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/state-core` | the rules of a box's state, settings, options, disks, backups, mesh and configuration repository, `no_std` | `backend`, `backend/{edge,market,mesh}-core` |

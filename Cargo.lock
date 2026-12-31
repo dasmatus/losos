@@ -6751,6 +6751,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-code-hints-core"
+version = "0.9.1"
+dependencies = [
+ "losos-fields",
+ "toml",
+]
+
+[[package]]
 name = "losos-convert"
 version = "0.9.1"
 
@@ -6797,6 +6805,7 @@ dependencies = [
  "losos-chat-core",
  "losos-ci-core",
  "losos-cloud-core",
+ "losos-code-hints-core",
  "losos-convert",
  "losos-credentials",
  "losos-db",
@@ -7494,6 +7503,19 @@ dependencies = [
  "losos-plugin",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "losos-plugin-mason"
+version = "0.9.1"
+dependencies = [
+ "base64 0.23.1",
+ "losos-fields",
+ "losos-plugin",
+ "losos-states",
+ "miniz_oxide 0.9.1",
+ "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]

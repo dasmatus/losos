@@ -176,6 +176,8 @@ Pull request má tri karty:
 - **Zmenené súbory** ukazujú zmeny, súbor po súbore. V zozname súborov nájdete
   súbor podľa mena a prejdete naň. **Pod sebou** ukáže staré a nové riadky pod
   sebou, **Vedľa seba** vedľa seba. Zmenený obrázok vidíte predtým a potom.
+  **Zobraziť nápovedy** pomenuje parametre vo volaniach (pozri
+  [Nápovedy v zmenenom kóde](#hints-in-changed-code)).
 
 Autor a každý, kto môže pushovať, môžu zmeniť názov, cieľovú vetvu a popis.
 Ponuka pri komentári zmení alebo vymaže ten váš; správca repozitára môže
@@ -183,6 +185,31 @@ vymazať komentár kohokoľvek. Zmenený komentár má pri sebe **upravené**. `
 v texte je odkaz na ten pull request alebo úlohu.
 
 **Pridelené** a **Štítky** sú vpravo a pod nimi úlohy, ktoré zlúčenie zatvorí.
+
+### Nápovedy v zmenenom kóde \{#hints-in-changed-code}
+
+Zapnite **Zobraziť nápovedy** v **Zmenených súboroch** a pred hodnotou vo
+volaní funkcie uvidíte názov parametra: `water(litres: 12, minutes: 45)`.
+Nápovedy sú len v nových riadkoch a pri kopírovaní riadka sa vynechajú.
+Prepínač je tam, keď pull request, porovnanie alebo commit mení Rust,
+TypeScript, JavaScript alebo Python.
+
+Názvy pochádzajú z jazykového servera: pre Rust je to rust-analyzer, pre
+TypeScript a JavaScript server TypeScriptu, pre Python basedpyright. Beží vo
+vašom prehliadači, nie na zariadení. Prehliadač preto načíta kód repozitára pri
+danom commite a potrebuje niekoľko stoviek megabajtov pamäte. Repozitár s viac
+než 64 MB takého kódu je príliš veľký. Najdlhšie trvá Rust, pri kóde LosOS-u
+asi desať sekúnd na notebooku. Server nemá prístup k vášmu prihláseniu ani
+k sieti. Volania balíka, ktorý v repozitári nie je, názvy nedostanú a volania
+vnútri makra v Ruste, napríklad `vec![…]`, tiež nie.
+
+Zariadenie získa jazykový server, keď si niekto prvýkrát zapne nápovedy. Verziu
+nájde v registri [Mason](https://mason-registry.dev), ktorý používajú aj
+editory, balík stiahne z npm, skontroluje ho a uloží. Raz za deň sa pozrie, či
+je novšia verzia. rust-analyzer prichádza s LosOS-om. Väčšina jazykových
+serverov v registri Mason sú programy pre Linux, macOS a Windows, ktoré
+prehliadač nespustí, preto zariadenie inštaluje tieto tri. Neprihlásený
+návštevník vidí nápovedy len zo serverov, ktoré zariadenie už má.
 
 ### Review \{#review}
 
