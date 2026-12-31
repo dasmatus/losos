@@ -77,7 +77,7 @@ brány](edge-federation.md) zapnutú, sa môže pridať každé zariadenie v jej
 sieti a dostať kópie. Vidí zašifrované dáta, ich veľkosť a mená zväzkov aj
 boxov, ktorým patria. Môže aj zmazať svoje kópie alebo prestať odpovedať,
 rovnako ako pri pokazenom disku, a brána, ktorá klame, môže uviesť iba také
-boxy. Dáta, o ktoré nesmiete prísť, si [zálohujte](administration.md).
+boxy. Dáta, o ktoré nesmiete prísť, si [zálohujte](../manual/backup-and-erase.md).
 
 Brána uvádza najviac 64 boxov a box, o ktorom 30 dní nepočula, vyradí. Brány
 v jednom [klastri](edge-federation.md) si zoznamy nevymieňajú. Keď zdieľanie

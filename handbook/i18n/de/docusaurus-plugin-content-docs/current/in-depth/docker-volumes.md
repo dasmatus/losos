@@ -85,7 +85,7 @@ bekommen. Es sieht verschlüsselte Daten, ihre Größe und die Namen der Volumes
 und der Boxen, denen sie gehören. Es kann seine Kopien auch löschen oder nicht
 mehr antworten, wie bei einer kaputten Platte, und ein Gateway, das lügt, kann
 nur solche Boxen aufführen. Machen Sie von Daten, die Sie nicht verlieren
-dürfen, [Backups](administration.md).
+dürfen, [Backups](../manual/backup-and-erase.md).
 
 Ein Gateway führt bis zu 64 Boxen auf und streicht eine, von der es 30 Tage
 nichts gehört hat. Gateways eines [Clusters](edge-federation.md) tauschen ihre

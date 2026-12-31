@@ -79,7 +79,7 @@ Who is on the list is the gateway's decision. With
 and be given copies. It sees encrypted data, how large it is, and the names of
 the volumes and of the boxes they belong to. It can also delete its copies or
 stop answering, as a broken disk would, and a gateway that lies can list only
-such boxes. Keep [backups](administration.md) of data you cannot lose.
+such boxes. Keep [backups](../manual/backup-and-erase.md) of data you cannot lose.
 
 A gateway lists up to 64 boxes, and drops one it has not heard from for 30
 days. Gateways of one [cluster](edge-federation.md) do not share their lists.
