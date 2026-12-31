@@ -14,7 +14,7 @@ import { paperCloud } from './paper-cloud.ts';
 import { twoScreens } from './two-screens.ts';
 
 const { origin, close } = await serve({ csp: true });
-const browser = await launch();
+const browser = await launch({ whole: true });
 const { check, finish } = runner();
 const { openPaper, closeRooms } = paperCloud(browser, origin);
 
@@ -65,6 +65,8 @@ await check('one screen shows the slide alone, edge to edge', async () => {
   await page.keyboard.press('Home');
   const show = page.getByTestId('paper-presenter');
   await show.getByRole('heading', { name: 'Trip plan' }).waitFor();
+  // The numbers of a list hang left of the text, outside the slide's own box.
+  assert.equal(await show.locator('.mdx-slide').evaluate((el) => getComputedStyle(el).overflow), 'visible');
   assert.equal((await show.innerText()).replace(/\s+/g, ' ').trim(), 'Trip plan Matus');
   const box = await show.locator('.paper-show').boundingBox();
   assert.deepEqual(box, { x: 0, y: 0, width: 1280, height: 720 });

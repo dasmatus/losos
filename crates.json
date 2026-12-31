@@ -184,6 +184,12 @@
       "why": "LosOS Cloud's rules with no I/O: file names, dates, line edits, photo tags, note scans. no_std + alloc."
     },
     {
+      "path": "backend/code-hints-core",
+      "fmt": true,
+      "test": true,
+      "why": "Which files a language server in the browser is given, and the crates of a repository. no_std; LosOS Repos and the WebAssembly rust-analyzer link it."
+    },
+    {
       "path": "backend/convert",
       "fmt": true,
       "test": true,
@@ -242,6 +248,12 @@
       "fmt": true,
       "test": true,
       "why": "The Docker Swarm rules: who joins, who manages, what a node is offered for, when the lock turns and what is pruned. no_std + alloc; backend calls the daemons."
+    },
+    {
+      "path": "backend/repair-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of repairing a broken service with OpenCode: which images count as public, what may be sent, what may change, and the limits. no_std + alloc; backend runs it."
     },
     {
       "path": "backend/windows-core",

@@ -11,8 +11,8 @@ import type { Field } from "./types";
 
 /** Kept while the columns and the last row stay the same. */
 export function useSheetHelp(fields: readonly Field[], last: number): Helper {
-  const columns = JSON.stringify(fields.map(({ name, kind }) => ({ name, formulas: kind === "formula", text: kind === "text" || kind === "mdx" })));
-  const formulas = fields.some(({ kind }) => kind === "formula");
+  const columns = JSON.stringify(fields.map(({ name, kind }) => ({ name, formulas: kind === "formula" || kind === "any", text: kind === "text" || kind === "mdx" })));
+  const formulas = fields.some(({ kind }) => kind === "formula" || kind === "any");
   React.useEffect(() => {
     if (formulas) expectCodeLine();
   }, [formulas]);
@@ -36,6 +36,10 @@ function useOnce(): (then: () => void) => void {
 export interface FormulaCellProps {
   helper: Helper;
   label: string;
+  /** The look of the cell's text. */
+  className?: string;
+  /** Somebody has just begun the formula, so it opens with the cursor in it. */
+  writing?: boolean;
   /** What the cell shows while nobody writes in it. */
   shown: string;
   /** The formula as it is written so far. */
@@ -52,13 +56,13 @@ export interface FormulaCellProps {
 
 /** Shows the result, and the formula once the cursor is in it. */
 export function FormulaCell(props: FormulaCellProps) {
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(props.writing === true);
   if (open) return <OpenCell {...props} onClose={() => setOpen(false)} />;
   const start = () => {
     props.onOpen();
     setOpen(true);
   };
-  return <input readOnly className="h-9 w-full bg-transparent px-2 text-[13px] outline-none" aria-label={props.label} value={props.shown} onFocus={start} />;
+  return <input readOnly className={cn("block h-[35px] w-full px-2 text-[13px] outline-none", props.className, "bg-transparent")} aria-label={props.label} value={props.shown} onFocus={start} />;
 }
 
 function OpenCell({ helper, label, value, onDraft, onSave, onMove, onCancel, onClose }: FormulaCellProps & { onClose: () => void }) {
@@ -78,7 +82,7 @@ function OpenCell({ helper, label, value, onDraft, onSave, onMove, onCancel, onC
   // The grid puts what is pasted into its cells, and this text is not one.
   const keep = (event: React.ClipboardEvent) => event.stopPropagation();
   return (
-    <div className="h-9 min-w-56" onCopy={keep} onCut={keep} onPaste={keep}>
+    <div className="h-[35px] w-full min-w-56 bg-surface" onCopy={keep} onCut={keep} onPaste={keep}>
       <CodeLineSoon
         autoFocus
         helper={helper}
@@ -102,17 +106,20 @@ export interface FormulaBarProps {
   helper: Helper;
   label: string;
   value: string;
+  /** Somebody has just begun the formula here. */
+  writing: boolean;
   onDraft: (value: string) => void;
   onSave: (value: string) => void;
   onCancel: () => void;
 }
 
 /** The bar over a cell of formulas. */
-export function FormulaBar({ helper, label, value, onDraft, onSave, onCancel }: FormulaBarProps) {
+export function FormulaBar({ helper, label, value, writing, onDraft, onSave, onCancel }: FormulaBarProps) {
   /** Written since the bar was entered; null is nothing, or given up. */
-  const text = React.useRef<string | null>(null);
+  const text = React.useRef<string | null>(writing ? value : null);
   return (
     <CodeLineSoon
+      autoFocus={writing}
       helper={helper}
       label={label}
       placeholder={label}

@@ -117,7 +117,7 @@ fn unpack_refuses_document_over_max_document() {
     {
         return;
     }
-    let big = vec![b'x'; MAX_DOCUMENT + 1];
+    let big = vec![b'x'; PackageLimits::document(Kind::Paper) + 1];
     let manifest = serde_json::json!({
         "format": "losos-office",
         "version": 1,

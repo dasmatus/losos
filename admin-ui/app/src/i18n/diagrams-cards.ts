@@ -16,11 +16,23 @@ export default defineMessages({
   "dg.cloud.name": { en: "File name", sk: "Názov súboru", de: "Dateiname" },
   "dg.cloud.notFound": { en: "That file is not in LosOS Cloud any more.", sk: "Ten súbor už v LosOS Cloud nie je.", de: "Diese Datei ist nicht mehr in LosOS Cloud." },
   "dg.cloud.openHint": {
-    en: "Your folders and the .canvas files in them.",
-    sk: "Vaše priečinky a súbory .canvas v nich.",
-    de: "Deine Ordner und die .canvas-Dateien darin.",
+    en: "Your folders and the .canvasx and .canvas files in them.",
+    sk: "Vaše priečinky a súbory .canvasx a .canvas v nich.",
+    de: "Deine Ordner und die .canvasx- und .canvas-Dateien darin.",
   },
   "dg.cloud.openTitle": { en: "Open from LosOS Cloud", sk: "Otvoriť z LosOS Cloud", de: "Aus LosOS Cloud öffnen" },
+  "dg.cloud.newFailed": { en: "Couldn't make the diagram", sk: "Diagram sa nepodarilo vytvoriť", de: "Das Diagramm konnte nicht angelegt werden" },
+  "dg.cloud.untitled": { en: "Untitled diagram", sk: "Diagram bez názvu", de: "Unbenanntes Diagramm" },
+  "dg.toast.pictureLinked": {
+    en: "The picture could not be put inside the diagram, so its card links to the one in LosOS Cloud.",
+    sk: "Obrázok sa nepodarilo vložiť do diagramu, preto jeho karta odkazuje na ten v LosOS Cloud.",
+    de: "Das Bild konnte nicht in das Diagramm gelegt werden, daher verweist seine Karte auf das in LosOS Cloud.",
+  },
+  "dg.toast.picturesLeft": {
+    en: "A .canvas file does not hold the pictures inside this diagram. Save it as .canvasx to keep them.",
+    sk: "Súbor .canvas neobsahuje obrázky z tohto diagramu. Ak ich chcete zachovať, uložte ho ako .canvasx.",
+    de: "Eine .canvas-Datei enthält die Bilder in diesem Diagramm nicht. Speichere es als .canvasx, um sie zu behalten.",
+  },
   "dg.cloud.opener": { en: "Open in LosOS Diagrams", sk: "Otvoriť v LosOS Diagrams", de: "In LosOS Diagrams öffnen" },
   "dg.cloud.replace": { en: "Replace it", sk: "Nahradiť", de: "Ersetzen" },
   "dg.cloud.replaceAsk": {
@@ -76,10 +88,11 @@ export default defineMessages({
     de: "Dieser Browser kann keine Dateien speichern.",
   },
   "dg.toast.nothingToExport": { en: "The diagram is empty.", sk: "Diagram je prázdny.", de: "Das Diagramm ist leer." },
+  "dg.toast.openedOver": { en: "Opened {name}.", sk: "Otvorené: {name}.", de: "{name} geöffnet." },
   "dg.toast.openedSkipped": {
-    en: { one: "Opened {name}. One item was not readable and was left out.", other: "Opened {name}. {count} items were not readable and were left out." },
-    sk: { one: "Otvorené: {name}. Jedna položka sa nedala prečítať a vynechala sa.", few: "Otvorené: {name}. {count} položky sa nedali prečítať a vynechali sa.", many: "Otvorené: {name}. {count} položiek sa nedalo prečítať a vynechali sa.", other: "Otvorené: {name}. {count} položiek sa nedalo prečítať a vynechali sa." },
-    de: { one: "{name} geöffnet. Ein Element war nicht lesbar und fehlt.", other: "{name} geöffnet. {count} Elemente waren nicht lesbar und fehlen." },
+    en: { one: "Opened {name}. One item is not shown. What Diagrams does not know stays in the file.", other: "Opened {name}. {count} items are not shown. What Diagrams does not know stays in the file." },
+    sk: { one: "Otvorené: {name}. Jedna položka sa nezobrazuje. Čo Diagramy nepoznajú, zostáva v súbore.", few: "Otvorené: {name}. {count} položky sa nezobrazujú. Čo Diagramy nepoznajú, zostáva v súbore.", many: "Otvorené: {name}. {count} položiek sa nezobrazuje. Čo Diagramy nepoznajú, zostáva v súbore.", other: "Otvorené: {name}. {count} položiek sa nezobrazuje. Čo Diagramy nepoznajú, zostáva v súbore." },
+    de: { one: "{name} geöffnet. Ein Element wird nicht angezeigt. Was Diagramme nicht kennt, bleibt in der Datei.", other: "{name} geöffnet. {count} Elemente werden nicht angezeigt. Was Diagramme nicht kennt, bleibt in der Datei." },
   },
   "dg.toast.pasteSkipped": {
     en: { one: "{count} pasted part was not valid and left out.", other: "{count} pasted parts were not valid and left out." },

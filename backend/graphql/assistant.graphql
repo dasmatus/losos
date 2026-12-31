@@ -25,6 +25,8 @@ type Ai {
   lend: Boolean!
   callsAgent: Boolean!
   faces: Boolean!
+  "Repairing services that do not start, with OpenCode."
+  repair: Boolean!
 }
 
 type AssistantStatus {

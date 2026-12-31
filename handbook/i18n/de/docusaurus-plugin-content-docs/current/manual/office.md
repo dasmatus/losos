@@ -92,7 +92,7 @@ Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, 
 
 In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** füllt den Bildschirm mit der aktuellen Folie und sonst nichts.
 
-Mit einem zweiten Bildschirm kommen die Folien auf den größeren, und die Referentenansicht bleibt auf dem anderen: diese und die nächste Folie, deine Notizen und die Zeit. Beim ersten Mal fragt der Browser, ob LosOS deine Bildschirme sehen darf; wähle **Zulassen**. Klicke in die Referentenansicht, um die Folien aus ihrem Fenster zu wechseln. Auf manchen Linux-Desktops (unter Wayland, zum Beispiel Hyprland) darf ein Browser den Bildschirm nicht wählen. Dort öffnen sich die Folien in einem eigenen Fenster: Schiebe es auf den anderen Bildschirm und klicke es einmal an. In Firefox und Safari öffnest du dieses Fenster beim Präsentieren mit **P**.
+Mit einem zweiten Bildschirm kommen die Folien auf den größeren, und die Referentenansicht bleibt auf dem anderen: diese und die nächste Folie, deine Notizen und die Zeit. Beim ersten Mal fragt der Browser, ob LosOS deine Bildschirme sehen darf; wähle **Zulassen**. Klicke in die Referentenansicht, um die Folien aus ihrem Fenster zu wechseln. Auf manchen Linux-Desktops (unter Wayland, zum Beispiel Hyprland) darf ein Browser den Bildschirm nicht wählen. Dort öffnen sich die Folien in einem eigenen Fenster: Schiebe es auf den anderen Bildschirm und klicke es einmal an. In Firefox und Safari öffnest du dieses Fenster beim Präsentieren mit **P**. Die LosOS-App auf einem Computer braucht nichts davon: Sie bringt die Folien von selbst auf den anderen Bildschirm.
 
 Mit einem Bildschirm zeigt **N** die nächste Folie, deine Notizen und die Zeit, und **N** blendet sie wieder aus.
 
@@ -270,6 +270,8 @@ die Bilder darin.
   außer diesen Bestandteilen als einfache Dateien mit sicheren Namen enthält
   und die Grenzen einhält (64 MiB gepackt, 160 MiB entpackt, 32 MiB je Bild).
   Alles andere wird ganz abgelehnt.
+
+Diagramme werden genauso gepackt, als `.canvasx`: siehe [Diagrams](../in-depth/diagrams#files).
 
 Die einfachen Formate funktionieren weiter; nichts wird umgewandelt, solange
 Sie es nicht verlangen.

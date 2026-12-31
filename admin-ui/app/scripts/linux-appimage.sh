@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The LosOS app for Linux as one AppImage that starts on a machine with
-# nothing but glibc 2.35 or newer: no WebKitGTK, GTK, X11 libraries,
+# nothing but glibc 2.36 or newer: no WebKitGTK, GTK, X11 libraries,
 # fonts, GPU driver or libfuse2 needed.
 #
 # Tauri's bundler (linuxdeploy) leaves out the libraries on the AppImage
@@ -15,8 +15,9 @@
 # The runtime is AppImage's static type2-runtime, pinned by hash: it needs
 # no libfuse2, and extracts itself to run where FUSE is missing.
 #
-# Run from admin-ui/app on Ubuntu 22.04 (the oldest glibc the file should
-# start on) as root, with the packages appimage.yml's build job installs.
+# Run from admin-ui/app on Debian 12 as root, with the packages appimage.yml's
+# build job installs. The file starts on no glibc older than that, and carries
+# that system's WebKitGTK, so it has to be one that still gets updates.
 # LOSOS_BINARY is the static terminal client (.#losos-static), which the app
 # installs on the person's computer.
 # Usage: scripts/linux-appimage.sh OUT_FILE LOSOS_BINARY [TAURI_CONFIG_JSON]

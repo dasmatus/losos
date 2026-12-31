@@ -11,7 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { CanvasView } from "@/notes/canvas-view";
-import { folderOf } from "@/notes/links";
+import { folderOf, isCanvas } from "@/notes/links";
 import { anchorFor, flavourOf, renderNote, toNote, type Rendered } from "@/notes/markdown";
 import { MindMap, outline } from "@/notes/mindmap";
 import { NoteView, useNotesReady } from "@/notes/note-view";
@@ -79,7 +79,7 @@ export function NotesPage() {
 
   const path = tag === null && asked !== "graph" ? params.get("note") : null;
   const note = path === null ? undefined : vault?.note(path);
-  const canvas = path !== null && /\.canvas$/i.test(path);
+  const canvas = path !== null && isCanvas(path);
   const view: View = tag !== null ? "read" : asked !== null && VIEWS.includes(asked) && !(canvas && asked !== "graph") ? asked : "read";
   const editing = view === "edit" && note !== undefined;
   useRenderer();

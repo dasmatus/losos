@@ -14,6 +14,7 @@ pub mod link;
 pub mod local;
 pub mod pair_link;
 pub mod peers;
+pub mod pool;
 pub mod remote;
 pub mod roster;
 pub mod serve;

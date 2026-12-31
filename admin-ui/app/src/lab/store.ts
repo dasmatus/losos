@@ -9,6 +9,7 @@ import { type Cam, Camera } from "./camera";
 import type { ToastButton } from "@/components/ui/use-toast";
 import { arrowBox } from "./canvas/arrow-box";
 import type { MachinesView } from "./canvas/machines";
+import { type Held, nothingHeld } from "./canvas/pack";
 import { Core, type Picked, type Snap } from "./core";
 import type { LiveView } from "./live/session";
 import type { Ordering } from "./order";
@@ -37,6 +38,12 @@ export interface Ui {
   props: boolean;
 }
 
+/** The file's name and why it did not open. */
+export interface Unopened {
+  name: string;
+  why: string;
+}
+
 export function nothingPicked(): Picked {
   return { nodes: [], edges: [] };
 }
@@ -57,6 +64,14 @@ export class DiagramStore {
   #cloudFile: { path: string; etag: string; id?: number } | null = null;
   get cloudFile() { return this.#cloudFile; }
   set cloudFile(value: { path: string; etag: string; id?: number } | null) { this.#cloudFile = value; }
+  /** The pictures of a packed diagram from this computer. */
+  #held: Held = nothingHeld();
+  get held() { return this.#held; }
+  set held(value: Held) { this.#held = value; }
+  /** A file that could not be opened, shown in place of the canvas. */
+  #unopened: Unopened | null = null;
+  get unopened() { return this.#unopened; }
+  set unopened(value: Unopened | null) { this.#unopened = value; }
   #live: LiveView | null = null;
   get live() { return this.#live; }
   set live(value: LiveView | null) { this.#live = value; }

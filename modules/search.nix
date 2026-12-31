@@ -10,9 +10,8 @@
 #                        branches per connection, as `losos-repos`
 #
 # The two searches are socket-activated with Accept=yes: systemd holds the
-# socket, starts a process for each search and nothing stays in memory in
-# between. The sockets are 0600 root, so lososd is the only client; it relays
-# GET /api/cloud/text and /api/repos/text to them.
+# socket and starts a process for each search. The sockets are 0600 root, so
+# only lososd, relaying GET /api/{cloud,repos}/text, can open them.
 #
 # Each unit sees one directory of the apps' state and nothing else under
 # /var/lib: the indexer the owner's files (read-only) and its index, the Git
@@ -97,6 +96,7 @@ in
       (lib.mkIf withCloud {
         systemd.services.losos-search-index = {
           description = "Read new and changed files in LosOS Cloud into the search index";
+          path = [ pkgs.xz ]; # packed documents and diagrams are tar.xz
           serviceConfig = sandbox // {
             Type = "oneshot";
             User = "losos-cloud";

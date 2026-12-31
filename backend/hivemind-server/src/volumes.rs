@@ -1,5 +1,5 @@
 //! Copies of volumes (`losos-volumes`) over hivemind's links: this box
-//! answers paired boxes about the copies it holds (`/volume`), and passes
+//! answers paired and pooled boxes about the copies it holds (`/volume`), and passes
 //! its own volume service's requests, which come on a Unix socket, to the
 //! box each one names.
 
@@ -9,12 +9,14 @@ use std::time::Duration;
 use losos_hivemind::Error;
 use losos_volumes::message::{Message, Reply, Request};
 use losos_volumes::relay::Framed;
+use losos_volumes::scope::{Copies, Guest};
 use losos_volumes::shelf::Shelf;
 use losos_volumes::state::About;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{UnixListener, UnixStream};
 use tokio_tungstenite::WebSocketStream;
 
+use crate::pool::Path;
 use crate::remote::Dialled;
 use crate::service::Service;
 
@@ -67,12 +69,14 @@ impl Service {
     where
         S: AsyncRead + AsyncWrite + Unpin,
     {
-        let Some(mut session) = self.greet(ws).await else {
+        let Some(mut session) = self.greet(ws, Path::Volume).await else {
             return;
         };
         while let Some(asked) = Wait::Quiet.within(session.recv_bytes()).await {
-            let peer = session.peer().clone();
-            let Ok(answer) = self.volume_answer(peer, &asked).await else {
+            let Ok(guest) = self.guest(session.peer()).await else {
+                return;
+            };
+            let Ok(answer) = self.volume_answer(Some(guest), &asked).await else {
                 return;
             };
             if session.send_bytes(&answer).await.is_err() {
@@ -81,8 +85,8 @@ impl Service {
         }
     }
 
-    /// The answer to one encoded request from the box `peer`.
-    async fn volume_answer(&self, caller: String, asked: &[u8]) -> anyhow::Result<Vec<u8>> {
+    /// The answer to one encoded request, from this box without a `guest`.
+    async fn volume_answer(&self, guest: Option<Guest>, asked: &[u8]) -> anyhow::Result<Vec<u8>> {
         let asked = Message::<Request>::decode(asked)?;
         if *asked.head() == Request::About {
             let about = self.about().await?;
@@ -98,12 +102,19 @@ impl Service {
             };
             return Message::from(none).encode();
         };
-        tokio::task::spawn_blocking(move || copies.answer(&caller, asked).encode()).await?
+        let me = self.name().clone();
+        let answer = move || match guest {
+            Some(guest) => copies.answer_guest(&guest, asked),
+            None => copies.answer(&me, asked),
+        };
+        tokio::task::spawn_blocking(move || answer().encode()).await?
     }
 
     async fn about(&self) -> anyhow::Result<About> {
         let peers = self.index().peers().await;
         let peers = peers.map_err(|_| anyhow::anyhow!("the index does not answer"))?;
+        let pool = self.reached(Path::Volume).await;
+        let pool = pool.map_err(|_| anyhow::anyhow!("the index does not answer"))?;
         let copies = self.shelf().as_deref();
         Ok(About::build()
             .name(self.name().clone())
@@ -113,9 +124,15 @@ impl Service {
                     .map(super::peers::Peer::into_name)
                     .collect(),
             )
-            .shares(self.standby() && copies.is_some())
-            .free(copies.map_or(0, Shelf::free))
+            .shares((self.standby() || self.pooled()) && copies.is_some())
+            .free(copies.map_or(0, Copies::spare))
             .used(copies.map_or(0, Shelf::used))
+            .apart(true)
+            .pool(
+                pool.into_iter()
+                    .map(super::peers::Peer::into_name)
+                    .collect(),
+            )
             .done())
     }
 
@@ -139,7 +156,7 @@ impl Service {
         loop {
             let asked = Framed::take(&mut stream).await.ok()?;
             let answer = if to.is_empty() {
-                self.volume_answer(self.name().clone(), &asked).await
+                self.volume_answer(None, &asked).await
             } else {
                 Box::pin(self.ask_volumes(&mut link, &to, &asked))
                     .await
@@ -164,7 +181,7 @@ impl Service {
                 return Some(answer);
             }
         }
-        let mut open = Box::pin(Wait::Answer.within(self.dial_at(to, "/volume"))).await?;
+        let mut open = Box::pin(Wait::Answer.within(self.dial_at(to, Path::Volume))).await?;
         let answer = Wait::Answer
             .within(Self::exchange(&mut open, asked))
             .await?;

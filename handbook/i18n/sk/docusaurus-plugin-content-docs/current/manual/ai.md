@@ -7,7 +7,9 @@ slug: /manual/ai
 # AI na tomto zariadení
 
 LosOS vie na samotnom zariadení spúšťať jazykové modely. Nič, čo im
-napíšete, zariadenie neopustí a nič sa neúčtuje. **Hlavný vypínač** v
+napíšete, zariadenie neopustí a nič sa neúčtuje. Jedinou výnimkou, ktorá na
+zariadení nebeží a má vlastný prepínač, sú
+[opravy pomocou OpenCode](repairs.md). **Hlavný vypínač** v
 **Nastavenia → AI** vypne každú funkciu AI. Je **predvolene zapnutý**,
 takže nové zariadenie nenaťahuje žiadny model, nespúšťa žiadny a skryje
 tlačidlá Spýtať sa AI.
@@ -38,6 +40,7 @@ prepínač:
 | Rozdelenie úloh | `losos.ai.issues.enable` | Rozdeliť a zhrnúť úlohy v LosOS Repos |
 | Hlasový agent v hovoroch | `losos.calls.agent.enable` | Pridať LosOS do hovoru v prehliadači; zapne aj LosOS Tag |
 | Zoskupovanie tvárí na fotkách | `losos.cloud.photos.faces` | Zoskupiť tváre na fotkách v LosOS Cloud |
+| [Opravy pomocou OpenCode](repairs.md) | `losos.repair.enable` | Zistiť, prečo sa aplikácia alebo služba nespustí; model prevádzkuje OpenCode |
 
 Požičiavanie pamäte tohto zariadenia rozdeleným modelom je v
 **Nastavenia → Trh** (`losos.inference.lend.enable`). Tiež je

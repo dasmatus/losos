@@ -82,3 +82,36 @@ fn a_member_that_does_not_belong_is_refused() {
         ArchiveError::NotRegular(_)
     ));
 }
+
+#[test]
+fn a_canvas_is_packed_with_the_pictures_it_names() {
+    let canvas = r#"{"nodes":[{"id":"a","type":"file","file":"Photos/cat.png"}],"edges":[]}"#;
+    let mut asked = vec![];
+    let package = Package::from_plain(Kind::Canvas, "Plan", canvas, &mut |path| {
+        asked.push(path.to_string());
+        Some(vec![7])
+    });
+    assert_eq!(asked, ["Photos/cat.png"]);
+    assert_eq!(package.media, [("cat.png".to_string(), vec![7])]);
+    assert!(package.document.contains(r#""file": "media/cat.png""#));
+    assert_eq!(*package.members().unwrap()[2].name(), "document.canvas");
+    let (back, _) = taken_in(&package).document().unwrap();
+    assert_eq!(back, package);
+}
+
+#[test]
+fn a_document_under_the_other_kinds_name_is_refused() {
+    let mut paper = taken_in(&package());
+    let name = paper.admit(b"document.canvas", true, 2);
+    let taken = name.and_then(|name| paper.keep(name, 2, b"{}".to_vec()));
+    assert!(taken.is_err() || paper.document().is_err());
+}
+
+#[test]
+fn pictures_past_the_total_stay_links() {
+    let canvas = r#"{"nodes":[{"type":"file","file":"a.png"},{"type":"file","file":"b.png"},{"type":"file","file":"c.png"},{"type":"file","file":"d.png"}]}"#;
+    let each = usize::try_from(super::PackageLimits::media()).unwrap();
+    let package = Package::from_plain(Kind::Canvas, "Big", canvas, &mut |_| Some(vec![0; each]));
+    let fit = super::PackageLimits::gathered() / super::PackageLimits::media();
+    assert_eq!(package.media.len() as u64, fit.min(4));
+}

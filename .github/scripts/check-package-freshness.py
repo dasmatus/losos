@@ -192,11 +192,11 @@ def render_markdown(rows: list[Row], rev: str, age: int) -> str:
         "",
         "A `behind` result means the pin carries an older release than upstream. "
         + (
-            "The pin itself is old, so start there: the weekly lockfile update "
+            "The pin itself is old, so start there: the daily lockfile update "
             "(`lockfile-updates.yml`) has not landed. "
             if age > STALE_DAYS
             else "The pin is recent, so nixos-unstable has most likely not packaged the "
-            "release yet, and the next weekly lockfile update picks it up. "
+            "release yet, and the next daily lockfile update picks it up. "
         )
         + "When an update cannot wait, carry a targeted override and drop it once "
         "nixpkgs catches up.",

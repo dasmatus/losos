@@ -23,7 +23,10 @@ const settings = {
   hardeningUsbguard: false,
 };
 const document = await Bun.file(Bun.env.LOSOS_OPTIONS_JSON ?? 'tests/fixtures/options.json').json();
-const options = { ...document, available: true, stray: [], excluded: {}, options: document.options.map((one: object) => ({ ...one, set: null })) };
+/* AI and repairs run here, so nothing but the gateway locks a switch. */
+const running: Record<string, string> = { 'ai.disable': 'false', 'repair.enable': 'true' };
+const listed = document.options.map((one: { name: string }) => ({ ...one, set: running[one.name] ?? null }));
+const options = { ...document, available: true, stray: [], excluded: {}, options: listed };
 
 /** The options the gateway sets; the others stay the box's own. */
 export const managed = new Set(document.options.filter((one: { managed?: boolean }) => one.managed === true).map((one: { name: string }) => one.name));

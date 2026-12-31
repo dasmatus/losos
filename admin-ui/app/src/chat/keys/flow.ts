@@ -1,12 +1,13 @@
-/* What chat does with the keys on its own, so nobody copies a recovery
- * key: on the first device it makes one, seals it with a new chat passkey
- * (passkey.ts, seal.ts) and keeps the seal on the box before it sets up
- * cross-signing, secret storage and the key backup with it; on another
- * device one passkey prompt opens the seal and unlocks everything. */
+/* What chat does with the keys: on the first device it makes one, seals it
+ * with the passkey the person signs in with (passkey.ts, seal.ts) and keeps
+ * the seal on the box before it sets up cross-signing, secret storage and the
+ * key backup with it. On another device one passkey prompt opens the seal and
+ * unlocks everything. A device unlocked some other way gets a seal later. */
 
 import type { MatrixClient } from "matrix-js-sdk";
 import type { SecretKeys } from "../session";
-import { ChatPasskey, type PasskeyPerson } from "./passkey";
+import { ExtraKey } from "./extra-key";
+import { type AskPasskey, ChatPasskey, type PasskeyAnswer } from "./passkey";
 import { Base64Url, KeySeal, SealError } from "./seal";
 import { KeyStore } from "./store";
 
@@ -15,14 +16,12 @@ type Bytes = Uint8Array<ArrayBuffer>;
 export class ChatKeys {
   private readonly client: MatrixClient;
   private readonly keys: SecretKeys;
-  private readonly person: PasskeyPerson;
   /** The first set-up while it runs, so an unlock asked for meanwhile waits. */
   private settingUp: Promise<void> | null = null;
 
-  constructor(client: MatrixClient, keys: SecretKeys, person: PasskeyPerson) {
+  constructor(client: MatrixClient, keys: SecretKeys) {
     this.client = client;
     this.keys = keys;
-    this.person = person;
   }
 
   private crypto() {
@@ -31,9 +30,9 @@ export class ChatKeys {
     return crypto;
   }
 
-  /** First device: a recovery key, sealed and kept before it is used. */
-  async setUp(): Promise<void> {
-    this.settingUp = this.makeKeys();
+  /** First device: a storage key, sealed and kept before it is used. */
+  async setUp(ask: AskPasskey): Promise<void> {
+    this.settingUp = this.makeKeys(ask);
     try {
       await this.settingUp;
     } finally {
@@ -41,10 +40,11 @@ export class ChatKeys {
     }
   }
 
-  private async makeKeys(): Promise<void> {
+  private async makeKeys(ask: AskPasskey): Promise<void> {
     const crypto = this.crypto();
     const made = await crypto.createRecoveryKeyFromPassphrase();
-    await this.seal(made.privateKey, true);
+    const salt = KeySeal.salt();
+    await this.keep(made.privateKey, salt, await ask(salt), true);
     // A first upload needs no password on this homeserver (MSC3967).
     await crypto.bootstrapCrossSigning({
       authUploadDeviceSigningKeys: async (makeRequest) => {
@@ -56,13 +56,26 @@ export class ChatKeys {
     if (keyId !== null) this.keys.set(keyId, made.privateKey);
   }
 
-  /** Seal `key` with a new chat passkey for this host and keep it. */
-  async seal(key: Bytes, fresh: boolean): Promise<void> {
-    const salt = KeySeal.salt();
-    const made = await ChatPasskey.create(this.person, salt);
-    const prf = made.prf ?? (await ChatPasskey.evaluate([{ credentialId: made.credentialId, salt }])).prf;
-    const seal = await KeySeal.wrap(key, prf, salt, this.client.getSafeUserId(), ChatPasskey.rpId(), made.credentialId);
+  /** Seal `key` with a passkey's answer over `salt` and keep the seal. */
+  private async keep(key: Bytes, salt: Bytes, answer: PasskeyAnswer, fresh: boolean): Promise<void> {
+    const seal = await KeySeal.wrap(key, answer.prf, salt, this.client.getSafeUserId(), ChatPasskey.rpId(), answer.credentialId);
     await KeyStore.save(seal, fresh);
+  }
+
+  /** An unlocked device: let one more passkey open the messages. A key this
+   *  page no longer holds stays as it is, and a second one goes beside it. */
+  async adopt(ask: AskPasskey): Promise<void> {
+    const salt = KeySeal.salt();
+    const answer = await ask(salt);
+    const key = (await this.held()) ?? (await new ExtraKey(this.client, this.keys).add());
+    await this.keep(key, salt, answer, false);
+  }
+
+  /** The passkeys the person signs in with that open no seal yet, on this
+   *  host or on the one they belong to. */
+  async unsealed(): Promise<string[]> {
+    const [mine, seals] = await Promise.all([ChatPasskey.mine(), KeyStore.list()]);
+    return mine.filter((id) => !seals.some((seal) => seal.credentialId === id));
   }
 
   /** Another device: false when this host has no seal yet. */
@@ -87,10 +100,8 @@ export class ChatKeys {
    *  keys and the backup of older messages. False for a wrong key. */
   async open(key: Bytes): Promise<boolean> {
     const crypto = this.crypto();
-    const found = await this.client.secretStorage.getKey();
-    if (found === null) throw new Error("no secret storage key");
-    const [keyId, info] = found;
-    if (!(await this.client.secretStorage.checkKey(key, info as Parameters<typeof this.client.secretStorage.checkKey>[1]))) return false;
+    const keyId = await ExtraKey.idOf(this.client, key);
+    if (keyId === null) return false;
     this.keys.set(keyId, key);
     // Takes the cross-signing keys out of secret storage and signs this device.
     await crypto.bootstrapCrossSigning({});
@@ -99,11 +110,11 @@ export class ChatKeys {
     return true;
   }
 
-  /** The secret storage key, while this page load holds it. A set-up still
-   *  running stores it last, after the device already reads as ready. */
+  /** A key to the secret storage, while this page load holds one. A set-up
+   *  still running stores it last, after the device already reads as ready. */
   async held(): Promise<Bytes | null> {
     await this.settingUp?.catch(() => undefined);
-    const keyId = await this.client.secretStorage.getDefaultKeyId();
-    return keyId === null ? null : (this.keys.peek(keyId) ?? null);
+    const found = await this.keys.get(await ExtraKey.ids(this.client));
+    return found === null ? null : found[1];
   }
 }

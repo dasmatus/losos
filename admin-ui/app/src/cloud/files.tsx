@@ -139,7 +139,7 @@ function Folder({ path, mark }: { path: string; mark: number | null }) {
     >
       <ViewHeader title={t("cloud.nav.files")} summary={t("cloud.view.files")} lead={path !== "" && <Crumbs path={path} />}>
         <UploadButton onFiles={() => fileInput.current?.click()} onFolder={() => folderInput.current?.click()} />
-        <NewMenu here={entries} onNew={newDocument} onWorkbook={newWorkbook} onFolder={() => setCreating(true)} disabled={making} />
+        <NewMenu folder={path} here={entries} onNew={newDocument} onWorkbook={newWorkbook} onFolder={() => setCreating(true)} disabled={making} />
         <input
           ref={fileInput}
           type="file"

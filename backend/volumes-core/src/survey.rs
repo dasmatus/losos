@@ -26,6 +26,8 @@ pub struct Part {
     free: u64,
     /// Bytes the copies on it take.
     used: u64,
+    /// An edge gateway listed it, and it was not paired by a code.
+    pooled: bool,
 }
 
 /// The whole picture.
@@ -59,6 +61,7 @@ impl Part {
             shares: about.shares(),
             free: if about.shares() { about.free() } else { 0 },
             used: about.used(),
+            pooled: false,
         }
     }
 
@@ -69,7 +72,13 @@ impl Part {
             shares: false,
             free: 0,
             used: 0,
+            pooled: false,
         }
+    }
+
+    fn beside(self, me: &About) -> Self {
+        let pooled = self.name != *me.name() && !me.peers().contains(&self.name);
+        Self { pooled, ..self }
     }
 }
 
@@ -104,6 +113,10 @@ impl<Way: Reach> Places<Way> {
         let room = Room::together(self.me(), self.others().iter());
         let mut boxes: Vec<Part> = self.reached().map(Part::of).collect();
         boxes.extend(self.away().iter().map(|name| Part::away(name)));
+        let mut boxes: Vec<Part> = boxes
+            .into_iter()
+            .map(|part| part.beside(self.me()))
+            .collect();
         boxes.sort_by(|one, two| one.name.cmp(&two.name));
         let mut survey = Survey::sum(self.me().name(), &room, boxes, volumes);
         if now.partial() {

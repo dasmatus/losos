@@ -2,6 +2,7 @@ import { HelpLink } from "@/components/ui/help-link";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { paneHref } from "@/lib/routes";
+import { AiRepairs } from "./ai-repairs";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type SiteForm } from "./site-settings";
 
@@ -114,6 +115,8 @@ export function AiPane({ form }: { form: SiteForm }) {
           <GroupCaption>{t("settings.ai.experimental.caption")}</GroupCaption>
         </PaneSection>
       )}
+
+      <AiRepairs form={form} masterOn={masterOn} />
 
       <PaneSection>
         <p className="px-1.5 text-[12.5px] text-ink">

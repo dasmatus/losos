@@ -8,7 +8,8 @@
 
 import * as React from "react";
 import { audienceScreen, choosesScreens, reaches, seeScreens, speakerScreen, type Screens } from "./screens";
-import { openSideWindow } from "./side-window";
+import { appSlides, inLososApp } from "@/lib/desktop-app";
+import { closeSideWindow, openSideWindow } from "./side-window";
 
 export type Layout = "alone" | "placed" | "carried";
 
@@ -44,9 +45,10 @@ export function useWindows(stage: React.RefObject<HTMLElement | null>, titles: T
   const carry = React.useCallback(() => {
     const now = live.current;
     const side = openSideWindow(now.titles.slides, null);
-    if (side === null) return;
+    if (side === null) return false;
     show("carried", side);
     if (document.fullscreenElement !== null) void document.exitFullscreen().catch(() => {});
+    return true;
   }, [show]);
 
   const place = React.useCallback(
@@ -60,7 +62,7 @@ export function useWindows(stage: React.RefObject<HTMLElement | null>, titles: T
       if (!now.on) return;
       // Without full screen (the browser refused) the slides stay here.
       if (document.fullscreenElement === null) return;
-      if (!there) return carry();
+      if (!there) return void carry();
       const side = openSideWindow(now.titles.speaker, speakerScreen(seen, audience));
       if (side === null) return;
       show("placed", side);
@@ -75,20 +77,24 @@ export function useWindows(stage: React.RefObject<HTMLElement | null>, titles: T
   React.useEffect(() => {
     const now = live.current;
     now.on = true;
+    const left = () => closeSideWindow(now.side);
+    window.addEventListener("pagehide", left);
+    const leave = () => {
+      now.on = false;
+      window.removeEventListener("pagehide", left);
+      closeSideWindow(now.side);
+      if (document.fullscreenElement !== null) void document.exitFullscreen().catch(() => {});
+    };
+    // The LosOS app puts the slides' window on the other screen by itself,
+    // and opens none when there is no other.
+    if (appSlides() !== null && carry()) return leave;
     void seeScreens().then((seen) => {
       if (!now.on) return;
       if (seen === null) void stage.current?.requestFullscreen?.().catch(() => {});
       else if (choosesScreens(seen)) void place(seen);
       else carry();
     });
-    const left = () => now.side?.close();
-    window.addEventListener("pagehide", left);
-    return () => {
-      now.on = false;
-      window.removeEventListener("pagehide", left);
-      now.side?.close();
-      if (document.fullscreenElement !== null) void document.exitFullscreen().catch(() => {});
-    };
+    return leave;
   }, [carry, place, stage]);
 
   // Leaving full screen ends the show, and so does closing the other window.
@@ -120,8 +126,11 @@ export function useWindows(stage: React.RefObject<HTMLElement | null>, titles: T
   }, [stage]);
 
   const split = React.useCallback(() => {
-    if (live.current.layout === "alone") carry();
+    // A phone's web view would leave the page for the window it cannot open.
+    if (live.current.layout === "alone" && (!inLososApp() || appSlides() !== null)) carry();
   }, [carry]);
 
-  return { ...shown, filled, split, fill };
+  // The app's window fills its screen from the start.
+  const byApp = shown.layout === "carried" && appSlides() !== null;
+  return { ...shown, filled: filled || byApp, split, fill };
 }

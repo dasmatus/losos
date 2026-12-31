@@ -1,6 +1,6 @@
 /* The two buttons of the files bar. New makes something in the open folder:
- * a document, a presentation, a workbook, a template or a folder, or a
- * document from a template, listed from this folder and the top-level
+ * a document, a presentation, a workbook, a diagram, a template or a folder,
+ * or a document from a template, listed from this folder and the top-level
  * Templates folder (/cloud/office/new?template=<id>, from-template.tsx).
  * Upload takes files, and a whole folder from the arrow beside it. */
 
@@ -18,8 +18,9 @@ import {
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { useAppActions } from "@/palette/app-actions";
-import { ChartColumn, ChevronDown, File as FileIcon, FilePlus, FileSpreadsheet, FolderArrowUp, FolderPlus, Plus, Upload } from "@keyline-icons/react";
+import { ChartColumn, ChevronDown, File as FileIcon, FilePlus, FileSpreadsheet, FolderArrowUp, FolderPlus, Plus, Upload, Workflow } from "@keyline-icons/react";
 import { cloud, type Entry } from "./api";
+import { useNewDiagram } from "./new-diagram";
 import { shownName, type Kind } from "./office/paper/new";
 
 function templatesIn(entries: readonly Entry[]): Entry[] {
@@ -50,12 +51,14 @@ function MenuIcon({ icon }: { icon: typeof Plus }) {
 }
 
 export function NewMenu({
+  folder,
   here,
   onNew,
   onWorkbook,
   onFolder,
   disabled,
 }: {
+  folder: string;
   here: readonly Entry[];
   onNew: (kind: Kind) => void;
   onWorkbook: () => void;
@@ -65,18 +68,20 @@ export function NewMenu({
   const t = useT();
   const navigate = useNavigate();
   const { templates, load } = useTemplates(here);
+  const diagram = useNewDiagram(folder);
   // The search offers the same list, and brings what was picked on another page.
   const made = [
     { id: "new-document", kind: "paper", title: t("office.md.newDoc"), icon: FilePlus, run: () => onNew("paper") },
     { id: "new-presentation", kind: "slides", title: t("office.md.newDeck"), icon: ChartColumn, run: () => onNew("slides") },
     { id: "new-workbook", kind: "workbook", title: t("sheets.new"), icon: FileSpreadsheet, run: onWorkbook },
+    { id: "new-diagram", kind: "diagram", title: t("dg.file.new"), icon: Workflow, run: diagram.make },
     { id: "new-template", kind: "tmplt", title: t("office.md.newTemplate"), icon: FileIcon, run: () => onNew("tmplt") },
     { id: "new-folder", kind: "folder", title: t("cloud.folder.new"), icon: FolderPlus, run: onFolder },
   ];
-  useAppActions(t("shell.nav.cloud"), made.map((one) => ({ ...one, hidden: disabled })));
+  useAppActions(t("shell.nav.cloud"), made.map((one) => ({ ...one, hidden: disabled || diagram.making })));
   return (
     <DropdownMenu onOpenChange={(open) => open && load()}>
-      <DropdownMenuTrigger render={<Button size="sm" disabled={disabled} data-new="menu" />}>
+      <DropdownMenuTrigger render={<Button size="sm" disabled={disabled || diagram.making} data-new="menu" />}>
         <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("cloud.new")}
       </DropdownMenuTrigger>

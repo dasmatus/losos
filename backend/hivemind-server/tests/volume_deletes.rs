@@ -25,7 +25,7 @@ async fn a_mounted_volume_is_not_deleted_from_another_box() {
     assert!(one.pair(&two).await.starts_with("ok"));
     let here = look(dir.path(), "one.local").await;
     let there = look(dir.path(), "two.local").await;
-    let made = here.create("db", 16, 2).await.expect("create");
+    let made = here.create("db", 16, 2, false).await.expect("create");
     let links = here.links(&made).into_iter().map(Arc::new).collect();
     let writer = Writer::open(made.clone(), "one.local", links).await;
     let writer = writer.expect("open");
@@ -51,7 +51,7 @@ async fn a_box_alone_deletes_nothing() {
     let dir = tempfile::tempdir().expect("dir");
     Running::start(dir.path(), "one.local").await;
     let places = look(dir.path(), "one.local").await;
-    let alone = places.create("db", 16, 1).await.expect("create");
+    let alone = places.create("db", 16, 1, false).await.expect("create");
     // The same volume, had it copies on two boxes that are off.
     let boxes = ["off.local", "one.local", "out.local"];
     let wide = alone.clone().with_boxes(boxes.map(Into::into).into());

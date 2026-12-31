@@ -4,7 +4,7 @@
  * Sheet, column, style and view mutations are all parameterised writes on
  * the same workbook; none of them names a SQL identifier from user input. */
 
-import type { CellStyle, Chart, ChartInput, Field, GridRow, SheetInfo } from "./types";
+import type { Chart, ChartInput, Field, GridRow, SheetInfo } from "./types";
 
 const API = "/sheets/api";
 
@@ -98,14 +98,6 @@ export function shiftRow(workbook: string, sheet: string, row: number, direction
   });
 }
 
-export function putCell(workbook: string, sheet: string, row: number, field: string, value: unknown): Promise<{ ok: true }> {
-  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/cells`, {
-    method: "PUT",
-    body: JSON.stringify({ row, field, value }),
-  });
-}
-
-/** One bounded batch of style writes. A null style clears the cell's style. */
 export function setMerge(workbook: string, sheet: string, row: number, field: string, rowspan: number, colspan: number): Promise<{ ok: true }> {
   return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/merges/set`, {
     method: "POST",
@@ -117,17 +109,6 @@ export function clearMerge(workbook: string, sheet: string, row: number, field: 
   return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/merges/clear`, {
     method: "POST",
     body: JSON.stringify({ row, field }),
-  });
-}
-
-export function putStyles(
-  workbook: string,
-  sheet: string,
-  changes: { row: number; field: string; style: CellStyle | null }[],
-): Promise<{ ok: true }> {
-  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/styles`, {
-    method: "PUT",
-    body: JSON.stringify({ changes }),
   });
 }
 

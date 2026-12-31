@@ -15,7 +15,8 @@ pub struct Question {
 #[derive(Debug, Clone, Copy)]
 #[repr(u64)]
 enum Longest {
-    Line = 64 * 1024,
+    /// A gateway's list of 64 boxes, whose keys are 5.5 KB of hex each.
+    Line = 512 * 1024,
 }
 
 impl Question {

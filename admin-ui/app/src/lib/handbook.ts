@@ -48,6 +48,7 @@ export const HANDBOOK_ENTRIES = {
   pictures: "manual/pictures/",
   git: "manual/losos-repos/",
   ai: "manual/ai/",
+  repairs: "manual/repairs/",
   "mesh-ci": "manual/mesh-ci/",
   machines: "manual/machines/",
   "custom-domain": "types/official-edge/",

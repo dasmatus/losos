@@ -42,6 +42,7 @@ list in `ci.yml`.
 | `backend/apps-core` | an app's rules, `no_std`: its Compose file, its stack, names and ports | `backend`, `backend/store-core` |
 | `backend/store-core` | the Store's rules, `no_std`: catalogues, installs, templates | `backend` |
 | `backend/docker-core` | the Swarm's rules, `no_std`: joining, promoting, pruning, the lock | `backend` |
+| `backend/repair-core` | the rules of repairing a broken service with OpenCode, `no_std`: which images count as public, what is sent, what may change, the limits | `backend` |
 | `backend/windows-core` | the Windows shares' rules, `no_std`: Samba's files, who loses a share | `backend` |
 | `backend/secure-chat-core` | the encrypted chat bridge's checks, commands and answers, `no_std` | `backend` |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
@@ -66,6 +67,7 @@ list in `ci.yml`.
 | `backend/code-help-core` | help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, `no_std` | `admin-ui/tui`, and the web UI as wasm |
 | `backend/yaml-help-core` | help while Mesh CI workflows, Compose files and cloud-init are written, `no_std` | `admin-ui/tui`, `backend/code-help-core` |
 | `backend/formula-help-core` | help while the formulas of Sheets and of papers are written, `no_std` | `admin-ui/tui`, and the web UI as wasm |
+| `backend/code-hints-core` | which files of a repository a language server is given, and the crates in them, `no_std` | `backend`, `nix/rust-analyzer-web` |
 | `backend/lsp-core` | the Language Server Protocol over those languages without its streams, `no_std` | `admin-ui/tui` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/state-core` | the rules of a box's state, settings, options, disks, backups, mesh and configuration repository, `no_std` | `backend`, `backend/{edge,market,mesh}-core` |

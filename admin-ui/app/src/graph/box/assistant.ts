@@ -5,7 +5,7 @@ import type { Ai, AssistantAsk, AssistantAskInput, AssistantStatus } from "./ass
 
 /** The box's AI master switch and each AI feature as it is now. */
 export function aiFeatures<T = Ai>(options: AskOptions = {}): Promise<T> {
-  return box.ask("aiFeatures", "query aiFeatures { aiFeatures { disable office assistant builder tag review issues lend callsAgent faces } }", {}, options);
+  return box.ask("aiFeatures", "query aiFeatures { aiFeatures { disable office assistant builder tag review issues lend callsAgent faces repair } }", {}, options);
 }
 
 /** Whether the box's writing assistant can answer, with which model, and where it may be used. */

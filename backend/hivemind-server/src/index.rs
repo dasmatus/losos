@@ -1,7 +1,7 @@
 //! The box's index in an embedded Turso file: whose hives are here and
 //! in what role, which boxes this one is paired with, and how many bytes
 //! each person takes. The objects themselves are files ([`crate::files`]);
-//! paired boxes are in [`crate::peers`], a person's candidates in
+//! paired boxes are in [`crate::peers`], a gateway's in [`crate::pool`], a person's candidates in
 //! [`crate::candidates`].
 
 use std::path::Path;
@@ -42,6 +42,7 @@ impl Index {
         for table in [
             "CREATE TABLE IF NOT EXISTS people (person TEXT PRIMARY KEY, role TEXT NOT NULL, head BLOB, home TEXT)",
             "CREATE TABLE IF NOT EXISTS peers (box TEXT PRIMARY KEY, public BLOB NOT NULL, url TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS pool (gateway TEXT NOT NULL, box TEXT NOT NULL, public BLOB NOT NULL, url TEXT NOT NULL, told INTEGER NOT NULL, PRIMARY KEY (gateway, box))",
             "CREATE TABLE IF NOT EXISTS candidates (person TEXT NOT NULL, box TEXT NOT NULL, PRIMARY KEY (person, box))",
             "CREATE TABLE IF NOT EXISTS usage (person TEXT PRIMARY KEY, bytes INTEGER NOT NULL)",
         ] {

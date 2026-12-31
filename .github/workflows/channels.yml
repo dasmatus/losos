@@ -3,8 +3,8 @@ name: channels
 on:
   schedule:
     # ~00:17 UTC: the cuts. Before the boxes' 03:00 update in Europe (01:00
-    # or 02:00 UTC), and before lockfile-updates.yml on Mondays (04:17), so
-    # a weekly cut is never the first build on a fresh nixpkgs.
+    # or 02:00 UTC), and before lockfile-updates.yml (04:17), so
+    # a cut is never the first build on a fresh nixpkgs.
     - cron: "17 0 * * *"
     # Hourly: hotfix candidates whose CI finished move their channel.
     - cron: "47 * * * *"

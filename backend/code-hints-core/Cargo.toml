@@ -1,0 +1,19 @@
+# What the parameter names in LosOS Repos' diffs need, with no I/O: which
+# files of a repository a language server is given, and the crates of its
+# Cargo.toml files. LosOS Repos links the first, and the WebAssembly build of
+# rust-analyzer (nix/rust-analyzer-web) the second.
+[package]
+name = "losos-code-hints-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "Which files a language server in the browser is given, and the crates of a repository"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-fields = { path = "../fields" }
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
+
+[lints]
+workspace = true

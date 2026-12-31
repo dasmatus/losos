@@ -7,6 +7,14 @@ export interface Hive {
   standby: boolean;
   key: string | null;
   peers: HivePeer[];
+  /** The other boxes behind this network's edge gateway, which nobody had to pair. */
+  pool: HivePooled[];
+}
+
+export interface HivePooled {
+  name: string;
+  /** Its key's fingerprint, 64 hex characters. */
+  key: string;
 }
 
 export interface HiveStorage {
@@ -34,6 +42,8 @@ export interface HiveStorageBox {
   free: number;
   /** Bytes the copies on it take. */
   used: number;
+  /** It is here through this network's edge gateway, and not paired. */
+  pooled: boolean;
 }
 
 export interface HiveStorageVolume {

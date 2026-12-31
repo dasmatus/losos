@@ -125,6 +125,11 @@ impl Kind {
         &["pptx", "pptm", "potx", "potm"]
     }
 
+    /// LosOS's own packed documents.
+    pub(super) fn packed() -> &'static [&'static str] {
+        &["paperx", "slidesx", "tmpltx", "canvasx"]
+    }
+
     /// Pictures, sound, video, archives and other files without text.
     pub(super) fn skip() -> &'static [&'static str] {
         &[

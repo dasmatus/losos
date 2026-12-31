@@ -1,5 +1,6 @@
 
 import type { IconComponent } from "@/lib/icon";
+import { fileTypeIcon, fileTypeKind } from "@/lib/file-icons";
 import { intlTag, t } from "@/lib/i18n";
 import { Archive, File, FileSpreadsheet, FileText, Folder, Image, MusicNote, Video } from "@keyline-icons/react";
 export { formatBytes } from "@/lib/apps";
@@ -33,6 +34,8 @@ export function formatMonth(seconds: number): string {
 export function iconFor(entry: { dir: boolean; mime: string; name: string }): IconComponent {
   if (entry.dir) return Folder;
   const m = entry.mime;
+  // LosOS's own files go by their name: the packed ones say "tar" too.
+  if (m.startsWith("application/vnd.losos.") || fileTypeKind(entry.name) === "diagram") return fileTypeIcon(entry.name);
   if (m.startsWith("image/")) return Image;
   if (m.startsWith("video/")) return Video;
   if (m.startsWith("audio/")) return MusicNote;

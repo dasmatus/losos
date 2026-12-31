@@ -9,6 +9,8 @@ enum Stored {
 /** The largest file Diagrams opens, in bytes. */
 export enum Limit {
   FileBytes = 8 << 20,
+  /** The largest `.canvasx`, pictures and all. */
+  PackedBytes = 64 << 20,
 }
 
 interface Downloads {

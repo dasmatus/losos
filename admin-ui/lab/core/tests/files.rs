@@ -42,10 +42,10 @@ fn obsidian_files_round_trip_whole() {
     assert_eq!(doc["losos"]["name"], json!("Plan"));
     assert_eq!(
         Page::read(&page.core().export())["filename"],
-        json!("Plan.canvas")
+        json!("Plan.canvasx")
     );
     let mut again = Page::new();
-    again.open(&doc, "other.canvas");
+    again.open(&doc, "other.canvasx");
     assert_eq!(again.file(), doc, "opened again, it is the same document");
 }
 
@@ -190,4 +190,11 @@ fn a_shared_text_reads_back_and_its_commas_are_mended() {
         json!("nothingToUndo"),
         "undo is the room's"
     );
+}
+
+#[test]
+fn a_packed_file_names_the_diagram_without_its_extension() {
+    let mut page = Page::new();
+    page.open(&json!({ "nodes": [] }), "Week.canvasx");
+    assert_eq!(Page::read(&page.core().export())["name"], json!("Week"));
 }

@@ -10,9 +10,9 @@ mdx:
 ![Diagrams with a flowchart opened from LosOS Cloud: the layers on the left, the canvas with its cards, arrows and tool bar, and the properties on the right.](../img/diagrams.png)
 
 LosOS Diagrams is a canvas for flowcharts, plans, mind maps, boards and
-network drawings, written as cards and arrows. Its files are JSON Canvas,
-the format Obsidian Canvas uses, so a `.canvas` file moves between the two
-without losing anything. It is a screen of the admin UI at `/diagrams`,
+network drawings, written as cards and arrows. It saves a diagram as one
+packed file, `.canvasx`, with its pictures inside. It also opens and saves
+`.canvas`, the JSON Canvas files of Obsidian Canvas. It is a screen of the admin UI at `/diagrams`,
 under **Diagrams** in the sidebar, and fills the window: a bar along the
 top, the layers on the left, the canvas in the middle with the tools at the
 bottom of it, and the properties on the right. Like the rest of the admin UI
@@ -76,31 +76,62 @@ to the new one.
 Shapes, borders, text alignment, line styles and arrow heads are written as
 `styleAttributes` with the names the Advanced Canvas plugin for Obsidian
 uses. Keys that Diagrams does not know, on the document, a card or an
-arrow, are kept as they were when the file is saved again.
+arrow, are kept as they were when the file is saved again. So is a whole
+card or arrow it cannot draw: Diagrams says how many it does not show.
 
-## Files
+## Files {#files}
 
-**File** in the top bar starts a new diagram, opens and saves `.canvas`
-files on your computer, and exports the picture as SVG or PNG. With LosOS
-Cloud on the box it also opens and saves diagrams there, and a `.canvas`
-file in LosOS Cloud opens in Diagrams. Saving back names the version it
-read, so if the file changed meanwhile, the save is refused and nothing is
+**File** in the top bar starts a new diagram, opens and saves diagrams on
+your computer, and exports the picture as SVG or PNG. With LosOS Cloud on
+the box it also opens and saves diagrams there. In LosOS Cloud, **New** and
+then **New diagram** makes `Untitled diagram.canvasx` in the open folder,
+and a click on a diagram opens it in Diagrams. Saving back names the version
+it read, so if the file changed meanwhile, the save is refused and nothing is
 overwritten. Ctrl+S saves to wherever the diagram came from. A diagram not
-in LosOS Cloud is kept in the browser until you start another.
+in LosOS Cloud is kept in the browser until you start or open another, and
+**Bring the old one back** returns to it for a few seconds after that. The
+browser does not keep the pictures inside a `.canvasx` you opened from your
+computer, so save such a diagram before you close the page.
+
+A diagram is one of two kinds of file:
+
+- **`.canvasx`** is what Diagrams saves unless you choose otherwise: one
+  packed file, built like the [packed documents of
+  Office](../manual/office#packed-documents). It holds the diagram as JSON
+  Canvas (`document.canvas`), a `manifest.json`, a `mimetype` file and, under
+  `media/`, the pictures on its cards and behind its groups. Move, share or
+  back up the file and the pictures go with it.
+- **`.canvas`** is the diagram alone, as Obsidian reads it. Its pictures stay
+  separate files. **Download as .canvas** in the **File** menu makes one, and
+  a `.canvas` file you open is saved as `.canvas` again.
+
+Only pictures are packed. A card that shows a note or any other file keeps
+its link to that file in LosOS Cloud. The box packs up to 48 MiB of pictures
+from LosOS Cloud into one diagram; those past that stay links. Packing and
+opening `.canvasx` is done by LosOS Cloud, so on a box without it Diagrams
+downloads `.canvas`.
+
+On the box, `losos-office --pack plan.canvas` makes `plan.canvasx` beside it
+and `losos-office --unpack plan.canvasx` turns it back into a `.canvas` file
+with its pictures in a `media` folder. Neither overwrites a file.
+
+If a file cannot be read, Diagrams says so in place of the canvas and writes
+nothing to it.
 
 ## Editing together
 
 A diagram opened from LosOS Cloud is live: open the same file in another
 tab or on another computer and everyone edits one diagram. LosOS Cloud
 keeps it in the same live room as a text file and writes every change to
-the file a moment later, so there is nothing to save. The profile pictures of
+the file a moment later, so there is nothing to save. A picture you add to a
+`.canvasx` goes into the file at once. The profile pictures of
 everyone who has it open are in the top bar. Each person's pointer moves on
 the others' canvas with their profile picture and name beside it, and their
 selection is outlined in their colour. A person on another box shows their
 initials instead of the picture, because the page only loads pictures from its
 own box. Undo takes back your own changes, not someone else's.
 
-Share a `.canvas` file with someone on another box and it opens in Diagrams
+Share a diagram with someone on another box and it opens in Diagrams
 from their **Shared with you**, in the same room. A view-only share shows
 the diagram and takes no change. When two people change the file at the
 same moment, both changes are kept.
@@ -141,7 +172,8 @@ box's own files. The page draws the canvas as SVG.
 - `tests/diagrams.browser.ts` checks the canvas under the page's own
   policy (cards, arrows, snapping, groups, undo, an Obsidian file, the
   pictures), `tests/diagrams-files.browser.ts` the files and LosOS Cloud,
-  and `tests/diagrams-live.browser.ts` two people in one room.
+  `tests/diagrams-address.browser.ts` a file picked in LosOS Cloud and one
+  that cannot be read, and `tests/diagrams-live.browser.ts` two people in one room.
   `nix/tests/diagrams.nix` boots a box and takes the screenshots, and
   `nix/tests/diagrams-together.nix` boots two boxes, shares a diagram from
   one to the other and has both people draw in it.

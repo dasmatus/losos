@@ -11,6 +11,8 @@ export interface Ai {
   lend: boolean;
   callsAgent: boolean;
   faces: boolean;
+  /** Repairing services that do not start, with OpenCode. */
+  repair: boolean;
 }
 
 export interface AssistantStatus {

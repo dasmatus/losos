@@ -224,7 +224,8 @@ Brána vydá token pracovníka iba zariadeniam vlastnej siete, na
 `POST /cluster/lan`. Zariadenie sa pýta každú minútu, takže nasleduje bránu,
 ktorá dostala novú adresu alebo nový Swarm. Zapína to
 `losos.edgeGateway.cluster.openJoin` a [obraz brány](edge-federation.md) to má
-zapnuté.
+zapnuté. Zariadenia jednej brány si aj [navzájom držia kópie
+zväzkov](docker-volumes.md#same-gateway), na `POST /cluster/pool`.
 
 Správca rozhoduje, čo beží, takže ten, kto vo vašej sieti prevádzkuje bránu,
 môže spúšťať kontajnery v `docker-mesh` každého zariadenia, ktoré s ňou zdieľa.

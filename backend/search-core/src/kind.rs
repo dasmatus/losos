@@ -16,6 +16,8 @@ pub enum Kind {
     Xlsx,
     Pptx,
     Pdf,
+    /// A packed LosOS document (`losos_office_core::package`).
+    Packed,
     /// Not text, by its name: not opened.
     Skip,
     /// Unknown by name: read if it looks like text.
@@ -47,6 +49,8 @@ impl Kind {
             Self::Pptx
         } else if ext == "pdf" {
             Self::Pdf
+        } else if is(Self::packed()) {
+            Self::Packed
         } else if is(Self::skip()) {
             Self::Skip
         } else {

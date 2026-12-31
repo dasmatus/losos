@@ -4,8 +4,8 @@
 pub struct PictureType;
 
 impl PictureType {
-    /// In a packed document: `png`/`jpg`/`jpeg`/`gif`/`webp`/`svg`/`bmp`,
-    /// else `application/octet-stream`.
+    /// In a packed document: `png`/`jpg`/`jpeg`/`gif`/`webp`/`svg`/`bmp`/
+    /// `avif`, else `application/octet-stream`.
     #[must_use]
     pub fn packed(name: &str) -> &'static str {
         let ext = name
@@ -18,8 +18,15 @@ impl PictureType {
             Some("webp") => "image/webp",
             Some("svg") => "image/svg+xml",
             Some("bmp") => "image/bmp",
+            Some("avif") => "image/avif",
             _ => "application/octet-stream",
         }
+    }
+
+    /// Whether a packed document keeps `name` as a picture.
+    #[must_use]
+    pub fn is_picture(name: &str) -> bool {
+        Self::packed(name).starts_with("image/")
     }
 
     /// In a package to import: the same types and Windows metafiles.

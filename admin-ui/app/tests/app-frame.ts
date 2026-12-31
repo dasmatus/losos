@@ -8,7 +8,9 @@ import { toursSeen } from './tours-seen';
 
 const src = `${import.meta.dirname}/../src-tauri/src`;
 const buttons = await Bun.file(`${src}/buttons.js`).text();
-const frame = (await Bun.file(`${src}/frame.js`).text()).replace('__LOSOS_BUTTONS__', () => buttons);
+/** What the app runs first on every page (src/frame/look.rs). */
+const locked = await Bun.file(`${src}/locked.js`).text();
+const frame = locked + (await Bun.file(`${src}/frame.js`).text()).replace('__LOSOS_BUTTONS__', () => buttons);
 const drawings = await Bun.file(`${src}/controls.json`).json();
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();

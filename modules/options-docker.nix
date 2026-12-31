@@ -16,6 +16,7 @@
     ./docker/swarm-off.nix
     ./docker/swarm-side.nix
     ./docker/gateway-join.nix
+    ./docker/storage-pool.nix
   ];
 
   options.losos.docker = {

@@ -10,9 +10,9 @@ mdx:
 ![Diagramy s vývojovým diagramom otvoreným z LosOS Cloud: vrstvy vľavo, plátno s kartami, šípkami a panelom nástrojov a vlastnosti vpravo.](@site/docs/img/diagrams-sk.png)
 
 LosOS Diagrams je plátno pre vývojové diagramy, plány, myšlienkové mapy,
-tabule a nákresy sietí, písané ako karty a šípky. Jeho súbory sú JSON
-Canvas, formát, ktorý používa Obsidian Canvas, takže súbor `.canvas` prejde
-medzi nimi bez straty. Je to obrazovka administračného rozhrania na
+tabule a nákresy sietí, písané ako karty a šípky. Diagram ukladá ako jeden
+zbalený súbor `.canvasx` aj s obrázkami. Otvára a ukladá aj `.canvas`,
+súbory JSON Canvas, ktoré používa Obsidian Canvas. Je to obrazovka administračného rozhrania na
 `/diagrams`, v bočnom paneli pod položkou **Diagramy**, a vyplní celé
 okno: lišta hore, vrstvy vľavo, plátno v strede s nástrojmi pri jeho spodnom
 okraji a vlastnosti vpravo. Ako zvyšok administračného rozhrania odpovedá iba
@@ -77,31 +77,63 @@ v miestnej sieti. Stará adresa `/lab/` vás pošle na novú.
 Tvary, okraje, zarovnanie textu, štýly čiar a hroty šípok sa zapisujú ako
 `styleAttributes` s názvami, ktoré používa doplnok Advanced Canvas pre
 Obsidian. Kľúče, ktoré Diagramy nepoznajú, na dokumente, karte alebo
-šípke, ostanú pri ďalšom uložení tak, ako boli.
+šípke, ostanú pri ďalšom uložení tak, ako boli. Rovnako ostane celá karta
+alebo šípka, ktorú Diagramy nevedia nakresliť: povedia, koľko ich
+nezobrazujú.
 
-## Súbory
+## Súbory {#files}
 
-**Súbor** v hornej lište začne nový diagram, otvára a ukladá súbory
-`.canvas` vo vašom počítači a exportuje obrázok ako SVG alebo PNG. S LosOS
-Cloud na zariadení v ňom diagramy aj otvára a ukladá a súbor `.canvas` v
-LosOS Cloud sa otvorí v Diagramoch. Uloženie späť uvádza verziu, ktorú
-prečítalo, takže ak sa súbor medzitým zmenil, uloženie sa odmietne a nič
-sa neprepíše. Ctrl+S uloží tam, odkiaľ diagram prišiel. Diagram, ktorý nie
-je v LosOS Cloud, uchováva prehliadač, kým nezačnete iný.
+**Súbor** v hornej lište začne nový diagram, otvára a ukladá diagramy vo
+vašom počítači a exportuje obrázok ako SVG alebo PNG. S LosOS Cloud na
+zariadení ich otvára a ukladá aj tam. V LosOS Cloud vytvorí **Nové** a potom
+**Nový diagram** súbor `Diagram bez názvu.canvasx` v otvorenom priečinku a
+kliknutie na diagram ho otvorí v Diagramoch. Uloženie späť uvádza verziu,
+ktorú prečítalo, takže ak sa súbor medzitým zmenil, uloženie sa odmietne a
+nič sa neprepíše. Ctrl+S uloží tam, odkiaľ diagram prišiel. Diagram, ktorý
+nie je v LosOS Cloud, uchováva prehliadač, kým nezačnete alebo neotvoríte
+iný, a tlačidlo **Vrátiť predošlý** sa k nemu ešte niekoľko sekúnd vie vrátiť.
+Obrázky zo súboru `.canvasx` otvoreného z vášho počítača prehliadač
+neuchováva. Taký diagram uložte skôr, ako stránku zatvoríte.
+
+Diagram je jeden z dvoch druhov súboru:
+
+- **`.canvasx`** ukladajú Diagramy, ak si nevyberiete inak: jeden zbalený
+  súbor, zostavený ako [zbalené dokumenty v
+  Office](../manual/office#packed-documents). Obsahuje diagram ako JSON
+  Canvas (`document.canvas`), `manifest.json`, súbor `mimetype` a v `media/`
+  obrázky z kariet a z pozadia skupín. Keď súbor presuniete, zdieľate alebo
+  zálohujete, obrázky idú s ním.
+- **`.canvas`** je samotný diagram, ako ho číta Obsidian. Jeho obrázky ostanú
+  samostatnými súbormi. Vytvorí ho **Stiahnuť ako .canvas** v ponuke
+  **Súbor** a súbor `.canvas`, ktorý otvoríte, sa znova uloží ako `.canvas`.
+
+Balia sa iba obrázky. Karta s poznámkou alebo iným súborom si ponechá odkaz
+na ten súbor v LosOS Cloud. Zariadenie zbalí do jedného diagramu najviac
+48 MiB obrázkov z LosOS Cloud; ďalšie ostanú odkazmi. Balenie a otváranie
+`.canvasx` robí LosOS Cloud, takže na zariadení bez neho sťahujú Diagramy
+`.canvas`.
+
+Na zariadení vytvorí `losos-office --pack plan.canvas` vedľa neho
+`plan.canvasx` a `losos-office --unpack plan.canvasx` z neho spraví znova
+súbor `.canvas` s obrázkami v priečinku `media`. Nič neprepíšu.
+
+Ak sa súbor nedá prečítať, Diagramy to povedia namiesto plátna a nič doň
+nezapíšu.
 
 ## Spoločná úprava
 
 Diagram otvorený z LosOS Cloud je živý: otvorte ten istý súbor v inej
 karte alebo na inom počítači a všetci upravujú jeden diagram. LosOS Cloud
 ho drží v tej istej živej miestnosti ako textový súbor a každú zmenu o
-chvíľu zapíše do súboru, takže nie je čo ukladať. Profilové obrázky všetkých,
+chvíľu zapíše do súboru, takže nie je čo ukladať. Obrázok pridaný do
+`.canvasx` ide do súboru hneď. Profilové obrázky všetkých,
 ktorí ho majú otvorený, sú v hornej lište. Ukazovateľ každého človeka sa hýbe
 na plátne ostatných s jeho profilovým obrázkom a menom vedľa a jeho výber je
 orámovaný jeho farbou. Človek z iného zariadenia má namiesto obrázka iniciály,
 pretože stránka načítava obrázky iba zo svojho zariadenia. Späť vráti vaše
 vlastné zmeny, nie zmeny niekoho iného.
 
-Zdieľajte súbor `.canvas` s niekým na inom zariadení a otvorí sa mu v
+Zdieľajte diagram s niekým na inom zariadení a otvorí sa mu v
 Diagramoch z **Zdieľané s vami**, v tej istej miestnosti. Zdieľanie iba na
 čítanie ukáže diagram a neprijme zmenu. Keď dvaja zmenia súbor v tej
 istej chvíli, ostanú obe zmeny.
@@ -140,8 +172,9 @@ vlastných súborov zariadenia. Stránka kreslí plátno ako SVG.
   0.2.127) a potom `bun run dev` obslúži stránku na `/diagrams`.
 - `tests/diagrams.browser.ts` skontroluje plátno pod vlastnou politikou
   stránky (karty, šípky, prichytávanie, skupiny, Späť, súbor z Obsidianu,
-  obrázky), `tests/diagrams-files.browser.ts` súbory a LosOS Cloud a
-  `tests/diagrams-live.browser.ts` dvoch ľudí v jednej miestnosti.
+  obrázky), `tests/diagrams-files.browser.ts` súbory a LosOS Cloud,
+  `tests/diagrams-address.browser.ts` súbor vybraný v LosOS Cloud a súbor,
+  ktorý sa nedá prečítať, a `tests/diagrams-live.browser.ts` dvoch ľudí v jednej miestnosti.
   `nix/tests/diagrams.nix` spustí zariadenie a urobí snímky obrazovky a
   `nix/tests/diagrams-together.nix` spustí dve zariadenia, zdieľa diagram z
   jedného na druhé a nechá oboch ľudí v ňom kresliť.

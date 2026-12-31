@@ -85,7 +85,7 @@ Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, z
 
 V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže na celej obrazovke aktuálnu snímku a nič iné.
 
-Pri druhej obrazovke idú snímky na tú väčšiu a zobrazenie pre prezentujúceho zostane na druhej: táto a ďalšia snímka, vaše poznámky a čas. Prvý raz sa prehliadač spýta, či LosOS smie vidieť vaše obrazovky; zvoľte **Povoliť**. Po kliknutí do zobrazenia pre prezentujúceho posúvate snímky z jeho okna. Na niektorých linuxových pracovných plochách (na Waylande, napríklad v Hyprlande) prehliadač nesmie obrazovku vybrať. Tam sa snímky otvoria vo vlastnom okne: presuňte ho na druhú obrazovku a raz naň kliknite. Vo Firefoxe a Safari toto okno otvoríte počas prezentácie klávesom **P**.
+Pri druhej obrazovke idú snímky na tú väčšiu a zobrazenie pre prezentujúceho zostane na druhej: táto a ďalšia snímka, vaše poznámky a čas. Prvý raz sa prehliadač spýta, či LosOS smie vidieť vaše obrazovky; zvoľte **Povoliť**. Po kliknutí do zobrazenia pre prezentujúceho posúvate snímky z jeho okna. Na niektorých linuxových pracovných plochách (na Waylande, napríklad v Hyprlande) prehliadač nesmie obrazovku vybrať. Tam sa snímky otvoria vo vlastnom okne: presuňte ho na druhú obrazovku a raz naň kliknite. Vo Firefoxe a Safari toto okno otvoríte počas prezentácie klávesom **P**. Aplikácia LosOS v počítači nič z toho nepotrebuje: snímky dá na druhú obrazovku sama.
 
 Pri jednej obrazovke stlačte **N** a uvidíte ďalšiu snímku, poznámky a čas; ďalším **N** ich skryjete.
 
@@ -255,6 +255,8 @@ v `media/`. Keď súbor presuniete, zdieľate alebo zálohujete, obrázky sú v 
 - **Bezpečnosť**: zbalený súbor sa otvorí, len ak obsahuje iba tieto členy
   ako obyčajné súbory s bezpečnými názvami a vojde sa do limitov (64 MiB
   zbalený, 160 MiB rozbalený, 32 MiB obrázok). Všetko ostatné sa odmietne.
+
+Rovnako sa balia diagramy, ako `.canvasx`: pozrite [Diagramy](../in-depth/diagrams#files).
 
 Obyčajné formáty fungujú ďalej; nič sa nepreberá, kým o to nepožiadate.
 

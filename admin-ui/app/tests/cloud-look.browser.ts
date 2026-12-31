@@ -101,7 +101,7 @@ await check('the files bar is New and Upload, and New lists what it makes and th
   await page.locator('[data-template="Letter.tmplt"]').waitFor();
   assert.deepEqual(
     (await page.getByRole('menuitem').allInnerTexts()).map((s) => s.trim()),
-    ['New document', 'New presentation', 'New workbook', 'New template', 'New folder', 'Letter'],
+    ['New document', 'New presentation', 'New workbook', 'New diagram', 'New template', 'New folder', 'Letter'],
   );
   await page.locator('[data-new=folder]').click();
   await page.getByRole('dialog', { name: 'New folder' }).waitFor();

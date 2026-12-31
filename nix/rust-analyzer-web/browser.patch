@@ -1,0 +1,90 @@
+What rust-analyzer does that a browser cannot: ask a clock, start threads to
+drop syntax trees in, and tell an absolute path from a relative one by an
+operating system's rules.
+
+--- a/crates/ide-db/src/apply_change.rs
++++ b/crates/ide-db/src/apply_change.rs
+@@ -1,6 +1,6 @@
+ //! Applies changes to the IDE state transactionally.
+ 
+-use std::time::{Duration, Instant};
++use std::time::Duration;
+ 
+ use profile::Bytes;
+ use salsa::Database as _;
+@@ -10,9 +10,8 @@
+ impl RootDatabase {
+     pub fn apply_change(&mut self, change: ChangeWithProcMacros) -> Duration {
+         let _p = tracing::info_span!("RootDatabase::apply_change").entered();
+-        let now = Instant::now();
+         self.trigger_cancellation();
+-        let elapsed = now.elapsed();
++        let elapsed = Duration::ZERO;
+         tracing::trace!("apply_change {:?}", change);
+         change.apply(self);
+         elapsed
+--- a/crates/paths/src/lib.rs
++++ b/crates/paths/src/lib.rs
+@@ -66,7 +66,7 @@
+ impl TryFrom<Utf8PathBuf> for AbsPathBuf {
+     type Error = Utf8PathBuf;
+     fn try_from(path_buf: Utf8PathBuf) -> Result<AbsPathBuf, Utf8PathBuf> {
+-        if !path_buf.is_absolute() {
++        if !path_buf.has_root() {
+             return Err(path_buf);
+         }
+         Ok(AbsPathBuf(path_buf))
+@@ -193,7 +193,7 @@
+ impl<'a> TryFrom<&'a Utf8Path> for &'a AbsPath {
+     type Error = &'a Utf8Path;
+     fn try_from(path: &'a Utf8Path) -> Result<&'a AbsPath, &'a Utf8Path> {
+-        if !path.is_absolute() {
++        if !path.has_root() {
+             return Err(path);
+         }
+         Ok(AbsPath::assert(path))
+@@ -207,7 +207,7 @@
+     ///
+     /// Panics if `path` is not absolute.
+     pub fn assert(path: &Utf8Path) -> &AbsPath {
+-        assert!(path.is_absolute(), "{path} is not absolute");
++        assert!(path.has_root(), "{path} is not absolute");
+         unsafe { &*(path as *const Utf8Path as *const AbsPath) }
+     }
+ 
+--- a/crates/span/src/ast_id.rs
++++ b/crates/span/src/ast_id.rs
+@@ -864,6 +864,9 @@
+         let arena = std::mem::take(&mut self.arena);
+         let ptr_map = std::mem::take(&mut self.ptr_map);
+         let id_map = std::mem::take(&mut self.id_map);
++        if cfg!(target_family = "wasm") {
++            return;
++        }
+         static AST_ID_MAP_DROP_THREAD: std::sync::OnceLock<
+             std::sync::mpsc::Sender<(
+                 Arena<(SyntaxNodePtr, ErasedFileAstId)>,
+--- a/crates/span/src/map.rs
++++ b/crates/span/src/map.rs
+@@ -154,6 +154,9 @@
+ impl Drop for SpanMap {
+     fn drop(&mut self) {
+         let spans = std::mem::take(&mut self.spans);
++        if cfg!(target_family = "wasm") {
++            return;
++        }
+         static SPAN_MAP_DROP_THREAD: std::sync::OnceLock<
+             std::sync::mpsc::Sender<Vec<(TextSize, Span)>>,
+         > = std::sync::OnceLock::new();
+--- a/crates/syntax/src/lib.rs
++++ b/crates/syntax/src/lib.rs
+@@ -212,6 +212,9 @@
+         let Some(green) = self.green.take() else {
+             return;
+         };
++        if cfg!(target_family = "wasm") {
++            return;
++        }
+         static PARSE_DROP_THREAD: std::sync::OnceLock<std::sync::mpsc::Sender<GreenNode>> =
+             std::sync::OnceLock::new();
+         PARSE_DROP_THREAD

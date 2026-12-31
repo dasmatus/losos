@@ -14,7 +14,7 @@ use serde_json::json;
 
 use super::{plain, unix_now, Action, AppState, Manage};
 use crate::error::ApiError;
-use crate::server::{authenticate, enrol_on_first_contact};
+use crate::server::authenticate;
 
 /// The routes, and what they read.
 pub(in crate::server::manage) struct Netboot;
@@ -122,7 +122,8 @@ impl Netboot {
             Err(refused) => return Ok(refused),
         };
         let id = &answer.appliance_id;
-        enrol_on_first_contact(&st, id, &answer.hostname, &answer.token).await?;
+        st.enrol_on_first_contact(id, &answer.hostname, &answer.token)
+            .await?;
         authenticate(&st, id, &answer.token).await?;
         let word = match answer.offer.image() {
             Some(_) => "offers an image",

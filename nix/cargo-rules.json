@@ -1164,7 +1164,7 @@
       "free-function": 6
     },
     "backend/src/office/archive.rs": {
-      "constant": 3,
+      "constant": 2,
       "free-function": 7,
       "long-doc-comment": 1
     },
@@ -1245,13 +1245,13 @@
     },
     "backend/src/sheets/server.rs": {
       "constant": 1,
-      "free-function": 30,
+      "free-function": 28,
       "long-doc-comment": 1
     },
     "backend/src/sheets/store.rs": {
       "constant": 1,
-      "free-function": 10,
-      "short-name": 3
+      "free-function": 8,
+      "short-name": 2
     },
     "backend/src/signin.rs": {
       "free-function": 3,
@@ -1632,8 +1632,8 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 21,
-      "free-function": 90,
-      "long-doc-comment": 18,
+      "free-function": 89,
+      "long-doc-comment": 17,
       "short-name": 3
     },
     "edge/registrar/src/server/ci.rs": {

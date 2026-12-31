@@ -25,9 +25,12 @@ async fn a_volume_is_kept_on_paired_boxes() {
     let places = Places::look(Hivemind::new(dir.path().join("one.local.volumes.sock")))
         .await
         .expect("one answers");
-    let refused = places.create("db", 16, 3).await.expect_err("two boxes");
+    let refused = places
+        .create("db", 16, 3, false)
+        .await
+        .expect_err("two boxes");
     assert!(refused.to_string().contains("only 2 can"), "{refused}");
-    let made = places.create("db", 16, 2).await.expect("create");
+    let made = places.create("db", 16, 2, false).await.expect("create");
     assert_eq!(*made.boxes(), ["one.local", "two.local"]);
 
     let writer = open(&places, &made).await;
@@ -77,7 +80,7 @@ async fn a_box_that_missed_a_delete_drops_its_copy() {
     let places = Places::look(Hivemind::new(look("one.local")))
         .await
         .expect("one");
-    let made = places.create("db", 16, 3).await.expect("create");
+    let made = places.create("db", 16, 3, false).await.expect("create");
 
     let there = Places::look(Hivemind::new(look("late.local")))
         .await
@@ -122,7 +125,10 @@ async fn paired_boxes_tell_the_same_of_their_storage() {
     let places = Places::look(Hivemind::new(look("one.local")))
         .await
         .expect("one");
-    places.create("mesh.db", 16, 2).await.expect("create");
+    places
+        .create("mesh.db", 16, 2, false)
+        .await
+        .expect("create");
 
     let here = Places::look(Hivemind::new(look("one.local")))
         .await
@@ -157,7 +163,10 @@ async fn a_damaged_copy_hides_neither_its_volume_nor_its_box() {
     assert!(one.pair(&two).await.starts_with("ok"));
     let look = dir.path().join("one.local.volumes.sock");
     let places = Places::look(Hivemind::new(look)).await.expect("one");
-    let good = places.create("mesh.good", 16, 2).await.expect("create");
+    let good = places
+        .create("mesh.good", 16, 2, false)
+        .await
+        .expect("create");
 
     let record = good.with_name("mesh.torn".into()).with_id("torn".into());
     let here = places.links(&record).remove(0);

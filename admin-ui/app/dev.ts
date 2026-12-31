@@ -18,6 +18,7 @@ import wiki from "./wiki/index.html";
 import guest from "./guest.html";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { appFrame, classicScripts, copiedFiles, themeBoot } from "./build";
+import { languageServers } from "./language-servers";
 import { devWorkers, workers } from "./bundler";
 
 const root = import.meta.dirname;
@@ -49,6 +50,8 @@ function proxy(origin: string, opts: { keepHost?: boolean; headers?: Record<stri
     });
   };
 }
+
+const servers = await languageServers(false);
 
 const js = { "Content-Type": "text/javascript", "Cache-Control": "no-store" };
 // A sandboxed frame has no origin of its own, so it asks for the font across origins.
@@ -92,6 +95,8 @@ const server = Bun.serve({
     "/app-frame/runtime.css": async () => new Response((await appFrame(false)).css, { headers: css }),
     ...Object.fromEntries(copiedFiles().map(([path, src]) => [`/${path}`, () => new Response(Bun.file(src), { headers: path.includes("/slop-sans-") ? font : {} })])),
     ...Object.fromEntries([...built.files].map(([path, blob]) => [path, () => new Response(blob, { headers: js })])),
+    ...Object.fromEntries([...servers].map(([name, text]) => [`/language-servers/${name}`, () => new Response(text, { headers: js })])),
+    "/language-servers/kept/*": proxy(api),
     "/api/*": proxy(api),
     // The first-run wizard's step 1 reads /setup/state.json, the box's name
     // and its certificate fingerprint, which nginx serves from disk on the

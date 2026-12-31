@@ -16,6 +16,9 @@
 //   say <topic> <hex>                  -> ok            (for paired boxes)
 //   hear <topic>                       -> ok <box> <hex>... (pairs)
 //   peers                              -> ok <box> <url> <key>... (triples)
+//   card                               -> ok <box> <port> <public hex>
+//   pool <gateway> [<box> <port> <public hex>]... -> ok   (its list anew)
+//   pooled                             -> ok <box> <url> <key>... (triples)
 //
 // A shared folder (the server's `shared` module) takes `write` and `read` too.
 
@@ -23,6 +26,8 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::hex::Hex;
+use crate::listed::Listed;
+use crate::peer::Peer;
 
 /// One request on the control socket.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +44,9 @@ pub enum Command {
     Say { topic: String, body: Vec<u8> },
     Hear { topic: String },
     Peers,
+    Card,
+    Pool { gateway: String, boxes: Vec<Peer> },
+    Pooled,
 }
 
 /// A person's hive opened for one request: their id, key and a path.
@@ -63,6 +71,12 @@ impl Command {
         match words.as_slice() {
             ["pair-show"] => Ok(Self::PairShow),
             ["peers"] => Ok(Self::Peers),
+            ["card"] => Ok(Self::Card),
+            ["pooled"] => Ok(Self::Pooled),
+            ["pool", gateway, boxes @ ..] => Ok(Self::Pool {
+                gateway: Listed::gateway(gateway)?,
+                boxes: Listed::parse(boxes)?,
+            }),
             ["pair-type", url, code] => Ok(Self::PairType {
                 url: (*url).into(),
                 code: (*code).into(),

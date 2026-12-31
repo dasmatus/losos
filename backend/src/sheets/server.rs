@@ -12,13 +12,13 @@ use losos_workbook_core::archive::limits::ArchiveLimit;
 use losos_workbook_core::download::Download;
 use losos_workbook_core::excel::limits::ExcelLimit;
 use losos_workbook_core::requests::{
-    CellInput, FieldInput, MdxInput, MergeInput, Named, RenameInput, RowShiftInput, SheetInput,
-    StylesInput, UnmergeInput,
+    MdxInput, MergeInput, Named, RenameInput, RowShiftInput, SheetInput, StylesInput, UnmergeInput,
 };
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
 mod routes;
+mod writes;
 use routes::Routes;
 
 fn bad(message: impl Into<String>) -> HttpResponse {
@@ -283,27 +283,6 @@ async fn export_csv(data: web::Data<Shelf>, path: web::Path<(String, String)>) -
     Reply::download(Download::Csv, &filename, csv)
 }
 
-async fn add_field(
-    data: web::Data<Shelf>,
-    path: web::Path<(String, String)>,
-    body: web::Json<FieldInput>,
-) -> HttpResponse {
-    let (dir, id, sheet) = {
-        let (id, sheet) = path.into_inner();
-        (data.as_ref().clone(), id, sheet)
-    };
-    let (name, kind) = body.into_inner().into_parts();
-    let kind = match store::FieldKind::parse(&kind) {
-        Ok(k) => k,
-        Err(e) => return bad(e),
-    };
-    answer(move || {
-        let mut store = dir.open(&id)?;
-        store.add_field(&sheet, &name, kind)
-    })
-    .await
-}
-
 async fn rows(data: web::Data<Shelf>, path: web::Path<(String, String)>) -> HttpResponse {
     let (dir, id, sheet) = {
         let (id, sheet) = path.into_inner();
@@ -367,23 +346,6 @@ async fn shift_row(
     answer(move || {
         let mut store = dir.open(&id)?;
         store.shift_row(&sheet, row, insert)
-    })
-    .await
-}
-
-async fn set_cell(
-    data: web::Data<Shelf>,
-    path: web::Path<(String, String)>,
-    body: web::Json<CellInput>,
-) -> HttpResponse {
-    let (dir, id, sheet) = {
-        let (id, sheet) = path.into_inner();
-        (data.as_ref().clone(), id, sheet)
-    };
-    let (row, field, value) = body.into_inner().into_parts();
-    answer(move || {
-        let mut store = dir.open(&id)?;
-        store.set_cell(&sheet, row, &field, &value)
     })
     .await
 }
@@ -469,4 +431,4 @@ async fn import_sheets(data: web::Data<Shelf>, body: web::Bytes) -> HttpResponse
 
 /// The cell types the UI may offer. Kept next to the routes so the page
 /// and the box agree on the vocabulary.
-pub const KINDS: [&str; 6] = ["text", "number", "boolean", "date", "formula", "mdx"];
+pub const KINDS: [&str; 7] = ["text", "number", "boolean", "date", "formula", "mdx", "any"];

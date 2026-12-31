@@ -1,3 +1,4 @@
+import { isPackedCanvas } from "@/lib/canvas-files";
 import { escapeText } from "@/mdx/escape";
 import { CloudError, joinPath, upload, type Entry } from "../../api";
 
@@ -81,7 +82,7 @@ export async function createFree(folder: string, stem: string, ext: string, text
   for (let n = 1; n < 100; n++) {
     const name = n === 1 ? `${stem}.${ext}` : `${stem} ${n}.${ext}`;
     try {
-      return await upload(joinPath(folder, name), body, { ifNew: true, pack: isPacked(name) }).done;
+      return await upload(joinPath(folder, name), body, { ifNew: true, pack: isPacked(name) || isPackedCanvas(name) }).done;
     } catch (err) {
       if (err instanceof CloudError && err.code === "exists") continue;
       throw err;

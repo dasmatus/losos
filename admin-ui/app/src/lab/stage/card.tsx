@@ -38,7 +38,7 @@ function Body({ n, s, editing }: { n: CardNode; s: DiagramStore; editing: boolea
   if (device) return <DeviceBody n={n} kind={device} />;
   if (machineOf(n.losos)) return <MachineBody n={n} s={s} />;
   if (n.type === "link") return <LinkBody n={n} />;
-  if (n.type === "file") return <FileBody n={n} cloud={s.cloud} />;
+  if (n.type === "file") return <FileBody n={n} s={s} />;
   return <Markdown text={n.text ?? ""} />;
 }
 

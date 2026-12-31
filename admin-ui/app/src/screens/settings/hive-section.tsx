@@ -1,12 +1,13 @@
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/lib/i18n-react";
-import { getHive, type HivePeer, type HiveView } from "./hive-api";
+import { getHive, type HivePeer, type HivePooled, type HiveView } from "./hive-api";
 import { partRead, usePartRead } from "./box-read";
 import { HivePairing } from "./hive-pairing";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
 
 /* Settings › Mesh › Hive: the boxes this one is paired with in hivemind
- * (modules/hivemind.nix, handbook in-depth/hivemind). A paired box that
+ * (modules/hivemind.nix, handbook in-depth/hivemind), then those the edge
+ * gateway of this network listed (modules/docker/storage-pool.nix). A paired box that
  * shares its storage may serve this box's people while it is busy; the edge
  * picks it, and the row says so while it does. Below the list, pairing:
  * show a code here or type the other box's. The list is read again every
@@ -31,6 +32,17 @@ function PeerRow({ peer, last }: { peer: HivePeer; last: boolean }) {
   );
 }
 
+/** A box that is here because the same edge gateway lists it. */
+function PooledRow({ box, last }: { box: HivePooled; last: boolean }) {
+  const t = useT();
+  return (
+    <Row last={last} data-testid="hive-pooled">
+      <RowText title={box.name} hint={t("hive.pooledHint")} />
+      <Badge>{t("hive.pooled")}</Badge>
+    </Row>
+  );
+}
+
 function Peers({ view }: { view: HiveView | null }) {
   const t = useT();
   if (view === null) {
@@ -48,7 +60,7 @@ function Peers({ view }: { view: HiveView | null }) {
     );
   }
   const standby = (
-    <Row last={view.peers.length === 0}>
+    <Row>
       <RowText title={t("hive.thisBox")} hint={t(view.standby ? "hive.standbyHint" : "hive.notStandbyHint")} />
       <Badge variant={view.standby ? "ok" : "neutral"} data-testid="hive-standby">
         {t(view.standby ? "hive.standby" : "hive.notStandby")}
@@ -58,12 +70,19 @@ function Peers({ view }: { view: HiveView | null }) {
   return (
     <>
       {standby}
-      {view.peers.length === 0 ? (
+      {view.peers.length + view.pool.length === 0 ? (
         <Row last>
           <RowText title={t("hive.none")} />
         </Row>
       ) : (
-        view.peers.map((peer, i) => <PeerRow key={peer.key} peer={peer} last={i === view.peers.length - 1} />)
+        <>
+          {view.peers.map((peer, i) => (
+            <PeerRow key={peer.key} peer={peer} last={view.pool.length === 0 && i === view.peers.length - 1} />
+          ))}
+          {view.pool.map((box, i) => (
+            <PooledRow key={box.key} box={box} last={i === view.pool.length - 1} />
+          ))}
+        </>
       )}
     </>
   );
@@ -72,7 +91,7 @@ function Peers({ view }: { view: HiveView | null }) {
 export const hiveRead = partRead<HiveView>("hive", {
   ask: () => getHive(),
   // A box without the plugin has no hive to show.
-  refused: () => ({ on: false, standby: false, key: null, peers: [] }),
+  refused: () => ({ on: false, standby: false, key: null, peers: [], pool: [] }),
   next: () => Pace.Recheck,
 });
 

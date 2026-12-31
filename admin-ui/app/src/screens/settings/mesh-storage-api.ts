@@ -1,6 +1,6 @@
 /* The Storage page's Combined storage section reads GET /api/hive/storage
  * (backend/plugins/hive, backend/volumes-core/src/survey.rs): what this box and
- * the boxes it is paired with keep for each other, asked of each one now. */
+ * the other boxes it reaches keep for each other, asked of each one now. */
 
 import { hiveStorage } from "@/graph/box/hive";
 
@@ -16,6 +16,8 @@ export interface StorageBox {
   free: number;
   /** Bytes the copies on it take. */
   used: number;
+  /** It is here through the edge gateway, and not paired. */
+  pooled: boolean;
 }
 
 export interface StorageVolume {

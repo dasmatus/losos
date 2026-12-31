@@ -24,6 +24,7 @@ fn a_volume_that_is_there_has_to_be_as_asked_for() {
         .id("1".into())
         .blocks(16_384)
         .boxes(["a", "b", "c"].map(Into::into).into())
+        .sealed(false)
         .done();
     let suit = |name: &str, value: &str| {
         let asked = parse(name, value).expect("options");

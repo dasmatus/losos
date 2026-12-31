@@ -7,7 +7,9 @@ slug: /manual/ai
 # AI on this box
 
 LosOS can run language models on the box itself. Nothing you type to them
-leaves the box, and nothing is charged. A **master switch** on
+leaves the box, and nothing is charged. The one exception, which does not run
+on the box and has a switch of its own, is
+[repairs with OpenCode](repairs.md). A **master switch** on
 **Settings → AI** turns every AI feature off. It is **on by default**, so a
 new box pulls no model, starts none, and hides the Ask AI buttons.
 
@@ -35,6 +37,7 @@ on, and they may not work. Each one has its own switch on the same pane:
 | Issue breakdown | `losos.ai.issues.enable` | Break down and summarise issues in LosOS Repos |
 | Voice agent in calls | `losos.calls.agent.enable` | Add LosOS to a call in the browser; turns LosOS Tag on too |
 | Face grouping in photos | `losos.cloud.photos.faces` | Group faces in LosOS Cloud's photos |
+| [Repairs with OpenCode](repairs.md) | `losos.repair.enable` | Find out why an app or a service does not start; the model is hosted by OpenCode |
 
 Lending this box's memory to split models is on **Settings → Market**
 (`losos.inference.lend.enable`). It is experimental too, and off by
