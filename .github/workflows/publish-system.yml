@@ -71,10 +71,14 @@ jobs:
       contents: read
       packages: write
     steps:
+      # Nix is set up from this commit, for the image above. A release may be
+      # older than the image, and its own setup then fails in it.
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.release && format('refs/tags/{0}', inputs.release) || github.sha }}
       - uses: ./.github/actions/setup-nix
+      - uses: actions/checkout@v7
+        if: inputs.release
+        with:
+          ref: refs/tags/${{ inputs.release }}
       # Off a tag this does nothing. On one it stamps the version into
       # the tree the same way the jobs that build what a release ships
       # do, so the closure pushed here is the one a tag's installer
