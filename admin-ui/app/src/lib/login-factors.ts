@@ -3,7 +3,7 @@
  * needs the password typed again in the last five minutes; a refusal names
  * its reason ("elevation", "secondFactor", "refused", "banned", ...). */
 
-import { createPasskey } from "@/lib/passkey-ceremony";
+import { createPasskey, type MadePasskey } from "@/lib/passkey-ceremony";
 
 export interface OwnPasskey {
   id: string;
@@ -84,13 +84,15 @@ export async function removeApp(): Promise<void> {
   await ask("/auth/api/secondfactor/totp", "DELETE");
 }
 
-/** The whole ceremony: options from the box, the browser's dialog, back. */
-export async function addPasskey(label: string): Promise<void> {
+/** The whole ceremony: options from the box, the browser's dialog, back.
+ *  With `salt`, the new passkey's PRF bytes over it come along. */
+export async function addPasskey(label: string, salt?: Uint8Array<ArrayBuffer>): Promise<MadePasskey> {
   const options = await ask<{ publicKey: Record<string, unknown> }>(
     "/auth/api/secondfactor/webauthn/credential/register",
   );
-  const response = await createPasskey(options.publicKey);
-  await ask("/auth/api/secondfactor/webauthn/credential/register", "POST", { description: label, response });
+  const made = await createPasskey(options.publicKey, salt);
+  await ask("/auth/api/secondfactor/webauthn/credential/register", "POST", { description: label, response: made.answer });
+  return made;
 }
 
 export async function removePasskey(id: string): Promise<void> {

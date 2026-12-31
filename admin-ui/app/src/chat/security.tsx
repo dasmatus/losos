@@ -9,26 +9,17 @@ import {
   VerifierEvent,
 } from "matrix-js-sdk/lib/crypto-api";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { recoveryKeyBytes } from "./session";
-import type { ChatKeys } from "./keys/flow";
-import { ChatPasskey } from "./keys/passkey";
 import { PasskeyWay } from "./keys/passkey-way";
-import { RecoveryKey } from "./keys/recovery";
-import { SetUp } from "./keys/set-up";
 import type { ChatKeysState } from "./keys/use-chat-keys";
 import { Hint } from "@/components/hint";
 
-/* End-to-end encryption by hand, for where chat cannot do it alone
- * (keys/flow.ts does it with a passkey): the recovery key on a browser
- * without the passkey PRF extension, typing it on a new device, the
- * person's devices, and verifying a device by comparing emoji. */
+/* The Message keys dialog: the passkey (keys/passkey-way.tsx), the person's
+ * devices, and verifying a device by comparing emoji. */
 
 export type Trust = "loading" | "new" | "unverified" | "ready";
 
@@ -60,88 +51,6 @@ export function useTrust(client: MatrixClient): [Trust, () => void] {
     };
   }, [client, tick, recheck]);
   return [trust, recheck];
-}
-
-/** Another device of the person's: the recovery key, or emoji. */
-function Unlock({ chatKeys, onDone, onVerify, client }: { client: MatrixClient; chatKeys: ChatKeys; onDone: () => void; onVerify: (request: VerificationRequest) => void }) {
-  const t = useT();
-  const [text, setText] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [wrong, setWrong] = React.useState(false);
-
-  const useKey = async (): Promise<void> => {
-    const bytes = recoveryKeyBytes(text);
-    if (bytes === null) {
-      setWrong(true);
-      return;
-    }
-    setBusy(true);
-    setWrong(false);
-    try {
-      if (!(await chatKeys.open(bytes))) {
-        setWrong(true);
-        return;
-      }
-      toast.done(t("chat.security.unlocked"));
-      // Sealed with a passkey for this host, so this is the last time.
-      if (await ChatPasskey.hasPrf()) await chatKeys.seal(bytes, false).catch(() => undefined);
-      onDone();
-    } catch (error) {
-      toast.error(t("chat.security.unlockFailed"), error instanceof Error ? error.message : String(error), { help: "chat" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <DialogBody className="flex flex-col gap-3 text-[13.5px]">
-        <p>{t("chat.security.unlockLead")}</p>
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void useKey();
-          }}
-        >
-          <Input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="EsT… …"
-            aria-label={t("chat.security.keyField")}
-            aria-invalid={wrong || undefined}
-            className="font-mono"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          {wrong && <FieldError>{t("chat.security.wrongKey")}</FieldError>}
-          <Button type="submit" disabled={busy || text.trim() === ""}>
-            {busy && <Spinner size={14} />}
-            {t("chat.security.useKey")}
-          </Button>
-        </form>
-        <div className="flex items-center gap-3 text-[12px] text-ink">
-          <span className="h-px flex-1 bg-hair" />
-          {t("chat.security.or")}
-          <span className="h-px flex-1 bg-hair" />
-        </div>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            const crypto = client.getCrypto();
-            if (crypto === undefined) return;
-            crypto
-              .requestOwnUserVerification()
-              .then(onVerify)
-              .catch((error: unknown) => toast.error(t("chat.security.verifyFailed"), String(error), { help: "chat" }));
-          }}
-        >
-          {t("chat.security.withDevice")}
-        </Button>
-      </DialogBody>
-    </>
-  );
 }
 
 interface DeviceRow {
@@ -220,48 +129,30 @@ export interface SecurityDialogProps {
 
 export function SecurityDialog({ client, chatKeys, trust, open, onOpenChange, onChanged, onVerify }: SecurityDialogProps) {
   const t = useT();
-  // What the dialog opened for stays on screen until it closes: setting up
-  // makes this device ready halfway through, and the recovery key must not
-  // give way to the device list before the person has saved it.
-  const [shown, setShown] = React.useState<Trust>(trust);
-  const wasOpen = React.useRef(false);
-  React.useEffect(() => {
-    if (open && (!wasOpen.current || shown === "loading")) setShown(trust);
-    wasOpen.current = open;
-  }, [open, trust, shown]);
-  const view = wasOpen.current && shown !== "loading" ? shown : trust;
   const done = (): void => {
     onChanged();
     onOpenChange(false);
+  };
+  const otherDevice = (): void => {
+    const asked = client.getCrypto()?.requestOwnUserVerification();
+    asked
+      ?.then((request) => {
+        onOpenChange(false);
+        onVerify(request);
+      })
+      .catch((error: unknown) => toast.error(t("chat.security.verifyFailed"), String(error), { help: "chat" }));
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange} labelledBy="chat-security" dialogClassName="w-[min(30rem,calc(100vw-2rem))]">
       <DialogHeader>
         <DialogTitle id="chat-security">{t("chat.security.title")}</DialogTitle>
         <DialogDescription>
-          {view === "ready" ? t("chat.security.readyLead") : view === "new" ? t("chat.security.newLead") : t("chat.security.unverifiedLead")}
+          {trust === "ready" ? t("chat.security.readyLead") : trust === "new" ? t("chat.security.newLead") : t("chat.security.unverifiedLead")}
         </DialogDescription>
       </DialogHeader>
-      {open && (view === "new" || view === "unverified") && (
-        <PasskeyWay state={chatKeys} onDone={done}>
-          {view === "new" ? (
-            <SetUp client={client} onDone={done} />
-          ) : (
-            <Unlock
-              client={client}
-              chatKeys={chatKeys.keys}
-              onDone={done}
-              onVerify={(request) => {
-                onOpenChange(false);
-                onVerify(request);
-              }}
-            />
-          )}
-        </PasskeyWay>
-      )}
-      {open && view === "ready" && (
+      {open && trust !== "loading" && <PasskeyWay state={chatKeys} unlocked={trust === "ready"} onDone={done} onOtherDevice={otherDevice} />}
+      {open && trust === "ready" && (
         <DialogBody className="flex flex-col gap-3">
-          <RecoveryKey chatKeys={chatKeys.keys} />
           <Devices
             client={client}
             onVerify={(request) => {
@@ -271,7 +162,14 @@ export function SecurityDialog({ client, chatKeys, trust, open, onOpenChange, on
           />
         </DialogBody>
       )}
-      {open && view === "loading" && (
+      {open && trust === "ready" && (
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {t("chat.dialog.close")}
+          </Button>
+        </DialogFooter>
+      )}
+      {open && trust === "loading" && (
         <DialogBody className="flex justify-center">
           <Spinner size={18} />
         </DialogBody>

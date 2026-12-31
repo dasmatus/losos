@@ -1,4 +1,4 @@
-/* Sealing the chat's recovery key with a passkey's PRF bytes
+/* Sealing the chat's storage key with a passkey's PRF bytes
  * (src/chat/keys/seal.ts), without a browser: the round trip, and that a
  * wrong passkey, another person, another host or a changed byte opens
  * nothing.

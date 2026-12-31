@@ -1,12 +1,14 @@
 /* What is left of the message keys for a person to do is in the Message
- * keys dialog: a passkey the browser wants a click for, beside the recovery
- * key. The list of conversations has no button of its own for it, and a
- * message with no key here leads to the dialog. */
+ * keys dialog: the passkey they sign in with, from a click where the browser
+ * wants one, or a new one for people who sign in without. The list of
+ * conversations has no button of its own for it, and a message with no key
+ * here leads to the dialog. */
 
 import type { Page } from "playwright";
 import assert from "./assert.ts";
 import { chatBox, Id, sync } from "./chat-homeserver.ts";
 import { launch, runner, serve } from "./harness.ts";
+import { LoginPasskeys } from "./login-passkeys.ts";
 
 const { origin, close } = await serve({ csp: true });
 const browser = await launch();
@@ -27,9 +29,9 @@ function withLocked(): unknown {
  *  Playwright's own calls count as clicks, so the first prompt is that one. */
 function refuseFirst(page: Page): Promise<unknown> {
   return page.addInitScript(() => {
-    const real = navigator.credentials.create.bind(navigator.credentials);
+    const real = navigator.credentials.get.bind(navigator.credentials);
     let asked = 0;
-    navigator.credentials.create = (options) => (++asked > 1 ? real(options) : Promise.reject(new DOMException("no click", "NotAllowedError")));
+    navigator.credentials.get = (options) => (++asked > 1 ? real(options) : Promise.reject(new DOMException("no click", "NotAllowedError")));
   });
 }
 
@@ -59,8 +61,9 @@ async function keepAccountData(page: Page): Promise<void> {
   });
 }
 
-/** Chat at `at`, with what the box is given to keep put in `seals`. */
-async function open(at: string, seals: unknown[] = []): Promise<Page> {
+/** Chat at `at` for a person whose sign-in has `login`'s passkeys, with
+ *  what the box is given to keep put in `seals`. */
+async function open(at: string, login: LoginPasskeys, seals: unknown[] = []): Promise<Page> {
   const page = await context.newPage();
   await refuseFirst(page);
   const cdp = await context.newCDPSession(page);
@@ -70,6 +73,11 @@ async function open(at: string, seals: unknown[] = []): Promise<Page> {
   });
   await chatBox(page);
   await keepAccountData(page);
+  await page.route("**/auth/api/**", (route) => {
+    const request = route.request();
+    const found = login.answer({ path: new URL(request.url()).pathname, method: request.method(), body: request.postDataJSON() });
+    return found === null ? route.fallback() : route.fulfill(found);
+  });
   await page.route("**/api/chat/keys", (route) => {
     if (route.request().method() === "PUT") seals.push(route.request().postDataJSON());
     return route.fulfill({ json: { seals: [] } });
@@ -80,10 +88,12 @@ async function open(at: string, seals: unknown[] = []): Promise<Page> {
 }
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Message keys" });
-const passkey = (page: Page) => dialog(page).getByRole("button", { name: "Use a passkey" });
+const passkey = (page: Page) => dialog(page).getByRole("button", { name: "Use your passkey" });
 
 // An IP address is no host for a passkey, so the browser refuses each prompt.
-const refused = await open(origin);
+const signsIn = new LoginPasskeys();
+signsIn.ids = ["AQIDBAUGBwgJCgsMDQ4PEA"];
+const refused = await open(origin, signsIn);
 
 await check("the list of conversations has no button about keys but Message keys", async () => {
   await refused.locator('[data-trust="new"]').click();
@@ -101,21 +111,29 @@ await check("a message with no key here opens Message keys", async () => {
   await passkey(refused).waitFor();
 });
 
-await check("a refused passkey says so and leaves the recovery key to use", async () => {
+await check("a refused passkey says so, can be tried again, and is the only way offered", async () => {
   await passkey(refused).click();
   await dialog(refused).getByText("The browser gave no passkey.", { exact: false }).waitFor();
   assert.ok(await passkey(refused).isEnabled(), "the passkey cannot be tried again");
-  assert.ok(await dialog(refused).getByRole("button", { name: "Make my recovery key" }).isEnabled(), "no recovery key to make");
+  assert.equal(await dialog(refused).getByRole("textbox").count(), 0, "there is a key to type");
+  assert.ok(!/recovery/i.test(await dialog(refused).innerText()), "a recovery key is still offered");
 });
 
-await check("a passkey given on the click seals the keys and closes the dialog", async () => {
+await check("a person with only a password adds a passkey to their sign-in, which opens chat too", async () => {
+  const login = new LoginPasskeys();
+  login.elevated = false;
   const seals: unknown[] = [];
-  const page = await open(origin.replace("127.0.0.1", "localhost"), seals);
+  const page = await open(origin.replace("127.0.0.1", "localhost"), login, seals);
   await page.locator('[data-trust="new"]').click();
-  await passkey(page).waitFor();
-  await passkey(page).click();
+  await dialog(page).getByText("LosOS Login asks for it when you sign in", { exact: false }).waitFor();
+  assert.equal(login.ids.length, 0, "a passkey was added without a click");
+  await dialog(page).getByRole("button", { name: "Add a passkey" }).click();
+  await page.locator('input[type="password"]').fill("correct horse");
+  await page.keyboard.press("Enter");
   await dialog(page).waitFor({ state: "hidden", timeout: 15_000 });
+  assert.equal(login.ids.length, 1, "LosOS Login did not get the passkey");
   assert.equal(seals.length, 1, "the box did not get one seal");
+  assert.equal((seals[0] as { seal: { credentialId: string } }).seal.credentialId, login.ids[0]);
 });
 
 await browser.close();

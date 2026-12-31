@@ -2388,7 +2388,7 @@
       "GET /api/chat/keys": {
         "auth": true,
         "out": "{\"seals\": [{\"version\": 1, \"rpId\": \"<host>\", \"credentialId\", \"salt\", \"iv\", \"ciphertext\"}]}",
-        "note": "The signed-in person's LosOS Chat secret storage key, sealed in their own browser (backend/plugins/chatkeys): a passkey made by the chat page for this host gives 32 bytes through the WebAuthn PRF extension with `salt` as its input, HKDF-SHA-256 turns them into an AES-GCM key, and that key seals the recovery key. The box keeps only these fields, in /var/lib/losos/chat-keys/<name>.json, and cannot open them. One seal per passkey (a passkey works on the host it was made on, `rpId`), byte fields in base64url. Only a person reaches it, and only their own: 403 for the spare key, the edge and anyone not signed in."
+        "note": "The signed-in person's LosOS Chat secret storage key, sealed in their own browser (backend/plugins/chatkeys): a passkey the person signs in to LosOS Login with gives 32 bytes through the WebAuthn PRF extension with `salt` as its input, HKDF-SHA-256 turns them into an AES-GCM key, and that key seals the storage key. The box keeps only these fields, in /var/lib/losos/chat-keys/<name>.json, and cannot open them. One seal per passkey (a passkey works on the host it was made on, `rpId`), byte fields in base64url. Only a person reaches it, and only their own: 403 for the spare key, the edge and anyone not signed in."
       },
       "PUT /api/chat/keys": {
         "auth": true,

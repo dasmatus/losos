@@ -59,13 +59,21 @@ Everyone's chat address is `@<sign-in name>:<name>.local`, for example
 ## Message keys
 
 Your encrypted messages need keys, and chat makes and stores them for you.
+The passkey you sign in to LosOS Login with opens them. There is no key to
+write down.
 
-The first time you open chat, your browser asks you to make a passkey for
-chat on this box. Confirm it the way you unlock this computer or phone
-(a fingerprint, your face, a PIN or a security key). Chat then makes your
-keys, seals them with that passkey and keeps the sealed copy on the box.
-Only your passkey opens it: the box, its administrator and the other
-people on it cannot.
+The first time you open chat, your browser asks for that passkey. Confirm
+it the way you unlock this computer or phone (a fingerprint, your face, a
+PIN or a security key). Chat then makes your keys, seals them with the
+passkey and keeps the sealed copy on the box. Only your passkey opens it:
+the box, its administrator and the other people on it cannot.
+
+If you sign in with only a password, open **Message keys** below the list of
+conversations and click **Add a passkey**. LosOS Login asks for your password
+once more and adds the passkey to [your
+account](sign-in-and-spare-key#your-account). From then on it asks for the
+passkey, or an authenticator app if you have one, each time you sign in with
+your password.
 
 When you open chat in another browser or on another computer, your
 browser asks for the passkey once, and your earlier messages open. Your
@@ -74,25 +82,31 @@ manager keeps in sync works everywhere you are signed in to it. A
 security key works where you plug it in.
 
 If your browser does not ask by itself, or you closed its prompt, open
-**Message keys** below the list of conversations, click **Use a passkey**
-and confirm it. A message this device cannot read yet has a **Message
-keys** button beside it that opens the same place.
+**Message keys**, click **Use your passkey** and confirm it. A message this
+device cannot read yet has a **Message keys** button beside it that opens the
+same place.
 
-A passkey belongs to one address of the box. If you open chat under
-another address (say its IP address instead of its `.local` name), or in
-a browser that cannot seal keys with a passkey, use the other ways in
-**Message keys**: type your recovery key there, or confirm the new device
-from one you already use by comparing the emoji both show. Once you
-type the recovery key, chat seals the keys with a passkey for that
-address too, so you type it only once.
+Some passkeys sign you in but cannot open messages, and **Message keys** says
+so. Passkeys added before LosOS asked for this are often like that. Remove
+the passkey under **Settings** > **Your account** and add it again.
 
-**Message keys** below the list of conversations opens at any time. It lists your devices, lets you verify each one, and shows your
-recovery key on a device that has unlocked your messages. Keep a copy of
-it somewhere safe apart from this computer: you need it to read your messages if
-you lose your passkey. Without the passkey, the recovery key or another
-device, a new device cannot read messages sent before it signed in.
-Nobody can recover them for you, and that includes the box's
-administrator.
+A passkey belongs to one address of the box. If you open chat under another
+address, such as another name of the box, no passkey opens your messages
+there yet. **Message keys** then offers **Confirm from another device**:
+compare the emoji both devices show, then click **Use your passkey**, so you
+do this only once for each address. An IP address cannot have a passkey, so
+there you confirm each new device this way.
+
+On a device that reads your messages, **Message keys** lists your devices and
+lets you verify each one.
+
+If you lose your passkey, remove it under **Settings** > **Your account** and add
+a new one there. Then, on a device that still reads your messages, open
+**Message keys** and click **Use your passkey**. Without
+the passkey or such a device, nobody can open the messages sent before, and
+that includes the box's administrator. A passkey that your password manager
+keeps in sync is safer than one that exists on a single device.
+
 
 ## Super duper secure messaging mode
 

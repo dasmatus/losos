@@ -23,7 +23,7 @@
 #     muted person reads on but sends nothing until unmuted;
 #   * the chat page itself: two people in two browsers, an end-to-end
 #     encrypted conversation, a reply, a reaction, a thread, a picture and an
-#     edit, and a recovery key that lets a second device read the past;
+#     edit, and the sign-in's passkey, which lets a second device read the past;
 #   * pictures from others wait blurred and unfetched; an administrator
 #     marks a person a child or an adult, which holds the nudity warning on
 #     or allows "No one"; the warning (on a stand-in model that flags red)
@@ -517,6 +517,11 @@ pkgs.testers.nixosTest {
         box.wait_until_succeeds("curl -sf http://127.0.0.1:8008/_matrix/client/versions")
         assert "chat" in json.loads(call("/api/me", juraj)[1])["shared"]
         browser("on")
+        # Juraj added a passkey, so a sign-in with only a password is not enough.
+        assert call("/api/me", juraj)[0] == 401
+        with open(f"{SHOTS}/juraj.cookie") as kept:
+            juraj = kept.read()
+        os.remove(f"{SHOTS}/juraj.cookie")
 
     def rooms(cookie, token):
         code, body = call("/_matrix/client/v3/joined_rooms", cookie, token=token)
@@ -539,29 +544,6 @@ pkgs.testers.nixosTest {
         box.wait_for_unit("losos-chat.service")
         assert rooms(juraj, session(juraj)["accessToken"]) == before
 
-    with subtest("a homeserver an older box kept in the shared domain moves to the owner's folder"):
-        before = rooms(juraj, session(juraj)["accessToken"])
-        box.succeed("systemctl stop losos-chat.service")
-        # What an older box looks like: Synapse's folder in the shared
-        # user's domain, the owner's folder empty.
-        box.succeed("install -d -m 0700 -o shared -g shared /home/shared/data/chat")
-        box.succeed("mv /home/notshared/data/chat/synapse /home/shared/data/chat/synapse")
-        box.succeed("chown -R shared:shared /home/shared/data/chat")
-        box.succeed("systemctl restart losos-chat-setup.service")
-        box.succeed("systemctl start losos-chat.service")
-        box.wait_until_succeeds("curl -sf http://127.0.0.1:8008/_matrix/client/versions")
-        box.succeed("test -s /home/notshared/data/chat/synapse/homeserver.db")
-        box.fail("test -e /home/shared/data/chat/synapse")
-        assert box.succeed("stat -c '%U' /home/notshared/data/chat/synapse/homeserver.db").strip() == "notshared"
-        assert rooms(juraj, session(juraj)["accessToken"]) == before
-        # A folder that is already there is never written over.
-        box.succeed("systemctl stop losos-chat.service")
-        box.succeed("install -d -m 0700 -o shared -g shared /home/shared/data/chat/synapse")
-        box.succeed("echo old > /home/shared/data/chat/synapse/homeserver.db")
-        box.succeed("systemctl restart losos-chat-setup.service")
-        box.succeed("test -s /home/shared/data/chat/synapse/homeserver.db")
-        box.succeed("test $(wc -c < /home/notshared/data/chat/synapse/homeserver.db) -gt 100000")
-        box.succeed("systemctl start losos-chat.service")
-        box.wait_until_succeeds("curl -sf http://127.0.0.1:8008/_matrix/client/versions")
+    ${builtins.readFile ./chat-moved.py}
   '';
 }

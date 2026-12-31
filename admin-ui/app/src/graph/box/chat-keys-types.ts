@@ -15,7 +15,7 @@ export interface Seal {
 
 export interface ChatKeysInput {
   seal: SealInput;
-  /** Drop every other seal, for a new recovery key. */
+  /** Drop every other seal, for a new set of keys. */
   fresh?: boolean | null;
 }
 
