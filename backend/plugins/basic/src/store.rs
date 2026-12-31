@@ -10,6 +10,7 @@ mod asked;
 mod catalogue;
 mod change;
 mod flash;
+mod groups;
 mod install;
 mod installed;
 mod item;

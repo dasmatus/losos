@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod services;
+
 impl Fake {
     /// A box with a service, an add-on, an app that runs and an assistant.
     pub(super) fn shop() -> Fake {
@@ -73,18 +75,6 @@ fn the_store_opens_on_its_apps_and_what_else_there_is() {
 }
 
 #[test]
-fn a_category_shows_its_services_and_names_what_did_not_load() {
-    let page = html(&open(&mut Fake::shop(), "view=media"));
-    no_script(&page);
-    assert!(page.contains("data-view=\"media\""));
-    assert!(page.contains("data-item-id=\"svc:jellyfin\""));
-    assert!(!page.contains("data-item-id=\"svc:n8n\""));
-    assert!(page.contains("data-testid=\"store-unread\""));
-    assert!(page.contains("href=\"/basic/apps?view=media&amp;again=1\""));
-    assert!(page.contains("href=\"https://awesome-selfhosted.net\""));
-}
-
-#[test]
 fn trying_again_reads_the_sources_and_goes_back() {
     let mut f = Fake::shop();
     let answer = open(&mut f, "view=mcp&again=1");
@@ -93,20 +83,6 @@ fn trying_again_reads_the_sources_and_goes_back() {
         .calls()
         .iter()
         .any(|(_, path, _)| path == "/api/store/mcps?again=1"));
-}
-
-#[test]
-fn a_member_sees_no_services() {
-    let mut f = Fake::shop();
-    f.set(
-        "/api/me",
-        json!({"name": "eva", "displayName": "Eva", "admin": false, "standalone": true, "sections": ["apps"]}),
-    );
-    let page = html(&open(&mut f, "view=services"));
-    assert!(page.contains("data-view=\"all\""));
-    assert!(!page.contains("svc:jellyfin"));
-    assert!(!page.contains("view=media"));
-    assert!(page.contains("view=mcp"));
 }
 
 #[test]

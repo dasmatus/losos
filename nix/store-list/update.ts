@@ -31,6 +31,8 @@ interface Rules {
 interface Recipe {
   image: string;
   tag?: string;
+  /** For a service whose tags on the list say nothing about what it is for. */
+  category?: string;
   start: Record<string, unknown>;
 }
 
@@ -66,7 +68,7 @@ async function row(slug: string, recipe: Recipe): Promise<Record<string, unknown
   if (listed.archived === true) throw new Error(`${slug} is archived`);
   const app = ours(slug, listed.tags);
   if (app !== undefined) throw new Error(`${slug} does the job of ${app}`);
-  const category = listed.tags.map((tag) => rules.categories[tag.trim()]).find((known) => known !== undefined);
+  const category = recipe.category ?? listed.tags.map((tag) => rules.categories[tag.trim()]).find((known) => known !== undefined);
   return {
     image: recipe.image,
     ...(recipe.tag === undefined ? {} : { tag: recipe.tag }),
