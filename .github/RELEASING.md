@@ -4,7 +4,7 @@ From v1.0.0 on, a published release never changes: GitHub locks its files and it
 
 ## One-time repository setting
 
-Before v1.0.0, turn on GitHub's lock:
+Right before the first release from v1.0.0 on, v1.0.0-rc.1 included, turn on GitHub's lock. Not earlier: a v0.x release published while it is on is locked too.
 
 1. Open [repository Settings](https://github.com/dasmatus/losos/settings).
 2. Find the **Releases** section.
