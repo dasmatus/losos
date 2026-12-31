@@ -3,6 +3,7 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 
+use losos_ai_guard::Writing;
 use serde_json::{json, Value};
 
 /// Where the model is: `LOSOS_REVIEWER_URL`, `LOSOS_REVIEWER_MODEL`,
@@ -58,7 +59,8 @@ impl Config {
         })
     }
 
-    /// The body of `POST /api/chat`.
+    /// The body of `POST /api/chat`, `system` as the question wrote it: each
+    /// decides whether the rule on wording is in it.
     #[must_use]
     pub fn chat_body(
         &self,
@@ -74,7 +76,7 @@ impl Config {
             // only spent the answer's token budget.
             "think": false,
             "messages": [
-                { "role": "system", "content": system },
+                { "role": "system", "content": Writing::left_to(system) },
                 { "role": "user", "content": user },
             ],
             "options": {

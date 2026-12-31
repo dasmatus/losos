@@ -25,6 +25,7 @@ fn a_request_keeps_the_builders_context_and_asks_for_first_tokens_only_when_told
     assert_eq!(body["think"], false);
     assert_eq!(body["logprobs"], true);
     assert_eq!(body["messages"][1]["content"], "user");
+    assert_eq!(body["messages"][0]["content"], "sys");
     let plain = config().chat_body("sys", "user", 3, false);
     assert!(plain.get("logprobs").is_none());
     assert!(plain["options"].get("num_thread").is_none());
