@@ -11,7 +11,9 @@ and leaves that directory as the previous publish left it.
   uses the newest published `losos-app-linux-x86_64-<tag>.AppImage` and
   verifies its `.sha256`. The repository also mirrors
   `org.freedesktop.Platform/x86_64/26.08` from Flathub, so installing the app
-  works without a Flathub remote.
+  works without a Flathub remote. The build takes the AppImage's start hook from
+  the checkout (`admin-ui/app/scripts/appimage-hook.sh`), and fails if that hook
+  finds no GPU driver in the runtime.
 - F-Droid: <https://losos.dasmat.us/fdroid/repo> lists every published
   `losos-android-<tag>.apk`, each verified against its `.sha256`.
 - AltStore: <https://losos.dasmat.us/altstore/source.json> lists every
