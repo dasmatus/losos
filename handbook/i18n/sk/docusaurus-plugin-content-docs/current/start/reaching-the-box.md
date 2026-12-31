@@ -69,6 +69,9 @@ telefóne zatiaľ nevedia viesť svoje okno cez taký proxy server, preto otvori
 len zariadenia s certifikátom podpísaným verejnou autoritou. Inak v telefóne
 použite prehliadač.
 
+Aplikácia beží aj v Telegrame, kde certifikát nainštalovaný byť musí; pozri
+[LosOS v Telegrame](../manual/telegram).
+
 ## „Find my box“ \{#find-my-box}
 
 Ak nechcete čítať obrazovku a prepisovať adresu, otvorte

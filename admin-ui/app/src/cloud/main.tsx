@@ -13,10 +13,12 @@ import { warmOfflineCache } from "@/offline/warm";
 import { startOfflineSync } from "@/offline/db";
 import { applyStoredTheme } from "@/lib/theme";
 import { forgetDeviceModel } from "@/ai/forget-device-model";
+import { OnBox } from "@/telegram/on-box";
 import "sonner/dist/styles.css";
 import "@/styles/index.css";
 import { CloudDocument } from "./document";
 
+OnBox.start();
 applyStoredTheme();
 applyFavicon();
 registerServiceWorker();

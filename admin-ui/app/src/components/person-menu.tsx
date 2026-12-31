@@ -13,6 +13,7 @@ import { useT } from "@/lib/i18n-react";
 import { isSignOutShortcut, signOutKeys } from "@/lib/shortcuts";
 import { applyPersonAccent } from "@/lib/person-accent";
 import { cn } from "@/lib/utils";
+import { SwitchBoxMenuItem } from "@/telegram/menu-item";
 import { TourMenuItem } from "@/tour/menu-item";
 import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
 
@@ -178,6 +179,7 @@ export function PersonMenu({
               </Menu.LinkItem>
             )}
             <TourMenuItem className={menuItemClass} />
+            <SwitchBoxMenuItem className={menuItemClass} />
             {signOut !== undefined && (
               <Menu.Item onClick={signOut} className={menuItemClass} data-testid="sign-out">
                 <ItemIcon icon={LogOut} />

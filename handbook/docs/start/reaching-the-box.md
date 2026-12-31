@@ -67,6 +67,9 @@ trust the app's own certificate for that box. The phone apps cannot route
 their window through such a proxy yet, so they open only boxes whose
 certificate a public authority signed. Use the browser on a phone otherwise.
 
+The app also runs inside Telegram, which needs the certificate installed; see
+[LosOS in Telegram](../manual/telegram).
+
 ## "Find my box"
 
 If you would rather not read a screen and type an address, open

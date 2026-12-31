@@ -89,6 +89,7 @@ import tag from "./tag";
 import shell from "./shell";
 import tv from "./tv";
 import native from "./native";
+import telegram from "./telegram";
 import together from "./together";
 import tour from "./tour";
 import tourPeople from "./tour-people";
@@ -186,6 +187,7 @@ export const MESSAGES = {
   ...store,
   ...tag,
   ...native,
+  ...telegram,
   ...basic,
 };
 export type MessageKey = keyof typeof MESSAGES;

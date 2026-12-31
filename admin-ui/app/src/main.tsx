@@ -11,6 +11,7 @@ import { fetchScreen, prepareScreen } from "@/lib/screens";
 import { applyStoredTheme } from "@/lib/theme";
 import { applyStoredTvLayout } from "@/lib/tv";
 import { forgetDeviceModel } from "@/ai/forget-device-model";
+import { OnBox } from "@/telegram/on-box";
 /* Sonner's stylesheet, as a file in the bundle: the library would inject it
  * as a <style> element at load, which the appliance CSP (style-src 'self')
  * refuses, so bundler.ts drops that copy and this import is what
@@ -23,6 +24,7 @@ import "@/styles/index.css";
  * the first paint (see build.ts). This second call is the belt to that
  * pair of braces: if the boot script ever fails to load, the app still comes
  * up in the stored theme, one frame late instead of not at all. */
+OnBox.start();
 applyStoredTheme();
 applyStoredTvLayout();
 applyFavicon();

@@ -23,6 +23,7 @@ name: handbook
 # (scripts/altstore-source.ts), a front page that links the newest release with
 # an ISO (iso-release.ts), and /get/<device>/, which the app's GitHub badges open
 # (app-releases.ts): the newest release that has the app for that device.
+# /telegram/ is the LosOS app as a Telegram Mini App.
 #
 # The box's own copy at /handbook/ is a separate build of the same source
 # (handbook/package.nix, losos-handbook), built by ci.yml's registrar-and-ui
@@ -34,6 +35,7 @@ on:
     branches: [main]
     paths:
       - "handbook/**"
+      - "packaging/telegram/**"
       - ".github/workflows/handbook.yml"
       # The Bun workspace's manifest, lock and settings install its modules.
       - "package.json"
@@ -47,23 +49,23 @@ on:
       - "admin-ui/app/src/assets/stores/**"
       - "admin-ui/app/src/components/get-app.tsx"
       - "admin-ui/app/src/components/store-badge.tsx"
-      - "admin-ui/app/src/components/hint.tsx"
-      - "admin-ui/app/src/components/hint-tip.tsx"
+      - "admin-ui/app/src/components/hint*.tsx"
       - "admin-ui/app/assets/images/cursor-salmon*.png"
       - "admin-ui/app/src/i18n/**"
       - "admin-ui/app/src/lib/app-stores.ts"
       - "admin-ui/app/src/lib/icon.tsx"
       - "admin-ui/app/src/lib/utils.ts"
-      - "admin-ui/app/src/styles/tokens.css"
-      - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/styles/**"
       - "admin-ui/app/src/palette/**"
-      - "admin-ui/app/src/styles/dialog.css"
-      - "admin-ui/app/src/styles/hint-cursor.css"
       # The app the AltStore source names (scripts/altstore-source.test.ts).
       - "admin-ui/app/src-tauri/tauri.conf.json"
+      # The app inside Telegram, served at /telegram/.
+      - "admin-ui/app/**telegram**"
+      - "admin-ui/app/src/native/**"
   pull_request:
     paths:
       - "handbook/**"
+      - "packaging/telegram/**"
       - ".github/workflows/handbook.yml"
       - "package.json"
       - "bun.lock"
@@ -73,18 +75,14 @@ on:
       - "admin-ui/app/src/assets/stores/**"
       - "admin-ui/app/src/components/get-app.tsx"
       - "admin-ui/app/src/components/store-badge.tsx"
-      - "admin-ui/app/src/components/hint.tsx"
-      - "admin-ui/app/src/components/hint-tip.tsx"
+      - "admin-ui/app/src/components/hint*.tsx"
       - "admin-ui/app/assets/images/cursor-salmon*.png"
       - "admin-ui/app/src/i18n/**"
       - "admin-ui/app/src/lib/app-stores.ts"
       - "admin-ui/app/src/lib/icon.tsx"
       - "admin-ui/app/src/lib/utils.ts"
-      - "admin-ui/app/src/styles/tokens.css"
-      - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/styles/**"
       - "admin-ui/app/src/palette/**"
-      - "admin-ui/app/src/styles/dialog.css"
-      - "admin-ui/app/src/styles/hint-cursor.css"
       - "admin-ui/app/src-tauri/tauri.conf.json"
   # Picks up the cache copy a ci run on main just published, and the installer
   # ISO a tag's ci run just attached to its release.
@@ -125,7 +123,7 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
-      - run: bun test scripts
+      - run: bun test scripts ../packaging/telegram
       # The front page's download buttons lead to the newest release that has
       # its ISO; a box's own copy has no front page and is not told.
       - name: find the newest release with an installer ISO
@@ -137,12 +135,14 @@ jobs:
       # The AltStore source for the iOS app, from the published releases'
       # .ipa assets, and the redirects at /get/. Rebuilt with every deploy, so
       # also whenever ci finishes on main, which a release's publish follows.
-      - name: add the AltStore source and the redirects to the app's releases
+      - name: add the AltStore source, the app's redirects and its page for Telegram
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: bun scripts/altstore-source.ts build/altstore.json && bun scripts/app-releases.ts build
+        run: |
+          bun scripts/altstore-source.ts build/altstore.json && bun scripts/app-releases.ts build
+          bun ../admin-ui/app/scripts/build-telegram.ts "$PWD/build/telegram"
       - name: add the /proxy redirect stub
         if: github.event_name != 'pull_request'
         env:

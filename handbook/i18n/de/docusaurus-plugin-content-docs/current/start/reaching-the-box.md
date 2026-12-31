@@ -74,6 +74,9 @@ diese Box vertraut. Die Apps auf dem Telefon können ihr Fenster noch nicht
 über so einen Proxy leiten, deshalb öffnen sie nur Boxen, deren Zertifikat
 eine öffentliche Stelle signiert hat. Nimm sonst auf dem Telefon den Browser.
 
+Die App läuft auch in Telegram, wo das Zertifikat installiert sein muss; siehe
+[LosOS in Telegram](../manual/telegram).
+
 ## „Find my box“ \{#find-my-box}
 
 Wenn du lieber keinen Bildschirm ablesen und keine Adresse tippen willst,

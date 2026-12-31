@@ -71,7 +71,7 @@ export function Connect({ last }: { last: View }) {
         looking={known.looking}
         asking={asking}
         onOpen={pick}
-        onLook={known.look}
+        onLook={last.typed === true ? null : known.look}
       />
     );
   };

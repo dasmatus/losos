@@ -34,6 +34,8 @@ export interface View {
   problem: Problem | null;
   /** The box to open without asking, when the app has just started. */
   straight: string | null;
+  /** Nothing here can look for boxes on the network, as inside Telegram. */
+  typed?: boolean;
 }
 
 export const desk = {

@@ -21,7 +21,8 @@ export function Type({
   looking: boolean;
   asking: string | null;
   onOpen: (url: string) => void;
-  onLook: () => void;
+  /** Null where nothing can look, as inside Telegram. */
+  onLook: (() => void) | null;
 }) {
   const t = useT();
   const start = (event: React.FormEvent) => {
@@ -29,9 +30,10 @@ export function Type({
     onOpen(asAddress(address));
   };
   const none = !looking && choices.length === 0;
+  const more = onLook === null ? t("telegram.type") : none ? t("native.connect.none") : t("native.connect.detail");
   const field = (
     <NameField
-      more={none ? t("native.connect.none") : t("native.connect.detail")}
+      more={more}
       aria-label={t("native.connect.address")}
       placeholder="tidy-losos"
       value={address}
@@ -58,9 +60,11 @@ export function Type({
             {t("native.connect.which")}
           </Pick>
         )}
-        <Action type="button" disabled={looking || asking !== null} onClick={onLook}>
-          <Going on={looking}>{t(looking ? "native.connect.looking" : "native.connect.again")}</Going>
-        </Action>
+        {onLook !== null && (
+          <Action type="button" disabled={looking || asking !== null} onClick={onLook}>
+            <Going on={looking}>{t(looking ? "native.connect.looking" : "native.connect.again")}</Going>
+          </Action>
+        )}
       </Actions>
     </form>
   );
