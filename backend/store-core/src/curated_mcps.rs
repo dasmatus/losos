@@ -115,6 +115,8 @@ impl CuratedMcp {
             .summary(self.summary().into())
             .source("LosOS".into())
             .publisher("Model Context Protocol".into())
+            .author(None)
+            .author_url(None)
             .verified(Some(true))
             .category(Some(self.category().into()))
             .install_ref(self.install().into())

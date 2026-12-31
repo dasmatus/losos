@@ -108,6 +108,8 @@ impl Registry {
                 )
                 .source("OpenChamber integrations".into())
                 .publisher(publisher)
+                .author(None)
+                .author_url(None)
                 .verified(Some(entry.value().contains("verified: true")))
                 .category(
                     entry

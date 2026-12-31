@@ -87,8 +87,8 @@ function Recommended({ make }: { make: (() => void) | null }) {
         {(rows) => (
           <CatalogueTable
             items={rows}
-            from="publisher"
-            fromLabel={t("store.col.publisher")}
+            from={shop.admin ? "author" : "publisher"}
+            fromLabel={t(shop.admin ? "store.col.author" : "store.col.publisher")}
             installer={installer}
             blocked={GateReading.closed(catalogue.answer?.gate)}
           />

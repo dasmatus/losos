@@ -550,6 +550,8 @@
         "summary": {"type": "string", "description": "One or two sentences from the upstream description, or a checked-in sentence when upstream names none."},
         "source": {"type": "string", "description": "Which catalog it came from, shown verbatim: OpenChamber integrations, awesome-selfhosted, LosOS, This box, or an owner/repo[subpath]."},
         "publisher": {"type": "string"},
+        "author": {"type": "string", "description": "On a service: who wrote it, by their account on the forge with the source code."},
+        "authorUrl": {"type": "string", "description": "The https address of that account."},
         "verified": {"type": "boolean", "description": "Absent or false when the source has not checked the entry."},
         "category": {"type": "string"},
         "installRef": {"type": "string", "description": "Package reference, repository URL, image reference or GitHub source passed back with install."},

@@ -8,7 +8,8 @@
 // image starts on a box is in recipes.json, written by hand and tried: the image was
 // started with no capabilities, one data folder and that port, and its page
 // answered. own.json holds the services whose images the box
-// knows by name. rules.json names what is left out because a LosOS app does
+// knows by name. Each author is the account on GitHub, GitLab or another forge
+// that the source code is in. rules.json names what is left out because a LosOS app does
 // that job, by the list's tags or by the service.
 //
 // It stops when a recipe names a service that is gone, archived or left out,
@@ -17,6 +18,7 @@
 interface Listed {
   name: string;
   description: string;
+  source_code_url: string;
   tags: string[];
   archived?: boolean;
 }
@@ -61,6 +63,14 @@ async function known(): Promise<void> {
   }
 }
 
+/** The account the source code is in: the first part of its address. */
+function author(slug: string, source: string): string {
+  const { origin, pathname } = new URL(source);
+  const [account, repository] = pathname.split("/").filter((part) => part !== "");
+  if (account === undefined || repository === undefined) throw new Error(`${slug} has no account in ${source}`);
+  return `${origin}/${account}`;
+}
+
 async function row(slug: string, recipe: Recipe): Promise<Record<string, unknown>> {
   const file = Bun.file(`${list}/software/${slug}.yml`);
   if (!(await file.exists())) throw new Error(`${slug} is no longer on the list`);
@@ -73,6 +83,7 @@ async function row(slug: string, recipe: Recipe): Promise<Record<string, unknown
     image: recipe.image,
     ...(recipe.tag === undefined ? {} : { tag: recipe.tag }),
     name: listed.name.trim(),
+    author: author(slug, listed.source_code_url),
     summary: listed.description.trim().replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, ""),
     category: category ?? rules.otherwise,
     source: "awesome-selfhosted",

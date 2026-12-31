@@ -34,7 +34,18 @@ impl StoreKind {
 /// One entry of a catalogue. Mirrors the UI's `StoreItem` exactly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
 #[fields(
-    get(id, name, summary, source, publisher, verified, category, install_ref),
+    get(
+        id,
+        name,
+        summary,
+        source,
+        publisher,
+        author,
+        author_url,
+        verified,
+        category,
+        install_ref
+    ),
     copy(kind),
     set(kind, install_ref),
     build
@@ -46,6 +57,11 @@ pub struct StoreItem {
     summary: String,
     source: String,
     publisher: String,
+    /// Who wrote it: their account on a forge, and its address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    author: Option<String>,
+    #[serde(default, rename = "authorUrl", skip_serializing_if = "Option::is_none")]
+    author_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verified: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -88,6 +104,8 @@ impl StoreItem {
                 .into(),
             source: "This box".into(),
             publisher: "LosOS".into(),
+            author: None,
+            author_url: None,
             verified: None,
             category: Some("config".into()),
             install_ref: id.into(),

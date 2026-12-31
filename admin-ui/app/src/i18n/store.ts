@@ -25,6 +25,7 @@ export default defineMessages({
   "store.col.name": { en: "Name", sk: "Názov", de: "Name" },
   "store.col.description": { en: "Description", sk: "Popis", de: "Beschreibung" },
   "store.col.publisher": { en: "Publisher", sk: "Vydavateľ", de: "Herausgeber" },
+  "store.col.author": { en: "Author", sk: "Autor", de: "Autor" },
   "store.col.repository": { en: "Repository", sk: "Repozitár", de: "Repository" },
   "store.col.country": { en: "Country", sk: "Krajina", de: "Land" },
   "store.col.kind": { en: "Kind", sk: "Druh", de: "Art" },

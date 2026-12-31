@@ -70,7 +70,9 @@ priečinkom.
 Služby sú zo zoznamu na
 [awesome-selfhosted.net](https://awesome-selfhosted.net), ktorého názvy a
 popisy majú licenciu
-[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Každá bola
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Stĺpec Autor
+vedie na účet na GitHube alebo inej platforme, kde je zdrojový kód služby. Každá
+bola
 spustená tak, ako ju spúšťa box, a ponúkajú sa len tie, ktorých stránka
 odpovedala. Služba sa vynechá, keď tú istú prácu robí aplikácia LosOS,
 napríklad synchronizáciu súborov, chat, poštu, hosting Gitu, poznámky, fotky
