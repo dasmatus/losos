@@ -1,4 +1,4 @@
-/* Sealing the chat's secret storage key (the recovery key) with what a
+/* Sealing the chat's secret storage key with what a
  * passkey gives through the WebAuthn PRF extension: 32 bytes only that
  * passkey makes, turned into an AES-GCM key by HKDF-SHA-256. WebCrypto
  * only. The box keeps the seal (backend/plugins/chatkeys) and cannot open

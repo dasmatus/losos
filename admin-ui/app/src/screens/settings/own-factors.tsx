@@ -139,7 +139,7 @@ export function OwnFactorsSection({
             </div>
           </Row>
         ))}
-        {factors !== null && <NewPasskeyRow disabled={off} onAdd={(label) => void run(() => addPasskey(label))} />}
+        {factors !== null && <NewPasskeyRow disabled={off} onAdd={(label) => void run(async () => void (await addPasskey(label)))} />}
       </Group>
       {error !== null && (
         <FieldError className="pt-2" data-testid="own-factors-error">

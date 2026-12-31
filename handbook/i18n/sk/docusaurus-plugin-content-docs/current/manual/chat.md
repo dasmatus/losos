@@ -62,13 +62,20 @@ Adresa každého v chate je `@<prihlasovacie meno>:<name>.local`, napríklad
 ## Kľúče správ
 
 Vaše šifrované správy potrebujú kľúče a chat ich za vás vytvorí a uloží.
+Otvára ich prístupový kľúč (passkey), ktorým sa prihlasujete do LosOS Login.
+Nemusíte si zapisovať žiadny kľúč.
 
-Keď chat otvoríte prvýkrát, prehliadač vás požiada o vytvorenie
-prístupového kľúča (passkey) pre chat na tomto boxe. Potvrďte ho tak, ako
-odomykáte tento počítač alebo telefón (odtlačkom prsta, tvárou, PIN-om
-alebo bezpečnostným kľúčom). Chat potom vytvorí vaše kľúče, zapečatí ich
-týmto prístupovým kľúčom a zapečatenú kópiu uloží na box. Otvorí ju iba
-váš prístupový kľúč: box, jeho správca ani ostatní ľudia na ňom nie.
+Keď chat otvoríte prvýkrát, prehliadač vás požiada o tento prístupový kľúč.
+Potvrďte ho tak, ako odomykáte tento počítač alebo telefón (odtlačkom prsta,
+tvárou, PIN-om alebo bezpečnostným kľúčom). Chat potom vytvorí vaše kľúče,
+zapečatí ich prístupovým kľúčom a zapečatenú kópiu uloží na box. Otvorí ju
+iba váš prístupový kľúč: box, jeho správca ani ostatní ľudia na ňom nie.
+
+Ak sa prihlasujete iba heslom, otvorte pod zoznamom konverzácií **Kľúče
+správ** a kliknite na **Pridať prístupový kľúč**. LosOS Login si ešte raz
+vypýta heslo a prístupový kľúč pridá do [vášho
+účtu](sign-in-and-spare-key#your-account). Odvtedy si pri každom prihlásení
+heslom vypýta aj prístupový kľúč, alebo overovaciu aplikáciu, ak ju máte.
 
 Keď chat otvoríte v inom prehliadači alebo na inom počítači, prehliadač
 raz požiada o prístupový kľúč a vaše staršie správy sa otvoria. Prístupový
@@ -76,26 +83,33 @@ kľúč sa musí dostať aj na to zariadenie: kľúč, ktorý synchronizuje vá�
 telefón alebo správca hesiel, funguje všade, kde ste doň prihlásení.
 Bezpečnostný kľúč funguje tam, kam ho zapojíte.
 
-Ak sa prehliadač nespýta sám alebo ste jeho výzvu zavreli, otvorte pod
-zoznamom konverzácií **Kľúče správ**, kliknite na **Použiť prístupový
-kľúč** a potvrďte ho. Správa, ktorú toto zariadenie ešte nevie prečítať,
-má pri sebe tlačidlo **Kľúče správ**, ktoré otvorí to isté miesto.
+Ak sa prehliadač nespýta sám alebo ste jeho výzvu zavreli, otvorte **Kľúče
+správ**, kliknite na **Použiť váš prístupový kľúč** a potvrďte ho. Správa,
+ktorú toto zariadenie ešte nevie prečítať, má pri sebe tlačidlo **Kľúče
+správ**, ktoré otvorí to isté miesto.
 
-Prístupový kľúč patrí jednej adrese boxu. Ak chat otvoríte na inej adrese
-(napríklad cez IP adresu namiesto mena `.local`) alebo v prehliadači,
-ktorý nevie zapečatiť kľúče prístupovým kľúčom, použite iný spôsob v časti
-**Kľúče správ**: napíšte tam kľúč na obnovenie, alebo nové zariadenie
-potvrďte z toho, ktoré už používate, tak, že porovnáte emoji, ktoré ukážu
-obe. Keď napíšete kľúč na obnovenie, chat zapečatí kľúče prístupovým
-kľúčom aj pre túto adresu, takže ho napíšete iba raz.
+Niektoré prístupové kľúče vás prihlásia, ale správy neotvoria, a **Kľúče
+správ** to povedia. Často sú to kľúče pridané skôr, než to LosOS začal
+vyžadovať. Odstráňte taký kľúč v časti **Nastavenia** > **Váš účet** a pridajte
+ho znova.
 
-Tlačidlo s kľúčom pod zoznamom konverzácií kedykoľvek otvorí **Kľúče
-správ**. Uvádza vaše zariadenia, každé z nich môžete overiť a na
-zariadení, ktoré má správy odomknuté, ukáže váš kľúč na obnovenie.
-Uložte si ho na bezpečné miesto mimo tohto počítača: potrebujete ho na
-prečítanie správ, ak prístupový kľúč stratíte. Bez prístupového kľúča, kľúča na
-obnovenie a bez iného zariadenia nové zariadenie neprečíta správy poslané pred
-jeho prihlásením. Nikto vám ich neobnoví, ani správca boxu.
+Prístupový kľúč patrí jednej adrese boxu. Ak chat otvoríte na inej adrese,
+napríklad pod iným menom boxu, žiadny prístupový kľúč tam zatiaľ vaše správy
+neotvára. **Kľúče správ** vtedy ponúknu **Potvrdiť z iného zariadenia**:
+porovnajte emoji, ktoré ukážu obe zariadenia, a potom kliknite na **Použiť
+váš prístupový kľúč**. Na každej adrese to tak urobíte iba raz. IP adresa
+prístupový kľúč mať nemôže, preto tam takto potvrdzujete každé nové
+zariadenie.
+
+Na zariadení, ktoré vaše správy číta, uvádzajú **Kľúče správ** vaše
+zariadenia a každé z nich tam môžete overiť.
+
+Ak prístupový kľúč stratíte, odstráňte ho v časti **Nastavenia** > **Váš účet** a
+pridajte tam nový. Potom na zariadení, ktoré vaše správy stále číta, otvorte
+**Kľúče správ** a kliknite na **Použiť váš prístupový kľúč**. Bez prístupového kľúča aj bez takého zariadenia neotvorí
+staršie správy nikto, ani správca boxu. Prístupový kľúč, ktorý synchronizuje
+váš správca hesiel, je bezpečnejší než kľúč uložený na jedinom zariadení.
+
 
 ## Super duper bezpečný režim správ
 

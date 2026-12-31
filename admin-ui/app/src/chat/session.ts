@@ -36,7 +36,7 @@ import { ChatRefused, orRefused } from "./refused";
 export { ChatRefused, orRefused } from "./refused";
 export type { Refusal } from "./refused";
 
-export { recoveryKeyBytes, SecretKeys } from "./secret-keys";
+export { SecretKeys } from "./secret-keys";
 
 export interface ChatView {
   available: boolean;
