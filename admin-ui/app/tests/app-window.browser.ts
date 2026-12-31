@@ -10,7 +10,7 @@
  * LOSOS_SHOTS=<dir> also writes a screenshot of each there. */
 
 import assert from './assert.ts';
-import { acts, type AppPage, bar, open, shot, stop } from './app-frame.ts';
+import { acts, type AppPage, bar, open, shot, stop, synced, syncRows } from './app-frame.ts';
 import { runner } from './harness.ts';
 
 const { check, finish } = runner();
@@ -69,24 +69,38 @@ await check('the icon theme draws the buttons, and a change of it shows at once'
   await close();
 });
 
-await check('its actions are on the Overview, and how sync is doing at the sidebar\'s foot', async () => {
+await check('its actions are on the Overview, and nothing on syncing is in the sidebar', async () => {
   const { page, close } = await open({ controls: 'page' });
   const actions = page.locator('main [data-losos-app-slot=actions]');
   await actions.getByRole('button', { name: 'Switch box' }).click();
-  const sync = (on: boolean) =>
-    page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync({ on: next, label: 'Up to date', state: 'synced', stays: true }), on);
-  assert.equal(await page.locator('nav').getByRole('button', { name: 'Switch box' }).count(), 0);
-  const held = page.locator('nav [data-losos-app-slot=sync]');
-  await sync(false);
+  await synced(page, true, { stays: true });
+  assert.equal(await page.locator('nav .losos-app-button').count(), 0);
+  assert.ok((await acts(page)).includes('switch-box'));
+  await close();
+});
+
+await check('how sync is doing is in Settings, on the page of the person\'s account', async () => {
+  const { page, close } = await open({ controls: 'page', path: '/settings/account' });
+  await synced(page, false);
+  const held = await syncRows(page);
   await held.getByRole('button', { name: 'Sync files to this device' }).click();
-  await sync(true);
+  await synced(page, true, { stays: true });
   await held.getByRole('button', { name: 'Up to date' }).click();
   await held.getByRole('button', { name: 'Keep syncing when the window is closed', pressed: true }).click();
+  await held.scrollIntoViewIfNeeded();
   await shot(page, 'app-window-sync');
   await held.getByRole('button', { name: 'Stop syncing' }).click();
   const done = await acts(page);
-  const due = ['switch-box', 'sync-on', 'open-folder', 'stay', 'sync-off'];
+  const due = ['sync-on', 'open-folder', 'stay', 'sync-off'];
   assert.deepEqual(due.filter((name) => !done.includes(name)), []);
+  await close();
+});
+
+await check('with the spare key, which has no account page, sync stays in the sidebar', async () => {
+  const { page, close } = await open({ controls: 'page', spareKey: true });
+  await synced(page, true);
+  await page.locator('nav [data-losos-app-slot=sync]').getByRole('button', { name: 'Stop syncing' }).click();
+  assert.ok((await acts(page)).includes('sync-off'));
   await close();
 });
 
@@ -136,7 +150,9 @@ await check('the app on an iPhone is not told to install LosOS', async () => {
 });
 
 await check('a browser shows no trace of it', async () => {
-  const { page, close } = await open({});
+  const { page, close } = await open({ path: '/settings/account' });
+  await page.getByTestId('account-details').or(page.getByTestId('folds-toggle-all')).first().waitFor();
+  assert.equal(await page.getByText('Files on this device').count(), 0);
   assert.equal(await page.locator(':is([data-losos-app-slot], [data-losos-app-space]):visible').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.lososApp), undefined);
   await close();

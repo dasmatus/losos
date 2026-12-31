@@ -10,7 +10,8 @@
  * presses as a person would, five seconds apart. */
 
 import { Glob } from 'bun';
-import { SHELL_ME } from './harness.ts';
+import { accountRoutes, person } from './app-account.ts';
+import { bridgeFetch } from './graph-bridge.ts';
 
 const [port, root, ...actions] = Bun.argv.slice(2);
 if (!port || !root) throw new Error('usage: bun tests/app-box.ts <port> <folder> [action…]');
@@ -21,9 +22,10 @@ const script = `<script>
 for (const name of ['losos-tour', 'losos-tour:matus']) localStorage.setItem(name, 'seen');
 const press = (name) => {
   const button = document.querySelector('[data-losos-app-action=' + name + ']');
-  // On a phone the actions are in the sheet behind More.
   if (button) return button.click();
-  [...document.querySelectorAll('[data-slot=bottom-nav] button')].at(-1)?.click();
+  // What has to do with syncing is on the page of the person's account.
+  history.pushState({}, '', '/settings/account');
+  dispatchEvent(new PopStateEvent('popstate'));
   setTimeout(() => document.querySelector('[data-losos-app-action=' + name + ']')?.click(), 2000);
 };
 ${JSON.stringify(actions)}.forEach((name, at) => setTimeout(press, 5000 * (at + 1), name));
@@ -86,6 +88,19 @@ async function page(path: string): Promise<Response> {
   return new Response(html, { headers });
 }
 
+/* What the web UI asks for in GraphQL, answered from these few routes. */
+const answers: Record<string, unknown> = {
+  '/api/me': person,
+  '/api/health': { ok: true, status: 'ok' },
+  '/api/setup/claim': { claimed: true },
+  ...accountRoutes,
+};
+const rest = async (at: string | URL | Request) => {
+  const { pathname } = new URL(at instanceof Request ? at.url : String(at), 'http://box.test');
+  return Response.json(answers[pathname] ?? {});
+};
+await bridgeFetch(rest as typeof fetch);
+
 Bun.serve({
   hostname: '0.0.0.0',
   // The desktop app holds a box to its certificate, so it wants one.
@@ -95,10 +110,12 @@ Bun.serve({
     const path = decodeURIComponent(new URL(req.url).pathname);
     console.log(req.method, path, req.headers.get('user-agent')?.match(/LosOSApp.*/)?.[0] ?? '');
     if (path.startsWith(files)) return dav(req, path.slice(files.length));
-    if (path === '/api/me') return Response.json(SHELL_ME);
-    if (path === '/api/setup/claim') return Response.json({ claimed: true });
+    if (answers[path]) return Response.json(answers[path]);
     if (path === '/api/graphql' && (await req.clone().text()).includes('deviceBackups')) {
       return Response.json({ data: { deviceBackups: { cloud: { user: 'matus', appPassword: 'demo', path: files } } } });
+    }
+    if (path === '/api/graphql') {
+      return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: await req.text() });
     }
     if (path.startsWith('/api/') || path.startsWith('/cloud/api')) return Response.json({});
     return page(path);

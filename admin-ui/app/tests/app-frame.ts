@@ -2,6 +2,7 @@
  * the app's own script with a stand-in for the app that notes each press. */
 
 import type { Page } from 'playwright';
+import { accountRoutes, person } from './app-account.ts';
 import { launch, serve, shellRoutes } from './harness.ts';
 import { toursSeen } from './tours-seen';
 
@@ -71,9 +72,11 @@ interface Asked {
   /** A phone's screen, which fingers can enlarge the page on. */
   phone?: boolean;
   locks?: boolean;
+  /** Signed in with the box's spare key, which has no account. */
+  spareKey?: boolean;
 }
 
-export async function open({ controls, style, width = 1180, script = true, path = '/', agent, phone = false, locks }: Asked) {
+export async function open({ controls, style, width = 1180, script = true, path = '/', agent, phone = false, locks, spareKey = false }: Asked) {
   const context = await toursSeen(await browser.newContext({ viewport: { width, height: 800 }, ...(agent && { userAgent: agent }), hasTouch: phone, isMobile: phone }));
   const page = await context.newPage();
   if (controls) await context.addCookies([{ name: 'losos_app', value: controls, url: origin }]);
@@ -92,7 +95,10 @@ export async function open({ controls, style, width = 1180, script = true, path 
   });
   if (controls && script) await page.addInitScript(frame.replace('__LOSOS_FRAME__', JSON.stringify(look(controls, style, locks))));
   await page.route('**/api/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
-  await shellRoutes(page);
+  await shellRoutes(page, spareKey ? { ...person, spareKey } : person);
+  for (const [at, body] of Object.entries(accountRoutes)) {
+    await page.route(`**${at}`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
+  }
   await page.goto(`${origin}${path}`);
   await page.locator('.losos-shell').first().waitFor();
   return { page, close: () => context.close() };
@@ -102,6 +108,18 @@ export const shot = async (page: Page, name: string) => {
   if (Bun.env.LOSOS_SHOTS) await page.screenshot({ path: `${Bun.env.LOSOS_SHOTS}/${name}.png` });
 };
 export const acts = (page: Page) => page.evaluate(() => (window as unknown as AppPage).__acts);
+
+/** The app says how syncing is doing. */
+export const synced = (page: Page, on: boolean, more: { stays?: boolean } = {}) =>
+  page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync(next), { on, label: 'Up to date', state: 'synced', ...more });
+
+/** Its rows in Settings › Your account, unfolded. */
+export const syncRows = async (page: Page) => {
+  const fold = page.getByRole('button', { name: 'Files on this device' });
+  await fold.waitFor();
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  return page.locator('main [data-losos-app-slot=sync]');
+};
 
 export const stop = async () => {
   await browser.close();

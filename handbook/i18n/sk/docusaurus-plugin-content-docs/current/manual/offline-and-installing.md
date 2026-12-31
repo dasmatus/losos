@@ -128,11 +128,12 @@ pre ne zatiaľ nie je.
 
 ### Súbory v tomto zariadení \{#sync-with-the-app}
 
-**Synchronizovať súbory do tohto zariadenia** dole v bočnom paneli aplikácie
-udržiava priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
+V aplikácii otvorte **Nastavenia** > **Váš účet** > **Súbory v tomto
+zariadení** a zvoľte **Synchronizovať súbory do tohto zariadenia**. Aplikácia
+bude udržiavať priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
 súbory v LosOS Cloud, oboma smermi. Funguje v Linuxe, vo Windowse aj na Macu,
 spustí sa znova po prihlásení do počítača a pokračuje aj so zatvoreným oknom.
-Flatpak namiesto neho používa `LosOS boxes`. Bočný panel ukazuje stav
+Flatpak namiesto neho používa `LosOS boxes`. To isté miesto ukazuje stav
 synchronizácie, kliknutie naň otvorí priečinok a **Zastaviť synchronizáciu** ju
 ukončí a súbory nechá na mieste.
 
@@ -143,8 +144,9 @@ aplikáciu alebo synchronizovaný priečinok. Môžete v nej aj:
 
 - **Pozastaviť synchronizáciu** a **Pokračovať v synchronizácii**, naraz pre
   všetky zariadenia.
-- Vypnúť **Synchronizovať aj po zatvorení okna**, čo je aj v bočnom paneli.
-  Synchronizácia potom skončí s oknom a aplikácia sa už nespustí po prihlásení.
+- Vypnúť **Synchronizovať aj po zatvorení okna**, čo je aj v časti **Súbory v
+  tomto zariadení**. Synchronizácia potom skončí s oknom a aplikácia sa už
+  nespustí po prihlásení.
 - **Ukončiť a zastaviť synchronizáciu**, kým aplikáciu znova neotvoríte alebo
   sa znova neprihlásite do počítača.
 
@@ -170,7 +172,7 @@ Každé zariadenie má v LosOS Cloud v časti **Zariadenia** jeden záznam a jeh
 zmazaním sa synchronizácia skončí. To isté urobí z terminálu
 [`losos sync`](terminal#keep-a-folder-in-sync).
 
-![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a stav synchronizácie dole v bočnom paneli.](@site/docs/img/app-sync.png)
+![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a stav synchronizácie v časti Súbory v tomto zariadení v Nastaveniach.](@site/docs/img/app-sync.png)
 
 ### Okno aplikácie \{#the-apps-window}
 
@@ -215,7 +217,8 @@ Keď sa aplikácia prvýkrát pripojí k zariadeniu, ukáže odtlačok jeho
 certifikátu. Skôr než zvolíte **Áno, rovnaký**, porovnajte ho s tým v časti
 **Prístup** vo webovom rozhraní zariadenia.
 
-**Synchronizovať súbory do tohto zariadenia** je v bočnom paneli aj v telefóne.
+**Synchronizovať súbory do tohto zariadenia** je v telefóne na tom istom
+mieste.
 
 - **Android.** Vaše súbory sú aj v aplikácii Súbory a vo výbere súborov každej
   aplikácie, v časti **LosOS**. Dajú sa tam otvoriť, meniť, pridávať aj mazať.
