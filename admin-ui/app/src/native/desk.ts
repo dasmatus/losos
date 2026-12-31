@@ -32,6 +32,8 @@ export interface View {
   tools: Tool[];
   /** Why the last sign-in ended without one. */
   problem: Problem | null;
+  /** The box to open without asking, when the app has just started. */
+  straight: string | null;
 }
 
 export const desk = {

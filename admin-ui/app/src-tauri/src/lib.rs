@@ -10,7 +10,7 @@ use losos::vault::HostKind;
 use saved::Saved;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 
 mod agent;
 mod approval;
@@ -56,6 +56,13 @@ use window::Window;
 struct Shared {
     client: Arc<Client>,
     boxes: PathBuf,
+}
+
+impl Shared {
+    /// The box the app opened last.
+    fn last(window: &WebviewWindow) -> Option<String> {
+        Saved::last(&window.state::<Shared>().boxes)
+    }
 }
 
 async fn blocking<T: Send + 'static>(

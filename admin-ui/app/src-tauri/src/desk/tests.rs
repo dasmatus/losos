@@ -38,3 +38,18 @@ fn the_page_sees_no_certificate_and_camel_case_names() {
     assert_eq!(serde_json::to_value(Part::Agents).unwrap(), "agents");
     assert_eq!(serde_json::to_value(Stage::Waiting).unwrap(), "waiting");
 }
+
+#[test]
+fn only_a_start_goes_straight_to_the_last_box() {
+    let desk = Desk::default();
+    let straight = || desk.start(|| Some("https://a.local".into())).straight;
+    assert_eq!(straight().as_deref(), Some("https://a.local"));
+    assert_eq!(desk.start(|| None).straight, None);
+    desk.begin(Some(place("https://a.local")));
+    assert_eq!(straight(), None, "back from a box");
+    desk.choose();
+    assert_eq!(straight(), None, "Switch box");
+    desk.begin(Some(place("https://b.local")));
+    desk.begin(None);
+    assert!(straight().is_some(), "a new window after the tray");
+}
