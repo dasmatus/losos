@@ -142,9 +142,14 @@ fn the_log_is_cleaned_and_kept_short() {
         "{cleaned}"
     );
     assert_eq!(cleaned.matches("authentication failed").count(), 1);
-    let long =
+    let endless =
         "error: one\n".to_string() + &"error: x y\n".repeat(500) + &"z ".repeat(900) + "error";
-    assert!(LogLines::new(&long).cleaned(shown.veil(), &no_change).len() < 700);
+    assert!(
+        LogLines::new(&endless)
+            .cleaned(shown.veil(), &no_change)
+            .len()
+            < 700
+    );
 }
 
 #[test]

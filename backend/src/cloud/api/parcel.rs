@@ -14,7 +14,7 @@ use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpResponse};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use losos_office_core::package::PackageLimits;
+use losos_office_core::package::{Package, PackageLimits};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -76,7 +76,7 @@ impl Open {
             unpack_full(packed).map_err(|why| Packing::Refused(why.to_string()))?;
         let mime = |name: &str| {
             let listed = manifest.media().iter().find(|media| media.name() == name);
-            listed.map(|media| media.mime().clone()).unwrap_or_default()
+            listed.map_or_default(|media| media.mime().clone())
         };
         let media = package
             .media()
@@ -144,7 +144,7 @@ impl Call<'_> {
         let disk = self.cloud.store.disk_path(self.login, entry.path());
         let text = web::block(move || {
             let raw = std::fs::read(disk)?;
-            Ok::<_, std::io::Error>(unpack(&raw).map(|package| package.into_document()))
+            Ok::<_, std::io::Error>(unpack(&raw).map(Package::into_document))
         })
         .await;
         match text {

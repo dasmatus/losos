@@ -86,16 +86,16 @@ impl Edit {
             (Step::Key(key), Value::Object(map), None) => {
                 map.shift_remove(key);
             }
-            (Step::Place(place), Value::Array(list), Some(value)) if *place == list.len() => {
-                list.push(value.clone());
+            (Step::Place(place), Value::Array(items), Some(value)) if *place == items.len() => {
+                items.push(value.clone());
             }
-            (Step::Place(place), Value::Array(list), Some(value)) => {
-                if let Some(old) = list.get_mut(*place) {
+            (Step::Place(place), Value::Array(items), Some(value)) => {
+                if let Some(old) = items.get_mut(*place) {
                     *old = value.clone();
                 }
             }
-            (Step::Place(place), Value::Array(list), None) if *place < list.len() => {
-                list.remove(*place);
+            (Step::Place(place), Value::Array(items), None) if *place < items.len() => {
+                items.remove(*place);
             }
             _ => {}
         }
