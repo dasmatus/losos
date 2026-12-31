@@ -162,10 +162,10 @@ let
     "--set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"
   ];
 
-  # The medium's unlock preset (losos.installer.unlock): nothing for `ask`,
-  # so the installer's screen asks. A flag typed on the CLI outranks it.
+  # The medium's unlock preset (losos.installer.unlock): nothing for `auto`,
+  # so the installer decides by itself. A flag typed on the CLI outranks it.
   unlockEnv =
-    lib.optionals (config.losos.installer.unlock != "ask") [
+    lib.optionals (config.losos.installer.unlock != "auto") [
       "--set-default LOSOS_UNLOCK ${lib.escapeShellArg config.losos.installer.unlock}"
     ]
     ++ lib.optionals (config.losos.installer.unlockTang != null) [
