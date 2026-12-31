@@ -72,7 +72,9 @@ private repository also needs a
 contents, issues, pull requests and checks. A large public one needs a token
 too, because without one GitHub answers only 60 questions an hour. The box does
 not store the token. A line above the repository says how far the import is. If
-it stops, [delete the repository](#delete-a-repository) and import it again.
+GitHub does not answer, the box asks again three times, over about three minutes.
+If the import still stops, [delete the repository](#delete-a-repository) and
+import it again.
 
 ### Delete a repository
 

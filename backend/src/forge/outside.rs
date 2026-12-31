@@ -126,6 +126,15 @@ impl Outside {
         }
     }
 
+    /// One unit of patience with a site that does not answer. A program on
+    /// this machine, in a test or a trial, is not worth waiting for.
+    pub(super) const fn patience(&self) -> Duration {
+        match self {
+            Outside::Socket(_) => Duration::from_secs(1),
+            Outside::Programs(_) => Duration::from_millis(10),
+        }
+    }
+
     fn silent(error: &std::io::Error) -> Answer {
         Answer::failed(format!("the fetcher did not answer: {error}"))
     }

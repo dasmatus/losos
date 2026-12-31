@@ -115,3 +115,20 @@ async fn what_stops_it_is_said() {
     let repo = ended(&mut tour).await;
     assert_eq!(repo["importing"]["trouble"], "network");
 }
+
+#[actix_web::test]
+async fn one_answer_that_never_came_does_not_stop_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let site = Site::at(tmp.path());
+    site.fill();
+    site.fall_silent();
+    let mut tour = Tour::at(tmp.path()).await;
+    let input = json!({ "input": { "address": "octo/garden" } });
+    tour.eva("repoImport", input).await;
+    let repo = ended(&mut tour).await;
+    assert_eq!(repo["importing"], Value::Null, "{repo}");
+    assert!(
+        !tmp.path().join("api.silent").exists(),
+        "it was silent once"
+    );
+}
