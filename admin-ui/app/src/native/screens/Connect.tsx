@@ -1,5 +1,6 @@
 /* Connect: which box, the box's certificate when it is its own, then the
  * sign-in with `losos` (use-enter.ts), which ends at the box or at Set up.
+ * An app just started goes straight to the box opened last (use-straight.ts).
  * There is no screen to wait on: boxes that answer join the one shown. */
 
 import * as React from "react";
@@ -11,16 +12,20 @@ import { Find } from "./Find";
 import { Person } from "./Person";
 import { Refused } from "./Refused";
 import { SigningIn } from "./SigningIn";
+import { Straight } from "./Straight";
 import { Type } from "./Type";
 import { useConnect } from "./use-connect";
 import { useEnter } from "./use-enter";
+import { useStraight } from "./use-straight";
 
 export function Connect({ last }: { last: View }) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const entering = useEnter(last);
-  const known = useBoxes(last.url);
+  const known = useBoxes(last.url ?? last.straight);
   const [address, setAddress] = React.useState(last.url === null ? "" : called(last.url));
-  const { step, asking, move, connect, trust } = useConnect(entering, canvas);
+  const connecting = useConnect(entering, canvas);
+  const { step, asking, move, connect, trust } = connecting;
+  const straight = useStraight(last.straight, connecting, entering);
 
   const again = () => {
     known.look();
@@ -36,6 +41,7 @@ export function Connect({ last }: { last: View }) {
   const pick = (url: string) => (url === edge?.url ? move({ kind: "person" }) : void connect(url));
 
   const screen = () => {
+    if (straight !== null) return <Straight url={straight} asking={asking !== null} onOther={() => connecting.leave({ kind: "type" })} />;
     if (entering.stage !== null) return <SigningIn entering={entering} />;
     if (step.kind === "certificate") return <Certificate probe={step.probe} onSame={() => trust(step.probe)} onBack={back} />;
     if (step.kind === "changed" || step.kind === "refused") {

@@ -94,6 +94,14 @@ page.
 </TabItem>
 </Tabs>
 
+### Start the app \{#start-the-app}
+
+The first time, the app asks which box is yours. From then on it opens the box
+you used last as soon as it starts. If that box does not answer, or shows
+another certificate, the app says so and lets you choose. **It is another one**
+stops the wait for a box that is slow to answer. To go to another box later,
+use **Switch box**.
+
 ### Set up the computer from the app \{#set-up-from-the-app}
 
 On 64-bit x86 Linux the app, unless it is the Flatpak, also sets up `losos`,

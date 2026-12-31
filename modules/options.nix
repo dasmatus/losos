@@ -3227,7 +3227,7 @@ in
 
     installer.unlock = lib.mkOption {
       type = lib.types.enum [
-        "ask"
+        "auto"
         "tpm"
         "keyfile"
         "tang"
@@ -3237,16 +3237,15 @@ in
         let
           v = builtins.getEnv "LOSOS_UNLOCK";
         in
-        if v == "" then "ask" else v;
-      defaultText = lib.literalExpression ''"ask" (or $LOSOS_UNLOCK in an impure build)'';
+        if v == "" then "auto" else v;
+      defaultText = lib.literalExpression ''"auto" (or $LOSOS_UNLOCK in an impure build)'';
       description = ''
         How the installed box's disk is unlocked, fixed on this medium as an
-        override. `ask` (the published medium) lets the installer's screen
-        ask where a TPM2 is seen, and take Automatic after 30 s: the edge's
-        Tang key when the medium's edge answers `/health`, unless edgeless,
-        otherwise the TPM2, or the keyfile where no chip is visible. Any
-        other value fixes it and shows no menu: `tpm` seals the key to the
-        TPM2, `keyfile` keeps it on the boot partition (`--no-tpm`), `tang`
+        override. `auto` (the published medium) lets the installer decide by
+        itself: the edge's Tang key when the medium's edge answers
+        `/health`, unless edgeless, otherwise the TPM2, or the keyfile where
+        no chip is visible. Any other value fixes it: `tpm` seals the key to
+        the TPM2, `keyfile` keeps it on the boot partition (`--no-tpm`), `tang`
         adds the Tang server named by `losos.installer.unlockTang`,
         `tang-edge` adds the medium's edge. A flag typed on the installer's
         command line still outranks it. `LOSOS_UNLOCK` sets it in an impure

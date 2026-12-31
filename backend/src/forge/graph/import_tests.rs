@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 /// The repository once its import has ended.
-async fn ended(tour: &mut Tour) -> Value {
+pub(super) async fn ended(tour: &mut Tour) -> Value {
     for _ in 0..200 {
         let repo = tour
             .eva("repo", json!({ "owner": "eva", "repo": "garden" }))

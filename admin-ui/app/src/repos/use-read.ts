@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Pace, type Load } from "@/kept/answer";
-import { askAgain, askShown, keep, readAhead, useKept, useKeptAside, useKeptCard } from "@/kept/use-kept";
+import { askAgain, askShown, forget, keep, readAhead, useKept, useKeptAside, useKeptCard } from "@/kept/use-kept";
 import { GitError } from "./ask";
 
 /* How the pages of LosOS Repos read. Each question has a key that says all
@@ -69,15 +69,25 @@ export function useReadAside<T>(question: Question<T> | null): Told<T> & { reloa
 const nobody = () => Promise.resolve({ data: null, error: null });
 
 /** Ask again for what a change here has moved, wherever it is shown. */
-export function reread(...questions: Question<unknown>[]): void {
-  for (const { key } of questions) void askAgain(key);
+export async function reread(...questions: Question<unknown>[]): Promise<void> {
+  await Promise.all(questions.map(({ key }) => askAgain(key)));
 }
 
-/** Ask again for all that is on screen about one repository. Such a question's
- *  key names the owner and the repository first (questions.ts). */
+/** Whether a question is about one repository: its key then names the owner
+ *  and the repository first (questions.ts). */
+function about(owner: string, repo: string): (key: string) => boolean {
+  const named = JSON.stringify([owner, repo]).slice(0, -1);
+  return (key) => /^git \S+ /u.test(key) && key.slice(key.indexOf(" ", 4) + 1).startsWith(named);
+}
+
+/** Ask again for all that is on screen about one repository. */
 export function rereadShown(owner: string, repo: string): void {
-  const about = JSON.stringify([owner, repo]).slice(0, -1);
-  askShown((key) => /^git \S+ /u.test(key) && key.slice(key.indexOf(" ", 4) + 1).startsWith(about));
+  askShown(about(owner, repo));
+}
+
+/** A repository just made is not the one that had its name before. */
+export function madeAnew(owner: string, repo: string): void {
+  forget(about(owner, repo));
 }
 
 /** Keep an answer that came with another one. */

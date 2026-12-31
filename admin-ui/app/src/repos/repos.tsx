@@ -18,7 +18,7 @@ import { ErrorAlert, explain, VisibilityBadge, VisibilityField } from "./parts";
 import { ImportButton } from "./import-dialog";
 import { ask } from "./questions";
 import { useFaces, useMe, useVisitor } from "./store";
-import { useRead } from "./use-read";
+import { madeAnew, useRead } from "./use-read";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
 
@@ -122,6 +122,7 @@ function NewRepoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           setBusy(true);
           git.createRepo(trimmed, description.trim(), visibility).then(
             (repo) => {
+              madeAnew(repo.owner.login, repo.name);
               onOpenChange(false);
               navigate(gp(`/${repo.owner.login}/${repo.name}`));
             },

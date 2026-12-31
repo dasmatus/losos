@@ -23,31 +23,51 @@ export function useConnect(entering: Entering, canvas: React.RefObject<HTMLCanva
   /** The address being asked, while it is. */
   const [asking, setAsking] = React.useState<string | null>(null);
   const moving = React.useRef(new AbortController());
+  const turn = React.useRef(0);
+
+  /** The question ends with the screen that answers it, not before. */
+  const arrive = (next: Step) => {
+    setAsking(null);
+    setStep(next);
+  };
 
   const move = (next: Step) => {
     moving.current.abort();
     moving.current = new AbortController();
-    void wipe(canvas.current, () => flushSync(() => setStep(next)), moving.current.signal);
+    void wipe(canvas.current, () => flushSync(() => arrive(next)), moving.current.signal);
   };
 
-  const ask = async (target: string): Promise<Step | null> => {
+  const ask = async (target: string): Promise<Step | { kind: "in"; url: string }> => {
     try {
       const probe = await glue.probe(target);
       if (probe.changed) return { kind: "changed", url: probe.url };
       if (probe.certificate !== null && probe.pinned === null) return { kind: "certificate", probe };
-      void entering.enter(probe.url, null);
-      return null;
+      return { kind: "in", url: probe.url };
     } catch (refused) {
       const silent = refused instanceof GlueError && refused.code === "losos::unreachable";
       return { kind: "refused", url: target, said: words(refused), silent };
     }
   };
 
-  const connect = async (target: string) => {
+  const connect = async (target: string, enter = (url: string) => entering.enter(url, null)) => {
+    turn.current += 1;
+    const mine = turn.current;
     setAsking(target);
     const next = await ask(target);
+    // Someone who did not wait for the answer is elsewhere by now.
+    if (mine !== turn.current) return;
+    if (next.kind !== "in") {
+      move(next);
+      return;
+    }
     setAsking(null);
-    if (next !== null) move(next);
+    void enter(next.url);
+  };
+
+  /** Ask no longer, and go to `next`. */
+  const leave = (next: Step) => {
+    turn.current += 1;
+    move(next);
   };
 
   const trust = (probe: Probe) => {
@@ -55,5 +75,5 @@ export function useConnect(entering: Entering, canvas: React.RefObject<HTMLCanva
     void entering.enter(probe.url, probe.certificate);
   };
 
-  return { step, asking, move, connect, trust };
+  return { step, asking, move, connect, leave, trust };
 }

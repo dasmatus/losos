@@ -16,6 +16,7 @@ mod accounts;
 mod attachments;
 mod auto_merges;
 mod comments;
+mod deleting;
 mod drafts;
 mod imports;
 mod issue_files;
@@ -654,12 +655,6 @@ impl Store {
             "UPDATE repos SET updated = ?2 WHERE id = ?1",
             params![id, super::now()],
         )?;
-        Ok(())
-    }
-
-    pub(crate) fn delete_repo(&self, id: i64) -> anyhow::Result<()> {
-        self.conn()
-            .execute("DELETE FROM repos WHERE id = ?1", [id])?;
         Ok(())
     }
 

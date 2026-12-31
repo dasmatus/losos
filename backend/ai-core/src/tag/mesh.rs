@@ -8,6 +8,7 @@ use alloc::string::{String, ToString};
 use serde_json::{json, Value};
 
 use super::Limit;
+use crate::writing::Writing;
 
 /// The mesh's head for one model.
 #[derive(Debug, Clone, Copy, losos_fields::Fields)]
@@ -39,7 +40,7 @@ impl MeshHead<'_> {
             "model": self.model,
             "stream": false,
             "messages": [
-                { "role": "system", "content": "You are LosOS Tag. Answer from the material alone." },
+                { "role": "system", "content": Writing::with("You are LosOS Tag. Answer from the material alone.") },
                 { "role": "user", "content": prompt },
             ],
         })

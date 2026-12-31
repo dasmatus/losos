@@ -50,8 +50,7 @@ import { ListTools } from "./list-tools";
 import { RoomList } from "./room-list";
 import { isStartNotice, liveCall } from "./rtc";
 import { SecurityDialog, useTrust, VerificationDialog } from "./security";
-import { KeysButton } from "./keys/keys-button";
-import { useChatKeys } from "./keys/use-chat-keys";
+import { OpenKeys, useChatKeys } from "./keys/use-chat-keys";
 import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, signedOutListeners } from "./session";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
@@ -317,7 +316,6 @@ function ChatHome({ signed }: { signed: Signed }) {
               {isMobile && (
                 <h1 className="flex h-14 shrink-0 items-center border-b border-hair px-4 text-[15px] font-semibold tracking-tight">{t("chat.list.label")}</h1>
               )}
-              <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
               {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
                 <p className="px-2 py-1 text-[12.5px] text-warn">{t("chat.offline")}</p>
               ) : null}
@@ -341,7 +339,9 @@ function ChatHome({ signed }: { signed: Signed }) {
             onBack={() => setCurrent(null)}
           />
         ) : room !== null ? (
-          <RoomView key={room.roomId} signed={signed} room={room} thread={thread} onOpen={setCurrent} onBack={() => setCurrent(null)} onDialog={setDialog} />
+          <OpenKeys value={() => setDialog("security")}>
+            <RoomView key={room.roomId} signed={signed} room={room} thread={thread} onOpen={setCurrent} onBack={() => setCurrent(null)} onDialog={setDialog} />
+          </OpenKeys>
         ) : (
           <NothingOpen me={me} />
         )}
@@ -364,7 +364,7 @@ function ChatHome({ signed }: { signed: Signed }) {
       )}
       <SecurityDialog
         client={client}
-        chatKeys={chatKeys.keys}
+        chatKeys={chatKeys}
         trust={trust}
         open={dialog === "security"}
         onOpenChange={(o) => setDialog(o ? "security" : null)}

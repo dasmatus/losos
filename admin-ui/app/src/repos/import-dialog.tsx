@@ -12,6 +12,7 @@ import { ArrowDown } from "@keyline-icons/react";
 import type { Repo, Visibility } from "./api";
 import { explain, VisibilityField } from "./parts";
 import { gp } from "./paths";
+import { madeAnew } from "./use-read";
 
 /** Opens the form that brings a repository over from GitHub. */
 export function ImportButton() {
@@ -53,6 +54,7 @@ function ImportForm({ titleId, close }: { titleId: string; close: () => void }) 
     setError(null);
     repoImport<Repo>({ input: { address: address.trim(), token: token.trim(), name: name.trim(), visibility } }).then(
       (repo) => {
+        madeAnew(repo.owner.login, repo.name);
         close();
         navigate(gp(`/${repo.owner.login}/${repo.name}`));
       },

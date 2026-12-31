@@ -80,14 +80,16 @@ Passkey, den dein Telefon oder dein Passwortmanager synchronisiert,
 funktioniert überall, wo du dort angemeldet bist. Ein
 Sicherheitsschlüssel funktioniert dort, wo du ihn ansteckst.
 
-Fragt dein Browser nicht von selbst, zeigt Chat eine kleine Schaltfläche
-**Nachrichten entsperren** (oder **Nachrichtenschlüssel aufbewahren** auf
-deinem ersten Gerät). Klick darauf und bestätige den Passkey.
+Fragt dein Browser nicht von selbst oder hast du seine Abfrage
+geschlossen, öffne **Nachrichtenschlüssel** unter der Liste der
+Unterhaltungen, klick auf **Passkey verwenden** und bestätige ihn. Eine
+Nachricht, die dieses Gerät noch nicht lesen kann, hat daneben eine
+Schaltfläche **Nachrichtenschlüssel**, die dieselbe Stelle öffnet.
 
 Ein Passkey gehört zu einer Adresse der Box. Öffnest du Chat unter einer
 anderen Adresse (etwa ihrer IP-Adresse statt ihres `.local`-Namens) oder
 in einem Browser, der Schlüssel nicht mit einem Passkey versiegeln kann,
-öffnet dieselbe Schaltfläche **Nachrichtenschlüssel**: Gib dort deinen
+nimm einen der anderen Wege unter **Nachrichtenschlüssel**: Gib dort deinen
 Wiederherstellungsschlüssel ein, oder bestätige das neue Gerät von einem,
 das du schon verwendest, indem du die Emoji vergleichst, die beide zeigen.
 Sobald du den Wiederherstellungsschlüssel eingegeben hast, versiegelt
