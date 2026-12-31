@@ -14,7 +14,7 @@ export function LockedMessage() {
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-ink italic">
       <KeylineIcon icon={Lock} className="size-4" />
       <p>{t("chat.message.undecryptable")}</p>
-      <Button variant="secondary" size="xs" className="not-italic" onClick={open}>
+      <Button variant="link" size="inline" className="not-italic" onClick={open}>
         {t("chat.security.title")}
       </Button>
     </div>
