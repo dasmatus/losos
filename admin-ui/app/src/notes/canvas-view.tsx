@@ -1,11 +1,12 @@
 import * as React from "react";
+import { bareCanvas, isCanvas } from "@/lib/canvas-files";
 import { cn } from "@/lib/utils";
 import { renderNote, type Resolver } from "./markdown";
 import { isNote, noteName } from "./links";
 import { useNotesReady } from "./note-view";
 import "./note.css";
 
-/* An Obsidian canvas (.canvas, JSON Canvas 1.0) read as a page: its cards
+/* A canvas (.canvas, or .canvasx packed with its pictures) read as a page: its cards
  * in reading order, top to bottom and left to right, with each group's
  * label above the cards inside it. Text cards are Markdown, file cards
  * link the note or show the picture, link cards link out. Laying the cards
@@ -130,7 +131,7 @@ function CanvasCard({ node, resolver, onOpen }: { node: CanvasNode; resolver: Re
   }
   if (node.type === "file") {
     const file = node.file ?? "";
-    const note = isNote(file) || /\.canvas$/i.test(file) ? resolver.note(file) : null;
+    const note = isNote(file) || isCanvas(file) ? resolver.note(file) : null;
     if (note !== null) {
       return (
         <a
@@ -143,7 +144,7 @@ function CanvasCard({ node, resolver, onOpen }: { node: CanvasNode; resolver: Re
           className={cn(box, "block font-medium text-accent hover:bg-sunk")}
           data-canvas-card="note"
         >
-          {noteName(note.path).replace(/\.canvas$/i, "")}
+          {bareCanvas(noteName(note.path))}
         </a>
       );
     }

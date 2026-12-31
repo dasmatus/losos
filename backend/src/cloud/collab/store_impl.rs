@@ -85,14 +85,8 @@ impl CollabStore for CloudStore {
             .store
             .read_bytes(e.owner(), e.path())
             .map_err(io_err)?;
-        // A packed LosOS Office document opens as its plain document; live
-        // editing never sees the archive container.
-        if crate::office::archive::is_packed(e.name()) {
-            let package = crate::office::archive::unpack(&raw).map_err(io::Error::other)?;
-            Ok(package.into_document().into_bytes())
-        } else {
-            Ok(raw)
-        }
+        // Live editing never sees a packed document's archive.
+        crate::office::archive::Plain::read(e.name(), raw).map_err(io::Error::other)
     }
 
     fn write(
@@ -107,7 +101,7 @@ impl CollabStore for CloudStore {
         if e.dir() {
             return Err(io::Error::other("a folder").into());
         }
-        // A packed LosOS Office document keeps its archive: only the document
+        // A packed document keeps its archive: only the document
         // member is swapped, media and manifest are preserved.
         let committed: Vec<u8>;
         let commit_bytes: &[u8] = if crate::office::archive::is_packed(e.name()) {

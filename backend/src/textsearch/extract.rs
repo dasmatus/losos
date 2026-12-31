@@ -8,6 +8,8 @@
 //! * `OpenDocument` text, spreadsheets, presentations and drawings, and Word,
 //!   Excel and `PowerPoint` files in their XML formats: the XML inside the zip,
 //!   with the tags taken out;
+//! * LosOS's packed documents and diagrams, through `xz`: the text alone, not
+//!   their pictures;
 //! * PDF, through poppler's `pdftotext`, when the unit has it.
 //!
 //! Pictures, audio, video, archives and the old binary Office formats are
@@ -15,6 +17,7 @@
 //! [`ReadLimit::Text`] bytes of text are kept per file, a zip member is read
 //! to at most 32 MiB however small it claims to be, and `pdftotext` gets 20 seconds.
 
+use crate::office::archive::Plain;
 use losos_search_core::kind::Kind;
 use losos_search_core::limits::ReadLimit;
 use losos_search_core::markup::Markup;
@@ -35,6 +38,7 @@ pub fn extract(path: &Path, size: u64, pdftotext: Option<&Path>) -> Option<Strin
         Kind::Plain => read_plain(path)?,
         Kind::Markup => Markup::text(&read_plain(path)?),
         Kind::Sniff => sniff(path)?,
+        Kind::Packed => PlainText::of(&Plain::peek(path, ReadLimit::Plain as usize)?)?,
         Kind::Pdf => pdf(path, size, pdftotext?)?,
         office => {
             if size > ReadLimit::Document as u64 {

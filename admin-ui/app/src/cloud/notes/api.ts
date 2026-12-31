@@ -3,6 +3,7 @@
  * and written through the files API. */
 
 import { cacheDoc, docKeyFor, getPendingForKey, isNetworkError, queueOfflineEdit, readDoc, remotePut } from "@/offline/db";
+import { insideUrl, isPackedCanvas } from "@/lib/canvas-files";
 import type { AskOptions } from "@/graph/cookie";
 import * as graph from "@/graph/cloud/notes";
 import type { Hit, Source, VaultIndex } from "@/notes/vault";
@@ -72,7 +73,7 @@ export async function readText(path: string, { signal, quiet = false }: AskOptio
   if (signal !== undefined) init.signal = signal;
   let res: Response;
   try {
-    res = await fetch(contentUrl(path), init);
+    res = await fetch(`${contentUrl(path)}${isPackedCanvas(path) ? "&unpack=1" : ""}`, init);
   } catch (err) {
     if (isAbort(err)) throw err;
     return serveCached(err);
@@ -154,7 +155,7 @@ export function noteHref(root: string, path: string, sub = ""): string {
 export function cloudSource(root: string): Source {
   return {
     text: async (path, signal) => (await readText(joinPath(root, path), { signal })).text,
-    fileUrl: (path) => contentUrl(joinPath(root, path)),
+    fileUrl: (path, inside) => (inside ? insideUrl(inside.id, inside.name) : contentUrl(joinPath(root, path))),
     href: (path, sub) => noteHref(root, path, sub),
     search: async (text, signal) => (await notes.search(root, text, signal)).hits,
   };

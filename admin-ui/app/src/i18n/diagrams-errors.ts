@@ -83,9 +83,14 @@ export default defineMessages({
     de: "Diese Vorlage gibt es nicht mehr.",
   },
   "dg.err.notACanvas": {
-    en: "That file is not a .canvas file.",
-    sk: "Tento súbor nie je súbor .canvas.",
-    de: "Diese Datei ist keine .canvas-Datei.",
+    en: "That file is not a .canvasx or .canvas file.",
+    sk: "Tento súbor nie je súbor .canvasx ani .canvas.",
+    de: "Diese Datei ist keine .canvasx- oder .canvas-Datei.",
+  },
+  "dg.err.packedAway": {
+    en: "LosOS Cloud packs and opens .canvasx files, and it did not answer.",
+    sk: "Súbory .canvasx balí a otvára LosOS Cloud a ten neodpovedal.",
+    de: "LosOS Cloud packt und öffnet .canvasx-Dateien und hat nicht geantwortet.",
   },
   "dg.err.notAColor": { en: "That is not a colour.", sk: "Toto nie je farba.", de: "Das ist keine Farbe." },
   "dg.err.notReadable": {

@@ -1,6 +1,6 @@
 /* The File menu: a new diagram, opening one from this computer or LosOS
- * Cloud, saving it there, downloading it as .canvas, and a picture of it as
- * SVG or PNG. */
+ * Cloud, saving it there, downloading it as .canvasx or .canvas, and a
+ * picture of it as SVG or PNG. */
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ export function FileMenu() {
   const t = useT();
   const picker = React.useRef<HTMLInputElement>(null);
   const [cloud, setCloud] = React.useState<"open" | "save" | null>(null);
-  const f = ops().files;
+  const { files: f, downloads: d } = ops();
   // The menu's items, in the search on every page. The bar's own buttons
   // are found there as they are.
   useAppActions(t("dg.title"), [
@@ -27,9 +27,10 @@ export function FileMenu() {
     { id: "cloud-open", title: t("dg.file.cloudOpen"), icon: Cloud, words: "open cloud", hidden: !s.cloud, run: () => setCloud("open") },
     { id: "cloud-save", title: t("dg.file.cloudSave"), icon: CloudUpload, words: "save cloud", hidden: !s.cloudFile, run: () => void f.saveQuick() },
     { id: "cloud-save-as", title: t("dg.file.cloudSaveAs"), icon: CloudUpload, words: "save as copy cloud", hidden: !s.cloud, run: () => setCloud("save") },
-    { id: "download", title: t("dg.file.download"), icon: Download, words: "download export canvas", run: () => void f.download() },
-    { id: "svg", title: t("dg.file.svg"), icon: Image, words: "export picture svg", run: () => void f.picture("svg") },
-    { id: "png", title: t("dg.file.png"), icon: Image, words: "export picture png", run: () => void f.picture("png") },
+    { id: "download", title: t("dg.file.download"), icon: Download, words: "download export canvas canvasx", run: () => void d.packed() },
+    { id: "download-plain", title: t("dg.file.downloadPlain"), icon: Download, words: "download export canvas obsidian", run: () => void d.plain() },
+    { id: "svg", title: t("dg.file.svg"), icon: Image, words: "export picture svg", run: () => void d.picture("svg") },
+    { id: "png", title: t("dg.file.png"), icon: Image, words: "export picture png", run: () => void d.picture("png") },
   ]);
   return (
     <>
@@ -56,15 +57,16 @@ export function FileMenu() {
             </>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => void f.download()} data-testid="file-download">{t("dg.file.download")}</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void f.picture("svg")} data-testid="file-svg">{t("dg.file.svg")}</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void f.picture("png")} data-testid="file-png">{t("dg.file.png")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void d.packed()} data-testid="file-download">{t("dg.file.download")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void d.plain()} data-testid="file-download-plain">{t("dg.file.downloadPlain")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void d.picture("svg")} data-testid="file-svg">{t("dg.file.svg")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void d.picture("png")} data-testid="file-png">{t("dg.file.png")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <input
         ref={picker}
         type="file"
-        accept=".canvas,application/json"
+        accept=".canvasx,.canvas,application/json"
         hidden
         data-testid="open-file"
         onChange={(e) => {

@@ -48,7 +48,7 @@ pub struct Vault {
     name: String,
     folder_id: i64,
     notes: Vec<Note>,
-    /// JSON Canvas files (`.canvas`), with the links their nodes make.
+    /// JSON Canvas files (`.canvas`, `.canvasx`), with the links their nodes make.
     canvases: Vec<Note>,
     files: Vec<Attachment>,
     /// Folders, for the tree, even the empty ones.
@@ -60,7 +60,7 @@ pub struct Vault {
 pub enum NoteKind {
     /// `.note`, MDX, which new notes are, or `.md` as before.
     Markdown,
-    /// `.canvas`, JSON Canvas.
+    /// `.canvas`, JSON Canvas, or `.canvasx`, one packed with its pictures.
     Canvas,
 }
 
@@ -76,17 +76,23 @@ impl NoteKind {
         };
         if ends_with(".note") || ends_with(".md") {
             Some(NoteKind::Markdown)
-        } else if ends_with(".canvas") {
+        } else if ends_with(".canvas") || ends_with(".canvasx") {
             Some(NoteKind::Canvas)
         } else {
             None
         }
     }
 
+    /// The bytes of the longest file that is read.
+    #[must_use]
+    pub const fn longest() -> usize {
+        2 << 20
+    }
+
     /// Whether a file of `size` bytes is read, or only listed.
     #[must_use]
     pub fn is_read(size: u64) -> bool {
-        size <= 2 << 20
+        size <= Self::longest() as u64
     }
 
     /// What `text` says about itself.

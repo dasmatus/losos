@@ -1,6 +1,6 @@
 //! The members a packed document may have, by name.
 
-use super::{ArchiveError, PackageLimits};
+use super::{ArchiveError, Kind, PackageLimits};
 use crate::file_name::FileName;
 use alloc::borrow::Cow;
 use alloc::format;
@@ -26,16 +26,31 @@ impl MemberName {
         "manifest.json"
     }
 
-    pub(super) const fn document() -> &'static str {
-        "document.mdx"
+    /// The member a document of `kind` is in.
+    #[must_use]
+    pub const fn document(kind: Kind) -> &'static str {
+        match kind {
+            Kind::Canvas => "document.canvas",
+            Kind::Paper | Kind::Slides | Kind::Template => "document.mdx",
+        }
     }
 
-    pub(super) const fn media_prefix() -> &'static str {
+    /// The document member a package of `kind` may not have.
+    pub(super) const fn other_document(kind: Kind) -> &'static str {
+        match kind {
+            Kind::Canvas => Self::document(Kind::Paper),
+            Kind::Paper | Kind::Slides | Kind::Template => Self::document(Kind::Canvas),
+        }
+    }
+
+    /// Where the pictures are; a canvas names them with it.
+    #[must_use]
+    pub const fn media_prefix() -> &'static str {
         "media/"
     }
 
     /// The member that holds the picture `name`.
-    pub(super) fn media(name: &str) -> String {
+    pub(crate) fn media(name: &str) -> String {
         format!("{}{name}", Self::media_prefix())
     }
 
@@ -74,8 +89,11 @@ impl MemberName {
             Some(PackageLimits::mimetype())
         } else if name == Self::manifest() {
             Some(PackageLimits::manifest())
-        } else if name == Self::document() {
-            Some(PackageLimits::document() as u64)
+        } else if let Some(kind) = [Kind::Paper, Kind::Canvas]
+            .into_iter()
+            .find(|kind| name == Self::document(*kind))
+        {
+            Some(PackageLimits::document(kind) as u64)
         } else {
             name.strip_prefix(Self::media_prefix())
                 .filter(|media| Self::valid_media(media))

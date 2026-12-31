@@ -1,6 +1,7 @@
 import * as React from "react";
 import { filesSearch } from "@/graph/cloud/files";
 import { trackerIssues } from "@/graph/repos/tracker-issues";
+import { isCanvas } from "@/lib/canvas-files";
 import { getProfiles, searchAll, type Profile, type TagSearchHit } from "@/lib/api";
 
 /* @ tags: a person on this box, a file in the signed-in person's LosOS
@@ -11,12 +12,11 @@ import { getProfiles, searchAll, type Profile, type TagSearchHit } from "@/lib/a
  *
  *   a person   @eva                                  (their sign-in name)
  *   a Matrix ID @tag-chief-of-staff:mattbox.local    (LosOS Chat)
- *   a file     [@plan.canvas](/diagrams?file=...)    (a link on this box)
+ *   a file     [@plan.canvasx](/diagrams?file=...)   (a link on this box)
  *   an issue   [LOS-12 Fix the header](/repos/issues/LOS-12)
  *
- * People come from GET /api/profiles, files from the Cloud service's own
- * search (`filesSearch` of its GraphQL API), issues from LosOS Repos's
- * (`trackerIssues` of its own), and the rest from GET /api/search.
+ * People come from GET /api/profiles, files and issues from the GraphQL
+ * APIs of LosOS Cloud and LosOS Repos, the rest from GET /api/search.
  * Any source failing leaves the others. A composer that has room members
  * (LosOS Chat) feeds them in as extras so people and bots sit first. */
 
@@ -71,7 +71,7 @@ export function usePeople(): ReadonlyMap<string, Profile> {
 /** Where a file mention goes: a diagram opens in Diagrams, anything else in
  * its folder in LosOS Cloud with the file marked. */
 export function fileHref(entry: CloudEntry): string {
-  if (!entry.dir && /\.canvas$/i.test(entry.name)) return `/diagrams?file=${encodeURIComponent(entry.path).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))}`;
+  if (!entry.dir && isCanvas(entry.name)) return `/diagrams?file=${encodeURIComponent(entry.path).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))}`;
   return `/cloud/files?fileid=${entry.id}`;
 }
 

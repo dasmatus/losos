@@ -81,7 +81,7 @@ impl Routing {
                 let segs: Vec<&str> = named.iter().map(String::as_str).collect();
                 crate::cloud::calendar::Routes::api(&req, &state.cloud, &who, &segs, body).await
             }
-            Door::Api => api::handle(&req, cloud, &who, body).await,
+            Door::Api => api::handle(&req, &state.cloud, &who, body).await,
             Door::Ocs => crate::cloud::share::ocs(&req, cloud, &who, body).unwrap_or_else(|| {
                 nc::ocs(
                     &req,

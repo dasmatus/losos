@@ -1,5 +1,5 @@
 /* Opening a diagram from LosOS Cloud, and saving one there: the person's
- * folders and .canvas files, one folder at a time, and a name for a save. */
+ * folders and diagrams, one folder at a time, and a name for a save. */
 
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
@@ -13,9 +13,10 @@ import { RowButton } from "@/components/ui/row-button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useT } from "@/lib/i18n-react";
+import { isCanvas } from "@/lib/canvas-files";
 import { ops } from "../ops";
 import { useDiagram } from "../store";
-import { CloudFail, type CloudEntry, DiagramFiles, joinPath, listFolder, parentOf } from "./cloud";
+import { CloudFail, type CloudEntry, joinPath, listFolder, parentOf } from "./cloud";
 import { File, Folder } from "@keyline-icons/react";
 
 export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; onClose: () => void }) {
@@ -69,7 +70,7 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
   const save = async (over: CloudEntry | null) => {
     let file = name.trim().replace(/[/\\]/g, "-");
     if (!file) return;
-    if (!DiagramFiles.pattern.test(file)) file += ".canvas";
+    if (!isCanvas(file)) file += ".canvasx";
     const path = joinPath(folder, file);
     const there = entries?.find((e) => !e.dir && e.path === path) ?? null;
     if (there && !over && s.cloudFile?.path !== path) {

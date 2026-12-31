@@ -267,6 +267,8 @@ are included.
   (64 MiB packed, 160 MiB unpacked, 32 MiB a picture). Anything else is
   refused whole.
 
+Diagrams are packed the same way, as `.canvasx`: see [Diagrams](../in-depth/diagrams#files).
+
 The plain formats keep working; nothing is converted unless you ask.
 
 ## What stays private
