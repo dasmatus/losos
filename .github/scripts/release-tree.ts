@@ -5,6 +5,7 @@
 import { CrateVersion } from "./crate-version.ts";
 import { run } from "./run-command.ts";
 import { withVersion } from "./sync-version.ts";
+import { WorkspaceMembers } from "./workspace-members.ts";
 
 export class ReleaseTree {
   private readonly written: string[] = [];
@@ -24,10 +25,13 @@ export class ReleaseTree {
   }
 
   // A tree older than the shared version has crates with versions of their
-  // own; its lock and manifests stay as they were tagged.
+  // own; its lock and manifests stay as they were tagged. A crate outside
+  // the workspace, such as a test's fixture, is not asked.
   private async setCrates(version: string): Promise<void> {
     const listed = run(["git", "-C", this.top, "ls-files", "*/Cargo.toml"]).stdout;
-    const paths = listed.split("\n").filter(Boolean);
+    const rootFile = Bun.file(`${this.top}/Cargo.toml`);
+    const members = WorkspaceMembers.read((await rootFile.exists()) ? await rootFile.text() : "");
+    const paths = listed.split("\n").filter((path) => members.has(path.replace(/\/Cargo\.toml$/, "")));
     const manifests = await Promise.all(paths.map((path) => Bun.file(`${this.top}/${path}`).text()));
     if (manifests.length === 0 || !manifests.every(CrateVersion.inherits)) {
       console.log("the crates of this tree have versions of their own; leaving them");
