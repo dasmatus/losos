@@ -98,9 +98,7 @@ impl Site {
 
     fn program(&self, name: &str, script: &str) {
         let path = self.dir.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-        std::fs::set_permissions(&path, mode).unwrap();
+        crate::stand_in::StandIn::write(&path, &format!("#!/bin/sh\n{script}\n"));
     }
 
     /// What the API answers on `path`.

@@ -115,6 +115,8 @@ pub mod sheets;
 pub mod signin;
 pub mod signon;
 pub mod site;
+#[cfg(test)]
+mod stand_in;
 pub mod store;
 pub mod super_duper_secure;
 pub mod supervisor;
