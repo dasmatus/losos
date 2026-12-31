@@ -41,11 +41,13 @@ impl Auth {
                 },
             ),
             (
-                "tui.app.tooOld",
+                "tui.app.noStart",
                 Entry {
-                    en: Text::One("The published losos ({version}) is too old for this app"),
-                    sk: Text::One("Vydaný losos ({version}) je pre túto aplikáciu príliš starý"),
-                    de: Text::One("Das veröffentlichte losos ({version}) ist für diese App zu alt"),
+                    en: Text::One("The app put losos at {path}, but it does not start there"),
+                    sk: Text::One("Aplikácia uložila losos do {path}, ale nedá sa tam spustiť"),
+                    de: Text::One(
+                        "Die App hat losos unter {path} abgelegt, es startet dort aber nicht",
+                    ),
                 },
             ),
             (
