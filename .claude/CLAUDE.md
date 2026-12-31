@@ -62,7 +62,7 @@ administrator's password rules on Rhai, `no_std`, also built for wasm32) with
 `backend/editor-core` (what a code editor asks of a language), `backend/script-check-core` (the mistakes in a mini-app, with oxc), `backend/code-help-core`
 (help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{admission,agents,edge,
 host,market,mcp,mesh,owner,wire}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
-`mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
+`mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/repair-core` (what a repair with OpenCode may send and change, `no_std`), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
 search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
 `backend/convert` (number conversions they share), `backend/hivemind`
@@ -716,6 +716,21 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   purpose: the 1.5B model cannot call tools. The prompts are chat turns with
   examples: `backend/ai-core/src/builder/{widget,app}-prompt.md`. No edge,
   no key, no charge.
+- `repair.nix` + `backend/repair-core` + `backend/src/repair/`
+  (`losos.repair.*`, off by default, needs `losos.ai.disable` off too):
+  OpenCode's hosted models find out why an app or a Store service does not
+  start. This is the one AI feature that leaves the box, so what it may do is
+  code, not a prompt: every image is first proven public by asking its
+  registry as a stranger (`probe.rs`; a registry off the list, or no clear
+  answer, is private), names and values are veiled (`veil.rs`), the log is
+  redacted, and an answer is a list of typed changes checked in `guard.rs`.
+  A change that does not help is taken back, also after a restart
+  (`repair-undo.json`). No switch may let a private image through. OpenCode
+  runs in `losos-repair.service`: rootful podman over a read-only root file
+  system from the store with no shell, uid 8010, an nft table that leaves it
+  https to public IPv4 addresses. It is told nothing of the box; lososd hands
+  it a prompt on stdin and reads its output. `nix/tests/repair.nix` boots it
+  against stand-ins for the models and the registries.
 - Your apps (`backend/src/{user_apps,jsx}.rs`, `admin-ui/app/src/apps/`,
   `src/app-frame/`): an app is one React component in JSX that lososd
   parses, checks for names that do not exist and compiles with oxc, then

@@ -57,9 +57,7 @@ impl Gate {
                 log_line(&countdown.log_line("any key"));
                 splash.show(&countdown.rows(Countdown::length()));
                 let tick = |left| splash.show(&countdown.rows(left));
-                splash
-                    .key(None, Some(Countdown::length()), tick)
-                    .is_some()
+                splash.key(None, Some(Countdown::length()), tick).is_some()
             }
             Self::Terminal => {
                 log_line(&countdown.log_line("Enter"));

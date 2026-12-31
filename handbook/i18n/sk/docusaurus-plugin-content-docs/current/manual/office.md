@@ -85,7 +85,7 @@ Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, z
 
 V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže na celej obrazovke aktuálnu snímku a nič iné.
 
-Pri druhej obrazovke idú snímky na tú väčšiu a zobrazenie pre prezentujúceho zostane na druhej: táto a ďalšia snímka, vaše poznámky a čas. Prvý raz sa prehliadač spýta, či LosOS smie vidieť vaše obrazovky; zvoľte **Povoliť**. Po kliknutí do zobrazenia pre prezentujúceho posúvate snímky z jeho okna. Na niektorých linuxových pracovných plochách (na Waylande, napríklad v Hyprlande) prehliadač nesmie obrazovku vybrať. Tam sa snímky otvoria vo vlastnom okne: presuňte ho na druhú obrazovku a raz naň kliknite. Vo Firefoxe a Safari toto okno otvoríte počas prezentácie klávesom **P**.
+Pri druhej obrazovke idú snímky na tú väčšiu a zobrazenie pre prezentujúceho zostane na druhej: táto a ďalšia snímka, vaše poznámky a čas. Prvý raz sa prehliadač spýta, či LosOS smie vidieť vaše obrazovky; zvoľte **Povoliť**. Po kliknutí do zobrazenia pre prezentujúceho posúvate snímky z jeho okna. Na niektorých linuxových pracovných plochách (na Waylande, napríklad v Hyprlande) prehliadač nesmie obrazovku vybrať. Tam sa snímky otvoria vo vlastnom okne: presuňte ho na druhú obrazovku a raz naň kliknite. Vo Firefoxe a Safari toto okno otvoríte počas prezentácie klávesom **P**. Aplikácia LosOS v počítači nič z toho nepotrebuje: snímky dá na druhú obrazovku sama.
 
 Pri jednej obrazovke stlačte **N** a uvidíte ďalšiu snímku, poznámky a čas; ďalším **N** ich skryjete.
 

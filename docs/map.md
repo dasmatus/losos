@@ -41,6 +41,7 @@ list in `ci.yml`.
 | `backend/apps-core` | an app's rules, `no_std`: its Compose file, its stack, names and ports | `backend`, `backend/store-core` |
 | `backend/store-core` | the Store's rules, `no_std`: catalogues, installs, templates | `backend` |
 | `backend/docker-core` | the Swarm's rules, `no_std`: joining, promoting, pruning, the lock | `backend` |
+| `backend/repair-core` | the rules of repairing a broken service with OpenCode, `no_std`: which images count as public, what is sent, what may change, the limits | `backend` |
 | `backend/windows-core` | the Windows shares' rules, `no_std`: Samba's files, who loses a share | `backend` |
 | `backend/secure-chat-core` | the encrypted chat bridge's checks, commands and answers, `no_std` | `backend` |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |

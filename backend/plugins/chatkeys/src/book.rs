@@ -36,7 +36,7 @@ pub trait Store {
 #[serde(rename_all = "camelCase")]
 pub struct Put {
     seal: Seal,
-    /// A new recovery key: every older seal opens a key that no longer
+    /// New message keys: every older seal opens a key that no longer
     /// works, so they go.
     #[serde(default)]
     fresh: Option<bool>,

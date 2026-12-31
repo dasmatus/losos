@@ -173,7 +173,7 @@ in
       # the .ts with bun and then run the result with plain node, the way
       # end users do — hence nodejs here, used by nothing else.
       bun
-      nodejs
+      nodejs yq-go
       # The wasm32 linker and the component wrapper for lososd's plugins
       # (backend/plugins/README.md), as nix/packages.nix builds them.
       lld

@@ -212,7 +212,7 @@
 .paper-show li + li { margin-top: 0.3em; }
 .paper-show img { max-height: 60cqh; max-width: 100%; margin: 0 auto; }
 .paper-show .mdx-speaker-notes { display: none; }
-.paper-show .mdx-slide { height: 100%; aspect-ratio: auto; margin: 0; padding: 0; }
+.paper-show .mdx-slide { height: 100%; aspect-ratio: auto; margin: 0; padding: 0; overflow: visible; }
 .paper-show .mdx-slide[data-layout="title"] { display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .paper-show .mdx-slide[data-layout="two-columns"] { columns: 2; column-gap: 2em; }
 .paper-show .mdx-slide[data-layout="two-columns"] > :first-child { column-span: all; }

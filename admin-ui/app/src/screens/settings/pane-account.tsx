@@ -127,12 +127,12 @@ function HeldNotice({ reasons }: { reasons: LoginReason[] }) {
 
 // ── Profile ─────────────────────────────────────────────────────────────
 
+const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them"].map((value) => ({ value }));
+
 /* What everyone signed in to the box sees beside this person's name: the
  * picture, the banner, a colour, pronouns, a line about them and the parts
  * of their page (backend/src/profiles.rs). The card on top previews what is
  * typed before it is saved. */
-const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them"];
-
 /* The full name comes from Your details, so the card follows it from there. */
 function ProfileSection({ name, displayName, disabled }: { name: string; displayName: string; disabled: boolean }) {
   const data = useProfile(name);

@@ -1,15 +1,14 @@
 /* LosOS Sheets: the CSR page against a stubbed /sheets/api/. Checks that
  * the page opens in the shell, that the grid draws rows from the API, and
- * that MDX cells render through the wasm sanitizer with no script element.
- * Also checks that Cloud's files bar makes a workbook through the same API
- * and opens it in Sheets, selected by the id the service returned, and that
+ * that MDX cells render through the wasm sanitizer with no script element,
+ * that Cloud's files bar makes a workbook and opens it in Sheets, and that
  * unified search finds both the Sheets page and a workbook by name.
- * The API is stubbed in the browser; the wasm packages are the real ones
- * the production bundle ships. */
+ * The API is stubbed; the wasm packages are the ones that ship. */
 
 import type { Route } from "playwright";
 import assert from "./assert.ts";
 import { launch, runner, serve, shellRoutes } from "./harness.ts";
+import { type Row, styled } from "./sheets-service.ts";
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -31,7 +30,7 @@ interface StoredChart {
   range: { startRow: number; endRow: number; fields: string[] };
 }
 interface State {
-  rows: unknown[];
+  rows: Row[];
   charts: StoredChart[];
 }
 interface Context {
@@ -43,7 +42,7 @@ interface Context {
 }
 
 /** The stubbed rows are mutable so a chart can be checked after an edit. */
-function fixtureRows(): unknown[] {
+function fixtureRows(): Row[] {
   return [
     {
       _row: 2,
@@ -110,11 +109,12 @@ async function open(): Promise<Context> {
     state.charts = state.charts.filter((chart) => chart.id !== id);
     return json(route, 200, { ok: true });
   });
-  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/cells", (route) => {
-    writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/cells/many", (route) => {
+    for (const body of route.request().postDataJSON().cells) writes.push({ path: "/cells", method: route.request().method(), body });
     return json(route, 200, { ok: true });
   });
   await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/styles", (route) => {
+    state.rows = styled(state.rows, route.request().postDataJSON().changes, "c0");
     writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
     return json(route, 200, { ok: true });
   });
@@ -456,7 +456,7 @@ await check("a chart follows live cell values and animates unless motion is redu
 
   // The service's row view changes under the chart; the next grid reload
   // must redraw without re-inserting the chart definition.
-  const rows = state.rows as { _row: number; cells: Record<string, { raw: unknown; value: unknown }> }[];
+  const { rows } = state;
   rows.find((row) => row._row === 2)!.cells["c1"] = { raw: 9, value: 9 };
   rows.find((row) => row._row === 2)!.cells["c2"] = { raw: 18, value: 18 };
   await page.getByLabel("Qty 2").fill("9");

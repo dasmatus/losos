@@ -54,6 +54,7 @@ mod password_rules;
 mod people;
 mod plugin_route;
 mod profile_page;
+mod repairs;
 mod reply;
 mod routes_box;
 mod routes_chat;

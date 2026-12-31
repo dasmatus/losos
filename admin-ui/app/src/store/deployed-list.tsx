@@ -9,6 +9,7 @@ import { RemoveAppDialog } from "@/screens/settings/remove-app-dialog";
 import { useRemoveApp } from "@/screens/settings/use-remove-app";
 import { RetryAlert } from "./catalogue-state";
 import { DeployedCells, DeployedEdit, DeployedOpen, DeployedPin } from "./deployed-actions";
+import { RepairButton } from "./repairs/button";
 import { useShop } from "./shop";
 import { useStoreDeployed } from "./use-store-deployed";
 
@@ -69,6 +70,7 @@ function DeployedRow({ row, onRemoveApp }: { row: Deployed; onRemoveApp: () => v
       <TableCell className="max-md:hidden">{row.runAs}</TableCell>
       <TableCell className="py-1.5 text-right">
         <span className="inline-flex items-center gap-1.5">
+          <RepairButton row={row} />
           <DeployedOpen row={row} />
           <DeployedEdit row={row} admin={shop.admin} disabled={shop.disabled} />
           <DeployedPin row={row} />
