@@ -2,10 +2,10 @@ name: Desktop release
 
 # The LosOS app's desktop builds on every version tag, beside the ISO and
 # the phone builds (mobile-release.yml). Like that workflow, this one never
-# creates or publishes the release: ci.yml drafts it, and the jobs here wait
-# for it and attach their files, to the draft before ci.yml's one-way
-# publish or to a release published without immutability
-# (attach-release-asset.sh carries the how).
+# creates or publishes the release: the jobs here attach their files to the
+# tag's draft, or to a release published without immutability
+# (attach-release-asset.sh carries the how), and publish-release.yml
+# publishes the draft once it is complete.
 #
 # What each platform attaches, with a .sha256 beside it:
 #   windows  losos-app-windows-x86_64-<tag>.exe, one portable executable
