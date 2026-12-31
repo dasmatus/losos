@@ -3161,8 +3161,8 @@ in
       default = false;
       description = ''
         Run `losos-install` on tty1 at boot, under the boot screen where it
-        draws. On the installer ISO, booting starts the install, which asks
-        nothing and erases the disks. Leave false on a normal target system.
+        draws. On the installer ISO, booting starts the install, which erases
+        the disks after a 10 second countdown that any key cancels. Leave false on a normal target system.
       '';
     };
 

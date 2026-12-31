@@ -2,8 +2,8 @@
 # (modules/installer.nix, modules/splash.nix, backend/installer-core/src/screen).
 #
 # Booting the stick runs the installer on tty1. Where the boot screen draws,
-# the installer runs under it and its panel is the installer's screen: the
-# steps, and how it ended. Nothing is asked: the box gets the firmware that
+# the installer runs under it and its panel is the installer's screen: a
+# countdown that a key cancels, the steps, and how it ended. Nothing is asked: the box gets the firmware that
 # started the stick, and with a TPM2 chip its disk key is sealed to that. Where
 # the boot screen does not draw, tty1 shows the same in text. Both are wiring
 # facts (who owns tty1, who reads the keyboard, what is left on the screen
@@ -97,6 +97,11 @@ pkgs.testers.nixosTest {
         # tty2, the log, names each choice the installer made, and why.
         splash.wait_until_tty_matches("2", "firmware: BIOS .the firmware that started this medium")
 
+    with subtest("it counts down, naming the disk, and goes on with no answer"):
+        splash.wait_until_tty_matches("2", "erasing /dev/vdb in 10 s; press any key to cancel")
+        splash.sleep(2)
+        splash.screenshot("countdown")
+
     with subtest("the steps, with the running one marked"):
         splash.wait_for_text("Erasing and encrypting")
         splash.wait_for_text("Secure Boot")
@@ -129,13 +134,41 @@ pkgs.testers.nixosTest {
         splash.send_key("ret")
         splash.wait_until_fails("plymouth --ping")
 
+    with subtest("a key cancels the countdown, and nothing is erased"):
+        splash.succeed("systemctl unset-environment LOSOS_FIRMWARE")
+        before = splash.succeed("vgs --noheadings -o vg_uuid persist-vg")
+        splash.succeed("systemctl restart plymouth-start.service")
+        splash.succeed("systemctl restart losos-installer.service")
+        splash.wait_until_tty_matches("2", "erasing /dev/vdb in 10 s")
+        # A key pressed before the watch listens is dropped: press again.
+        for _ in range(4):
+            splash.send_key("spc")
+            splash.sleep(2)
+            if "nothing was erased" in splash.get_tty_text("2"):
+                break
+        splash.wait_until_tty_matches("2", "cancelled; nothing was erased")
+        splash.wait_for_text("Nothing was erased")
+        splash.screenshot("cancelled")
+        assert "disko script started" not in splash.get_tty_text("2")
+        assert splash.succeed("vgs --noheadings -o vg_uuid persist-vg") == before
+        splash.send_key("ret")
+        splash.wait_for_shutdown()
+
     with subtest("without the splash, the same on tty1 in text"):
         text.start()
+        text.wait_until_tty_matches("1", "in 10 s; press Enter to cancel")
         text.wait_until_tty_matches("1", "target drives: /dev/vdb")
         text.fail("plymouth --ping")
         text.screenshot("text-progress")
         text.succeed("touch /run/losos-go")
         text.wait_until_tty_matches("1", "format\\+mount complete")
+        text.wait_until_tty_matches("1", "This is a root shell")
+
+    with subtest("in text, Enter cancels the countdown"):
+        text.succeed("systemctl restart losos-installer.service")
+        text.wait_until_tty_matches("1", "in 10 s; press Enter to cancel")
+        text.send_key("ret")
+        text.wait_until_tty_matches("1", "cancelled; nothing was erased")
         text.wait_until_tty_matches("1", "This is a root shell")
 
     with subtest("tty2 is the live log and tty3 remains a root shell"):

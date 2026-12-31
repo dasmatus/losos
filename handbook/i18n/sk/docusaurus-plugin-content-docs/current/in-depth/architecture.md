@@ -426,8 +426,8 @@ zapíše `losos.bios` do `install-target.nix`. Nikoho sa nepýta: rozhodne
 `--bios` alebo `--uefi`, potom `losos.installer.firmware` daného média, a bez
 oboch zvolí BIOS, keď chýba `/sys/firmware/efi`. Na médiu je
 inštalátor služba na tty1, nie prihlasovací shell (`installer.nix`). Kde
-Plymouth kreslí, beží pod úvodnou obrazovkou. Kroky a výsledok
-inštalácie idú na panel (`backend/installer-core/src/screen.rs`) a klávesy
+Plymouth kreslí, beží pod úvodnou obrazovkou. Odpočítavanie, ktoré
+sa dá zrušiť, kroky a výsledok inštalácie idú na panel (`backend/installer-core/src/screen.rs`) a klávesy
 prichádzajú z `plymouth watch-keystroke`, lebo počas kreslenia číta klávesnicu
 iba Plymouth. Úvodná obrazovka v textovom režime sa ukončí a inštalátor beží
 ako text. Po inštalácii obrazovka zmizne a odkryje výpis na tty1 a shell

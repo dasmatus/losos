@@ -59,7 +59,12 @@ Tag in ihrem Bootmenü, ihren Konsolenbannern und in os-release (`NAME=LosOS`,
 
 ## Was der Installer tut {#what-the-installer-does}
 
-Der Installer startet von selbst und läuft unbeaufsichtigt. Er findet jede
+Der Installer startet von selbst und läuft unbeaufsichtigt. Zuerst zählt er
+10 Sekunden herunter und nennt die Festplatten, die er gleich löscht. Jede
+Taste bricht die Installation ab, bevor etwas geschrieben wird, und die nächste
+Taste startet den Rechner neu. Bei einem über das Netzwerk installierten PC
+gibt es keinen Countdown: Seine Festplatten waren leer, oder ein Administrator
+hat das Löschen erlaubt. Der Installer findet jede
 fest eingebaute Festplatte, fasst alle in einer LVM-Volume-Group zusammen,
 verschlüsselt sie mit LUKS, formatiert `/persist` als ext4 und installiert.
 Er entscheidet auch selbst, wie sich die Festplatte beim Start der Box
@@ -72,7 +77,8 @@ Rechner auf einen Tastendruck neu, sobald der Stick draußen ist. Bricht die
 Installation ab, nennt der Bildschirm den Grund, und ein Tastendruck blendet
 ihn aus. Darunter stehen die vollständige Ausgabe des Installers und eine
 Root-Shell. Auf einem Rechner, dessen Startbildschirm nicht rechtzeitig
-eine Anzeige findet, gibt der Installer dasselbe als Text auf tty1 aus.
+eine Anzeige findet, gibt der Installer dasselbe als Text auf tty1 aus,
+und Enter bricht den Countdown ab.
 
 - Auf einem Rechner mit TPM-2.0-Chip versiegelt der Installer den
   Festplattenschlüssel direkt nach dem Formatieren im Chip

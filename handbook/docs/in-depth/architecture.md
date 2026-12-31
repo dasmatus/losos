@@ -420,8 +420,8 @@ and without either it picks BIOS when `/sys/firmware/efi` is missing.
 
 On the installer medium, the installer runs as a tty1 service
 (`installer.nix`) rather than a login shell. When Plymouth has a display, the
-installer runs under the splash: `backend/installer-core/src/screen.rs` draws the
-progress and the outcome on the panel, reading keys via
+installer runs under the splash: `backend/installer-core/src/screen.rs` draws a
+cancellable countdown, the progress and the outcome on the panel, reading keys via
 `plymouth watch-keystroke`. If Plymouth falls back to text mode, the splash quits and
 the installer runs in plain text; after installation, the splash exits to
 reveal tty1's log and a root shell. `nix/tests/installer-screen.nix` tests

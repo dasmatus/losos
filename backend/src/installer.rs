@@ -171,10 +171,7 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Plan<Extra>, St
     let lsblk = Lsblk {
         blockdevices: devs.to_vec(),
     };
-    let drives = opts
-        .wanted_drives()
-        .resolve(&lsblk)
-        .map_err(|r| Options::refusal(&r))?;
+    let drives = opts.drives_among(&lsblk)?;
     let target = EdgeChoice::of(opts.edgeless, opts.official_edge.as_deref())?
         .mark(&opts.target_file(&drives).render());
     if let Some(f) = &opts.emit_target {
@@ -242,16 +239,6 @@ impl Options {
             return Err(EDGELESS_TANG_EDGE.to_string());
         }
         Ok(())
-    }
-
-    /// The explicit drive list, or auto-detection over [`MIN_BYTES`].
-    fn wanted_drives(&self) -> Drives {
-        match &self.drives {
-            Some(ds) => Drives::Named(ds.clone()),
-            None => Drives::Detect {
-                min_bytes: MIN_BYTES,
-            },
-        }
     }
 
     /// A refusal in the words of LosOS's flags.
@@ -392,5 +379,6 @@ pub fn staged_claim(keyfile: &Path) -> PathBuf {
     keyfile.with_file_name("tang-edge.json")
 }
 
+mod drives;
 #[cfg(test)]
 mod tests;

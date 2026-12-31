@@ -452,8 +452,8 @@ Installer schreibt `losos.bios` in `install-target.nix`. Er fragt niemanden:
 Mediums, und ohne beides wählt er BIOS, wenn `/sys/firmware/efi` fehlt.
 Auf dem Medium ist der Installer ein Dienst
 auf tty1 statt einer Login-Shell (`installer.nix`). Wo Plymouth zeichnet,
-läuft er unter dem Startbildschirm. Schritte und Ergebnis kommen
-auf das Panel (`backend/installer-core/src/screen.rs`), und die Tasten kommen von
+läuft er unter dem Startbildschirm. Der abbrechbare
+Countdown, die Schritte und das Ergebnis kommen auf das Panel (`backend/installer-core/src/screen.rs`), und die Tasten kommen von
 `plymouth watch-keystroke`, weil beim Zeichnen nur Plymouth die Tastatur liest.
 Ein Startbildschirm im Textmodus wird beendet, und der Installer läuft als
 Text. Nach der Installation verschwindet der Startbildschirm und gibt die
