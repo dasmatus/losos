@@ -295,8 +295,10 @@ on the newest tag:
   fine-grained token for the desktop repository with Contents and Pull
   requests read and write; without it the job puts the file in its
   summary. Release candidates are left out; *Run workflow* takes any tag.
-- `appimage.yml` builds the LosOS app for Linux as one AppImage in an
-  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`), puts
+- `appimage.yml` builds the LosOS app for Linux as one AppImage in a
+  Debian 12 container (`admin-ui/app/scripts/linux-appimage.sh`), whose
+  WebKitGTK it carries and first tests in full screen
+  (`admin-ui/app/src-tauri/tests/full_screen.rs`), puts
   the terminal client `.#losos-static` in it for the app to install,
   starts it in bare containers of five distributions
   (`.github/scripts/appimage-smoke.sh`) and, on a tag, attaches it the
