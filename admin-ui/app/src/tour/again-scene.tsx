@@ -8,7 +8,7 @@
 
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
-import { CircleUser, LogOut, Route } from "@keyline-icons/react";
+import { CircleUser, IdCard, LogOut, Route } from "@keyline-icons/react";
 import { Glyph } from "./glyph";
 import { BEAT, E, clamp, hitPulse, hold, mix, prog } from "./motion";
 import { AssignedCard, Greeting, MessageCard, PullsCard, RecentFilesCard } from "./overview-cards";
@@ -36,13 +36,14 @@ export function AgainScene({ frame: f }: SceneProps) {
   const inside = clamp((grow - 0.3) / 0.2, 0, 1);
 
   const items = [
+    { icon: IdCard, label: t("profile.page.yours") },
     { icon: CircleUser, label: t("settings.panes.account.label") },
     { icon: Route, label: t("tour.menu.take") },
     { icon: LogOut, label: t("shell.signOut") },
   ];
   const height = items.length * Menu.Item + 12;
   const top = Menu.Bottom - height * open;
-  const box = { x: mix(Menu.X + 8, 70, grow), y: mix(top + Menu.Item + 6, 40, grow), w: mix(Menu.Width - 16, W - 140, grow), h: mix(Menu.Item, 200, grow) };
+  const box = { x: mix(Menu.X + 8, 70, grow), y: mix(top + 2 * Menu.Item + 6, 40, grow), w: mix(Menu.Width - 16, W - 140, grow), h: mix(Menu.Item, 200, grow) };
 
   return (
     <>
@@ -59,7 +60,7 @@ export function AgainScene({ frame: f }: SceneProps) {
           <rect x={Menu.X + 0.5} y={top + 0.5} width={Menu.Width - 1} height={height - 1} rx="8" className="fill-surface stroke-line" />
           {items.map((item, i) => {
             const y = top + 6 + i * Menu.Item;
-            const on = i === 1;
+            const on = item.icon === Route;
             return (
               <g key={item.label} transform={on ? `translate(${Menu.X + Menu.Width / 2} ${y + 11}) scale(${1 - 0.04 * press}) translate(${-(Menu.X + Menu.Width / 2)} ${-(y + 11)})` : undefined}>
                 {on && <rect x={Menu.X + 5} y={y} width={Menu.Width - 10} height={Menu.Item} rx="5" className="fill-sunk" opacity={pick} />}

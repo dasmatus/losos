@@ -90,6 +90,26 @@ with subtest("Eva's page shows what she put on it, and Matus arranges his"):
         ]),
     ], LOOKS)
 
+def own():
+    """Where Matus finds his own page: Your account, and the menu on his name."""
+    return [
+        shot("account", "/settings/account", "[data-testid=profile-card]", []),
+        shot("menu", "/", "[data-testid=signed-in-as] >> visible=true", [
+            {"click": {"selector": "[data-testid=signed-in-as]"}},
+            {"waitFor": {"selector": "[data-slot=person-menu]"}},
+        ]),
+    ]
+
+with subtest("Matus finds his page from Your account and from his name"):
+    # Each link opens his page, or the wait for it fails.
+    account, menu = own()
+    opened = {"waitFor": {"selector": "[data-testid=profile-arrange]"}, "timeout": 120000}
+    capture("found", [
+        {**account, "steps": [{"click": {"selector": "[data-testid=profile-arrange-link]"}}, opened]},
+        {**menu, "steps": [*menu["steps"], {"click": {"selector": "[data-testid=person-menu-profile]"}}, opened]},
+    ], LOOKS[:1])
+    capture("own", own(), LOOKS[:1])
+
 with subtest("one press puts Eva in the address book"):
     cards = Contacts(lambda args: laptop.succeed(f"curl -sk {args}"), f"{BASE}/cloud/api/graphql")
     assert cards.all(matus) == {"contacts": []}
@@ -109,3 +129,4 @@ if BEFORE:
         box.wait_for_open_port(8082)
         cards.remove(matus, book[0]["id"])
         capture("before", pages(), LOOKS)
+        capture("before-own", own(), LOOKS[:1])
