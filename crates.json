@@ -238,6 +238,12 @@
       "why": "The Docker Swarm rules: who joins, who manages, what a node is offered for, when the lock turns and what is pruned. no_std + alloc; backend calls the daemons."
     },
     {
+      "path": "backend/repair-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of repairing a broken service with OpenCode: which images count as public, what may be sent, what may change, and the limits. no_std + alloc; backend runs it."
+    },
+    {
       "path": "backend/windows-core",
       "fmt": true,
       "test": true,

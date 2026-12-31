@@ -1634,7 +1634,7 @@ pub fn backup_launch_args(
 }
 
 /// `$LOSOS_APPS_DIR`, one directory per installed app.
-fn apps_dir() -> PathBuf {
+pub(crate) fn apps_dir() -> PathBuf {
     PathBuf::from(env_or("LOSOS_APPS_DIR", "/var/lib/losos/apps"))
 }
 

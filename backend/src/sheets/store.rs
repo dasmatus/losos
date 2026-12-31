@@ -5,7 +5,9 @@
 //! statement.
 
 mod blob;
+mod cells;
 mod charts;
+mod columns;
 mod csv;
 mod file;
 mod frozen;
@@ -57,6 +59,9 @@ pub enum FieldKind {
     Formula,
     /// MDX source, rendered by `losos-mdx` (never executed).
     Mdx,
+    /// Whatever is typed: a number, text or a formula behind `=`. Columns
+    /// made by writing in an empty one are this.
+    Any,
 }
 
 impl FieldKind {
@@ -68,6 +73,7 @@ impl FieldKind {
             "date" => Ok(Self::Date),
             "formula" => Ok(Self::Formula),
             "mdx" => Ok(Self::Mdx),
+            "any" => Ok(Self::Any),
             _ => Err(format!("unknown field kind {s}")),
         }
     }
@@ -76,6 +82,7 @@ impl FieldKind {
         match self {
             Self::Number => "REAL",
             Self::Boolean => "INTEGER",
+            Self::Any => "",
             _ => "TEXT",
         }
     }
@@ -283,72 +290,6 @@ impl Store {
             .map_err(|e| e.to_string())
     }
 
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn fields(&self, sheet: &str) -> Result<Vec<Field>, String> {
-        let _ = table(sheet)?;
-        let mut stmt = self
-            .conn
-            .prepare("SELECT id, sheet, name, kind, position, col FROM fields WHERE sheet = ?1 ORDER BY position")
-            .map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map(params![sheet], |r| {
-                Ok(Field {
-                    id: r.get(0)?,
-                    sheet: r.get(1)?,
-                    name: r.get(2)?,
-                    kind: FieldKind::parse(&r.get::<_, String>(3)?).map_err(|why| {
-                        losos_db::Error::Column {
-                            column: "col".to_owned(),
-                            why,
-                        }
-                    })?,
-                    position: r.get::<_, i64>(4)?.index(),
-                    column: r.get(5)?,
-                })
-            })
-            .map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map_err(|e| e.to_string())
-    }
-
-    /// Adds a typed column. `kind` is one of text, number, boolean, date,
-    /// formula or mdx.
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn add_field(&mut self, sheet: &str, name: &str, kind: FieldKind) -> Result<Field, String> {
-        let t = table(sheet)?;
-        if self.sheet_exists(sheet).is_err() {
-            return Err("no such sheet".to_string());
-        }
-        let fields = self.fields(sheet)?;
-        if fields.len() >= 256 {
-            return Err("a sheet may have at most 256 fields".to_string());
-        }
-        let id = safe_id();
-        let column = format!("c{}", fields.len());
-        let name = clean_name(name, "Column");
-        self.conn
-            .execute_batch(&format!(
-                "ALTER TABLE \"{t}\" ADD COLUMN \"{column}\" {};
-                 INSERT INTO fields (id, sheet, name, kind, position, col)
-                   VALUES ('{id}', '{sheet}', '{}', '{}', {}, '{column}');",
-                kind.sql_type(),
-                name.replace('\'', "''"),
-                kind.as_str(),
-                fields.len().signed()
-            ))
-            .map_err(|e| e.to_string())?;
-        Ok(Field {
-            id,
-            sheet: sheet.to_string(),
-            name,
-            kind,
-            position: fields.len(),
-            column,
-        })
-    }
-
     fn sheet_exists(&self, sheet: &str) -> Result<(), String> {
         let found: Option<String> = self
             .conn
@@ -360,70 +301,6 @@ impl Store {
             .optional()
             .map_err(|e| e.to_string())?;
         found.map(|_| ()).ok_or_else(|| "no such sheet".to_string())
-    }
-
-    /// Writes one cell. A formula is checked against the expression
-    /// allowlist before it is stored, so a hostile spreadsheet cannot write
-    /// SQL into a cell.
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn set_cell(
-        &mut self,
-        sheet: &str,
-        row: u64,
-        field_id: &str,
-        value: &Value,
-    ) -> Result<Cell, String> {
-        let t = table(sheet)?;
-        let field = self
-            .fields(sheet)?
-            .into_iter()
-            .find(|f| f.id == field_id)
-            .ok_or_else(|| "no such field".to_string())?;
-        if row == 0 || row > 1_000_000 {
-            return Err("row out of range".to_string());
-        }
-        let raw = coerce(value, field.kind)?;
-        if field.kind == FieldKind::Formula {
-            let text = raw.as_str().unwrap_or_default();
-            if !text.starts_with('=') {
-                return Err("a formula must start with =".to_string());
-            }
-            losos_sheets_core::Formula::to_sql(text, &t)?;
-        }
-        let tx = self.change()?;
-        tx.execute(
-            &format!("INSERT OR IGNORE INTO \"{t}\" (\"_row\") VALUES (?1)"),
-            params![row.signed()],
-        )
-        .map_err(|e| e.to_string())?;
-        tx.execute(
-            &format!(
-                "UPDATE \"{t}\" SET \"{}\" = ?1 WHERE \"_row\" = ?2",
-                field.column
-            ),
-            params![sql_value(&raw)?, row.signed()],
-        )
-        .map_err(|e| e.to_string())?;
-        if field.kind == FieldKind::Mdx {
-            let source = raw.as_str().unwrap_or_default().to_string();
-            if source.len() > 1024 * 1024 {
-                return Err("MDX cell is too large".to_string());
-            }
-            tx.execute(
-                "INSERT INTO mdx_docs (sheet, row, col, source) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT (sheet, row, col) DO UPDATE SET source = excluded.source",
-                params![sheet, row.signed(), field.column, source],
-            )
-            .map_err(|e| e.to_string())?;
-        }
-        tx.commit().map_err(|e| e.to_string())?;
-        Ok(Cell {
-            row,
-            field: field.id,
-            raw: raw.clone(),
-            value: raw,
-        })
     }
 
     /// Display options for a cell. Only these keys and values are accepted;
@@ -523,7 +400,20 @@ impl Store {
             prepared.push((row, field.to_string(), style));
         }
         let tx = self.change()?;
+        let table = table(sheet)?;
+        let (mut cleared, mut rows) = (Vec::new(), Vec::new());
         for (row, field, style) in &prepared {
+            if style.is_none() {
+                cleared.push(field.clone());
+                rows.push(*row);
+            } else {
+                // The grid lays styles over stored rows only.
+                tx.execute(
+                    &format!("INSERT OR IGNORE INTO \"{table}\" (\"_row\") VALUES (?1)"),
+                    params![(*row).signed()],
+                )
+                .map_err(|e| e.to_string())?;
+            }
             match style {
                 Some(json) => tx.execute(
                     "INSERT INTO cell_styles (sheet, row, field, style) VALUES (?1, ?2, ?3, ?4)
@@ -537,6 +427,9 @@ impl Store {
             }
             .map_err(|e| e.to_string())?;
         }
+        cleared.sort();
+        cleared.dedup();
+        columns::Columns::read(&tx, sheet)?.sweep(&cleared, &rows)?;
         tx.commit().map_err(|e| e.to_string())?;
         Ok(json!({ "ok": true }))
     }
@@ -623,64 +516,6 @@ impl Store {
             .ok_or_else(|| "no such field".to_string())
     }
 
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn remove_field(&mut self, sheet: &str, field: &str) -> Result<Value, String> {
-        let t = table(sheet)?;
-        self.sheet_exists(sheet)?;
-        id_ok(field)?;
-        let found = self
-            .fields(sheet)?
-            .into_iter()
-            .find(|f| f.id == field)
-            .ok_or_else(|| "no such field".to_string())?;
-        if self.fields(sheet)?.len() <= 1 {
-            return Err("at least one column is required".to_string());
-        }
-        let tx = self.change()?;
-        tx.execute(
-            &format!("ALTER TABLE \"{t}\" DROP COLUMN \"{}\"", found.column),
-            [],
-        )
-        .map_err(|e| e.to_string())?;
-        tx.execute("DELETE FROM fields WHERE id = ?1", params![field])
-            .map_err(|e| e.to_string())?;
-        tx.execute(
-            "DELETE FROM cell_styles WHERE sheet = ?1 AND field = ?2",
-            params![sheet, field],
-        )
-        .map_err(|e| e.to_string())?;
-        tx.execute("DELETE FROM cell_merges WHERE sheet = ?1", params![sheet])
-            .map_err(|e| e.to_string())?;
-        // A chart pointing at a removed column would draw a gap, so it goes
-        // with the column rather than silently losing its series.
-        let charts: Vec<(String, String)> = tx
-            .prepare("SELECT id, definition FROM cell_charts WHERE sheet = ?1")
-            .and_then(|mut statement| {
-                statement
-                    .query_map(params![sheet], |r| {
-                        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
-                    })?
-                    .collect::<Result<Vec<_>, _>>()
-            })
-            .map_err(|e| e.to_string())?;
-        for (chart_id, stored) in charts {
-            let definition: Value = match serde_json::from_str(&stored) {
-                Ok(value) => value,
-                Err(_) => continue,
-            };
-            let uses_field = definition["range"]["fields"]
-                .as_array()
-                .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(field)));
-            if uses_field {
-                tx.execute("DELETE FROM cell_charts WHERE id = ?1", params![chart_id])
-                    .map_err(|e| e.to_string())?;
-            }
-        }
-        tx.commit().map_err(|e| e.to_string())?;
-        Ok(json!({ "ok": true }))
-    }
-
     /// The merges of a sheet as (row, field id, rowspan, colspan).
     pub(crate) fn merges(&self, sheet: &str) -> Result<Vec<(i64, String, i64, i64)>, String> {
         let _ = table(sheet)?;
@@ -722,15 +557,13 @@ impl Store {
             return Err("a merge needs more than one cell".to_string());
         }
         let fields = self.fields(sheet)?;
-        let column = fields
-            .iter()
-            .position(|f| f.id == field_id)
-            .ok_or_else(|| "no such field".to_string())?;
-        if column + colspan.index() > fields.len() || row + rowspan > 1_000_001 {
+        let place = |id: &str| fields.iter().find(|f| f.id == id).map(|f| f.position);
+        let column = place(field_id).ok_or_else(|| "no such field".to_string())?;
+        if column + colspan.index() > 256 || row + rowspan > 1_000_001 {
             return Err("the merge exceeds the sheet".to_string());
         }
         for (at_row, at_field, height, width) in self.merges(sheet)? {
-            let Some(at_col) = fields.iter().position(|f| f.id == at_field) else {
+            let Some(at_col) = place(&at_field) else {
                 continue;
             };
             let overlap = (row.signed()) < at_row + height
@@ -742,8 +575,9 @@ impl Store {
             }
         }
         for r in row..row + rowspan {
-            for (c, field) in fields.iter().enumerate().skip(column).take(colspan.index()) {
-                if r == row && c == column {
+            for field in &fields {
+                let covered = (column..column + colspan.index()).contains(&field.position);
+                if !covered || r == row && field.position == column {
                     continue;
                 }
                 let stored: Option<Sql> = self
@@ -775,6 +609,13 @@ impl Store {
                 }
             }
         }
+        // The grid lays a merge over a stored row only.
+        self.conn
+            .execute(
+                &format!("INSERT OR IGNORE INTO \"{t}\" (\"_row\") VALUES (?1)"),
+                params![row.signed()],
+            )
+            .map_err(|e| e.to_string())?;
         self.conn
             .execute(
                 "INSERT INTO cell_merges (sheet, row, field, rowspan, colspan) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -795,12 +636,14 @@ impl Store {
         let _ = table(sheet)?;
         self.sheet_exists(sheet)?;
         id_ok(field_id)?;
-        self.conn
-            .execute(
-                "DELETE FROM cell_merges WHERE sheet = ?1 AND row = ?2 AND field = ?3",
-                params![sheet, row.signed(), field_id],
-            )
-            .map_err(|e| e.to_string())?;
+        let tx = self.change()?;
+        tx.execute(
+            "DELETE FROM cell_merges WHERE sheet = ?1 AND row = ?2 AND field = ?3",
+            params![sheet, row.signed(), field_id],
+        )
+        .map_err(|e| e.to_string())?;
+        columns::Columns::read(&tx, sheet)?.sweep(&[field_id.to_string()], &[row])?;
+        tx.commit().map_err(|e| e.to_string())?;
         Ok(json!({ "ok": true }))
     }
 
@@ -873,48 +716,9 @@ impl FieldKind {
             Self::Date => "date",
             Self::Formula => "formula",
             Self::Mdx => "mdx",
+            Self::Any => "any",
         }
     }
-}
-
-fn coerce(value: &Value, kind: FieldKind) -> Result<Value, String> {
-    Ok(match kind {
-        FieldKind::Number => match value {
-            Value::Number(_) => value.clone(),
-            Value::String(s) => {
-                let n = s.parse::<f64>().map_err(|_| "not a number".to_string())?;
-                Value::from(n)
-            }
-            _ => return Err("not a number".to_string()),
-        },
-        FieldKind::Boolean => match value {
-            Value::Bool(b) => Value::Bool(*b),
-            Value::Number(n) => Value::Bool(n.as_f64().unwrap_or(0.0) != 0.0),
-            Value::String(s) => Value::Bool(s == "true" || s == "1"),
-            _ => return Err("not a boolean".to_string()),
-        },
-        FieldKind::Formula | FieldKind::Mdx | FieldKind::Text | FieldKind::Date => match value {
-            Value::String(s) => Value::String(s.clone()),
-            Value::Number(n) => Value::String(n.to_string()),
-            Value::Bool(b) => Value::String(b.to_string()),
-            _ => return Err("expected text".to_string()),
-        },
-    })
-}
-
-fn sql_value(v: &Value) -> Result<Sql, String> {
-    Ok(match v {
-        Value::Null => Sql::Null,
-        Value::Bool(b) => Sql::Integer(i64::from(*b)),
-        Value::Number(n) => match n.as_i64() {
-            Some(i) => Sql::Integer(i),
-            None => Sql::Real(n.as_f64().ok_or_else(|| "bad number".to_string())?),
-        },
-        Value::String(s) => Sql::Text(s.clone()),
-        Value::Array(_) | Value::Object(_) => {
-            return Err("a cell cannot hold an object".to_string())
-        }
-    })
 }
 
 fn json_value(v: Sql) -> Value {

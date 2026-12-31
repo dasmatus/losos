@@ -66,6 +66,8 @@ own. **It wipes every fixed disk in the machine.**
    browser on any computer on the same network and follow
    [The first run](first-run).
 
+![The countdown before an install: LosOS installs in 4 seconds, the disk it erases, and that any key cancels.](../img/installer-screen-countdown.png)
+
 ![The installer's steps under the salmon, the running one marked. This machine has no network yet, so the screen says to plug in a cable, and it has no TPM chip, so it says where the disk key goes.](../img/installer-screen-steps.png)
 
 ![The end of an install: LosOS is installed, remove the stick and press any key to restart.](../img/installer-screen-done.png)

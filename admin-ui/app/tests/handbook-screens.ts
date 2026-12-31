@@ -1729,7 +1729,7 @@ const stubSheets = async (page: Page): Promise<void> => {
   await page.route(`${base}/rows`, (route) => json(route, 200, SHEET_ROWS));
   await page.route(`${base}/charts`, (route) => json(route, 200, []));
   await page.route(`${base}/charts/*`, (route) => json(route, 200, { ok: true }));
-  await page.route(`${base}/cells`, (route) => json(route, 200, { ok: true }));
+  await page.route(`${base}/cells/many`, (route) => json(route, 200, { ok: true }));
   await page.route(`${base}/styles`, (route) => json(route, 200, { ok: true }));
   await page.route(`${base}/merges/set`, (route) => json(route, 200, { ok: true }));
   await page.route(`${base}/merges/clear`, (route) => json(route, 200, { ok: true }));
@@ -2598,7 +2598,7 @@ const SHOTS: Shot[] = [
     crop: "fit",
     langs: true,
     act: async (page) => {
-      await page.getByLabel("Subtotal 2", { exact: true }).click();
+      await page.locator(`[data-cell="2:f4"]`).click();
       await settle(page);
     },
   },

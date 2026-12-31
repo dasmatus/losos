@@ -1,8 +1,10 @@
-/* The chat's own passkey, for this host: made once by the chat page (LosOS
- * Login's passkeys live in Authelia, which hands out no PRF), discoverable,
- * with the WebAuthn PRF extension. It signs nobody in; it is asked only for
- * the 32 bytes its PRF gives over a seal's salt (seal.ts). */
+/* The person's LosOS Login passkeys, asked for the 32 bytes the WebAuthn PRF
+ * extension gives over a seal's salt (seal.ts). Chat makes no passkey of its
+ * own: the one that signs the person in opens their messages. A passkey made
+ * before LosOS Login asked for PRF may give none. */
 
+import { addPasskey, getOwnFactors } from "@/lib/login-factors";
+import { prfOutput } from "@/lib/passkey-ceremony";
 import { Base64Url } from "./seal";
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -24,11 +26,14 @@ export class PasskeyError extends Error {
   }
 }
 
-/** Who the passkey is for. */
-export interface PasskeyPerson {
-  name: string;
-  displayName: string;
+/** Which passkey answered, and its PRF bytes. */
+export interface PasskeyAnswer {
+  credentialId: string;
+  prf: Bytes;
 }
+
+/** Gets a passkey's answer over a new seal's salt. */
+export type AskPasskey = (salt: Bytes) => Promise<PasskeyAnswer>;
 
 export class ChatPasskey {
   /** How long a prompt waits for the person, in milliseconds. */
@@ -40,17 +45,7 @@ export class ChatPasskey {
     return typeof window !== "undefined" && window.isSecureContext && typeof window.PublicKeyCredential === "function";
   }
 
-  /** Whether the browser says its passkeys can do PRF; true when it does
-   *  not say, since then only trying tells. */
-  static async hasPrf(): Promise<boolean> {
-    if (!ChatPasskey.available()) return false;
-    const ask = (PublicKeyCredential as unknown as { getClientCapabilities?: () => Promise<Record<string, boolean>> }).getClientCapabilities;
-    if (typeof ask !== "function") return true;
-    const said = await ask.call(PublicKeyCredential).catch(() => ({}) as Record<string, boolean>);
-    return said["extension:prf"] !== false;
-  }
-
-  /** The host a passkey made here belongs to. */
+  /** The host this page's passkeys belong to. */
   static rpId(): string {
     return window.location.hostname;
   }
@@ -63,46 +58,32 @@ export class ChatPasskey {
     return new PasskeyError(PasskeyFailure.NeedsGesture, String(error));
   }
 
-  /** The PRF's first output, or null when the authenticator gave none. */
-  static output(credential: PublicKeyCredential): Bytes | null {
-    const first = credential.getClientExtensionResults().prf?.results?.first;
-    if (first === undefined) return null;
-    return new Uint8Array(first instanceof ArrayBuffer ? first : first.buffer.slice(first.byteOffset, first.byteOffset + first.byteLength));
+  /** The IDs of the passkeys this person signs in with. */
+  static async mine(): Promise<string[]> {
+    return (await getOwnFactors()).passkeys.map((key) => key.id);
   }
 
-  /** Make the passkey; its PRF bytes too when the authenticator gives them
-   *  at once, else null (ask `evaluate` next). */
-  static async create(person: PasskeyPerson, salt: Bytes): Promise<{ credentialId: string; prf: Bytes | null }> {
+  /** Asks for one of these passkeys. */
+  static use(ids: string[], salt: Bytes): Promise<PasskeyAnswer> {
+    return ChatPasskey.evaluate(ids.map((credentialId) => ({ credentialId, salt })));
+  }
+
+  /** Adds a passkey to the person's sign-in, then takes its answer. LosOS
+   *  Login may want the password first: a LoginRefusal, "elevation". */
+  static async add(salt: Bytes): Promise<PasskeyAnswer> {
     if (!ChatPasskey.available()) throw new PasskeyError(PasskeyFailure.NoPrf);
-    let credential: Credential | null;
-    try {
-      credential = await navigator.credentials.create({
-        publicKey: {
-          rp: { id: ChatPasskey.rpId(), name: "LosOS Chat" },
-          user: { id: new TextEncoder().encode(`losos-chat:${person.name}`), name: person.name, displayName: person.displayName },
-          challenge: crypto.getRandomValues(new Uint8Array(32)),
-          pubKeyCredParams: [
-            { type: "public-key", alg: -7 },
-            { type: "public-key", alg: -257 },
-          ],
-          authenticatorSelection: { residentKey: "required", userVerification: "required" },
-          timeout: ChatPasskey.#timeout,
-          extensions: { prf: { eval: { first: salt } } },
-        },
-      });
-    } catch (error) {
-      throw ChatPasskey.failure(error);
-    }
-    if (!(credential instanceof PublicKeyCredential)) throw new PasskeyError(PasskeyFailure.NeedsGesture);
-    if (credential.getClientExtensionResults().prf?.enabled !== true) throw new PasskeyError(PasskeyFailure.NoPrf, "the passkey has no PRF");
-    return { credentialId: Base64Url.encode(new Uint8Array(credential.rawId)), prf: ChatPasskey.output(credential) };
+    const made = await addPasskey("", salt).catch((error: unknown) => {
+      throw error instanceof DOMException ? ChatPasskey.failure(error) : error;
+    });
+    if (made.prf !== null) return { credentialId: made.id, prf: made.prf };
+    return ChatPasskey.evaluate([{ credentialId: made.id, salt }]);
   }
 
   /** PRF bytes from whichever of these passkeys the person has here, each
    *  over its own salt; which one answered, and its bytes. */
-  static async evaluate(choices: { credentialId: string; salt: Bytes }[]): Promise<{ credentialId: string; prf: Bytes }> {
+  static async evaluate(choices: { credentialId: string; salt: Bytes }[]): Promise<PasskeyAnswer> {
     const ids = choices.map((c) => Base64Url.decode(c.credentialId));
-    if (!ChatPasskey.available() || ids.some((id) => id === null)) throw new PasskeyError(PasskeyFailure.NoPrf);
+    if (!ChatPasskey.available() || ids.length === 0 || ids.some((id) => id === null)) throw new PasskeyError(PasskeyFailure.NoPrf);
     let credential: Credential | null;
     try {
       credential = await navigator.credentials.get({
@@ -119,7 +100,7 @@ export class ChatPasskey {
       throw ChatPasskey.failure(error);
     }
     if (!(credential instanceof PublicKeyCredential)) throw new PasskeyError(PasskeyFailure.NeedsGesture);
-    const prf = ChatPasskey.output(credential);
+    const prf = prfOutput(credential);
     if (prf === null) throw new PasskeyError(PasskeyFailure.NoPrf, "the passkey gave no PRF");
     return { credentialId: Base64Url.encode(new Uint8Array(credential.rawId)), prf };
   }

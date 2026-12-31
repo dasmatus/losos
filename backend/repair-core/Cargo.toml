@@ -1,0 +1,20 @@
+[package]
+name = "losos-repair-core"
+description = "The rules of repairing a service with OpenCode: which services may be shown to it, what is hidden first, which changes it may make, and which model is asked when"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+# LosOS Tag's safeguards: what an assistant never does, and bounded text.
+losos-ai-core = { path = "../ai-core" }
+losos-fields = { path = "../fields" }
+losos-states = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

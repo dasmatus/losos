@@ -69,7 +69,7 @@ the tunnel and joins the cluster itself, so you open no inbound port at home.
 | `<name>.<edge domain>`      | The box through its edge, for LosOS Cloud and LosOS Repos |
 | `register.dasmat.us`        | The live LosOS edge gateway's control plane (opt-in; boxes find an edge gateway over mDNS unless you set `losos.edgeGateway.registrarUrl`) |
 | `losos-edge.dasmat.us`      | The "find my box" page                                   |
-| `proxy.losos.dasmat.us`     | The binary cache the box updates from                    |
+| `proxy.losos.dasmat.us`     | The [hosted binary cache](../in-depth/binary-cache.md), for CI and people who build LosOS |
 | `127.0.0.1:8787`            | Local GHCR-backed Nix cache, on the box and installer |
 | `127.0.0.1:8790`            | The box's local copy of all of these, kept on its disk |
 | `losos.dasmat.us`           | This handbook on the web                                 |

@@ -14,4 +14,7 @@
   losos-store-gate = import ./store-gate.nix { inherit pkgs; };
   losos-store-pages = import ./store-pages.nix { inherit pkgs lososPkgs; };
   losos-deployed = import ./deployed.nix { inherit pkgs lososPkgs; };
+  # Repairing an app that does not start with OpenCode, against stand-ins
+  # for its models and the registries (nix/tests/repair.nix).
+  losos-repair = import ./repair.nix { inherit pkgs lososPkgs; };
 }

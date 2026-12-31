@@ -12,7 +12,7 @@ export type ChartType = Exclude<(typeof DOCUMENT_CHART_TYPES)[number], "donut">;
 
 export const CHART_TYPES = DOCUMENT_CHART_TYPES.filter((t): t is ChartType => t !== "donut");
 
-export const KINDS = ["text", "number", "boolean", "date", "formula", "mdx"] as const;
+export const KINDS = ["text", "number", "boolean", "date", "formula", "mdx", "any"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export const NUMBER_FORMATS = ["auto", "number", "percent", "currency", "date"] as const;
@@ -110,6 +110,6 @@ export interface CellRef {
  * history entry can be replayed after a reload or a failed step. */
 export interface HistoryEntry {
   label: string;
-  undo: () => Promise<void>;
-  redo: () => Promise<void>;
+  undo: () => Promise<unknown>;
+  redo: () => Promise<unknown>;
 }

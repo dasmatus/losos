@@ -42,7 +42,9 @@ impl Options {
     }
 
     /// Options to make a passkey for `holder`, not again on a key that
-    /// holds one of `existing` already.
+    /// holds one of `existing` already. It asks for the PRF extension:
+    /// Chat unlocks its keys with the same passkey, and some
+    /// authenticators give PRF only to a passkey made with it.
     #[must_use]
     pub fn create(
         party: &Party,
@@ -71,6 +73,7 @@ impl Options {
                 "userVerification": "preferred",
             },
             "excludeCredentials": Self::descriptors(existing),
+            "extensions": { "prf": {} },
         }})
     }
 

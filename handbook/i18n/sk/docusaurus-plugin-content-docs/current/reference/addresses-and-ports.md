@@ -71,7 +71,7 @@ spojeniami. Tunel otvára a ku clustru sa pripája samo, takže doma neotvárate
 | `<name>.<edge domain>`      | Zariadenie cez svoj edge, pre LosOS Cloud a LosOS Repos  |
 | `register.dasmat.us`        | Riadiaca časť živého edge gateway LosOS (voliteľné; zariadenia si edge gateway nájdu cez mDNS, kým nenastavíte `losos.edgeGateway.registrarUrl`) |
 | `losos-edge.dasmat.us`      | Stránka „find my box“         |
-| `proxy.losos.dasmat.us`     | Binárna cache, z ktorej sa zariadenie aktualizuje        |
+| `proxy.losos.dasmat.us`     | [Binárna cache na Renderi](/in-depth/binary-cache.md), pre CI a ľudí, ktorí zostavujú LosOS |
 | `127.0.0.1:8787`            | Lokálna Nix cache z GHCR na zariadení a inštalačnom médiu |
 | `127.0.0.1:8790`            | Lokálna kópia všetkých týchto cache na disku zariadenia |
 | `losos.dasmat.us`           | Táto príručka na webe                                    |

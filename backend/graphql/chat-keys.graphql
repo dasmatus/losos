@@ -25,7 +25,7 @@ type Seal {
 
 input ChatKeysInput {
   seal: SealInput!
-  "Drop every other seal, for a new recovery key."
+  "Drop every other seal, for a new set of keys."
   fresh: Boolean
 }
 

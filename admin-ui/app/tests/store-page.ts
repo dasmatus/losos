@@ -3,7 +3,9 @@
 
 import type { Browser, Page, Route } from 'playwright';
 import assert from './assert.ts';
+import type { RepairInput, Repairs } from '../src/graph/box/repairs-types.ts';
 import type { Deployed } from './deployed-fixtures.ts';
+import { repairs as noRepairs } from './repairs-fixtures.ts';
 import { shellRoutes, type ShellMe } from './harness.ts';
 import type { Pin } from './pins-fixtures.ts';
 import { stubStoreApi, type StoreStub, type StubOptions } from './store-stub.ts';
@@ -55,6 +57,8 @@ export interface OpenOptions extends StubOptions {
   rail?: boolean;
   tag?: unknown;
   deployed?: Deployed[];
+  /** Off unless a check says otherwise. */
+  repairs?: Repairs;
   width?: number;
 }
 
@@ -68,6 +72,9 @@ export interface OpenedStore extends StoreStub {
   page: Page;
   /** What /api/services answers; a check changes it in place. */
   deployed: Deployed[];
+  /** What /api/repairs answers, changed in place too, and what it was asked. */
+  repairs: Repairs;
+  asked: RepairInput[];
   /** The pins the box keeps. */
   pins: Pin[];
   /** No page error and no refused request; then closes the page. */
@@ -99,6 +106,12 @@ export async function openStore({ browser, origin }: Ground, options: OpenOption
   const pins: Pin[] = [];
   await page.route('**/api/apps', (route) => json(route, { available: true, apps: [] }));
   await page.route('**/api/services', (route) => json(route, { services: deployed }));
+  const repairs = options.repairs ?? noRepairs({ enabled: false });
+  const asked: RepairInput[] = [];
+  await page.route('**/api/repairs', (route) => {
+    if (route.request().method() === 'POST') asked.push(route.request().postDataJSON() as RepairInput);
+    return json(route, repairs);
+  });
   await page.route('**/api/pins', (route) => {
     if (route.request().method() === 'PUT') pins.splice(0, pins.length, ...(route.request().postDataJSON() as { pins: Pin[] }).pins);
     return json(route, { pins, limit: 24 });
@@ -121,7 +134,7 @@ export async function openStore({ browser, origin }: Ground, options: OpenOption
     assert.deepEqual(await page.evaluate(() => window.__violations), [], 'CSP violations');
     await page.close();
   };
-  return { ...stub, page, deployed, pins, clean };
+  return { ...stub, page, deployed, repairs, asked, pins, clean };
 }
 
 /** The rows of the catalogue on screen, by name. */
