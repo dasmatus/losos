@@ -10,6 +10,7 @@ import { liveMarkdown, liveMarkdownKeymap, liveMarkdownTheme, setMentionNames } 
 import { markdownHighlight } from "@/lib/markdown-highlight";
 import { cn } from "@/lib/utils";
 import { clampPosition, syncDataValue } from "./markdown-field-doc";
+import { Echoes } from "./markdown-field-echo";
 import { compactTheme } from "./markdown-field-theme";
 
 export type MarkdownFieldProps = MentionFieldProps;
@@ -25,6 +26,7 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
   const viewRef = React.useRef<EditorView | null>(null);
   const last = React.useRef(props.value);
   const programmatic = React.useRef(false);
+  const echoes = React.useRef(new Echoes());
   const editable = React.useRef(new Compartment());
   const emit = React.useRef(props.onChange);
   emit.current = props.onChange;
@@ -121,6 +123,7 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
             if (update.docChanged && !programmatic.current) {
               const next = update.state.doc.toString();
               last.current = next;
+              echoes.current.sent(next);
               emit.current(next);
             }
             if (update.selectionSet || update.docChanged) onSelectRef.current?.();
@@ -141,12 +144,7 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
   React.useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;
-    const current = view.state.doc.toString();
-    if (current === props.value) {
-      last.current = props.value;
-      syncDataValue(view);
-      return;
-    }
+    if (echoes.current.returned(props.value) || view.state.doc.toString() === props.value) return syncDataValue(view);
     replaceAll(props.value);
   }, [props.value, replaceAll]);
 
