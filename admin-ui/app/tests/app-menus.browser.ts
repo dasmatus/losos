@@ -5,7 +5,7 @@
 
 import type { Page } from 'playwright';
 import assert from './assert.ts';
-import { acts, type AppPage, open, shot, stop } from './app-frame.ts';
+import { acts, type AppPage, open, shot, stop, synced, syncRows } from './app-frame.ts';
 import { runner } from './harness.ts';
 
 const { check, finish } = runner();
@@ -39,12 +39,13 @@ await check('search and the sidebar answer the menu bar', async () => {
 });
 
 await check('what the menu bar has is not in the page as well', async () => {
-  const { page, close } = await open({ controls: 'system' });
-  const sync = (on: boolean) =>
-    page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync({ on: next, label: 'Up to date', state: 'synced' }), on);
-  await sync(false);
+  const { page, close } = await open({ controls: 'system', path: '/settings/account' });
+  await page.getByTestId('folds-toggle-all').waitFor();
+  await synced(page, false);
   assert.equal(await page.locator('[data-losos-app-slot] button').count(), 0);
-  await sync(true);
+  assert.equal(await page.getByText('Files on this device').isVisible(), false);
+  await synced(page, true);
+  await syncRows(page);
   assert.equal(await page.locator('[data-losos-app-slot] button').count(), 1);
   await shot(page, 'app-menus');
   await close();

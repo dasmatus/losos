@@ -19,6 +19,7 @@ import sys
 
 from PIL import Image, ImageFilter
 
+from badge import MOODS, mark
 from draw import (DEEP, WATER, Salmon, circle, clear, gradient, lay, masked,
                   reduce_to, rounded, squircle)
 
@@ -108,6 +109,26 @@ def ios():
         f.write("\n")
 
 
+def tray():
+    """The tray icon in each of its moods. Linux and Windows get the fish
+    with a round badge in the corner; macOS gets one colour and its alpha,
+    which the menu bar tints, with a gap cut around the badge."""
+    for mood in MOODS:
+        for size in (24, 48):
+            art = free_standing(size)
+            badge = mark(size * 14 // 24, mood)
+            art.alpha_composite(badge, (size - badge.width, size - badge.height))
+            art.save(out("tray", f"{mood}-{size}.png"))
+        size, small = 44, 22
+        art = lay(clear(size), DIAGONAL.silhouette(size * 94 // 100), (size / 2, size / 2))
+        corner = (size - small, size - small)
+        gap = Image.new("L", art.size, 255)
+        gap.paste(0, (corner[0] - 3, corner[1] - 3), circle(small + 6, 0))
+        art = masked(art, gap)
+        art.alpha_composite(mark(small, mood, plain=True), corner)
+        art.save(out("tray", f"{mood}-mac.png"))
+
+
 ANDROID_DPI = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
 ADAPTIVE = """<?xml version="1.0" encoding="utf-8"?>
@@ -147,5 +168,5 @@ def android():
 
 
 if __name__ == "__main__":
-    for platform in (linux, windows, macos, ios, android):
+    for platform in (linux, windows, macos, tray, ios, android):
         platform()
