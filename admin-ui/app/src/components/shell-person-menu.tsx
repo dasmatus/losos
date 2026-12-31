@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 /* The sidebar's footer: the person's row, or the appearance and language
  * menu for a page nobody is signed in to. The row reads GET /api/me, the
  * same answer the bar read before it, so the name, the picture, the accent,
- * their profile, Your account and Sign out stay exactly as they were. `mark`
- * follows the name: the sidebar's sync check (offline/sync-status.tsx). */
+ * Your account and Sign out stay exactly as they were. `mark` follows the
+ * name: the sidebar's sync check (offline/sync-status.tsx). */
 export function ShellPersonMenu({ className, mark }: { className?: string; mark?: React.ReactNode }) {
   const t = useT();
   const me = useMe();
@@ -47,8 +47,6 @@ export function ShellPersonMenu({ className, mark }: { className?: string; mark?
       />
     );
     person.accountLink = link("/settings/account");
-    // Someone a sign-in rule holds can open Your account alone.
-    if ((me.locked?.length ?? 0) === 0) person.profileLink = link(`/people/${encodeURIComponent(me.name)}`);
   }
 
   return (
