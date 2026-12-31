@@ -75,6 +75,7 @@ pub mod operator;
 pub mod opts;
 pub mod passthrough;
 pub mod plans;
+pub mod pool;
 pub mod provision;
 pub mod registry;
 pub mod relay;

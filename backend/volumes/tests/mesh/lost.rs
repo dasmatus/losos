@@ -9,7 +9,7 @@ use crate::common::{Host, Mesh};
 
 impl Mesh {
     /// Swap the disk of the box at `at` for an empty one.
-    fn wipe(&mut self, at: usize) {
+    pub(crate) fn wipe(&mut self, at: usize) {
         let root = self.folder().join(self.hosts()[at].name());
         std::fs::remove_dir_all(root).expect("its folder");
         self.hosts_mut()[at] = Host::at(self.folder(), at, Duration::from_millis(300));

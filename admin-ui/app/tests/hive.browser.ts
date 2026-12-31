@@ -31,6 +31,7 @@ interface Hive {
   standby: boolean;
   key: string | null;
   peers: ReturnType<typeof peer>[];
+  pool: { name: string; key: string }[];
 }
 
 /** What the routes below answer: the box's settings, its edge and a paired hive. */
@@ -44,7 +45,7 @@ class Fixture {
   }
 
   static paired(): Hive {
-    return { on: true, standby: true, key: key('c'), peers: [peer('attic.local', 'a'), peer('garage.local', 'b', true)] };
+    return { on: true, standby: true, key: key('c'), peers: [peer('attic.local', 'a'), peer('garage.local', 'b', true)], pool: [{ name: 'shed-box.local', key: key('e') }] };
   }
 }
 
@@ -90,9 +91,21 @@ await check('the paired boxes are listed, and the one serving this box\'s people
   assert.match(await rows.nth(1).innerText(), /Serving this box's people/);
   assert.doesNotMatch(await rows.nth(0).innerText(), /Serving/);
   assert.equal(await section.getByTestId('hive-standby').innerText(), 'Can stand in');
+  // A box the gateway listed is there too, and nobody pairs it.
+  const pooled = section.getByTestId('hive-pooled');
+  assert.equal(await pooled.count(), 1);
+  assert.match(await pooled.innerText(), /shed-box\.local[\s\S]*Same gateway/);
   // A fold of the Mesh page like its other sections, its title the trigger.
   assert.equal(await section.getAttribute('data-fold'), 'Hive');
   await shoot(page, 'hive-paired');
+  await context.close();
+});
+
+await check('boxes behind the same gateway show with no pairing', async () => {
+  const { page, context, section } = await open({ ...Fixture.paired(), peers: [] });
+  await section.getByTestId('hive-pooled').waitFor();
+  assert.equal(await section.getByText('No paired boxes yet').count(), 0);
+  await shoot(page, 'hive-pooled');
   await context.close();
 });
 
@@ -161,7 +174,7 @@ await check('a refused pairing names the reason and keeps what was typed', async
 });
 
 await check('a box where hivemind does not answer says so and offers no pairing', async () => {
-  const { context, section } = await open({ on: false, standby: false, key: null, peers: [] });
+  const { context, section } = await open({ on: false, standby: false, key: null, peers: [], pool: [] });
   await section.getByText('hivemind is not running on this box.').waitFor();
   assert.equal(await section.getByRole('button', { name: 'Show a code' }).count(), 0);
   await context.close();

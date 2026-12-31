@@ -14,6 +14,12 @@ export interface HivePeer {
   moved: boolean;
 }
 
+/** A box behind the same edge gateway, paired by no code. */
+export interface HivePooled {
+  name: string;
+  key: string;
+}
+
 export interface HiveView {
   /** hivemind answered. */
   on: boolean;
@@ -21,6 +27,7 @@ export interface HiveView {
   standby: boolean;
   key: string | null;
   peers: HivePeer[];
+  pool: HivePooled[];
 }
 
 /** GET /api/hive */

@@ -28,7 +28,7 @@ pub struct Slot<Port> {
 /// What changes while a volume is mounted.
 #[derive(losos_fields::Fields)]
 #[fields(
-    get(record, claim, slots, pending, over, turns),
+    get(record, claim, slots, pending, over, turns, rooted),
     copy(version),
     set(version, pending),
     edit(dirty, over),
@@ -46,6 +46,8 @@ pub struct Quorum<Port> {
     /// Set once the volume is lost to another writer or given up.
     over: Arc<AtomicBool>,
     turns: AtomicU64,
+    /// Set once the writer's own copy decides ([`Quorum::is_enough`]).
+    rooted: Step,
 }
 
 /// The volume can no longer be read or written here.

@@ -17,6 +17,7 @@ use crate::action::Action;
 use crate::exit::Exit;
 use crate::gateway::Gateway;
 use crate::opts::ServeOpts;
+use crate::pool::Pool;
 use crate::registry::Registry;
 use crate::relay::Enrolment;
 use crate::secondary::Peers;
@@ -41,8 +42,10 @@ impl AppState {
         let ech = Self::open_ech(&opts)?;
         let t3code = opts.t3code().as_ref().map(T3Code::open).transpose()?;
         let opts_secondary = opts.secondary().clone();
+        let pool = Pool::beside(Path::new(opts.registry_path()));
         Ok(AppState {
             reg,
+            pool: Arc::new(pool),
             notify: Arc::new(Notify::new()),
             tenants: Arc::new(TenantCache::default()),
             limiter: Arc::new(Semaphore::new(MAX_INFLIGHT)),

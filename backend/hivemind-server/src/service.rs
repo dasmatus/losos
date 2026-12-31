@@ -18,6 +18,7 @@ use tokio_tungstenite::WebSocketStream;
 use crate::index::Index;
 use crate::link::{Me, Session};
 use crate::pair_link::{Card, Pairing};
+use crate::pool::Path;
 use crate::public::PublicBytes;
 use crate::serve::Boxes;
 use crate::words::Words;
@@ -52,6 +53,9 @@ pub struct Service {
     pairing: Pairing,
     /// Whether this box shares its storage ([`Boxes::standby`]).
     standby: bool,
+    /// Whether it also keeps copies for the boxes an edge gateway listed,
+    /// and they for it ([`crate::pool`]).
+    pooled: bool,
     /// The volume copies this box holds, where it is in the mesh's Swarm.
     shelf: Option<Arc<Shelf>>,
     /// What lososd has this box say to the paired ones.
@@ -79,8 +83,8 @@ impl Service {
         }
     }
 
-    async fn pinned(&self) -> HashMap<String, SignPublic> {
-        let peers = self.index.peers().await.unwrap_or_default();
+    async fn pinned(&self, path: Path) -> HashMap<String, SignPublic> {
+        let peers = self.reached(path).await.unwrap_or_default();
         peers
             .into_iter()
             .filter_map(|p| {
@@ -129,8 +133,9 @@ impl Service {
     pub(crate) async fn greet<S: AsyncRead + AsyncWrite + Unpin>(
         &self,
         ws: WebSocketStream<S>,
+        path: Path,
     ) -> Option<Session<S>> {
-        let pinned = self.pinned().await;
+        let pinned = self.pinned(path).await;
         let me = Me::new(&self.name, &self.signer);
         let answer = Session::answer(ws, &me, |n| pinned.get(n).cloned());
         let greeted = tokio::time::timeout(Wait::Handshake.duration(), answer).await;
@@ -142,7 +147,7 @@ impl Service {
     }
 
     async fn answer_link<S: AsyncRead + AsyncWrite + Unpin>(&self, ws: WebSocketStream<S>) {
-        let Some(mut session) = self.greet(ws).await else {
+        let Some(mut session) = self.greet(ws, Path::Link).await else {
             return;
         };
         let boxes = Boxes::build()

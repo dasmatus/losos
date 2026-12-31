@@ -10,7 +10,8 @@ mdx:
 Ein gewöhnliches Docker-Volume bleibt auf der Box, die es angelegt hat.
 Verschiebt der Swarm einen Dienst auf eine andere Box, startet er dort mit
 einem leeren Volume. Der Volume-Treiber `losos` hält ein Volume in mehreren
-Kopien auf Boxen, die über [Hivemind](hivemind.md) gekoppelt sind. So sind
+Kopien auf Boxen, die über [Hivemind](hivemind.md) gekoppelt sind oder [hinter
+demselben Edge-Gateway](#same-gateway) stehen. So sind
 die Daten überall da, wo der Dienst startet. Jede Box im Mesh hat den
 Treiber.
 
@@ -55,6 +56,42 @@ deshalb mehr Kopien (`copies`), als gekoppelte Boxen nicht antworten. Sonst
 nennt Docker diese Boxen: Schalten Sie sie ein, entkoppeln Sie sie oder
 verlangen Sie mehr Kopien.
 
+## Boxen hinter einem Edge-Gateway {#same-gateway}
+
+Boxen, die mit demselben Edge-Gateway teilen, halten Kopien füreinander, und
+niemand muss sie koppeln. Schalten Sie auf jeder Box **Mit den Edge-Gateways
+dieses Netzwerks teilen** ein. Nach etwa zwei Minuten kennen sie einander, und
+die Seite Mesh führt sie als **Gleiches Gateway** auf.
+
+Einer solchen Box wird weniger anvertraut als einer gekoppelten:
+
+- Sie bekommt nur Volumes, die die Box, der sie gehören, vorher verschlüsselt.
+  Ein Volume, das nicht verschlüsselt ist, bleibt auf gekoppelten Boxen.
+- Sie hält die Kopien getrennt von ihren eigenen Volumes, unter dem Namen der
+  Box, der sie gehören. Deren andere Volumes kann sie weder finden noch öffnen.
+- Ein Volume, das auf ihr angelegt wird, ist ihr eigenes, auch wenn eine andere
+  Box den Namen benutzt.
+- Sie nimmt Kopien nur an, solange mindestens ein Zehntel ihrer Platte frei
+  bleibt.
+
+Wählt ein neues Volume seine Boxen, kommen gekoppelte zuerst. Koppeln Sie zwei
+Boxen hinter demselben Gateway, sind sie ab dann gekoppelt, und ein Gateway
+kann das nicht aufheben.
+
+Wer auf der Liste steht, entscheidet das Gateway. Mit
+`losos.edgeGateway.lan.openEnrolment`, im [Gateway-Image](edge-federation.md)
+eingeschaltet, kann jedes Gerät in seinem Netzwerk beitreten und Kopien
+bekommen. Es sieht verschlüsselte Daten, ihre Größe und die Namen der Volumes
+und der Boxen, denen sie gehören. Es kann seine Kopien auch löschen oder nicht
+mehr antworten, wie bei einer kaputten Platte, und ein Gateway, das lügt, kann
+nur solche Boxen aufführen. Machen Sie von Daten, die Sie nicht verlieren
+dürfen, [Backups](../manual/backup-and-erase.md).
+
+Ein Gateway führt bis zu 64 Boxen auf und streicht eine, von der es 30 Tage
+nichts gehört hat. Gateways eines [Clusters](edge-federation.md) tauschen ihre
+Listen nicht aus. Schalten Sie das Teilen aus, verlässt die Box die Liste, und
+die Kopien, die sie hält, bleiben auf ihrer Platte, bis sie wieder teilt.
+
 ## Was passiert, wenn eine Box aus ist
 
 Ein Schreibvorgang, den eine App auf die Platte erzwungen hat (`fsync`),
@@ -87,9 +124,9 @@ warten.
 ## Den Speicher ansehen {#combined-storage}
 
 Die Seite **Speicher** zeigt Administratoren den Abschnitt **Gemeinsamer
-Speicher**, sobald eine Box im Mesh mit einer anderen gekoppelt ist.
-Einzurichten gibt es nichts. Der Abschnitt zählt den Speicher dieser Box und
-ihrer gekoppelten Boxen zusammen, fragt sie alle 15 Sekunden neu und listet
+Speicher**, sobald eine Box im Mesh mit einer anderen gekoppelt ist oder mit
+ihr hinter demselben Gateway steht. Einzurichten gibt es nichts. Der Abschnitt
+zählt den Speicher dieser Box und dieser anderen Boxen zusammen, fragt sie alle 15 Sekunden neu und listet
 auf, was jede Box beiträgt, und jedes Volume mit seinen Kopien. Ein Volume
 mit Kopien auf Boxen, mit denen diese nicht gekoppelt ist, steht nur dann
 dort, wenn auch diese Box eine Kopie hat.
@@ -128,10 +165,11 @@ nachdem sie zurück ist.
 ## Wer es lesen kann
 
 Die Kopien werden über die versiegelten Verbindungen von Hivemind gesendet und
-liegen auf der verschlüsselten Platte jeder Box. Vor den Boxen, die sie
-halten, sind sie nicht versiegelt: Eine gekoppelte Box, die ihren Speicher
-teilt, kann die Volumes lesen, die sie hält, und eine gekoppelte Box kann die
-Blöcke jedes Volumes anfordern. Bei den Dateien der Personen in einem Hive ist
+liegen auf der verschlüsselten Platte jeder Box. Ein Volume, das seine eigene
+Box vorher verschlüsselt, kann keine andere Box lesen. Jedes andere Volume
+können die gekoppelten Boxen lesen: Eine, die ihren Speicher teilt, kann die
+Volumes lesen, die sie hält, und jede kann die Blöcke jedes Volumes
+anfordern. Bei den Dateien der Personen in einem Hive ist
 das anders. Koppeln Sie nur Boxen, deren Besitzern Sie die Daten der Dienste
 anvertrauen.
 
