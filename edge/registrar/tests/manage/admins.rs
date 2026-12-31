@@ -55,15 +55,15 @@ impl Office {
         self.post("/manage/api/sign-in/code", "", body).await
     }
 
-    /// Eva's first sign-in: her phone and her session.
-    async fn first_sign_in(&self) -> (Phone, String) {
+    /// Eva's first sign-in: the code she used and her session.
+    async fn first_sign_in(&self) -> (String, String) {
         let (status, asked) = self.password_step(Self::password()).await;
         assert_eq!(status, 200, "{asked}");
-        let phone = Phone::with(asked["app"]["secret"].as_str().unwrap());
-        let (status, said) = self.code_step(&asked["ticket"], phone.code()).await;
+        let code = Phone::with(asked["app"]["secret"].as_str().unwrap()).code();
+        let (status, said) = self.code_step(&asked["ticket"], code.clone()).await;
         assert_eq!(status, 200, "{said}");
         assert_eq!(said["name"], "eva");
-        (phone, said["token"].as_str().unwrap().to_string())
+        (code, said["token"].as_str().unwrap().to_string())
     }
 
     async fn opens(&self, token: &str) -> u16 {
@@ -80,7 +80,7 @@ async fn an_admin_signs_in_with_a_password_and_a_code() {
     let (status, said) = office.password_step("Wrong-horse-42").await;
     assert_eq!((status, &said["ticket"]), (403, &Value::Null));
 
-    let (phone, session) = office.first_sign_in().await;
+    let (used, session) = office.first_sign_in().await;
     assert_eq!(office.opens(&session).await, 200);
     let (_, list) = get(&office.edge, "/manage/api/admins", Some(&session)).await;
     let list: Value = serde_json::from_str(&list).unwrap();
@@ -92,7 +92,7 @@ async fn an_admin_signs_in_with_a_password_and_a_code() {
     let (_, asked) = office.password_step(Office::password()).await;
     assert_eq!(asked["app"], Value::Null);
     assert_eq!(office.opens(asked["ticket"].as_str().unwrap()).await, 401);
-    let (status, _) = office.code_step(&asked["ticket"], phone.code()).await;
+    let (status, _) = office.code_step(&asked["ticket"], used).await;
     assert_eq!(status, 403);
 }
 
