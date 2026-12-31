@@ -2142,7 +2142,7 @@
         "auth": true,
         "in": "{\"kind\": \"app\"|\"service\", \"id\": \"<id>\", \"lang\": \"en\"|\"sk\"|\"de\"?}",
         "out": "202 with what GET /api/repairs answers",
-        "note": "Repair this one now. Administrators only. 409 while repairs are off, another one runs, or a limit is reached (then with `reason` and `until`), 404 for a service that is not there or whose file only a person changes."
+        "note": "Repair this one now. Administrators only. 409 while repairs are off, another one runs, the service is still starting, or a limit is reached (then with `reason` and `until`), 404 for a service that is not there or whose file only a person changes."
       },
       "POST /api/apps/compose": {
         "auth": true,

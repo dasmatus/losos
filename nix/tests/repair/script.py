@@ -132,7 +132,8 @@ if AFTER:
         box.succeed(f"cat > /tmp/mine.json <<'END'\n{body}\nEND")
         before = ended("Wiki")["at"]
         post = f"curl -sf -X POST -H 'Authorization: Bearer {TOKEN}' http://127.0.0.1:8082/api"
-        box.succeed(f"""{post}/repairs -d '{{"kind":"app","id":"wiki"}}'""")
+        # Refused while the old file is being started again.
+        box.wait_until_succeeds(f"""{post}/repairs -d '{{"kind":"app","id":"wiki"}}'""", timeout=900)
         box.wait_until_succeeds(f"grep WIKI_MODE {SOURCE.format('wiki')}", timeout=600)
         # Refused while the change is being started.
         box.wait_until_succeeds(f"{post}/apps/compose -d @/tmp/mine.json", timeout=600)

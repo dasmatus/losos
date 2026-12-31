@@ -17,6 +17,12 @@ pub(super) enum Job {
 }
 
 impl OnBox {
+    /// The app's file cannot be changed until this start is over. A Store
+    /// service says so in its state.
+    pub(super) fn is_starting(&self, kind: Kind, id: &str) -> bool {
+        kind == Kind::App && self.job(kind, id) == Job::Busy
+    }
+
     pub(super) fn job(&self, kind: Kind, id: &str) -> Job {
         match kind {
             Kind::App => {

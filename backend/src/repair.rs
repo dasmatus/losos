@@ -44,6 +44,8 @@ pub(crate) enum NotStarted {
     Off,
     #[error("The box is repairing a service already.")]
     Busy,
+    #[error("This service is still starting. Wait for it to finish, then try again.")]
+    Starting,
     #[error("There is no such service, or its settings are a file only a person changes.")]
     Unknown,
     /// Until this unix time.
@@ -146,6 +148,9 @@ impl Repairs {
             return Err(NotStarted::Off);
         }
         self.hands.service(kind, id).ok_or(NotStarted::Unknown)?;
+        if self.hands.is_starting(kind, id) {
+            return Err(NotStarted::Starting);
+        }
         let now = self.hands.now();
         if let Some(pause) = self.hands.book(|book| book.paused_for(kind, id, now)) {
             return Err(NotStarted::Paused(pause.code(), pause.until()));

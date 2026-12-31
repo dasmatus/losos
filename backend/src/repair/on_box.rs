@@ -51,10 +51,11 @@ impl OnBox {
         self.store.join("deploys").join(format!("{id}.json"))
     }
 
-    /// Every service that does not work now.
+    /// Every service that does not work, and is not being started just now.
     pub(super) fn broken(&self) -> Vec<(Kind, String)> {
         let rows = self.api.services().into_iter();
         rows.filter(|row| row.state() == State::Failed)
+            .filter(|row| !self.is_starting(row.kind(), row.id()))
             .map(|row| (row.kind(), row.id().clone()))
             .collect()
     }
