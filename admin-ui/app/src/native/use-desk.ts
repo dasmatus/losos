@@ -4,7 +4,7 @@ import { desk, type View } from "./desk";
 import { inApp } from "./glue";
 
 /** The desk before the app answered, or without an answer. */
-const empty = (): View => ({ url: null, name: null, running: false, steps: [], tools: [], problem: null });
+const empty = (): View => ({ url: null, name: null, running: false, steps: [], tools: [], problem: null, straight: null });
 
 /** What the app knows of the open box, asked again while it sets up. */
 export function useDesk(): View | null {

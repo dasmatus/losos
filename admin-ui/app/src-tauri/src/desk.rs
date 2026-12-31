@@ -66,6 +66,8 @@ pub(crate) struct View {
     tools: Vec<Tool>,
     /// Why the last sign-in ended without one.
     problem: Option<Failure>,
+    /// The box to open without asking, when the app has just started.
+    straight: Option<String>,
 }
 
 #[derive(Default)]
@@ -74,6 +76,8 @@ struct Held {
     pin: Option<String>,
     view: View,
     stop: Option<Stop>,
+    /// The person left a box to choose one, so none is opened for them.
+    choosing: bool,
 }
 
 #[derive(Default)]
@@ -92,6 +96,7 @@ impl Desk {
             stop.stop();
         }
         held.visit += 1;
+        held.choosing = false;
         let (url, pin) = place.map_or((None, None), |at| (Some(at.url().clone()), at.into_pin()));
         held.pin = pin;
         held.view = View {
@@ -99,6 +104,12 @@ impl Desk {
             ..View::default()
         };
         held.visit
+    }
+
+    /// Leave the box for the list of boxes.
+    pub(crate) fn choose(&self) {
+        self.begin(None);
+        self.held().choosing = true;
     }
 
     /// The box the window is at, and its visit.
@@ -111,6 +122,17 @@ impl Desk {
 
     pub(crate) fn view(&self) -> View {
         self.held().view.clone()
+    }
+
+    /// The view for a page just loaded: at no box, and with none being
+    /// chosen, it goes straight to the `last` one.
+    pub(crate) fn start(&self, last: impl FnOnce() -> Option<String>) -> View {
+        let held = self.held();
+        let fresh = held.view.url.is_none() && !held.choosing;
+        View {
+            straight: fresh.then(last).flatten(),
+            ..held.view.clone()
+        }
     }
 
     /// Change the view, unless the window moved on from `visit`.
