@@ -52,12 +52,12 @@ eingebaute Festplatte im Rechner.**
    ist.
 3. Starte vom Stick. Beim Hochfahren zeigt er das LosOS-Logo, auf einem
    BIOS-Rechner über dem Bootmenü und auf einem UEFI-Rechner allein. Danach
-   bietet ein Menü unter dem Logo **BIOS**, **UEFI** oder **autodetect** auf
-   den Tasten 1, 2 und 3 an und nimmt nach 30 Sekunden autodetect, damit auch
-   ein unbeaufsichtigter Start installiert. Autodetect wählt den Modus, in dem
-   der Stick selbst gestartet wurde, und das ist für fast alle richtig.
-   [Installationsvarianten](../types/install-variants) erklärt die Wahl. Nach
-   etwas anderem fragt der Installer nicht.
+   beginnt der Installer von selbst und fragt nichts: **Er löscht jede fest
+   eingebaute Festplatte im Rechner**, also starte den Stick nur auf einem
+   Rechner, dessen Festplatten gelöscht werden dürfen. Er installiert für den Modus, in dem der
+   Stick selbst gestartet wurde, UEFI oder BIOS.
+   [Installationsvarianten](../types/install-variants#uefi-or-bios) erklärt
+   beide.
 4. Warte. Der Installer findet jede fest eingebaute Festplatte, fasst sie zu
    einem verschlüsselten Volume zusammen, lädt das System herunter und
    installiert es, und der Bildschirm markiert jeden Schritt, während er
@@ -71,8 +71,6 @@ eingebaute Festplatte im Rechner.**
    der Bildschirm den Lachs mit einem Banner darunter, das die Adresse der Box
    enthält. Öffne diese Adresse in einem Browser auf irgendeinem Rechner im
    selben Netzwerk und folge [Der erste Start](first-run).
-
-![Das Menü des Installers unter dem Lachs: 1 für BIOS, 2 für UEFI oder 3 für autodetect, das nach 30 Sekunden von selbst startet.](@site/docs/img/installer-screen-menu.png)
 
 ![Die Schritte des Installers unter dem Lachs, der laufende markiert. Dieser Rechner hat noch kein Netzwerk, also sagt der Bildschirm, dass ein Kabel eingesteckt werden soll, und er hat keinen TPM-Chip, also sagt er, wohin der Festplattenschlüssel kommt.](@site/docs/img/installer-screen-steps.png)
 
