@@ -1,0 +1,92 @@
+{
+  "nodes": [
+    {
+      "id": "how",
+      "type": "group",
+      "label": "How it works",
+      "x": -60,
+      "y": -60,
+      "width": 1160,
+      "height": 400
+    },
+    {
+      "id": "a",
+      "type": "text",
+      "text": "LosOS cache",
+      "x": 0,
+      "y": 0,
+      "width": 260,
+      "height": 90
+    },
+    {
+      "id": "b",
+      "type": "text",
+      "text": "LosOS Desktop cache",
+      "x": 0,
+      "y": 180,
+      "width": 260,
+      "height": 90
+    },
+    {
+      "id": "kv",
+      "type": "text",
+      "text": "KV cache on Render",
+      "x": 380,
+      "y": 90,
+      "width": 260,
+      "height": 90
+    },
+    {
+      "id": "p",
+      "type": "text",
+      "text": "LosOS db for paths on Neon",
+      "x": 760,
+      "y": 0,
+      "width": 280,
+      "height": 90
+    },
+    {
+      "id": "q",
+      "type": "text",
+      "text": "LosOS Desktop db for paths on Neon",
+      "x": 760,
+      "y": 180,
+      "width": 280,
+      "height": 90
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "fromNode": "a",
+      "fromSide": "right",
+      "toNode": "kv",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "e1",
+      "fromNode": "b",
+      "fromSide": "right",
+      "toNode": "kv",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "e2",
+      "fromNode": "kv",
+      "fromSide": "right",
+      "toNode": "p",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "e3",
+      "fromNode": "kv",
+      "fromSide": "right",
+      "toNode": "q",
+      "toSide": "left",
+      "toEnd": "arrow"
+    }
+  ]
+}

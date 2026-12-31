@@ -188,7 +188,9 @@ Nächstes tust, damit du es nicht in der Werkzeugleiste suchen musst.
   haben, eine Farbe, den Text einer Karte bearbeiten, ein Pfeil zwischen
   zwei Karten, gruppieren, duplizieren und löschen. Jeder Knopf tut
   dasselbe wie die Tasten und Leisten der Fläche, also nimmt ein
-  Rückgängig ihn zurück.
+  Rückgängig ihn zurück. „KI fragen“ liest den Text der Karten, die Namen
+  der Gruppen, den Inhalt einer ausgewählten Gruppe und die Pfeile zwischen
+  den Karten.
 
 Laufen Mail oder Chat auf der Box, schickt die Leiste über Text die Wörter
 auch per Mail oder im Chat. **KI fragen** erscheint nur, solange die KI der

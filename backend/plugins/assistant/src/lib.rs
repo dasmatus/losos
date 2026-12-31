@@ -11,6 +11,7 @@ use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
 
 mod answer;
+mod handbook;
 pub mod model;
 
 use losos_plugin::{http, Cache, Caller, Config, Jobs, Plugin, Random, Request, Response};
@@ -152,18 +153,7 @@ fn start(req: &Request) -> Response {
         );
     }
     let id = Random::hex(12);
-    let kept = Kept::new(
-        who,
-        State::build()
-            .id(id.clone())
-            .status(losos_states::State::Queued)
-            .answer(String::new())
-            .cut(ask.cut())
-            .thinking(false)
-            .repeated(false)
-            .error(None)
-            .done(),
-    );
+    let kept = Kept::new(who, State::queued(id.clone(), ask.cut()));
     save(&kept);
     let input = serde_json::to_vec(&json!({ "id": id, "ask": ask })).unwrap_or_default();
     if let Err(e) = Jobs::spawn("ask", &input) {

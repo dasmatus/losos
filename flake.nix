@@ -914,10 +914,10 @@
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };
         # One file through Mail, Cloud, Notes and the AI (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
-        # The box's AI: one model for every feature, and Tag's one tool loop.
+        # The box's AI: one model, Ask AI without loops and from the handbook, Tag's tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
-        # Ask AI answered by the box alone, with no loops.
         losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
+        losos-ask-handbook = import ./nix/tests/ask-handbook.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         losos-chat-bots = import ./nix/tests/chat-bots.nix { inherit pkgs; };
         # Two boxes sharing a note, editing it together, apart and together again.

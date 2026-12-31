@@ -52,7 +52,17 @@ type AssistantAsk {
   thinking: Boolean!
   "The answer started to repeat itself and was cut there."
   repeated: Boolean!
+  "What it read of the box's handbook, the best place first."
+  pages: [HandbookPlace!]!
   error: String
+}
+
+"A page of the handbook on the box, or one of its headings."
+type HandbookPlace {
+  "The page, and the heading after a ›."
+  title: String!
+  "Its address on the box, below /handbook/."
+  href: String!
 }
 
 input AssistantAskInput {

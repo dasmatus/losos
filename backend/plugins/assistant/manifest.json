@@ -8,11 +8,13 @@
     { "method": "DELETE", "path": "/api/assistant/asks/{id}" }
   ],
   "http": ["${LOSOS_ASSISTANT_URL:-http://127.0.0.1:11434}"],
+  "files": [{ "path": "${LOSOS_HANDBOOK_PASSAGES:-}", "access": "ro" }],
   "limits": { "memoryMiB": 32, "timeoutSecs": 10, "jobSecs": 1800, "jobs": 1 },
   "config": {
     "url": "${LOSOS_ASSISTANT_URL:-}",
     "model": "${LOSOS_ASSISTANT_MODEL:-qwen3.5:0.8b}",
     "context": "${LOSOS_ASSISTANT_CONTEXT:-12288}",
+    "handbook": "${LOSOS_HANDBOOK_PASSAGES:-}",
     "disable": "${LOSOS_AI_DISABLE:-}",
     "office": "${LOSOS_AI_OFFICE:-}",
     "assistant": "${LOSOS_AI_ASSISTANT:-}",

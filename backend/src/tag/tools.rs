@@ -82,7 +82,7 @@ pub(super) fn unsloth_turn(
     ctx: &Dispatch<'_>,
 ) -> Result<Reply, String> {
     let registry = StoreDir::registry();
-    let offered = crate::tag::unsloth::local_tools_for(&registry);
+    let offered = crate::tag::unsloth::Unsloth::tools_for(&registry);
     // A model that cannot call tools gets none; an assistant that has not
     // been granted an MCP never sees its functions either.
     let tools: Vec<Value> = if unsloth.supports_tools() {

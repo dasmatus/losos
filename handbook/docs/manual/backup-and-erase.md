@@ -10,6 +10,9 @@ A box can copy everything it holds to a storage bucket you rent, and it can
 erase itself completely. You can use the two together. Back up, erase, and the
 recovery code restores everything, on the same box or on a new one.
 
+To back up your box, open **Settings → Backup**, type in the bucket you rent
+and press **Back up now**.
+
 ## The bucket
 
 **Settings → Backup** takes any S3-compatible bucket: Amazon S3 (Glacier

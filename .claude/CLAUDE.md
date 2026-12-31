@@ -64,7 +64,10 @@ administrator's password rules on Rhai, `no_std`, also built for wasm32) with
 host,market,mcp,mesh,owner,wire}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
 `mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/repair-core` (what a repair with OpenCode may send and change, `no_std`), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
-search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
+search, re-exported by `backend/src`; files, HTTP and SQLite stay there),
+`backend/handbook-core` (which parts of the box's handbook belong to a
+question, for Ask AI and LosOS Tag; `handbook/scripts/passages.ts` writes
+the parts, `LOSOS_HANDBOOK_PASSAGES` names their folder) and
 `backend/convert` (number conversions they share), `backend/hivemind`
 and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
 Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps

@@ -290,13 +290,12 @@ try {
   await check("what Notes does but chat must not stays inert", async () => {
     const { page, settle, close } = await open();
     const kMessages = [
-      "[[Some note]]",
-      "%%not hidden%%",
-      "---\na: b\n---",
+      "[[Some note]]", "%%not hidden%%", "---\na: b\n---",
       "<script>window.__x=1</script>",
       '<img src=x onerror="window.__x=1">',
       "[click](javascript:window.__x=1)",
       "![alt](https://example.org/a.png)",
+      "[Backups](/handbook/manual/backup/) and [Settings](/settings)",
     ];
     for (const message of kMessages) await sendMessage(page, message);
     await page.waitForFunction((count) => (window.__sent?.length ?? 0) >= count, kMessages.length);
@@ -315,6 +314,7 @@ try {
     assert.equal(await msg(5).locator("a").count(), 0);
     assert.equal(await sent(page).locator("a[href^='javascript:'], a[href*='javascript:']").count(), 0);
     assert.equal(await msg(6).locator("img").count(), 0);
+    assert.deepEqual(await msg(7).locator("a").allInnerTexts(), ["Backups"], "of the box's own pages only the handbook is a link");
     assert.equal(await page.evaluate(() => window.__x), undefined);
     await settle();
     await close();

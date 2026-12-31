@@ -93,6 +93,22 @@ nesťahuje. Prehliadač, v ktorom ešte zostal malý model zo staršej verzie,
 ho zmaže pri ďalšom otvorení LosOS. Pod každou odpoveďou dialóg uvádza
 **Odpovedalo sa na boxe**.
 
+## Otázky o LosOS \{#questions-about-losos}
+
+Keď sa pýtate na LosOS alebo na svoje zariadenie, Opýtať sa AI a LosOS Tag
+otázku najprv vyhľadajú v tejto príručke. Zariadenie má vlastnú kópiu, takže
+to funguje aj bez internetu. Model si prečíta najviac tri krátke časti,
+ktoré k otázke patria, a pod odpoveďou sú na ne odkazy v časti **Z
+príručky**. V chate sú odkazy v poslednom riadku odpovede.
+
+Zariadenie hľadá najprv v jazyku stránky, potom v ostatných dvoch. Keď v
+príručke nič zodpovedajúce nie je, model dostane iba vašu otázku a to, čo
+ste mu ukázali.
+
+Model sa môže v niektorom kroku pomýliť. Pred krokom, ktorý sa nedá vrátiť,
+napríklad pred vymazaním zariadenia, si prečítajte stránku, na ktorú vedie
+odkaz.
+
 ## Bez opakovania, a premýšľanie, ak ho chcete \{#no-loops-and-thinking-if-you-want-it}
 
 Taký malý model ako Qwen 3.5 0.8B môže bez prestania opakovať tú istú vetu.

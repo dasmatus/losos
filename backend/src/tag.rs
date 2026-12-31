@@ -37,10 +37,9 @@
 //! clearance and whatever a persona or a skill says: it never escalates
 //! (`sudo`, a shell, a unit restart through anything but an explicit
 //! tool), never buys, sells, rents or lends storage or compute (the
-//! market's own words), and never touches the file
-//! system of `notshared` — its home, its LosOS Cloud root on disk, its
-//! app data. Not a prompt suggestion: [`NoGo::covering`] refuses the tool call and
-//! the prompt carries it, so the model's own answer confirms it.
+//! market's own words), and never touches the file system of `notshared` —
+//! its home, its LosOS Cloud root on disk, its app data. [`NoGo::covering`]
+//! refuses the tool call and the prompt says so too.
 //!
 //! # The queue
 //!
@@ -73,6 +72,7 @@
 //! clock) are in `backend/ai-core`, `losos_ai_core::tag`.
 
 pub mod cache;
+mod handbook;
 mod handoff;
 pub mod mcps;
 mod mesh;

@@ -12,6 +12,7 @@ import { quickActionsFor, type QuickSection } from "@/lib/quick-actions";
 import { ArrowLeftRight, ArrowRight, Copy, Delete, Group, Palette, Pen } from "@keyline-icons/react";
 import { Colors, colorValue } from "../canvas/colors";
 import { directionOf, directionPatch, directions, shared } from "../canvas/directions";
+import { selectionWords } from "../canvas/words";
 import type { ArrowEdge, CardNode, Rect, Side } from "../core";
 import { ops } from "../ops";
 import { colorNames } from "../panels/swatches";
@@ -60,10 +61,6 @@ function anchorOf(s: DiagramStore, el: SVGSVGElement | null, rects: Rect[]): DOM
   const right = Math.min(r.right, r.left + c.x + (b.x + b.width) * c.k);
   const bottom = Math.min(r.bottom, r.top + c.y + (b.y + b.height) * c.k);
   return right > left && bottom > top ? DOMRect.fromRect({ x: left, y: top, width: right - left, height: bottom - top }) : null;
-}
-
-function words(n: CardNode): string {
-  return [n.label, n.text, n.url, n.file].filter((x): x is string => typeof x === "string" && x.trim() !== "").join("\n");
 }
 
 export function SelectionBar({ svg, busy }: { svg: React.RefObject<SVGSVGElement | null>; busy: boolean }) {
@@ -130,13 +127,13 @@ export function SelectionBar({ svg, busy }: { svg: React.RefObject<SVGSVGElement
     quickActionsFor("diagram.selection", { nodes, edges }),
     [{ id: "delete", label: t("quick.dg.delete"), icon: Delete, keys: ["Delete"], danger: true, onSelect: () => ops().arrange.remove(sel) }],
   ];
-  const text = nodes.map(words).filter((x) => x !== "");
+  const text = selectionWords(s.snap, sel);
   return (
     <QuickActions
       anchor={anchor}
       label={t("quick.diagram")}
       sections={sections}
-      ask={text.length > 0 ? { context: "diagrams", sources: () => [{ title: s.snap.name || t("quick.diagram"), text: text.join("\n\n---\n\n") }] } : undefined}
+      ask={text !== "" ? { context: "diagrams", sources: () => [{ title: s.snap.name || t("dg.untitled"), text }] } : undefined}
       onReturn={() => svg.current?.focus({ preventScroll: true })}
       onDismiss={() => ops().cards.clear()}
       ceiling={() => svg.current?.getBoundingClientRect().top ?? 0}
