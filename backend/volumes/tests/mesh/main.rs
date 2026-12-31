@@ -8,6 +8,7 @@ mod copies;
 mod disk;
 mod docker;
 mod hive;
+mod home;
 mod lease;
 mod leftovers;
 mod liars;

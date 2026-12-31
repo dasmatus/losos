@@ -35,7 +35,7 @@ pub(crate) struct Wire {
 }
 
 #[derive(losos_fields::Fields)]
-#[fields(get(hosts, record), edit(hosts))]
+#[fields(get(hosts, record), edit(hosts, record))]
 pub(crate) struct Mesh {
     hosts: Vec<Arc<Host>>,
     record: Record,
@@ -102,11 +102,12 @@ impl Mesh {
             .id("1".into())
             .blocks(blocks)
             .boxes(hosts.iter().map(|host| host.name.clone()).collect())
+            .sealed(false)
             .done();
         Self { hosts, record, dir }
     }
 
-    fn with_copies(self) -> Self {
+    pub(crate) fn with_copies(self) -> Self {
         for host in &self.hosts {
             let create = Request::Create {
                 record: self.record.clone(),
@@ -183,7 +184,7 @@ impl Host {
         std::fs::create_dir(&root).expect("folder");
         Arc::new(Self {
             name,
-            shelf: Shelf::new(root, lease),
+            shelf: Shelf::new(root, lease).with_reserve(0),
             off: AtomicBool::new(false),
             fades: AtomicBool::new(false),
         })

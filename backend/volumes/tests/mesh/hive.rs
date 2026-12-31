@@ -119,6 +119,8 @@ impl Hive {
             .shares(true)
             .free(1)
             .used(0)
+            .pool(vec![])
+            .apart(true)
             .done();
         let wire = Wire::new("box0", &host);
         loop {

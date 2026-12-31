@@ -420,7 +420,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `volumes.nix` + `backend/volumes` (`losos-volumes`, its rules in
   `backend/volumes-core`): the Docker volume
   driver `losos` while the box is in a Swarm: a volume in 1 to 5 copies on
-  mutually paired boxes, written by one box at a time. `losos-hivemind`
+  mutually paired boxes, or boxes of one gateway, written by one box at a time. `losos-hivemind`
   (`backend/hivemind-server`, its rules in `backend/hivemind-server-core`) holds
   the copies (files on Turso) and answers for them on `/volume` of its LAN port;
   `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
@@ -429,6 +429,15 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   unit must keep the host's mount namespace: `ProtectSystem`, `PrivateTmp`
   and their like would hide every volume from Docker.
   `nix/tests/swarm-volumes.nix` cuts the power of two boxes in turn.
+- The pool of one gateway (`docker/storage-pool.nix`,
+  `edge/registrar/src/{pool,server/pool}.rs`, `hivemind-server/src/pool.rs`):
+  every minute a box that shares gives its name, port and key to the gateway's
+  `POST /cluster/pool` and gets the other boxes'. Such a box is not paired: it
+  reaches `/volume` alone, never `/link`, and `volumes-core`'s `Guest`
+  (`scope.rs`) files its copies under `pool.<box>.local.` and shows it nothing
+  else. Only volumes with `Record.sealed` go there, and only between boxes
+  whose `About.apart` says they keep to this. Never send an unsealed volume to
+  a pooled box: on an open gateway any device of the LAN can be one.
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol

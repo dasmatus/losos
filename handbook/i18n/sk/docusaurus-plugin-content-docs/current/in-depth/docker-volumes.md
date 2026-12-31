@@ -10,8 +10,8 @@ mdx:
 Obyčajný zväzok Dockera zostáva na boxe, ktorý ho vytvoril. Keď Swarm
 presunie službu na iný box, služba tam začne s prázdnym zväzkom. Ovládač
 zväzkov `losos` drží zväzok vo viacerých kópiách na boxoch spárovaných cez
-[Hivemind](hivemind.md), takže dáta sú všade, kde sa služba spustí. Ovládač
-má každý box v sieti mesh.
+[Hivemind](hivemind.md) alebo [za rovnakou edge bránou](#same-gateway), takže
+dáta sú všade, kde sa služba spustí. Ovládač má každý box v sieti mesh.
 
 ## Ako si ho vyžiadať
 
@@ -52,6 +52,38 @@ nový zväzok ho nesmie nahradiť. Nový zväzok preto potrebuje viac kópií
 (`copies`), než koľko spárovaných boxov neodpovedá. Inak Docker tie boxy
 vymenuje: zapnite ich, zrušte ich párovanie alebo žiadajte viac kópií.
 
+## Boxy za jednou edge bránou {#same-gateway}
+
+Boxy, ktoré zdieľajú s tou istou edge bránou, si navzájom držia kópie a nikto
+ich nemusí párovať. Na každom boxe zapnite **Zdieľať s bránami tejto
+siete**. Asi do dvoch minút o sebe vedia a stránka Mesh ich vypíše ako
+**Rovnaká brána**.
+
+Takému boxu sa zverí menej než spárovanému:
+
+- Dostane iba zväzky, ktoré box, ktorému patria, najprv zašifruje. Zväzok,
+  ktorý zašifrovaný nie je, zostáva na spárovaných boxoch.
+- Kópie drží oddelene od vlastných zväzkov, pod menom boxu, ktorému patria.
+  Ostatné zväzky toho boxu nenájde ani neotvorí.
+- Zväzok vytvorený na ňom je jeho vlastný, aj keď také meno používa iný box.
+- Kópie prijíma, len kým mu zostáva voľná aspoň desatina disku.
+
+Keď nový zväzok vyberá boxy, spárované majú prednosť. Ak spárujete dva boxy
+za rovnakou bránou, odvtedy sú spárované a brána to nemôže zrušiť.
+
+O tom, kto je na zozname, rozhoduje brána. S voľbou
+`losos.edgeGateway.lan.openEnrolment`, ktorú má [obraz
+brány](edge-federation.md) zapnutú, sa môže pridať každé zariadenie v jej
+sieti a dostať kópie. Vidí zašifrované dáta, ich veľkosť a mená zväzkov aj
+boxov, ktorým patria. Môže aj zmazať svoje kópie alebo prestať odpovedať,
+rovnako ako pri pokazenom disku, a brána, ktorá klame, môže uviesť iba také
+boxy. Dáta, o ktoré nesmiete prísť, si [zálohujte](../manual/backup-and-erase.md).
+
+Brána uvádza najviac 64 boxov a box, o ktorom 30 dní nepočula, vyradí. Brány
+v jednom [klastri](edge-federation.md) si zoznamy nevymieňajú. Keď zdieľanie
+vypnete, box zo zoznamu odíde a kópie, ktoré drží, zostanú na jeho disku, kým
+nezačne znova zdieľať.
+
 ## Čo sa stane, keď je box vypnutý
 
 Zápis, ktorý aplikácia vynútila na disk (`fsync`), je na väčšine kópií skôr,
@@ -80,9 +112,9 @@ ho má väčšina, `stalled`, keď zápisy čakajú.
 ## Prehľad úložiska {#combined-storage}
 
 Stránka **Úložisko** ukazuje správcom časť **Spoločné úložisko**, len čo je
-box v sieti mesh spárovaný s ďalším. Nič netreba nastavovať. Sčíta úložisko
-tohto boxu a boxov, s ktorými je spárovaný, každých 15 sekúnd sa ich znova
-opýta a vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami. Zväzok
+box v sieti mesh spárovaný s ďalším alebo je s ním za rovnakou bránou. Nič
+netreba nastavovať. Sčíta úložisko tohto boxu a týchto boxov, každých 15
+sekúnd sa ich znova opýta a vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami. Zväzok
 s kópiami na boxoch, s ktorými tento box spárovaný nie je, vypíše len vtedy,
 keď má kópiu aj tento box.
 
@@ -117,9 +149,10 @@ vypnutý, zmaže svoju kópiu sám do pár minút po návrate.
 ## Kto ho môže čítať
 
 Kópie sa posielajú po zapečatených linkách Hivemindu a sú uložené na
-šifrovanom disku každého boxu. Nie sú zapečatené pred boxmi, ktoré ich držia:
-spárovaný box, ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a
-spárovaný box si môže vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v
+šifrovanom disku každého boxu. Zväzok, ktorý jeho vlastný box najprv
+zašifruje, sa nedá čítať na žiadnom inom boxe. Každý iný zväzok môžu čítať
+spárované boxy: ten, ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a
+každý si môže vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v
 úli to tak nie je. Párujte len boxy, ktorých majiteľom dáta služieb zveríte.
 
 Na jednom boxe je pripojený zväzok v priečinku, ktorý smie otvoriť len Docker

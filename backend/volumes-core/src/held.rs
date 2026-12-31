@@ -12,6 +12,7 @@ use crate::link::Link as _;
 use crate::message::{Message, Reply, Request};
 use crate::placing::{Places, Reach};
 use crate::record::Record;
+use crate::scope::Scope;
 use crate::state::State;
 
 /// One volume's copies, by box.
@@ -73,7 +74,8 @@ impl<Way: Reach> Places<Way> {
     /// Ask every box in reach for its volumes, then each volume's boxes for
     /// their copies. A damaged copy keeps its box from listing any volume,
     /// so the names come from whichever box has them. A paired box speaks
-    /// only for volumes it has a copy of; this one's are all told.
+    /// only for volumes it has a copy of; this one's are all told. A copy kept
+    /// here of a volume only another box can read is that box's to tell of.
     pub async fn hear(&self) -> Heard {
         let names = self.reached().map(|about| about.name().clone());
         let silent = Silent(names.map(|name| (name, AtomicBool::default())).collect());
@@ -86,7 +88,12 @@ impl<Way: Reach> Places<Way> {
                     let theirs = |record: &Record| {
                         record.boxes().contains(about.name()) && self.can_judge(record)
                     };
-                    records.retain(|record| record.valid() && (mine || theirs(record)));
+                    records.retain(|record| {
+                        record.valid()
+                            && !Scope::is_scoped(record.name())
+                            && self.vouched(record, about.name())
+                            && (mine || theirs(record))
+                    });
                     Some(records)
                 }
                 _ => None,
