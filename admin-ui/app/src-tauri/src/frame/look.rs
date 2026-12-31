@@ -48,6 +48,8 @@ impl Frame {
             "measures": cfg!(target_os = "ios"),
             // Whether the page is what keeps itself from being pinched larger.
             "locks": cfg!(target_os = "ios"),
+            // Whether a presentation gets a window for its slides (slides.rs).
+            "slides": cfg!(desktop),
             // As tall as the space the web UI keeps: styles/app-window.css.
             "grip": 40,
             "actions": actions,
