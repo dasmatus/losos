@@ -76,10 +76,7 @@ impl Shelf {
     #[must_use]
     pub fn list() -> Vec<Kept> {
         let text = Fs::read_string_optional(&Self::path("servers/index.json"));
-        text.ok()
-            .flatten()
-            .map(|text| Self::read(&text))
-            .unwrap_or_default()
+        text.ok().flatten().map_or_default(|text| Self::read(&text))
     }
 
     #[must_use]
@@ -158,7 +155,7 @@ impl Shelf {
     pub fn keep_registry(registry: &Registry) -> Result<()> {
         let options = WriteOptions::public;
         Fs::write(&Self::path("registry.json"), &registry.kept(), options())?;
-        let release = registry.release().to_string();
+        let release = registry.release().clone();
         Fs::write(&Self::path("release"), release.as_bytes(), options())
     }
 }

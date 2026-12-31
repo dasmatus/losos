@@ -1,6 +1,6 @@
 use super::CanvasPictures;
 use alloc::collections::BTreeMap;
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 const fn canvas() -> &'static str {
@@ -24,7 +24,10 @@ fn pictures_already_packed_come_first() {
         CanvasPictures::collect(canvas()),
         ["media/dog.JPG", "Photos/cat.png", "Photos/sky.webp"]
     );
-    assert!(CanvasPictures::collect("# not a canvas").is_empty());
+    assert_eq!(
+        CanvasPictures::collect("# not a canvas"),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

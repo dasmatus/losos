@@ -1,6 +1,6 @@
 //! Private registries never reach OpenCode.
 
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 
 use serde_json::{json, Value};
 
@@ -77,11 +77,7 @@ fn public_images_are_read_as_docker_reads_them() {
     let read = |image: &str| {
         let images = Images::of(&json!({ "services": { "web": { "image": image } } })).unwrap();
         let one = &images[0];
-        (
-            one.registry(),
-            one.repository().to_string(),
-            one.tag().to_string(),
-        )
+        (one.registry(), one.repository().clone(), one.tag().clone())
     };
     let hub = Registry::DockerHub;
     assert_eq!(
@@ -123,7 +119,7 @@ fn challenge(realm: &str) -> Reply {
 }
 
 fn status(status: u16) -> Reply {
-    Reply::new(status, "".into())
+    Reply::new(status, String::new())
 }
 
 #[test]
