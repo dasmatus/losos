@@ -26,3 +26,10 @@ fn slides_are_read_by_number() {
     );
     assert_eq!(Kind::Odf.members(names.into_iter()), ["content.xml"]);
 }
+
+#[test]
+fn packed_documents_have_a_kind_of_their_own() {
+    for name in ["Plan.canvasx", "a.paperx", "b.SLIDESX", "c.tmpltx"] {
+        assert_eq!(Kind::of(name), Kind::Packed, "{name}");
+    }
+}

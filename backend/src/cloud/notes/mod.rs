@@ -20,6 +20,7 @@ use crate::cloud::auth::Who;
 use crate::cloud::store::{clean_path, Entry, StoreError};
 use crate::cloud::util::decode_path;
 use crate::cloud::Cloud;
+use crate::office::archive::{is_packed, Plain};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 pub use found::Found;
@@ -47,14 +48,16 @@ impl Cache {
                 return s.clone();
             }
         }
-        let s = if NoteKind::is_read(e.size()) {
-            let text =
-                std::fs::read(cloud.store.disk_path(e.owner(), e.path())).unwrap_or_default();
-            kind.scan(&String::from_utf8_lossy(&text), decode_path)
-        } else {
-            scan::Scanned::default()
-        };
-        let s = Arc::new(s);
+        let path = cloud.store.disk_path(e.owner(), e.path());
+        // A packed diagram's size is mostly its pictures': its text counts.
+        let read = is_packed(e.name()) || NoteKind::is_read(e.size());
+        let s = Arc::new(
+            read.then(|| Plain::file(&path, NoteKind::longest() + 1))
+                .flatten()
+                .filter(|text| NoteKind::is_read(text.len() as u64))
+                .map(|text| kind.scan(&String::from_utf8_lossy(&text), decode_path))
+                .unwrap_or_default(),
+        );
         let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
         // A bound on what is kept: a box with many vaults reads again.
         if read.len() > 20_000 {

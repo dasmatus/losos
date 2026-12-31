@@ -1,5 +1,5 @@
 import type { IconComponent } from "@/lib/icon";
-import { Archive, File, FileSpreadsheet, FileText, Folder, Image, MusicNote, StickyNote, Video } from "@keyline-icons/react";
+import { Archive, File, FileSpreadsheet, FileText, Folder, Image, MusicNote, StickyNote, Video, Workflow } from "@keyline-icons/react";
 /* Glyphs for a file or folder, by name. Pins, the picker and LosOS Cloud
  * share this so a PDF, a sheet and a note never look like the same document
  * on the compact sidebar rail. */
@@ -11,6 +11,7 @@ export type FileTypeKind =
   | "document"
   | "spreadsheet"
   | "presentation"
+  | "diagram"
   | "image"
   | "video"
   | "audio"
@@ -27,7 +28,9 @@ const EXT: Record<string, FileTypeKind> = {
   odt: "document",
   rtf: "document",
   paper: "document",
+  paperx: "document",
   tmplt: "document",
+  tmpltx: "document",
   xls: "spreadsheet",
   xlsx: "spreadsheet",
   xlsm: "spreadsheet",
@@ -40,6 +43,9 @@ const EXT: Record<string, FileTypeKind> = {
   ppsx: "presentation",
   odp: "presentation",
   slides: "presentation",
+  slidesx: "presentation",
+  canvas: "diagram",
+  canvasx: "diagram",
   png: "image",
   jpg: "image",
   jpeg: "image",
@@ -75,6 +81,7 @@ const ICONS: Record<FileTypeKind, IconComponent> = {
   document: FileText,
   spreadsheet: FileSpreadsheet,
   presentation: FileText,
+  diagram: Workflow,
   image: Image,
   video: Video,
   audio: MusicNote,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::office::archive::{pack_plain, Kind};
 use actix_web::test::TestRequest;
 
 async fn get(cloud: &Cloud, who: Option<&Who>, uri: &str) -> (u16, String) {
@@ -99,4 +100,33 @@ async fn without_the_mesh_no_site_answers() {
         get(&cloud, Some(&eva()), "/kb/api/garden/site").await.0,
         404
     );
+}
+
+#[actix_web::test]
+async fn a_packed_diagram_reads_as_its_text_and_its_pictures() {
+    let (_d, cloud) = cloud(true);
+    let canvas = r#"{"nodes":[{"type":"file","file":"cat.png"}],"edges":[]}"#;
+    let mut cat = |file: &str| (file == "cat.png").then(|| b"MEOW".to_vec());
+    let Ok(packed) = pack_plain(Kind::Canvas, "Map.canvasx", canvas, &mut cat) else {
+        eprintln!("skipping: no xz");
+        return;
+    };
+    write(&cloud, "ann", "Garden/Open.md", "# Open");
+    let store = &cloud.store;
+    store
+        .write_bytes("ann", "Garden/Map.canvasx", &packed)
+        .unwrap();
+    create(store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
+    let (status, body) = get(&cloud, None, "/kb/api/garden/note?path=Map.canvasx").await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("media/cat.png"), "{body}");
+    let picture = "/kb/api/garden/picture?path=";
+    assert_eq!(
+        get(&cloud, None, &format!("{picture}Map.canvasx&name=cat.png")).await,
+        (200, "MEOW".into())
+    );
+    for away in ["Map.canvasx&name=dog.png", "Open.md&name=cat.png"] {
+        let (status, _) = get(&cloud, None, &format!("{picture}{away}")).await;
+        assert_eq!(status, 404, "{away}");
+    }
 }

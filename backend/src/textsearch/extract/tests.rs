@@ -38,3 +38,18 @@ fn binary_files_are_not_text() {
     std::fs::write(&pdf, b"%PDF-1.4").unwrap();
     assert_eq!(extract(&pdf, 8, None), None, "no pdftotext, no PDFs");
 }
+
+#[test]
+fn a_packed_diagram_is_found_by_its_words() {
+    use crate::office::archive::{pack_plain, Kind};
+    if Command::new("xz").arg("--version").output().is_err() {
+        return;
+    }
+    let dir = assert_fs::TempDir::new().unwrap();
+    let path = dir.path().join("Plan.canvasx");
+    let canvas = r#"{"nodes":[{"type":"text","text":"Repaint the shed"}]}"#;
+    let packed = pack_plain(Kind::Canvas, "Plan", canvas, &mut |_| None).unwrap();
+    std::fs::write(&path, &packed).unwrap();
+    let text = extract(&path, packed.len() as u64, None).unwrap();
+    assert!(text.contains("Repaint the shed"), "{text}");
+}

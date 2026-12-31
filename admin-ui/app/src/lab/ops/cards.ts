@@ -1,9 +1,12 @@
 /* Choosing, adding and changing cards and arrows. Each is one core call,
  * then a re-read, so one undo takes it back. */
 
+import { isPackedCanvas } from "@/lib/canvas-files";
 import { t } from "@/lib/i18n";
+import { isPicture, putInside } from "../canvas/pack";
 import type { ArrowPatch, CardKind, CardNode, CardPatch, Picked, Side } from "../core";
 import { deviceKinds } from "../devices";
+import { live } from "../live/session";
 import { type Arm, type DiagramStore, nothingPicked } from "../store";
 import { answer } from "./answer";
 
@@ -59,6 +62,24 @@ export class CardOps {
 
   stopEditing(): void {
     if (this.s.ui.editing) this.s.setUi({ editing: null });
+  }
+
+  /** Puts down a card for the file `path` in LosOS Cloud. While a packed
+   *  diagram is edited live its text alone is written back, so a picture
+   *  goes into the file here; any other save takes it along. */
+  async place(path: string, x: number, y: number): Promise<void> {
+    const s = this.s;
+    const open = s.cloudFile;
+    let file = path;
+    if (live() && open?.id !== undefined && isPackedCanvas(open.path) && isPicture(path)) {
+      try {
+        file = await putInside(open.id, path);
+      } catch {
+        s.toast(t("dg.toast.pictureLinked"));
+      }
+      if (s.cloudFile?.id !== open.id) return;
+    }
+    this.add({ kind: "file", file }, x, y);
   }
 
   /** The card an armed tool makes, centred on x, y. */

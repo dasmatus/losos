@@ -3,6 +3,8 @@
   "kept": {
     "GET /cloud/api/files/content": "file bytes",
     "PUT /cloud/api/files/content": "file bytes",
+    "POST /cloud/api/files/pack": "file bytes",
+    "POST /cloud/api/files/unpack": "a document with its pictures' bytes",
     "GET /cloud/api/files/versions/{id}/{mtime}": "file bytes",
     "GET /cloud/api/preview/{id}": "picture bytes",
     "GET /cloud/api/photos/faces/{id}": "picture bytes",

@@ -25,7 +25,9 @@ impl Diagram {
         let mut doc = Parsed::from_text(text)?;
         self.start_new();
         self.set_name(Text::cut(
-            label.trim_end_matches(".canvas"),
+            label
+                .trim_end_matches(".canvasx")
+                .trim_end_matches(".canvas"),
             Limit::NameChars.get(),
         ));
         self.adopt_name(doc.extra_mut());
@@ -90,7 +92,7 @@ impl Diagram {
             })
             .collect();
         let text = serde_json::to_string_pretty(&self.document()).unwrap_or_default() + "\n";
-        json!({ "name": self.name(), "filename": format!("{}.canvas", stem.trim_matches('-')), "text": text })
+        json!({ "name": self.name(), "filename": format!("{}.canvasx", stem.trim_matches('-')), "text": text })
     }
 
     /// The document to keep in the browser, when anything changed.

@@ -271,6 +271,8 @@ die Bilder darin.
   und die Grenzen einhält (64 MiB gepackt, 160 MiB entpackt, 32 MiB je Bild).
   Alles andere wird ganz abgelehnt.
 
+Diagramme werden genauso gepackt, als `.canvasx`: siehe [Diagrams](../in-depth/diagrams#files).
+
 Die einfachen Formate funktionieren weiter; nichts wird umgewandelt, solange
 Sie es nicht verlangen.
 

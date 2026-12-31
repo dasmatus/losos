@@ -1164,7 +1164,7 @@
       "free-function": 6
     },
     "backend/src/office/archive.rs": {
-      "constant": 3,
+      "constant": 2,
       "free-function": 7,
       "long-doc-comment": 1
     },

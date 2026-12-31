@@ -1,4 +1,4 @@
-//! The packed LosOS Office documents: `.paperx`, `.slidesx` and `.tmpltx`.
+//! The packed LosOS documents: `.paperx`, `.slidesx`, `.tmpltx` and `.canvasx`.
 //!
 //! A packed file is a single tar.xz (xz-compressed tar, produced with the
 //! external `xz` binary like `.sheets`; see [`crate::sheets::archive`]) holding
@@ -6,29 +6,34 @@
 //! 0600, mtime 0, uid/gid 0:
 //!
 //! 1. `mimetype`: ASCII, no newline, one of `application/vnd.losos.paper+tar+xz`,
-//!    `application/vnd.losos.slides+tar+xz`, `application/vnd.losos.tmplt+tar+xz`
-//!    (see [`Kind::mimetype`]).
+//!    `application/vnd.losos.slides+tar+xz`, `application/vnd.losos.tmplt+tar+xz`,
+//!    `application/vnd.losos.canvas+tar+xz` (see [`Kind::mimetype`]).
 //! 2. `manifest.json`: `{"format":"losos-office","version":1,"kind":"paper"|
-//!    "slides"|"tmplt","name":"<document name without extension>","media":
+//!    "slides"|"tmplt"|"canvas","name":"<document name without extension>","media":
 //!    [{"name":"image1.png","mime":"image/png","size":123}]}`; unknown fields
 //!    are ignored for forward compatibility (see [`Manifest`]).
 //! 3. `document.mdx`: the UTF-8 MDX, exactly the bytes a plain `.paper`,
-//!    `.slides` or `.tmplt` holds.
+//!    `.slides` or `.tmplt` holds. In a `.canvasx`, `document.canvas`: the JSON
+//!    Canvas a plain `.canvas` holds, its pictures named `media/<name>`.
 //! 4. `media/<name>` for each picture, sorted by name; `<name>` is one safe
 //!    file name component (see [`losos_office_core::file_name::FileName::valid`]). A
 //!    picture's MIME type in the manifest comes from its extension (png, jpg,
-//!    jpeg, gif, webp, svg, bmp, otherwise `application/octet-stream`).
+//!    jpeg, gif, webp, svg, bmp, avif, otherwise `application/octet-stream`).
 //!
 //! Unpacking is safe against hostile archives and refuses, never silently
 //! skipping: absolute paths, any `..` component, backslashes, NUL, a member
 //! outside the allowlist above, anything but a regular file, an entry over
 //! its cap, a duplicate member, a short read, a `mimetype` that does not
 //! match `manifest.kind`, `format`/`version` mismatch, a media set that does
-//! not match the manifest, non-UTF-8 MDX, and expansion past the caps below.
+//! not match the manifest, a document that is not UTF-8, and expansion past the caps below.
 //! The rules are `losos_office_core::package`; the tar and the xz are here.
 //! `pack` validates the same rules on its input, so it can never write a file
 //! `unpack` would refuse. A single leading `./` on a member name is stripped
 //! first, as tar writers add it.
+
+mod plain;
+
+pub use plain::Plain;
 
 use losos_office_core::package::{MemberName, PackageLimits, Unpacked};
 use std::io::{Cursor, Read};
@@ -37,8 +42,6 @@ pub use losos_office_core::package::{ArchiveError, Kind, Manifest, MediaEntry, P
 
 /// A packed file is at most 64 MiB compressed input.
 pub const MAX_PACKED: usize = PackageLimits::packed();
-/// The UTF-8 MDX document member `document.mdx`.
-pub const MAX_DOCUMENT: usize = PackageLimits::document();
 /// Each picture under `media/`, in bytes.
 pub const MAX_MEDIA: u64 = PackageLimits::media();
 
@@ -130,7 +133,7 @@ pub(crate) fn unpack_full(bytes: &[u8]) -> Result<(Package, Manifest), ArchiveEr
     Tar::members(tar_bytes)?.document()
 }
 
-/// Unpacks `bytes`, swaps `document.mdx`, re-packs; kind, name and media are
+/// Unpacks `bytes`, swaps the document, re-packs; kind, name and media are
 /// kept.
 pub(crate) fn replace_document(bytes: &[u8], document: &str) -> Result<Vec<u8>, ArchiveError> {
     let mut package = unpack(bytes)?;
@@ -138,8 +141,8 @@ pub(crate) fn replace_document(bytes: &[u8], document: &str) -> Result<Vec<u8>, 
     pack(&package)
 }
 
-/// Packs a plain `.paper`/`.slides`/`.tmplt` document into a packed
-/// `.paperx`/`.slidesx`/`.tmpltx`, with every picture `read_picture` gives
+/// Packs a plain document into a packed
+/// sibling (`.paperx`, `.canvasx` …), with every picture `read_picture` gives
 /// for its `src="..."` values; see [`Package::from_plain`].
 /// # Errors
 /// When the work it names fails; the error says why.

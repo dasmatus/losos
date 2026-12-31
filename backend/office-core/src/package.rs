@@ -1,4 +1,4 @@
-//! The packed LosOS Office documents: `.paperx`, `.slidesx` and `.tmpltx`.
+//! The packed LosOS documents: `.paperx`, `.slidesx`, `.tmpltx` and `.canvasx`.
 //!
 //! The rules of what a package holds. Packing refuses whatever unpacking
 //! would, so no package is written that cannot be read back. The tar and xz
@@ -20,14 +20,14 @@ pub use unpacked::Unpacked;
 
 use crate::file_name::FileName;
 use crate::picture::PictureType;
-use crate::sources::PictureSources;
+use crate::sources::{CanvasPictures, PictureSources};
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// A packed document in memory: kind, name (no extension), UTF-8 MDX and
+/// A packed document in memory: kind, name (no extension), UTF-8 text and
 /// `(name, bytes)` pictures, sorted by name in [`Package::members`].
 #[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
 #[fields(
@@ -48,8 +48,8 @@ pub struct Package {
 impl Package {
     /// A plain document with its pictures, each read through `read_picture`
     /// and named by its last path component, numbered when two share one. A
-    /// picture that is absent, over the cap or badly named is skipped and its
-    /// `src` left as it is.
+    /// picture that is absent, badly named or over a cap is skipped and the
+    /// document names it as before.
     pub fn from_plain(
         kind: Kind,
         name: &str,
@@ -59,14 +59,20 @@ impl Package {
         let mut media: Vec<(String, Vec<u8>)> = Vec::new();
         let mut used: BTreeSet<String> = BTreeSet::new();
         let mut rewrites = BTreeMap::new();
-        for source in PictureSources::collect(document) {
+        let sources = match kind {
+            Kind::Canvas => CanvasPictures::collect(document),
+            Kind::Paper | Kind::Slides | Kind::Template => PictureSources::collect(document),
+        };
+        let mut gathered = 0;
+        for source in sources {
             if media.len() >= PackageLimits::media_entries() {
                 break;
             }
             let Some(data) = read_picture(&source) else {
                 continue;
             };
-            if data.len() as u64 > PackageLimits::media() {
+            let size = data.len() as u64;
+            if size > PackageLimits::media() || gathered + size > PackageLimits::gathered() {
                 continue;
             }
             let last = source.rsplit('/').next().unwrap_or(&source);
@@ -75,19 +81,25 @@ impl Package {
             }
             let archive_name = PictureSources::unique_name(last, &used);
             used.insert(archive_name.clone());
+            gathered += size;
             media.push((archive_name.clone(), data));
             rewrites.insert(source.clone(), archive_name);
         }
         Package {
             kind,
             name: name.to_string(),
-            document: PictureSources::rewrite(document, &rewrites),
+            document: match kind {
+                Kind::Canvas => CanvasPictures::rewrite(document, &rewrites),
+                Kind::Paper | Kind::Slides | Kind::Template => {
+                    PictureSources::rewrite(document, &rewrites)
+                }
+            },
             media,
         }
     }
 
     /// The members to write, in order: `mimetype`, `manifest.json`,
-    /// `document.mdx`, then `media/<name>` sorted by name.
+    /// the document, then `media/<name>` sorted by name.
     /// # Errors
     /// When unpacking would refuse the package.
     pub fn members(&self) -> Result<Vec<Member<'_>>, ArchiveError> {
@@ -114,7 +126,7 @@ impl Package {
             Cow::Owned(manifest),
         ));
         members.push(Member::new(
-            MemberName::document().to_string(),
+            MemberName::document(self.kind).to_string(),
             Cow::Borrowed(self.document.as_bytes()),
         ));
         members.extend(media.into_iter().map(|(name, data)| {
@@ -130,7 +142,7 @@ impl Package {
                 self.name
             )));
         }
-        if self.document.len() > PackageLimits::document() {
+        if self.document.len() > PackageLimits::document(self.kind) {
             return Err(ArchiveError::TooLarge);
         }
         if self.media.len() > PackageLimits::media_entries() {

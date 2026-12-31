@@ -83,8 +83,8 @@ export function hasPreview(entry: Entry): boolean {
  * Upload one file with progress. XMLHttpRequest because fetch reports no
  * upload progress, and a phone's video is gigabytes. `ifNew` refuses to
  * replace a file that is already there (409/412 comes back as "exists").
- * `pack` sends a new LosOS Office document's MDX for a `.paperx`,
- * `.slidesx` or `.tmpltx` path, and the box packs it into that one file.
+ * `pack` sends a new document's text for a `.paperx`, `.slidesx`,
+ * `.tmpltx` or `.canvasx` path, and the box packs it into that one file.
  */
 export function upload(
   path: string,
