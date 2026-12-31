@@ -47,6 +47,16 @@ fn a_private_registry_never_starts_opencode() {
 }
 
 #[test]
+fn a_container_that_does_not_start_is_not_the_models_fault() {
+    let mut pretend = Pretend::new("nginx:1", &[fix()]);
+    pretend.set_is_stuck(true);
+    assert_eq!(pretend.run(), ended(State::Failed, "notStarted"));
+    assert_eq!(pretend.asked().len(), 1);
+    let next = pretend.book().borrow().rests().next(1000);
+    assert_eq!(next, pretend.asked().first().copied());
+}
+
+#[test]
 fn a_change_that_helps_stays() {
     let pretend = Pretend::new("nginx:1", &[fix()]);
     assert_eq!(pretend.run(), ended(State::Done, "repaired"));

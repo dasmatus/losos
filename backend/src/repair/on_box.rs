@@ -130,7 +130,7 @@ impl Hands for OnBox {
             .line(line)
     }
 
-    fn ask(&self, model: Model, prompt: &str) -> String {
+    fn ask(&self, model: Model, prompt: &str) -> Result<String, Fault> {
         self.opencode.ask(model, prompt)
     }
 

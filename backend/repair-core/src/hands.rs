@@ -30,8 +30,9 @@ pub trait Hands {
     /// The box's own redactor.
     fn redact(&self, line: &str) -> String;
 
-    /// Runs OpenCode once and gives what it printed.
-    fn ask(&self, model: Model, prompt: &str) -> String;
+    /// Runs OpenCode once and gives what it printed, or nothing when the box
+    /// could not run it, whatever the model.
+    fn ask(&self, model: Model, prompt: &str) -> Result<String, Fault>;
 
     /// A new secret of that many letters and digits.
     fn secret(&self, chars: usize) -> String;

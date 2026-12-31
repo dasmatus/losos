@@ -60,6 +60,11 @@ export default defineMessages({
     sk: "OpenCode navrhol len nedovolené zmeny. Nič sa nezmenilo.",
     de: "OpenCode hat nur Änderungen vorgeschlagen, die nicht erlaubt sind. Nichts wurde geändert.",
   },
+  "repairs.code.notStarted": {
+    en: "OpenCode did not start on this box. Settings > Logs says why. Nothing changed.",
+    sk: "OpenCode sa na tomto zariadení nespustil. Dôvod je v Nastavenia > Záznamy. Nič sa nezmenilo.",
+    de: "OpenCode ist auf dieser Box nicht gestartet. Der Grund steht unter Einstellungen > Protokolle. Nichts wurde geändert.",
+  },
   "repairs.code.interrupted": {
     en: "The box restarted during the repair. Nothing changed.",
     sk: "Zariadenie sa počas opravy reštartovalo. Nič sa nezmenilo.",

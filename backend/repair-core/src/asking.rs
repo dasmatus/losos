@@ -36,7 +36,11 @@ impl<H: Hands> Repair<'_, H> {
         let mut unusable = 0;
         while unusable < Most::Answers as usize {
             let model = self.model()?;
-            match Events::new(&self.hands().ask(model, &prompt)).heard() {
+            let printed = self
+                .hands()
+                .ask(model, &prompt)
+                .map_err(|_| End::new(State::Failed, "notStarted"))?;
+            match Events::new(&printed).heard() {
                 Heard::Limited(until) => self.rest(model, true, until),
                 Heard::Silent => self.rest(model, false, None),
                 Heard::Forbidden(_) => unusable += 1,

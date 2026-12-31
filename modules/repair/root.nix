@@ -57,4 +57,6 @@ pkgs.runCommand "losos-repair-root" { } ''
   # It makes this one itself where it is missing, and ends where it cannot.
   touch $out/etc/config/opencode/.gitignore
   touch $out/etc/{hostname,mtab,group}
+  # Podman puts files over these, and cannot make them here.
+  touch $out/run/.containerenv
 ''

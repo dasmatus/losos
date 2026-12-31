@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::process::Command;
 
-use losos_repair_core::Model;
+use losos_repair_core::{Fault, Model};
 
 /// The folder the unit reads and writes, on `/run`, root's alone.
 pub(super) struct OpenCode {
@@ -26,11 +26,11 @@ impl OpenCode {
         }
     }
 
-    /// What it printed, empty when it did not run.
-    pub(super) fn ask(&self, model: Model, prompt: &str) -> String {
-        let answer = self.run(model, prompt).unwrap_or_else(|error| {
-            tracing::warn!(?error, "OpenCode did not run");
-            String::new()
+    /// What it printed, empty when the model did not answer in time.
+    pub(super) fn ask(&self, model: Model, prompt: &str) -> Result<String, Fault> {
+        let answer = self.run(model, prompt).map_err(|error| {
+            tracing::error!(?error, "OpenCode did not run");
+            Fault
         });
         for file in ["prompt", "model", "answer"] {
             let _ = std::fs::remove_file(self.dir.join(file));
@@ -45,16 +45,33 @@ impl OpenCode {
             &self.dir.join("model"),
             format!("MODEL=opencode/{}\n", model.id()).as_bytes(),
         )?;
-        // It ends by itself when OpenCode does, or when its time is up. A
-        // limit is a failure to systemd, and still an answer here.
+        // It ends by itself when OpenCode does, or when its time is up. No
+        // answer and a limit are both a success to systemd.
         let status = Command::new("systemctl")
             .args(["start", "losos-repair.service"])
             .status()?;
-        tracing::info!(model = model.id(), %status, "OpenCode ended");
+        let result = Self::result()?;
+        tracing::info!(model = model.id(), result, "OpenCode ended");
+        anyhow::ensure!(
+            status.success() || matches!(result.as_str(), "timeout" | "oom-kill"),
+            "its container ended with {result}"
+        );
         let mut answer = Vec::new();
         std::fs::File::open(self.dir.join("answer"))?
             .take(Most::Bytes as u64)
             .read_to_end(&mut answer)?;
         Ok(String::from_utf8_lossy(&answer).into_owned())
+    }
+
+    /// How systemd says the last run ended.
+    fn result() -> anyhow::Result<String> {
+        let show = [
+            "show",
+            "--property=Result",
+            "--value",
+            "losos-repair.service",
+        ];
+        let said = Command::new("systemctl").args(show).output()?;
+        Ok(String::from_utf8_lossy(&said.stdout).trim().to_owned())
     }
 }

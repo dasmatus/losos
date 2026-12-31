@@ -63,8 +63,8 @@ let
     "--security-opt=no-new-privileges"
     "--read-only"
     "--read-only-tmpfs=false"
-    "--tmpfs=/home:rw,exec,nosuid,nodev,size=256m,mode=0700,uid=${uid},gid=${uid}"
-    "--tmpfs=/tmp:rw,exec,nosuid,nodev,size=256m,mode=0700,uid=${uid},gid=${uid}"
+    "--tmpfs=/home:rw,exec,nosuid,nodev,size=256m,mode=1777"
+    "--tmpfs=/tmp:rw,exec,nosuid,nodev,size=256m,mode=1777"
     "--workdir=/tmp"
     "--log-driver=none"
   ]

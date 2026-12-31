@@ -11,12 +11,13 @@ use crate::{Ask, Book, Fault, Hands, Kind, Model, Proposal, Repair, Reply, Servi
 
 /// A box with one service, whose image is `image`.
 #[derive(losos_fields::Fields)]
-#[fields(get(book, did, answers, now), set(registry, works))]
+#[fields(get(book, did, answers, now), set(registry, works, is_stuck))]
 pub(super) struct Pretend {
     image: &'static str,
     registry: u16,
     answers: RefCell<Vec<String>>,
     works: bool,
+    is_stuck: bool,
     book: RefCell<Book>,
     prompts: RefCell<Vec<(Model, String)>>,
     did: RefCell<Vec<&'static str>>,
@@ -30,6 +31,7 @@ impl Pretend {
             registry: 200,
             answers: RefCell::new(answers.iter().rev().cloned().collect()),
             works: true,
+            is_stuck: false,
             book: RefCell::default(),
             prompts: RefCell::default(),
             did: RefCell::default(),
@@ -91,9 +93,12 @@ impl Hands for Pretend {
         line.into()
     }
 
-    fn ask(&self, model: Model, prompt: &str) -> String {
+    fn ask(&self, model: Model, prompt: &str) -> Result<String, Fault> {
         self.prompts.borrow_mut().push((model, prompt.into()));
-        self.answers.borrow_mut().pop().unwrap_or_default()
+        if self.is_stuck {
+            return Err(Fault);
+        }
+        Ok(self.answers.borrow_mut().pop().unwrap_or_default())
     }
 
     fn secret(&self, chars: usize) -> String {
