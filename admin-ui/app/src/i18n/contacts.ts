@@ -187,6 +187,7 @@ export default defineMessages({
 
   // ── people pickers in other apps ──
   "contacts.suggest.box": { en: "On this box", sk: "Na tomto boxe", de: "Auf dieser Box" },
+  "contacts.suggest.mesh": { en: "On {box}", sk: "Na {box}", de: "Auf {box}" },
   "contacts.suggest.contact": { en: "Contact", sk: "Kontakt", de: "Kontakt" },
   "contacts.suggest.label": { en: "Suggestions", sk: "Návrhy", de: "Vorschläge" },
 });

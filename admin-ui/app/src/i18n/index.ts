@@ -30,6 +30,7 @@ import swarm from "./swarm-all";
 import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
+import compose from "./compose";
 import contacts from "./contacts";
 import folds from "./folds";
 import forum from "./forum";
@@ -65,6 +66,7 @@ import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
 import paperPublish from "./paper-publish";
 import paperTemplates from "./paper-templates";
+import present from "./present";
 import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
@@ -116,6 +118,7 @@ export const MESSAGES = {
   ...userApps,
   ...cloud,
   ...collab,
+  ...compose,
   ...notes,
   ...notifications,
   ...privacy,
@@ -165,6 +168,7 @@ export const MESSAGES = {
   ...paper, ...paperComments, ...paperFigures,
   ...paperPublish,
   ...paperTemplates,
+  ...present,
   ...officeEmbeds,
   ...mail,
   ...contacts,

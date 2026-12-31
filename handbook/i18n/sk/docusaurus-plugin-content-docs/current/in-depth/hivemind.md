@@ -92,6 +92,11 @@ neprehodí či nevráti. Nespárovaný box je odmietnutý pri handshaku, okrem b
 aj s jeho kľúčom. Ten sa tu dostane k šifrovaným kópiám zväzkov a k ničomu
 inému.
 
+Box, ktorého ľudia používajú LosOS Chat, povie spárovaným boxom aj to, kto na
+ňom je: prihlasovacie meno každého človeka a meno, ktoré si zvolil. Opakuje to
+každú polminútu a nič sa neukladá na disk. LosOS Repos týchto ľudí ponúka, keď
+niekto [zdieľa repozitár](../manual/losos-repos.md#choose-who-works-on-it).
+
 ## Kandidáti
 
 Úľ človeka je uložený na jeho domovskom boxe, prvom boxe, na ktorý ho edge

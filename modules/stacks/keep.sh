@@ -66,10 +66,17 @@ keep() {
   unpin_images
   docker image prune --force > /dev/null || true
   # Folders of mounted files no stack names.
-  local files="/var/lib/losos-stacks/$account/${name#app-}" version
-  if [[ "$name" == app-* && -d "$files" ]]; then
-    for version in "$files"/*; do
-      grep -Fq "$version" "$root/current/stack.json" || rm -rf "$version"
-    done
-  fi
+  local files version
+  files=$(mounted_files)
+  [[ -d "$files" ]] || return 0
+  for version in "$files"/*; do
+    grep -Fq "$version" "$root/current/stack.json" || rm -rf "$version"
+  done
+}
+
+# Where the files a stack mounts are (backend/apps-core/src/compose/place.rs).
+mounted_files() {
+  local place=${name#app-}
+  [[ "$name" == app-* ]] || place="$name.files"
+  printf '%s\n' "/var/lib/losos-stacks/$account/$place"
 }

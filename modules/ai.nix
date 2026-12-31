@@ -26,10 +26,13 @@ let
     lend = on config.losos.inference.lend.enable;
     callsAgent = on config.losos.calls.agent.enable;
     faces = on config.losos.cloud.photos.faces;
+    repair = on config.losos.repair.enable;
   };
   bit = b: if b then "1" else "0";
 in
 {
+  imports = [ ./repair.nix ];
+
   config = {
     environment.etc."losos/ai.json".text = builtins.toJSON flags;
 
@@ -45,6 +48,7 @@ in
       LOSOS_AI_LEND = bit flags.lend;
       LOSOS_AI_CALLS_AGENT = bit flags.callsAgent;
       LOSOS_AI_FACES = bit flags.faces;
+      LOSOS_AI_REPAIR = bit flags.repair;
     };
   };
 }

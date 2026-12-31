@@ -105,6 +105,12 @@ demselben Edge-Gateway](docker-volumes.md#same-gateway), die das Gateway mit
 ihrem Schlüssel nennt. Sie erreicht verschlüsselte Kopien von Volumes und sonst
 nichts hier.
 
+Eine Box, deren Personen LosOS Chat benutzen, sagt den gekoppelten Boxen auch,
+wer auf ihr ist: den Anmeldenamen jeder Person und den Namen, den sie gewählt
+hat. Das wiederholt sie jede halbe Minute, und nichts davon wird auf einer
+Festplatte gespeichert. LosOS Repos bietet diese Personen an, wenn jemand
+[ein Repository teilt](../manual/losos-repos.md#choose-who-works-on-it).
+
 ## Kandidaten
 
 Der Hive einer Person liegt auf ihrer Heimatbox, der ersten Box, zu der der

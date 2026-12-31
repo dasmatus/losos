@@ -1245,13 +1245,13 @@
     },
     "backend/src/sheets/server.rs": {
       "constant": 1,
-      "free-function": 30,
+      "free-function": 28,
       "long-doc-comment": 1
     },
     "backend/src/sheets/store.rs": {
       "constant": 1,
-      "free-function": 10,
-      "short-name": 3
+      "free-function": 8,
+      "short-name": 2
     },
     "backend/src/signin.rs": {
       "free-function": 3,

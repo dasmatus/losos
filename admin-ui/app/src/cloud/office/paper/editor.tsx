@@ -79,7 +79,8 @@ import { printCopy } from "./print";
 import { PublishMenu } from "./publish";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
-import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
+import { Filmstrip, slidesOf, type SlideCommand } from "./present";
+import { Presenter } from "./presenter";
 import { extensionOf, isPacked, kindOf, shownName } from "./new";
 import { Strip } from "./strip";
 import { paperSync, STEP, syncKey } from "./sync";
@@ -704,9 +705,8 @@ export function PaperOffice({ entry: first, meta, onClose }: { entry: Entry; met
           onComment={selected !== null ? (text) => void commentOnSelection(text) : undefined}
         />
         {kind === "slides" && showFilmstrip && (
-          // The strip scrolls in the height the window leaves it. Without
-          // min-h-0 the column grows with the slides and the shell clips them.
-          <aside className="paper-chrome-bar flex h-full min-h-0 w-56 shrink-0 flex-col overflow-hidden border-r border-hair bg-surface max-md:hidden">
+          // Without min-h-0 the column grows with the slides and the shell clips them.
+          <aside className="paper-chrome-bar flex h-full min-h-0 w-56 shrink-0 flex-col overflow-hidden border-r border-hair bg-sunk max-md:hidden">
             <Filmstrip slides={slides} current={current} onPick={goToSlide} onCommand={slideCommand} onPresent={() => setPresenting(current)} />
           </aside>
         )}

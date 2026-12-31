@@ -86,7 +86,11 @@ To comment on a passage, select it and press **Comment** in the bar that appears
 
 Marked text gets a small bar like the one in Notes: formatting, links, mentions, copy and **Ask AI** on the box, whose answer can replace the selection. Ask AI in LosOS Office is the AI feature that works; it shows once the master switch on [Settings → AI](./ai.md) is off. Right-click on the page for the same actions, plus find, page setup and print. **Ctrl /** opens the shortcut sheet. **Ctrl Alt 1** to **Ctrl Alt 4** make headings, **Ctrl 0** makes body text, **Ctrl Shift 7** and **Ctrl Shift 8** make lists, **Ctrl H** opens find and replace, **Ctrl M** makes a slide, **Ctrl Shift D** duplicates it, and **F** in the slide strip presents.
 
-In a presentation, right-click a slide in the strip to make a new one, duplicate it, move it up or down, or delete it. The layout select under Format changes the slide the cursor is in. **Present** shows the current slide full screen, with the next slide, a timer and the speaker notes in a side console. Press **N** to show the notes.
+In a presentation, right-click a slide in the strip to make a new one, duplicate it, move it up or down, or delete it. The layout select under Format changes the slide the cursor is in. **Present** fills the screen with the current slide and nothing else.
+
+With a second screen, the slides go to the bigger one and the presenter view stays on the other: this slide and the next, your notes and the time. The first time, the browser asks whether LosOS may see your screens; choose **Allow**. Click the presenter view to change the slides from its window. On some Linux desktops (those on Wayland, Hyprland among them) a browser may not choose the screen. There the slides open in a window of their own: move it to the other screen and click it once. In Firefox and Safari, press **P** while presenting to get that window. The LosOS app on a computer needs none of this: it puts the slides on the other screen by itself.
+
+With one screen, press **N** to see the next slide, your notes and the time, and **N** again to hide them.
 
 ### Charts
 

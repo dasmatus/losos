@@ -3,10 +3,12 @@
 
 mod folded;
 mod people;
+mod roster;
 mod suggest;
 
 pub use folded::Folded;
 pub use people::{Matches, Neighbour, Ranked, Suggestion, Want};
+pub use roster::Roster;
 
 #[cfg(test)]
 mod tests;

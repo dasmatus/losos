@@ -20,7 +20,7 @@ on:
       - "backend/access*/**"
       - "Cargo.lock"
       - ".github/scripts/appimage-smoke.sh"
-      - ".github/workflows/appimage.yml"
+      - ".github/workflows/appimage*.yml"
   push:
     branches: [main]
     paths:
@@ -28,7 +28,7 @@ on:
       - "admin-ui/app/scripts/linux-appimage.sh"
       - "admin-ui/app/scripts/appimage-hook.sh"
       - ".github/scripts/appimage-smoke.sh"
-      - ".github/workflows/appimage.yml"
+      - ".github/workflows/appimage*.yml"
     tags:
       - "v*"
   workflow_dispatch:
@@ -54,8 +54,15 @@ env:
   TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
 
 jobs:
+  losos:
+    name: "AppImage: losos, the terminal client"
+    uses: ./.github/workflows/appimage-losos.yml
+    with:
+      tag: ${{ inputs.tag }}
+
   build:
     name: "AppImage: build on Ubuntu 22.04"
+    needs: losos
     runs-on: ubuntu-24.04
     container: ubuntu:22.04
     defaults:
@@ -102,6 +109,10 @@ jobs:
       - uses: ./.ci/.github/actions/stamp-release
         with:
           tag: ${{ inputs.tag }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: losos-app-cli
+          path: losos-cli
       - name: the AppImage
         id: build
         working-directory: admin-ui/app
@@ -114,7 +125,7 @@ jobs:
             config=$(LOSOS_VERSION="${TAG#v}" bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));')
             name="losos-app-linux-x86_64-${TAG}.AppImage"
           fi
-          bash "$GITHUB_WORKSPACE/.ci/admin-ui/app/scripts/linux-appimage.sh" "$GITHUB_WORKSPACE/out/$name" "$config"
+          bash "$GITHUB_WORKSPACE/.ci/admin-ui/app/scripts/linux-appimage.sh" "$GITHUB_WORKSPACE/out/$name" "$GITHUB_WORKSPACE/losos-cli/losos" "$config"
           cd "$GITHUB_WORKSPACE/out"
           sha256sum "$name" > "$name.sha256"
           cat "$name.sha256"
@@ -129,40 +140,11 @@ jobs:
       file: ${{ steps.build.outputs.file }}
 
   smoke:
-    # GitHub adds the image; a skipped job shows `matrix.image` as written.
-    name: "AppImage: starts on a bare system"
+    name: "AppImage: bare systems"
     needs: build
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ["debian:12-slim", "ubuntu:24.04", "fedora:41", "archlinux:latest", "opensuse/tumbleweed"]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/scripts
-      - uses: actions/download-artifact@v8
-        with:
-          name: losos-app-appimage
-          path: out
-      - name: an X server and a screenshot tool on the runner
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb imagemagick
-      - name: start it in the bare container
-        env:
-          IMAGE: ${{ matrix.image }}
-          FILE: ${{ needs.build.outputs.file }}
-        run: |
-          mkdir -p shots
-          chmod +x "out/$FILE"
-          .github/scripts/appimage-smoke.sh "out/$FILE" "$IMAGE" "shots/${IMAGE//[:\/]/-}.png"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: appimage-screen-${{ strategy.job-index }}
-          path: shots
-          retention-days: 7
+    uses: ./.github/workflows/appimage-smoke.yml
+    with:
+      file: ${{ needs.build.outputs.file }}
 
   release:
     name: "AppImage: attach to the release"

@@ -92,6 +92,11 @@ paired is refused at the handshake, apart from one [behind the same edge
 gateway](docker-volumes.md#same-gateway), which the gateway names with its key.
 That box reaches encrypted copies of volumes and nothing else here.
 
+A box whose people use LosOS Chat also tells its paired boxes who is on it:
+each person's sign-in name and the name they chose. It says so every half
+minute, and nothing is kept on a disk. LosOS Repos offers those people when
+someone [shares a repository](../manual/losos-repos.md#choose-who-works-on-it).
+
 ## Candidates
 
 A person's hive is stored on their home box, the first box the edge sent them

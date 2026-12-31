@@ -44,6 +44,7 @@ fn a_compose_request_refuses_what_it_cannot_write() {
     body["compose"] = json!({ "services": { "web": { "image": "x" } } });
     assert!(ComposeRequest::parse(&body)
         .unwrap()
-        .compose
+        .source
+        .compose()
         .contains("\"image\":\"x\""));
 }

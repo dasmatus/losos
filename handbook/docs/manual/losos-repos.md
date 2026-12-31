@@ -57,6 +57,23 @@ who opens `/repos/` without signing in sees the public repositories and a
 
 ![A repository's Settings: its name and description, Who can see it set to This box, and the AI review switch.](../img/git-settings.png)
 
+### Choose who works on it
+
+A repository's **Settings** have a **People** section. Type a part of a name
+under **Add someone**: the field offers everyone with an account on this box,
+and the people of the boxes [paired](../in-depth/hivemind.md#pairing) with it,
+each with the name of their box. Pick one, choose what they may do and press
+**Add**:
+
+- **Read**: open a private repository and clone it.
+- **Write**: push as well, and merge pull requests.
+- **Administer**: change its settings too. Only for people of this box.
+
+The list below the field shows everyone you added. Change what someone may do
+there, or remove them. A chat address of a box that is not paired, such as
+`eva@kitchenbox.local`, can be typed whole. How they then sign in is under
+[People of other boxes](#people-of-other-boxes).
+
 ### Import from GitHub
 
 **Import from GitHub** on the first page copies a repository to the box: the

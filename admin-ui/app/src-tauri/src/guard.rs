@@ -19,6 +19,8 @@ use crate::agent::Controls;
 use crate::frame::Frame;
 #[cfg(desktop)]
 use crate::lan::Lan;
+#[cfg(desktop)]
+use crate::slides::Slides;
 use crate::titlebar::Titlebar;
 use crate::window::scale::Scale;
 use crate::window::Window;
@@ -43,6 +45,7 @@ impl Guard {
                 .transpose()?;
             let gate = tauri::async_runtime::block_on(Gate::start(store, Arc::new(Lan)))?;
             app.manage(Guard { gate });
+            app.manage(Slides::default());
         }
         #[cfg(mobile)]
         app.manage(Guard {});
@@ -78,7 +81,10 @@ impl Guard {
         {
             let guard = app.state::<Guard>();
             let gate = &guard.gate;
-            let builder = builder.proxy_url(gate.proxy_url().parse()?);
+            let own = app.clone();
+            let builder = builder
+                .proxy_url(gate.proxy_url().parse()?)
+                .on_new_window(move |url, asked| Slides::asked(&own, &url, asked));
             // WebView2 takes its proxy from the arguments once they are set, so
             // they carry it, the key the gate signs with and Tauri's own.
             #[cfg(windows)]

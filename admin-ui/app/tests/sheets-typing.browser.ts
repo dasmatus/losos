@@ -42,8 +42,8 @@ async function sheet() {
     }
     await json(request, 200, [row(1, 'Bread'), row(2, 'Milk'), row(3, 'Salt')]);
   });
-  await page.route('**/sheets/api/workbooks/w1/sheets/s1/cells', (request) => {
-    saved.push(request.request().postDataJSON() as Saved);
+  await page.route('**/sheets/api/workbooks/w1/sheets/s1/cells/many', (request) => {
+    saved.push(...(request.request().postDataJSON() as { cells: Saved[] }).cells);
     return json(request, 200, { ok: true });
   });
   await page.goto(`${origin}/sheets`);

@@ -4,13 +4,13 @@ import { desk, type View } from "../desk";
 import { glue, words } from "../glue";
 
 /** Where a sign-in with `losos` stands; `stuck` says why it stopped. */
-export type Stage = { kind: "getting" } | { kind: "signing" } | { kind: "stuck"; said: string };
+export type Stage = { kind: "signing" } | { kind: "stuck"; said: string };
 
 export interface Entering {
   stage: Stage | null;
   url: string;
   enter: (url: string, accepted: string | null) => Promise<void>;
-  /** The same at a start, which downloads nothing nobody asked for. */
+  /** The same at a start, which installs nothing nobody asked for. */
   reenter: (url: string) => Promise<void>;
   again: () => void;
   /** Open the box as a computer without `losos` does: LosOS Login asks. */
@@ -18,7 +18,7 @@ export interface Entering {
   leave: () => void;
 }
 
-/** Into a checked box: get `losos` if it is missing, then sign in with it.
+/** Into a checked box: install `losos` if it is missing, then sign in with it.
  *  Where there is no `losos` for this computer, the box opens at once. */
 export function useEnter(last: View): Entering {
   const [target, setTarget] = React.useState({ url: last.url ?? "", accepted: null as string | null });
@@ -27,20 +27,16 @@ export function useEnter(last: View): Entering {
   );
   const stuck = (refused: unknown) => setStage({ kind: "stuck", said: words(refused) });
 
-  const go = async (url: string, accepted: string | null, get: boolean) => {
+  const go = async (url: string, accepted: string | null, install: boolean) => {
     setTarget({ url, accepted });
     setStage({ kind: "signing" });
     try {
       const { published, found } = await desk.state();
-      if (!published || (!found && !get)) {
+      if (!published || (!found && !install)) {
         await glue.openBox(url, accepted);
         return;
       }
-      if (!found) {
-        setStage({ kind: "getting" });
-        await desk.get();
-        setStage({ kind: "signing" });
-      }
+      if (!found) await desk.install();
       await desk.signIn(url, accepted);
     } catch (refused) {
       stuck(refused);

@@ -54,6 +54,8 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
 - [Hardening](hardening.md). The default hardening baseline and the opt-in flags.
 - [Boot assessment](boot-assessment.md). GRUB counts a new generation's tries
   and goes back to the last good one by itself.
+- [The binary cache](binary-cache.md). Where the built packages are, and what
+  the LosOS cache stores where.
 - [TPM and the disk key](../reference/tpm.md). What the chip does, and what a
   box without one lacks.
 - [Security model](../reference/security-model.md). What is and is not defended.

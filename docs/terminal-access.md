@@ -260,10 +260,12 @@ message. `losos logout` deletes it. `losos login` replaces it.
 ### The LosOS app
 
 The app on Linux (`admin-ui/app/src-tauri`) runs `losos` for the person. It
-takes a `losos` that answers `losos auth --help`, or downloads the latest
-release's into `~/.local/bin` (`losos::app::Program`, the same check as
-`losos self-update`), and reads what it does from `--json`: one object per
-line, `event` naming it (`admin-ui/tui/src/commands/event.rs`).
+takes a `losos` that answers `losos auth --help`, or copies the one
+in its AppImage to `~/.local/bin` (`losos::app::Program`). It does not run it
+from inside the AppImage: that is unmounted when the app closes, and git, the
+AI tools and the syncing service start `losos` later by its path. The app
+reads what `losos` does from `--json`: one object per line, `event` naming it
+(`admin-ui/tui/src/commands/event.rs`).
 
 1. `losos auth status --json`, and without a sign-in `losos auth login
    --json`. The `approve` event's link opens in the app's window, only when

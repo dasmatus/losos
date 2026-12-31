@@ -10,6 +10,7 @@ mod closed;
 mod connection;
 mod on_box;
 mod pages;
+mod service_editor;
 mod shelves;
 pub mod templates;
 mod wire;
@@ -19,6 +20,7 @@ pub use connection::GateFile;
 pub use losos_store_core::*;
 pub use on_box::OnBox;
 pub use pages::Pages;
+pub use service_editor::ServiceEditor;
 pub use shelves::Shelves;
 pub use wire::Curl;
 
@@ -127,6 +129,7 @@ pub(crate) fn cmd_remove_as<L: Losos + ?Sized>(
     state.remove(at, admin)?;
     losos.save_store(&state)?;
     losos.remove_installed(&id)?;
+    losos.drop_source(crate::compose::SourceOf::Service(&id))?;
     Ok(StoreRemoval::new(id, true))
 }
 
@@ -139,8 +142,7 @@ pub(crate) fn installed<L: Losos + ?Sized>(
     Ok(losos.load_store()?.shown_to(viewer))
 }
 
-/// `POST /api/store/share`. A share is recorded on the box, so it needs
-/// an administrator, matching a service install.
+/// `POST /api/store/share`. Recorded on the box, so an administrator's.
 /// # Errors
 /// When the caller is not an administrator or the share cannot be written.
 pub fn cmd_share<L: Losos + ?Sized>(

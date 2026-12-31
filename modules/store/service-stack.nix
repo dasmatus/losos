@@ -2,22 +2,37 @@
 # by losos-store-sync (modules/quadlets.nix) for every `service` record
 # store/record.jq accepted. A store MCP stays a Podman quadlet.
 #
-#   losos-store-service-stack RECORD ACCOUNT DATA HELD ROUTEFILE
+#   losos-store-service-stack RECORD ACCOUNT DATA HELD ROUTEFILE OWN
 #
 # RECORD is the normalised record, ACCOUNT the open account it runs as,
 # DATA the install's folder in that account's data domain, HELD the stack's
 # folder, which only root opens. It writes HELD/next when the record asks for
 # something else than what runs, and says `changed` then, or `waiting` when
 # that is on its way already. ROUTEFILE is where the Traefik route of a
-# service with a LAN port goes, which waits in HELD/next with the rest.
+# service with a LAN port goes, which waits in HELD/next with the rest. OWN is
+# the folder of the Compose file an administrator wrote for it, or empty; one
+# the box refuses changes nothing, and the last line on stderr says why.
 #
 # The account keeps its 0700 home. Its docker-<account> user gets an ACL:
 # search (no read) on the folders from the home down to DATA, read and write
 # on DATA, and a default ACL that leaves what the container writes readable
 # by the account. An image that runs as a user of its own (a database) writes
 # there as a sub-id, so DATA itself is open; the folders above it are not.
-{ pkgs }:
+{
+  pkgs,
+  lib,
+  config,
+}:
 
+let
+  apps = import ../apps/common.nix { inherit pkgs lib config; };
+  settings = ''
+    appsDir="''${LOSOS_APPS_DIR:-${apps.stateDir}}"
+    storeFile="''${LOSOS_STORE_DIR:-${config.losos.store.stateDir}}/store.json"
+    reserved=${lib.escapeShellArg apps.reservedArg}
+    builtinTaken=${lib.escapeShellArg (lib.concatStringsSep "," apps.builtinTaken)}
+  '';
+in
 pkgs.writeShellApplication {
   name = "losos-store-service-stack";
   runtimeInputs = [
@@ -26,9 +41,16 @@ pkgs.writeShellApplication {
     pkgs.diffutils
     pkgs.jq
     pkgs.util-linux
-  ];
-  text = builtins.readFile ./first-files.sh + builtins.readFile ./made-secret.sh + ''
-    record="$1" account="$2" data="$3" held="$4" route="$5"
+    pkgs.yq-go
+  ]
+  ++ lib.optional (apps.pkg != null) apps.pkg;
+  text = settings + lib.concatMapStrings builtins.readFile [
+    ./first-files.sh
+    ./made-secret.sh
+    ./service-compose.sh
+    ../apps/taken-ports.sh
+  ] + ''
+    record="$1" account="$2" data="$3" held="$4" route="$5" own="$6"
     homeRoot="''${LOSOS_STORE_HOME_ROOT:-/home}"
     daemon="docker-$account"
     id=$(jq -r .id "$record")
@@ -36,14 +58,16 @@ pkgs.writeShellApplication {
     traits=$(jq -c --rawfile made "$held/made" --argjson listed "$(< ${../../backend/store-core/data/services.json})" \
       -f ${./image-traits.jq} "$record")
 
+    daemonUid=$(id -u)
     if [[ "''${LOSOS_STORE_DRY_RUN:-0}" != 1 ]]; then
+      daemonUid=$(id -u "$daemon")
       # Search on each folder above DATA, up to and with the account's home.
       dir=$(dirname "$data")
       while [[ "$dir" == "$homeRoot/$account" || "$dir" == "$homeRoot/$account/"* ]]; do
         setfacl -m "u:$daemon:x" "$dir"
         dir=$(dirname "$dir")
       done
-      [[ "$(jq -r .user <<< "$traits")" == null ]] || chmod 0777 "$data"
+      [[ -z "$own" && "$(jq -r .user <<< "$traits")" == null ]] || chmod 0777 "$data"
       setfacl -m "u:$daemon:rwx,d:u:$daemon:rwx,d:u:$account:rwx" "$data"
       first_files "$record" "$data" ${./home-assistant.yaml}
     fi
@@ -51,23 +75,28 @@ pkgs.writeShellApplication {
     umask 077
     mkdir -p "$held"
     rm -rf "$held/draft"
-    mkdir "$held/draft"
-    names='{}'
-    while read -r key; do
-      jq -j --arg key "$key" '.env[$key] | tostring' "$record" > "$held/draft/secret-$key"
-      hash=$(sha256sum "$held/draft/secret-$key" | cut -c 1-16)
-      names=$(jq -c --arg key "$key" --arg name "$(printf '%s' "store-$id" | cut -c 1-44)-s-$hash" \
-        '.[$key] = $name' <<< "$names")
-    done < <(jq -r '.secrets[]' <<< "$traits")
-    jq --argjson traits "$traits" --argjson names "$names" --arg data "$data" \
-      -f ${./service-stack.jq} "$record" > "$held/draft/stack.json"
-    jq -r '"\(.image) - missing"' "$record" > "$held/draft/images.txt"
-    : > "$held/draft/archives.txt"
+    stores_compose "$record" "$traits" ${./service-compose.jq} "$held"
+    port=$(jq -r '.port // empty' "$record")
+    if [[ -n "$own" ]]; then
+      port=$(own_stack "$id" "$account" "$data" "$held" "$own" "$daemonUid")
+    else
+      mkdir "$held/draft"
+      names='{}'
+      while read -r key; do
+        jq -j --arg key "$key" '.env[$key] | tostring' "$record" > "$held/draft/secret-$key"
+        hash=$(sha256sum "$held/draft/secret-$key" | cut -c 1-16)
+        names=$(jq -c --arg key "$key" --arg name "$(printf '%s' "store-$id" | cut -c 1-44)-s-$hash" \
+          '.[$key] = $name' <<< "$names")
+      done < <(jq -r '.secrets[]' <<< "$traits")
+      jq --argjson traits "$traits" --argjson names "$names" --arg data "$data" \
+        -f ${./service-stack.jq} "$record" > "$held/draft/stack.json"
+      jq -r '"\(.image) - missing"' "$record" > "$held/draft/images.txt"
+      : > "$held/draft/archives.txt"
+    fi
     # A service's LAN port is opened the way an app's is: a Traefik route file
     # behind the same lan-only middleware, on a port of the apps' range. It
     # goes to its place once the stack works (modules/stacks/keep.sh).
     front=$(jq -r '.frontPort // empty' "$record")
-    port=$(jq -r '.port // empty' "$record")
     printf '%s\n' "$route" > "$held/draft/route-file"
     : > "$held/draft/route"
     if [[ -n "$front" && -n "$port" ]]; then

@@ -48,3 +48,20 @@ fn a_person_who_is_not_an_administrator_is_forbidden_from_store_mutations() {
     assert_eq!(status, 200, "an administrator may remove a service: {body}");
     assert_eq!(body["deleted"], true);
 }
+
+#[test]
+fn only_an_administrator_reads_or_changes_a_services_compose_file() {
+    let d = Daemon::start();
+    let compose = format!("/api/store/installed/{SERVICE_ID}/compose");
+    let check = format!("/api/store/installed/{SERVICE_ID}/check");
+    let text = json!({ "compose": "services: {}", "files": {} }).to_string();
+    for (method, path, body) in [
+        ("GET", &compose, ""),
+        ("POST", &compose, text.as_str()),
+        ("DELETE", &compose, ""),
+        ("POST", &check, text.as_str()),
+    ] {
+        let (status, answer) = d.as_person("eva", method, path, body);
+        assert_eq!(status, 403, "{method} {path}: {answer}");
+    }
+}
