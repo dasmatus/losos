@@ -159,8 +159,10 @@
     state.themed = false;
     redraw("window");
   });
+  // The page is done with the window its slides were in (slides.rs).
+  const slides = app.slides && { slidesOver: () => act("slides-over") };
   Object.defineProperty(window, "__LOSOS_APP__", {
-    value: Object.freeze({ setUp: app.setUp, sync: shown, window: barred, chosen, glass, zoomed, ...menus }),
+    value: Object.freeze({ setUp: app.setUp, sync: shown, window: barred, chosen, glass, zoomed, ...slides, ...menus }),
   });
 
   // Redraw what the app put in, in the places of one kind.
