@@ -94,9 +94,7 @@ impl Ports {
         self.take(port)?;
         let front = match Self::named(&values, "frontPort") {
             Some(front) => front,
-            None => self.free(self.open.0, self.open.1).ok_or_else(|| {
-                Invalid::new("This box has no room for another app. Remove one first.".into())
-            })?,
+            None => self.free_front()?,
         };
         self.take(front)?;
         values.insert("port".into(), port.into());
@@ -104,7 +102,17 @@ impl Ports {
         Ok(Some(Value::Object(values)))
     }
 
-    fn named(values: &Map<String, Value>, key: &str) -> Option<u16> {
+    /// The lowest port on the LAN that nothing has.
+    ///
+    /// # Errors
+    /// None is left.
+    pub fn free_front(&self) -> Result<u16, Invalid> {
+        self.free(self.open.0, self.open.1).ok_or_else(|| {
+            Invalid::new("This box has no room for another app. Remove one first.".into())
+        })
+    }
+
+    pub(crate) fn named(values: &Map<String, Value>, key: &str) -> Option<u16> {
         u16::try_from(values.get(key)?.as_u64()?).ok()
     }
 
@@ -123,6 +131,12 @@ impl Ports {
 }
 
 impl StoreInstalled {
+    /// The port its page listens on, on the box itself.
+    #[must_use]
+    pub fn page_port(&self) -> Option<u16> {
+        Ports::named(self.values().as_ref()?.as_object()?, "port")
+    }
+
     /// The ports this install has: its page's, and the one on the LAN.
     pub fn ports(&self) -> impl Iterator<Item = u16> + '_ {
         let values = self.values().as_ref().and_then(Value::as_object);

@@ -446,17 +446,14 @@ Betrieb. Nur diese Reihenfolge ist richtig, und eine falsche scheitert ohne
 Fehlermeldung. Deshalb prüft `grow.rs` sie gegen den *Plan*, und
 `nix/tests/resize.nix` prüft sie von Anfang bis Ende.
 
-**BIOS und das tty1-Banner** (`losos.bios`, `modules/console.nix`). Das
-Firmware-Menü der Installer-ISO schreibt `losos.bios` in
-`install-target.nix`. BIOS und UEFI lassen sich explizit wählen. Die
-Autoerkennung wählt BIOS, wenn `/sys/firmware/efi` fehlt. `--bios` und
-`--uefi` wählen ohne Menü. Das Menü gibt es nur auf der Installer-ISO, nicht
-im installierten System, und es nimmt nach 30 s ohne Antwort die
-Autoerkennung, weil das Medium unbeaufsichtigt installieren soll und
-`nix/tests/iso-boot.py` nie tippt. Auf dem Medium ist der Installer ein Dienst
+**BIOS und das tty1-Banner** (`losos.bios`, `modules/console.nix`). Der
+Installer schreibt `losos.bios` in `install-target.nix`. Er fragt niemanden:
+`--bios` oder `--uefi` entscheidet, dann `losos.installer.firmware` des
+Mediums, und ohne beides wählt er BIOS, wenn `/sys/firmware/efi` fehlt.
+Auf dem Medium ist der Installer ein Dienst
 auf tty1 statt einer Login-Shell (`installer.nix`). Wo Plymouth zeichnet,
-läuft er unter dem Startbildschirm. Menü, Schritte und das Ergebnis kommen
-auf das Panel (`backend/installer-core/src/screen.rs`), und die Tasten kommen von
+läuft er unter dem Startbildschirm. Der abbrechbare
+Countdown, die Schritte und das Ergebnis kommen auf das Panel (`backend/installer-core/src/screen.rs`), und die Tasten kommen von
 `plymouth watch-keystroke`, weil beim Zeichnen nur Plymouth die Tastatur liest.
 Ein Startbildschirm im Textmodus wird beendet, und der Installer läuft als
 Text. Nach der Installation verschwindet der Startbildschirm und gibt die

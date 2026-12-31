@@ -28,7 +28,7 @@ nastavení, nie preinštalovaním.
 
 Obe veci opisuje stránka [Varianty inštalácie](/types/install-variants.md).
 Inštalátor zvolí odomykanie cez TPM alebo cez súbor s kľúčom podľa hardvéru,
-ktorý nájde, a **UEFI** alebo **BIOS** prevezme z ponuky firmvéru. Inštalačné
+ktorý nájde, a **UEFI** alebo **BIOS** podľa toho, ako naštartoval USB kľúč. Inštalačné
 médiá sú tri: malé inštalačné ISO, ISO s celým systémom a demo obraz disku pre
 virtuálne stroje.
 

@@ -115,8 +115,8 @@ await check('an installed app opens on its own port and is removed after a confi
   assert.equal(await link.getAttribute('href'), 'http://127.0.0.1:30001/');
   const text = await page.locator('main').innerText();
   assert.match(await rowOf(page, 'notes'), /Notes\s+Running\s+notshared/);
-  // The page never names what runs an app.
-  assert.doesNotMatch(text, /podman|compose|kube|helm|quadlet/i);
+  // The page names the file an app is written in, never what runs it.
+  assert.doesNotMatch(text, /podman|docker|kube|helm|quadlet/i);
   assert.equal(await page.getByRole('button', { name: 'Change' }).count(), 0);
   await shot(page.locator('main'), 'installed');
 

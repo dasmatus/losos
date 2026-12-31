@@ -178,6 +178,8 @@ nemá.
   paneli, na stránkach správy, v LosOS Cloud aj v LosOS Repos, s JavaScriptom
   aj bez neho. Kým žiadnu nevyberiete, ostanú modrozelené a
   LosOS vám pridelí farbu podľa mena. Pozadie Pixely má túto farbu od začiatku.
+  Pod tým je vaša [profilová stránka](contacts.md#profile-page) s úspechmi a
+  vlastným textom.
 - **Vaše údaje**: celé meno. LosOS Cloud aj LosOS Repos
   ukazujú to isté. Prihlasovacie meno môže zmeniť iba správca.
 - **Heslo**: kedy ste ho naposledy zmenili a kedy vyprší, ak má zariadenie

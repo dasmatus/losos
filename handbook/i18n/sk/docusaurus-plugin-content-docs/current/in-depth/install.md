@@ -41,17 +41,15 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
   potrebuje Secure Boot vypnutý. Postup a kontrolu `SHA256SUMS.sig` nájdete na
   stránke príručky *Secure Boot a podpísané médiá*. Testuje to
   `nix/tests/secure-boot.nix`.
-- **UEFI aj BIOS, funguje oboje.** Na inštalačnom ISO vám menu na úvodnej
-  obrazovke umožní zvoliť BIOS, UEFI alebo autodetekciu (firmvér, ktorý ISO
-  nabootoval) klávesom 1, 2 alebo 3. Oba štartujú cez GRUB: UEFI z ESP, starší
-  BIOS z 1 MiB bootovacieho oddielu BIOS na prvom disku. Ak do 30 sekúnd
-  neodpoviete, menu zvolí autodetekciu, takže aj bezobslužné bootovanie
-  nainštaluje systém. `losos-install --bios` a `--uefi` zvolia režim bez
-  zobrazenia menu. UEFI, z menu aj cez `--uefi`, vyžaduje, aby bol samotný kľúč
-  nabootovaný v režime UEFI, pretože inštalácia GRUB zapisuje bootovaciu
-  položku firmvéru. Z kľúča nabootovaného cez BIOS to inštalátor odmietne skôr,
-  než na akýkoľvek disk zapíše. BIOS slúži hlavne na testovanie vo VM. Menu je
-  súčasťou iba inštalačného ISO. Nainštalované zariadenie ho nikdy nezobrazí.
+- **UEFI aj BIOS, funguje oboje.** Inštalátor použije firmvér, ktorý
+  nabootoval ISO, a na nič sa nepýta. Oba štartujú cez GRUB: UEFI z ESP,
+  starší BIOS z 1 MiB bootovacieho oddielu BIOS na prvom disku.
+  `losos.installer.firmware` určí režim pri zostavení média a
+  `losos-install --bios` a `--uefi` majú pred ním prednosť. UEFI vyžaduje, aby
+  bol samotný kľúč nabootovaný v režime UEFI, pretože inštalácia GRUB zapisuje
+  bootovaciu položku firmvéru. Z kľúča nabootovaného cez BIOS to inštalátor
+  odmietne skôr, než na akýkoľvek disk zapíše. BIOS slúži hlavne na testovanie
+  vo VM.
 - **Pripojte sieť.** Inštalátor klonuje flake počas behu. Bez siete
   obrazovka napíše, že na ňu čaká, a inštalácia pokračuje sama, keď
   zapojíte kábel. Pre Wi-Fi stlačte Alt+F2, čím dostanete shell roota, a
@@ -59,7 +57,11 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
 
 ## Čo inštalátor robí {#what-the-installer-does}
 
-Po menu firmvéru inštalátor beží bez obsluhy. Nájde všetky pevné disky,
+Inštalátor sa spustí sám a beží bez obsluhy. Najprv odpočíta 10 sekúnd a
+ukáže disky, ktoré sa chystá vymazať. Ľubovoľný kláves inštaláciu zruší skôr,
+než sa čokoľvek zapíše, a ďalší kláves počítač reštartuje. Počítač inštalovaný
+cez sieť odpočítavanie nemá: jeho disky boli prázdne alebo ich vymazanie
+schválil správca. Inštalátor nájde všetky pevné disky,
 spojí ich do jednej skupiny zväzkov LVM, zašifruje ju cez LUKS, naformátuje
 `/persist` ako ext4 a nainštaluje systém. Sám rozhodne aj o tom, ako sa disk
 otvára pri štarte zariadenia. Ako, vysvetľuje
@@ -70,7 +72,8 @@ Na konci napíše, že LosOS je nainštalovaný, a po stlačení klávesu, keď 
 kľúč vytiahnutý, počítač reštartuje. Ak sa inštalácia zastaví, obrazovka
 napíše prečo a stlačenie klávesu ju zavrie, takže uvidíte celý výstup
 inštalátora a pod ním shell roota. Na počítači, kde úvodná obrazovka
-nenájde displej včas, inštalátor vypíše to isté na tty1 ako text.
+nenájde displej včas, inštalátor vypíše to isté na tty1 ako text a
+odpočítavanie zruší Enter.
 
 - Na počítači s čipom TPM 2.0 inštalátor hneď po formátovaní zapečatí kľúč
   disku do čipu (`systemd-cryptenroll`). Väčšina mini-PC ho má vo firmvéri,

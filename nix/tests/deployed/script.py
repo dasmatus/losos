@@ -4,16 +4,18 @@ import time
 
 NOTES = "x-losos:\n  port: 8091\nservices:\n  web:\n    image: losos-notes:latest\n"
 
+MENDED = "x-losos:\n  port: 3333\nservices:\n  service:\n    image: losos-graphs:latest\n"
+
 
 def row(name):
     found = [entry for entry in api("GET", "/api/services")["services"] if entry["name"] == name]
     return found[0] if found else None
 
 
-def becomes(name, state, minutes=20):
+def becomes(name, state, minutes=20, saying=""):
     for _ in range(minutes * 12):
         entry = row(name)
-        if entry is not None and entry["state"] == state:
+        if entry is not None and entry["state"] == state and saying in (entry["message"] or ""):
             return entry
         time.sleep(5)
     raise AssertionError(f"{name} is not {state}: {entry}")
@@ -21,7 +23,7 @@ def becomes(name, state, minutes=20):
 
 with subtest("the box has two images, and installs an app and two services"):
     box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
-    for image in ["films", "notes"]:
+    for image in ["films", "notes", "graphs"]:
         box.succeed(f"{DOCKER} load < /etc/losos-test/{image}.tar.gz")
     while api("GET", "/api/store/services")["refreshing"]:
         time.sleep(2)
@@ -79,6 +81,30 @@ for plan in ["basic", "pages", "phone"]:
     capture(plan)
 
 if AFTER:
+    with subtest("a broken service is mended by hand in the browser"):
+        path = f"/api/store/installed/{grafana['id']}/compose"
+        stores = api("GET", path)
+        assert not stores["own"] and "grafana" in stores["compose"], stores
+        capture("mend")
+        mended = becomes("Grafana", "running")
+        laptop.wait_until_succeeds(f"curl -fs http://{BOX}:{mended['frontPort']}/ | grep -q 'Films on this box'", timeout=600)
+        # A version is kept as one that worked once its whole start is over.
+        box.wait_until_succeeds(f"grep -q running /var/lib/losos/store/deploys/{grafana['id']}.json", timeout=600)
+        ours = api("GET", path)
+        assert ours["own"] and "losos-graphs" in ours["compose"], ours
+
+    with subtest("a version that fails leaves the last one running, to load again"):
+        lost = {"compose": MENDED.replace("graphs:latest", "graphs:lost"), "revision": ours["revision"]}
+        api("POST", path, lost)
+        becomes("Grafana", "running", saying="losos-graphs:lost could not be fetched")
+        laptop.succeed(f"curl -fs http://{BOX}:{mended['frontPort']}/")
+        assert "graphs:latest" in api("GET", path)["worked"]["compose"]
+        capture("worked")
+        api("DELETE", path)
+        becomes("Grafana", "running", saying="grafana/grafana:latest could not be fetched")
+        again = api("GET", path)
+        assert not again["own"] and again["compose"] == stores["compose"], again
+
     with subtest("a service taken off leaves the list, and its page with it"):
         api("DELETE", f"/api/store/installed/{films['id']}")
         for _ in range(60):

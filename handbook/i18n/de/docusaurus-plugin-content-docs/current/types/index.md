@@ -28,8 +28,8 @@ Einstellungen änderst, nicht durch eine Neuinstallation.
 
 [Installationsvarianten](/types/install-variants.md) behandelt beides. Der
 Installer wählt die Entsperrung per TPM oder per Schlüsseldatei anhand der
-Hardware, die er vorfindet, und übernimmt **UEFI** oder **BIOS** aus dem
-Firmware-Menü. Es gibt drei Installationsmedien: das kleine Installer-ISO,
+Hardware, die er vorfindet, und **UEFI** oder **BIOS** danach, wie der Stick
+gestartet wurde. Es gibt drei Installationsmedien: das kleine Installer-ISO,
 das ISO mit dem vollständigen System darauf und das Demo-Festplatten-Image für
 virtuelle Maschinen.
 

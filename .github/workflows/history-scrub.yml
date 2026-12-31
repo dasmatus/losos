@@ -47,7 +47,8 @@ on:
 # runs, while one made with a deploy key does, and tags moved with the key
 # would fire the release-media job once per tag. Checkout refuses a run of a
 # commit its tag has left, so the last step starts a moved tag's unfinished
-# release runs again. The deploy-key push of main
+# release runs again. The tag of an immutable release and every tag from
+# v1.0.0 on stay where they are (locked-tags.ts). The deploy-key push of main
 # does start ci.yml once more, on the rewritten tip, and this workflow once
 # more, which then finds nothing to do. ci.yml's concurrency group does not
 # cancel a push run, so the new run would wait behind the old tip's run, an
@@ -108,6 +109,7 @@ jobs:
           echo "$(git -C mirror.git for-each-ref | wc -l) refs cloned"
       - name: rewrite
         env:
+          GH_TOKEN: ${{ github.token }}
           # Optional rules that must not be read in the public tree, because
           # a rule names what it removes; see the header of
           # scrub-history.ts. Unset, the rewrite is the public rules alone.
@@ -123,6 +125,7 @@ jobs:
           rev="$(jq -r '.nodes.nixpkgs.locked.rev' flake.lock)"
           nix shell "github:NixOS/nixpkgs/${rev}#git-filter-repo" -c \
             bun .github/scripts/scrub-history.ts mirror.git moved-refs
+          bun .github/scripts/keep-locked-tags.ts moved-refs
           if [ -s moved-refs ]; then
             echo "refs that move (old new ref):"
             cat moved-refs

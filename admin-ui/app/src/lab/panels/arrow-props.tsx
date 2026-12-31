@@ -5,21 +5,11 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Input } from "@/components/ui/input";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { directionOf, directionPatch, directions, shared } from "../canvas/directions";
 import type { ArrowEdge, ArrowPatch } from "../core";
 import { ops } from "../ops";
 import { Row, Section } from "./fields";
 import { Swatches } from "./swatches";
-
-function shared(arrows: ArrowEdge[], read: (e: ArrowEdge) => string): string {
-  const all = new Set(arrows.map(read));
-  return all.size === 1 ? [...all][0]! : "mixed";
-}
-
-function endsOf(e: ArrowEdge): string {
-  const to = (e.toEnd ?? "arrow") === "arrow";
-  const from = e.fromEnd === "arrow";
-  return to && from ? "both" : to ? "to" : from ? "from" : "none";
-}
 
 function heads(): [string, MessageKey][] {
   return [
@@ -61,17 +51,10 @@ export function ArrowProps({ arrows }: { arrows: ArrowEdge[] }) {
           </NativeSelect>
         </Row>
         <Row label={t("dg.style.ends")}>
-          <NativeSelect
-            aria-label={t("dg.style.ends")}
-            value={shared(arrows, endsOf)}
-            onChange={(e) => {
-              const v = e.target.value;
-              set({ toEnd: v === "to" || v === "both" ? "arrow" : "none", fromEnd: v === "from" || v === "both" ? "arrow" : "none" });
-            }}
-          >
-            {(["to", "from", "both", "none"] as const).map((v) => (
-              <NativeSelectOption key={v} value={v}>
-                {t(`dg.ends.${v}`)}
+          <NativeSelect aria-label={t("dg.style.ends")} value={shared(arrows, directionOf)} onChange={(e) => set(directionPatch(e.target.value))}>
+            {directions().map(({ value, label }) => (
+              <NativeSelectOption key={value} value={value}>
+                {t(label)}
               </NativeSelectOption>
             ))}
           </NativeSelect>

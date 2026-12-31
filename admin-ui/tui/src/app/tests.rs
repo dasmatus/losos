@@ -1,28 +1,17 @@
-//! Finding, downloading and running `losos` for the app, against scripts
+//! Finding, installing and running `losos` for the app, against scripts
 //! that stand in for it.
 
 #![cfg(unix)]
 
 use std::path::Path;
 
-use sha2::{Digest, Sha256};
-
 use super::Program;
 use crate::commands::Event;
-use crate::self_update::release::Machine;
 
-/// Scripts and releases that stand in for `losos`.
+/// Scripts that stand in for `losos`.
 struct Fake;
 
 impl Fake {
-    fn machine() -> Machine {
-        Machine::build()
-            .os("linux".into())
-            .arch("x86_64".into())
-            .key(None)
-            .done()
-    }
-
     /// A `losos` that knows `auth` and answers with two events and a stray line.
     fn current() -> &'static str {
         "#!/bin/sh\n\
@@ -42,30 +31,6 @@ impl Fake {
         let path = dir.join("losos");
         std::fs::write(&path, script).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
-
-    /// A release whose binary is `script`, under a digest of `published`.
-    fn release(script: &'static str, published: &'static str) -> String {
-        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
-        let base = format!("http://{}", server.server_addr().to_ip().unwrap());
-        let here = base.clone();
-        std::thread::spawn(move || {
-            let name = "losos-linux-x86_64-v9.9.9";
-            for request in server.incoming_requests() {
-                let body = match request.url() {
-                    "/binary" => script.to_string(),
-                    "/digest" => hex::encode(Sha256::digest(published)),
-                    _ => serde_json::json!({ "tag_name": "v9.9.9", "assets": [
-                        { "name": name, "browser_download_url": format!("{here}/binary") },
-                        { "name": format!("{name}.sha256"),
-                          "browser_download_url": format!("{here}/digest") },
-                    ]})
-                    .to_string(),
-                };
-                let _ = request.respond(tiny_http::Response::from_string(body));
-            }
-        });
-        base
     }
 }
 
@@ -90,11 +55,13 @@ fn an_old_losos_on_the_path_is_passed_over() {
 }
 
 #[test]
-fn the_published_losos_is_downloaded_and_runs() {
-    let home = tempfile::tempdir().unwrap();
-    let api = Fake::release(Fake::current(), Fake::current());
-    let program = Program::download(&api, home.path(), &Fake::machine()).unwrap();
-    assert_eq!(program.path(), home.path().join(".local/bin/losos"));
+fn the_carried_losos_is_copied_and_runs_without_the_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, home) = (dir.path().join("app"), dir.path().join("home"));
+    Fake::put(&app, Fake::current());
+    let program = Program::install(&app.join("losos"), &home).unwrap();
+    std::fs::remove_dir_all(&app).unwrap();
+    assert_eq!(program.path(), home.join(".local/bin/losos"));
     let events: Vec<Event> = program.run(&["repos", "setup"]).unwrap().collect();
     assert!(matches!(&events[..], [
         Event::Approve { link, code },
@@ -103,25 +70,38 @@ fn the_published_losos_is_downloaded_and_runs() {
 }
 
 #[test]
-fn a_download_that_is_not_the_published_file_is_not_kept() {
-    let home = tempfile::tempdir().unwrap();
-    let api = Fake::release(Fake::current(), "something else");
-    let problem = Program::download(&api, home.path(), &Fake::machine()).unwrap_err();
-    assert_eq!(problem.code(), "losos::self_update::sha256");
-    assert!(!Program::home(home.path()).exists());
+fn an_old_losos_at_home_is_replaced_by_the_carried_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, home) = (dir.path().join("app"), dir.path().join("home"));
+    Fake::put(&app, Fake::current());
+    Fake::put(&home.join(".local/bin"), Fake::old());
+    let program = Program::install(&app.join("losos"), &home).unwrap();
+    assert_eq!(
+        Program::find(&home, std::ffi::OsStr::new("")),
+        Some(program)
+    );
 }
 
 #[test]
-fn a_release_without_auth_says_so() {
-    let home = tempfile::tempdir().unwrap();
-    let api = Fake::release(Fake::old(), Fake::old());
-    let problem = Program::download(&api, home.path(), &Fake::machine()).unwrap_err();
-    assert_eq!(problem.code(), "losos::app::too_old");
-    assert!(problem.message().contains("v9.9.9"));
+fn an_app_that_carries_no_losos_says_so_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let problem = Program::install(&dir.path().join("losos"), dir.path()).unwrap_err();
+    assert_eq!(problem.code(), "losos::app::carried");
+    assert!(!dir.path().join(".local").exists());
 }
 
 #[test]
-fn a_computer_without_a_release_is_told_apart() {
+fn a_carried_losos_that_does_not_start_is_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, home) = (dir.path().join("app"), dir.path().join("home"));
+    Fake::put(&app, Fake::old());
+    let problem = Program::install(&app.join("losos"), &home).unwrap_err();
+    assert_eq!(problem.code(), "losos::app::no_start");
+    assert!(problem.message().contains(".local/bin/losos"));
+}
+
+#[test]
+fn a_computer_without_a_losos_is_told_apart() {
     assert!(Program::published("linux", "x86_64"));
     assert!(!Program::published("linux", "aarch64"));
     assert!(!Program::published("macos", "x86_64"));
@@ -156,7 +136,7 @@ fn what_is_installed_beside_losos_is_found_by_it() {
 }
 
 #[test]
-fn a_download_still_open_elsewhere_is_waited_for() {
+fn a_copy_still_open_elsewhere_is_waited_for() {
     let dir = tempfile::tempdir().unwrap();
     Fake::put(&dir.path().join(".local/bin"), Fake::current());
     let path = Program::home(dir.path());

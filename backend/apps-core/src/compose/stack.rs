@@ -4,8 +4,8 @@
 //! folder of files a service mounts, is named by the hash of what it holds.
 //! Swarm then replaces just the services whose files changed.
 
-use super::{content_hash::ContentHash, Project, StackPlace};
-use crate::apps::{Refusal, RunAs};
+use super::{content_hash::ContentHash, Project};
+use crate::apps::{Refusal, ShapeCtx};
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     format,
@@ -52,8 +52,7 @@ impl Stack {
     /// A file that cannot be read, or a secret or config Swarm cannot hold.
     pub fn build<Folder: AppFolder>(
         project: &Project,
-        run_as: RunAs,
-        release: &str,
+        ctx: &ShapeCtx,
         source: Option<&Folder>,
     ) -> Result<Self, Refusal> {
         let shipped = Shipped::new(source);
@@ -65,12 +64,12 @@ impl Stack {
         };
         let mut doc = Map::new();
         for kind in ["secrets", "configs"] {
-            let shares = stack.shares_of(project, kind, &shipped, release)?;
+            let shares = stack.shares_of(project, kind, &shipped, ctx)?;
             if !shares.is_empty() {
                 doc.insert(kind.into(), Value::Object(shares));
             }
         }
-        let home = StackPlace::of(release).mounted(run_as);
+        let home = ctx.place().mounted(ctx.run_as());
         let mut services = Map::new();
         for (name, shaped) in project.compose()["services"]
             .as_object()
@@ -83,7 +82,8 @@ impl Stack {
             let service = Service::build()
                 .name(name)
                 .shaped(shaped)
-                .uid(run_as.uid())
+                .uid(ctx.run_as().uid())
+                .own_user(ctx.is_service())
                 .files(&files)
                 .listens(project.listeners().contains(name))
                 .done();
@@ -108,9 +108,9 @@ impl Stack {
         project: &Project,
         kind: &str,
         shipped: &Shipped<Folder>,
-        release: &str,
+        ctx: &ShapeCtx,
     ) -> Result<Map<String, Value>, Refusal> {
-        let place = StackPlace::of(release);
+        let place = ctx.place();
         let mut shares = Map::new();
         for (name, file) in project.compose()[kind].as_object().into_iter().flatten() {
             let bytes = shipped.read(file.as_str().unwrap_or_default())?;

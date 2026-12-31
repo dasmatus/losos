@@ -41,20 +41,25 @@ stimmt etwas nicht; siehe
 
 ## UEFI oder BIOS \{#uefi-or-bios}
 
-Das ist die einzige Frage, die der Installer stellt. Beide Modi starten mit
-GRUB. **UEFI** legt ihn in die ESP. **BIOS** bekommt dazu eine 1 MiB große
-Boot-Partition auf der ersten Festplatte. **Autodetect** wählt den Modus, in dem der Stick
-gestartet wurde, und das Menü nimmt ihn nach 30 Sekunden selbst, sodass ein
-Start ohne Aufsicht trotzdem installiert. UEFI setzt voraus, dass der Stick
-selbst im UEFI-Modus gestartet wurde. Auf einem im BIOS-Modus gestarteten
-Stick lehnt der Installer UEFI ab, bevor er irgendeine Festplatte verändert.
+Danach fragt der Installer nicht. Er installiert für den Modus, in dem der
+Stick gestartet wurde, denn nur von ihm weiß er, dass er auf dem Rechner
+funktioniert. Beide Modi starten mit GRUB. **UEFI** legt ihn in die ESP.
+**BIOS** bekommt dazu eine 1 MiB große Boot-Partition auf der ersten
+Festplatte.
+
+Um den Modus für einen selbst gebauten Stick festzulegen, setze
+`losos.installer.firmware` auf `bios` oder `uefi`, oder baue ihn mit
+`LOSOS_FIRMWARE=bios` in der Umgebung und `--impure`. Eine von Hand gestartete
+Installation nimmt `losos-install --bios` oder `--uefi`, und beide gehen dem
+Stick vor. UEFI setzt voraus, dass der Stick selbst im UEFI-Modus gestartet
+wurde. Auf einem im BIOS-Modus gestarteten Stick lehnt der Installer UEFI ab,
+bevor er irgendeine Festplatte verändert.
+
 BIOS ist vor allem für virtuelle Maschinen gedacht. Unter UEFI ist der Stick
 signiert, und eine Firmware, in der das LosOS-Zertifikat hinterlegt ist,
 prüft ihn. Der eigene Bootloader der installierten Box ist nicht signiert,
 deshalb braucht die Box ausgeschaltetes Secure Boot. Siehe
 [Secure Boot und signierte Medien](../start/secure-boot).
-
-![Das Firmware-Menü des Installers unter dem Lachs: 1 BIOS, 2 UEFI, 3 Autodetect, das nach 30 Sekunden von selbst startet.](@site/docs/img/installer-screen-menu.png)
 
 ## Die drei Medien \{#the-three-media}
 

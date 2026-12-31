@@ -99,7 +99,8 @@ opens their page instead.
 Everyone on the box has a profile page. **See the whole profile** on someone's
 card opens it, and on your own card the same link opens yours.
 
-On your page, **Arrange your page** turns on the editing:
+You fill in and arrange yours in **Settings > Your account**, in the Profile
+section, under **Your profile page**:
 
 - **Accolades** are things you are proud of, serious or silly. **Add** asks for
   an emoji, what it is for, and the story if there is one. The first three
