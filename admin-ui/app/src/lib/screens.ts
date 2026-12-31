@@ -97,7 +97,9 @@ const byPath: readonly [RegExp, Import<ScreenModule>][] = [
 export async function fetchScreen(path: string): Promise<ScreenModule | null> {
   const screen = byPath.find(([at]) => at.test(path))?.[1];
   // A chunk that cannot be fetched now is fetched, and explained, on the visit.
-  return screen === undefined ? null : screen().catch(() => null);
+  // One that fails while it runs is only explained here: WebKit hands the
+  // visit the same half-run code and says nothing.
+  return screen === undefined ? null : screen().catch((error: unknown) => (console.error(path, error), null));
 }
 
 /** Have the screen at `path` ready: its code, then its first answers. */
