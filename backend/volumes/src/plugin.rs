@@ -17,6 +17,7 @@ use crate::device::Account;
 use crate::mounts::Mounts;
 use crate::options::Options;
 use crate::record::Record;
+use crate::sealing::Key;
 
 /// The plugin as one account's Docker sees it.
 #[derive(losos_fields::Fields)]
@@ -100,8 +101,12 @@ impl Plugin {
 
     /// Make the volume. Docker asks on every box a task lands on, so one
     /// that is there already is fine, unless it was asked for differently.
+    /// Without a recovery code no box could open a sealed one.
     async fn create(&self, name: &str, opts: &BTreeMap<String, String>) -> anyhow::Result<()> {
-        let options = Options::parse(opts)?;
+        let options = Options::parse(opts)?.with_sealed(self.account.seals());
+        if self.account.seals() {
+            Key::code(self.mounts.code())?;
+        }
         let full = self.account.volume(name)?;
         let slot = self.mounts.slot(&full).await;
         let _still = slot.lock().await;

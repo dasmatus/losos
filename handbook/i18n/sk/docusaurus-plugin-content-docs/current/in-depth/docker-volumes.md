@@ -135,6 +135,34 @@ isté čísla prečíta z poľa `hiveStorage` v
 boxy, s ktorými je spárovaný, takže všetky odpovedia rovnako, keď je každý
 spárovaný so všetkými ostatnými a zdieľa svoje úložisko.
 
+## Súbory vašich aplikácií {#apps}
+
+Vaše aplikácie a služby z obchodu, ktoré bežia pod vaším účtom, si súbory
+ukladajú do takých zväzkov samy. Každá aplikácia dostane jeden zväzok v troch
+kópiách. Treba na to aspoň tri boxy, ktoré zdieľajú úložisko a sú všetky
+navzájom spárované alebo [za tou istou edge bránou](#same-gateway), a 10 GB
+miesta na nové dáta. S menej boxmi alebo menším
+miestom zostanú súbory na tomto boxe. Nastavenie sa volá `losos.apps.pool` a je
+predvolene zapnuté.
+
+- **Aplikácia, ktorú nainštalujete**, začne v spoločnom úložisku.
+- **Aplikácia, ktorú ste už mali**, sa tam presunie sama. Počas prvej kópie
+  beží, pre druhú, krátku, sa zastaví. Ak odtiaľ nefunguje, vráti sa do svojho
+  priečinka a zostane tam až do svojej ďalšej verzie.
+- **Aplikácia beží iba na vašom boxe.** Ostatné boxy držia kópie a nič
+  nespúšťajú. Priečinok aplikácie má rovnakú cestu ako predtým.
+- **Keď je jeden z troch boxov vypnutý**, aplikácia beží ďalej. Keď sú vypnuté
+  dva, jej zápisy počkajú, kým sa jeden vráti. Ak sa dva už nikdy nevrátia,
+  súbory aplikácie sa nedajú otvoriť. V zálohách boxu nie sú, preto si z
+  aplikácie exportujte všetko, o čo nemôžete prísť.
+- **Keď vypnete zdieľanie**, box najprv skopíruje súbory späť. Ak sa naň
+  nezmestia alebo sú dva z troch boxov vypnuté, zdieľanie zostane zapnuté,
+  použitie zmien zlyhá a nič sa nestratí.
+- **Aplikácia, ktorú odstránite**, nechá svoje súbory v spoločnom úložisku, tak
+  ako inak nechá svoj priečinok na boxe.
+
+Naraz používa spoločné úložisko najviac 12 aplikácií.
+
 ## Aktualizácia služby
 
 Aktualizácia služby s takým zväzkom musí zastaviť starú úlohu skôr, než
@@ -149,11 +177,18 @@ vypnutý, zmaže svoju kópiu sám do pár minút po návrate.
 ## Kto ho môže čítať
 
 Kópie sa posielajú po zapečatených linkách Hivemindu a sú uložené na
-šifrovanom disku každého boxu. Zväzok, ktorý jeho vlastný box najprv
-zašifruje, sa nedá čítať na žiadnom inom boxe. Každý iný zväzok môžu čítať
-spárované boxy: ten, ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a
-každý si môže vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v
-úli to tak nie je. Párujte len boxy, ktorých majiteľom dáta služieb zveríte.
+šifrovanom disku každého boxu. Zvyšok závisí od toho, čí Docker zväzok
+vytvoril.
+
+- **Vlastné služby siete mesh** sa môžu spustiť na ktoromkoľvek z boxov, preto
+  ich zväzky nie sú zapečatené pred boxmi, ktoré ich držia: spárovaný box,
+  ktorý zdieľa úložisko, môže čítať tie, ktoré drží, a spárovaný box si môže
+  vyžiadať bloky ktoréhokoľvek zväzku. Párujte len boxy, ktorých majiteľom
+  dáta služieb zveríte.
+- **Všetko ostatné**, aj vaše aplikácie, váš box pred odoslaním zašifruje. Kľúč
+  vzniká z [kódu na obnovenie](../reference/credentials.md) boxu, takže ostatné
+  boxy držia bloky, ktoré nevedia prečítať. Vidia, aký veľký zväzok je a ktoré
+  jeho časti sa menia.
 
 Na jednom boxe je pripojený zväzok v priečinku, ktorý smie otvoriť len Docker
 jeho vlastného účtu.

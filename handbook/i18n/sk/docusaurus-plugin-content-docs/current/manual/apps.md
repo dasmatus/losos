@@ -124,7 +124,9 @@ predchádzajúcu verziu. Aplikácia vo formáte aplikácií LosOS
 disku vlastníka.
 
 - Nedostane žiadne ďalšie práva ani prístup ku klastru.
-- Jej úložisko sú priečinky pod `/home/<user>/data/apps/<name>`.
+- Jej úložisko sú priečinky pod `/home/<user>/data/apps/<name>`. Keď úložisko
+  zdieľajú aspoň tri zariadenia, sú tieto priečinky
+  [uložené na troch](../in-depth/docker-volumes.md#apps) a šifruje ich to vaše.
 - Dostane jeden vlastný port z `losos.apps.ports`, predvolene 30000 až
   30099, a dosiahne ho len vaša lokálna sieť. Port sa otvorí hneď, ako
   aplikácia beží, a zavrie sa, keď sa zastaví.

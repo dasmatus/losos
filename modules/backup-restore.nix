@@ -11,10 +11,13 @@
   forumDb,
   mailStore,
   proxyToken,
-  peopleGroup,
+  # losos-app-pool (modules/apps/pool.nix), or null in a VM test without it.
+  appPool,
 }:
 
 let
+  # The group LosOS Login reads the people file as.
+  peopleGroup = "losos-login";
   mailPlanMarker = "/home/shared/data/mail/plan.sha256";
   # What Turso and SQLite keep beside a file of tables, and the file. A
   # file kept from before Turso (`.before-turso`) is the owner's and stays.
@@ -40,7 +43,14 @@ in
   ]
   ++ lib.optional mail "losos-mail.service";
 
-  stopped = ''
+  stopped = lib.optionalString (appPool != null) ''
+    # The apps' volumes open with the code the restore replaces.
+    if ! ${lib.getExe appPool} home "''${RESTIC_PASSWORD_FILE:?}"; then
+      echo "restore: not every app's files could be brought back from the other boxes; nothing was changed" >&2
+      exit 1
+    fi
+  ''
+  + ''
     # A backup from before the rename holds LosOS Git's state under its old
     # name; it goes back under the new one.
     if [ ! -d "$out/var/lib/losos-repos" ] && [ -d "$out/var/lib/losos-git" ]; then
@@ -153,6 +163,7 @@ in
     # keeps the identity the backup had and its next backup goes to the
     # same repository.
     install -D -m 0600 "''${RESTIC_PASSWORD_FILE:?}" /var/secrets/losos-recovery-code
+    ${lib.optionalString (appPool != null) "${lib.getExe appPool} out"}
     if [ -f "$staged/settings/overrides.nix" ]; then
       install -m 0600 "$staged/settings/overrides.nix" "$dir/restored-overrides.nix"
     fi

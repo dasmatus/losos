@@ -28,7 +28,8 @@ in
           name=$(basename "$(dirname "$mark")")
           case " ${lib.concatMapStringsSep " " (name: "app-${name}") kept} " in
             *" $name "*) ;;
-            *) ${lib.getExe common.deploy} down notshared "$name" || true ;;
+            *) ${lib.getExe common.deploy} down notshared "$name" \
+              && ${lib.getExe config.lososInternal.appPool.tool} rest "$name" || true ;;
           esac
         done
       '';

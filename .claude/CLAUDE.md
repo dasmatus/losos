@@ -441,6 +441,17 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   else. Only volumes with `Record.sealed` go there, and only between boxes
   whose `About.apart` says they keep to this. Never send an unsealed volume to
   a pooled box: on an open gateway any device of the LAN can be one.
+- Apps in the pool (`modules/apps/pool.nix`, `pool/*.sh`, `losos.apps.pool`,
+  `backend/volumes/src/sealing.rs`): with three sharing boxes in reach, each
+  app and Store service of `notshared` keeps its folder on a `losos` volume of
+  three copies, mounted over the old path. The app still runs only on its own
+  box. Every volume of an account other than `mesh` is `Record.sealed`:
+  dm-crypt here, keyed from the recovery code, so the peers hold ciphertext.
+  `losos-app-pool home` brings the files back and must succeed before a system
+  without the driver is switched to (`preSwitchChecks`) and before a restore
+  replaces the recovery code: never drop either, or the files cannot be opened
+  again. The box's own backups do not hold them. `nix/tests/app-pool.nix` boots
+  three boxes.
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol

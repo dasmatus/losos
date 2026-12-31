@@ -139,6 +139,32 @@ administrator can read the same figures from the field `hiveStorage` of
 Each box counts the boxes it is paired with, so all of them give the same
 answer when each is paired with all the others and shares its storage.
 
+## The files of your apps {#apps}
+
+Your apps and the Store's services that run as you keep their files in such
+volumes by themselves. Each app gets one volume in three copies. It needs at
+least three boxes that share their storage, all paired with each other or
+[behind the same edge gateway](#same-gateway), and 10 GB of room for new data.
+With fewer boxes or less room, the files stay on this box. The setting is `losos.apps.pool`, on by default.
+
+- **An app you install** starts in the pool.
+- **An app you had before** moves there by itself. It runs during the first
+  copy and stops for a second, short one. If it does not work from the pool, it
+  goes back to its folder and stays there until its next version.
+- **The app runs on your box only.** The other boxes keep copies and start
+  nothing. The app's folder has the same path as before.
+- **With one of the three boxes away** the app goes on. With two away, its
+  writes wait until one is back. If two are gone for good, the app's files
+  cannot be opened any more. The box's own backups do not hold them, so export
+  from the app what you cannot lose.
+- **When you turn sharing off**, the box first copies the files back. If they
+  do not fit, or two of the three boxes are away, sharing stays on, Apply fails
+  and nothing is lost.
+- **An app you remove** leaves its files in the pool, as it leaves its folder on
+  a box without one.
+
+At most 12 apps use the pool at once.
+
 ## Updating a service
 
 An update of a service with such a volume must stop the old task before it
@@ -153,11 +179,18 @@ off deletes its copy by itself within a few minutes of coming back.
 ## Who can read it
 
 The copies are sent over Hivemind's sealed links and stored on each box's
-encrypted disk. A volume that its own box encrypts first can be read on no
-other box. Any other volume can be read by the paired boxes: one that shares
-its storage can read the volumes it keeps, and each can ask for any volume's
-blocks. That is unlike people's files in a hive. Pair
-only boxes whose owners you trust with the services' data.
+encrypted disk. The rest depends on whose Docker made the volume.
+
+- **The mesh's own services** can start on any of the boxes, so their volumes
+  are not sealed against the boxes that hold them: a paired box that shares its
+  storage can read the ones it keeps, and a paired box can ask for any
+  volume's blocks. Pair only boxes whose owners you trust with the services'
+  data.
+- **Everything else**, your apps included, is encrypted on your box before it
+  is sent. The key is made from the box's
+  [recovery code](../reference/credentials.md), so the other boxes hold blocks
+  they cannot read. They can see how big a volume is and which parts of it
+  change.
 
 On one box, a mounted volume is in a folder that only its own account's Docker
 may open.

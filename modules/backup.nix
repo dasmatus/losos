@@ -188,8 +188,7 @@ let
       mailStore
       proxyToken
       ;
-    # The group LosOS Login reads the people file as.
-    peopleGroup = "losos-login";
+    appPool = config.lososInternal.appPool.tool or null;
   };
 
   # The databases and settings, into the staging folder the copy takes.
