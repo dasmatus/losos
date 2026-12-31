@@ -176,7 +176,7 @@
               ++ fast.packages
               ++ [
                 pkgs.bun
-                pkgs.aria2
+                pkgs.aria2 pkgs.yq-go
               ];
             inherit (fast) env;
             # The git hooks (nix/hooks) run CI's gates before a commit
@@ -210,9 +210,9 @@
                 pkgs.bun
                 pkgs.nodejs
                 # openssl-src is built with Perl, and the terminal client's tests
-                # run `script`. The CI image (losos-project/common) has neither.
+                # run `script`; lososd's run yq. The CI image has none of them.
                 pkgs.perl
-                pkgs.util-linux
+                pkgs.util-linux pkgs.yq-go
               ];
             inherit (fast) env;
           };

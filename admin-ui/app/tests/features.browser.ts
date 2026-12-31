@@ -78,7 +78,7 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
                 option.name === 'builder.enable' ||
                 option.name === 'tag.enable' ||
                 option.name === 'calls.agent.enable' ||
-                option.name === 'cloud.photos.faces'
+                /^(cloud\.photos\.faces|repair\.(enable|automatic))$/.test(option.name)
               ? [[option.name, 'ai']]
               : [],
   ),

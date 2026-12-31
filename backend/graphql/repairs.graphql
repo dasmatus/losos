@@ -1,0 +1,77 @@
+extend type Query {
+  "The repairs with OpenCode: the attempts, the limits and when they end."
+  repairsStatus: Repairs! @route(is: "GET /api/repairs")
+}
+
+extend type Mutation {
+  "Repair one app or store service that does not start."
+  repairStart(input: RepairInput!): Repairs! @route(is: "POST /api/repairs")
+}
+
+type Repairs {
+  "Whether repairs are on; they need the AI switch and their own."
+  enabled: Boolean!
+  "Whether the box starts repairs by itself."
+  automatic: Boolean!
+  "Questions the box may still ask today."
+  asksLeft: Int!
+  "What keeps the box from asking now."
+  paused: RepairPause
+  models: [RepairModel!]!
+  "The service being repaired."
+  running: RepairTarget
+  "The newest first."
+  attempts: [RepairAttempt!]!
+}
+
+type RepairPause {
+  "serviceLimit, boxLimit or modelLimit."
+  code: String!
+  "Unix seconds."
+  until: Int!
+}
+
+type RepairModel {
+  id: String!
+  "When a model at its limit is asked again, in unix seconds."
+  until: Int
+}
+
+type RepairTarget {
+  "app or service."
+  kind: String!
+  id: String!
+}
+
+type RepairAttempt {
+  kind: String!
+  id: String!
+  name: String!
+  at: Int!
+  byHand: Boolean!
+  state: String!
+  "Why it ended as it did."
+  code: String!
+  "The image the reason is about."
+  image: String
+  model: String!
+  cause: String!
+  changes: [RepairChange!]!
+  sources: [String!]!
+}
+
+"Where a change was made. Its value is not said."
+type RepairChange {
+  service: String
+  set: String!
+  name: String!
+  removed: Boolean!
+}
+
+input RepairInput {
+  "app or service."
+  kind: String!
+  id: String!
+  "The language the cause is written in, as its code."
+  lang: String
+}

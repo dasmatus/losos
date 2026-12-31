@@ -101,6 +101,7 @@ pub mod plugin;
 pub mod profiles;
 pub mod receipt;
 pub mod recovery;
+mod repair;
 pub mod repos_rooms;
 pub mod ring_crypto;
 pub mod roles;

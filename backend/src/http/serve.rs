@@ -163,16 +163,17 @@ impl AdminApi {
             Self::owner_in_owner_group(&api);
             GitEvents::listen_for_git_events(&api);
             crate::http::tag_listen::TagThreads::start(&api);
+            let repairs = crate::http::repairs::RepairRoutes::start(&api);
             LoginMarks::start_login_marks(api.clone());
             LoginMarks::sync_names_later(api.clone(), None);
             let server = HttpServer::new(move || {
                 App::new()
                     .app_data(api.clone())
+                    .app_data(repairs.clone())
                     // actix reads at most 256 KiB into `web::Bytes` by default.
                     // The cap is the largest `maxBody` a plugin route asks for,
-                    // or a profile picture's; each plugin route's own limit is
-                    // checked in `PluginRoute::serve`, and profiles.rs refuses a
-                    // picture over its limit with a sentence.
+                    // or a profile picture's; `PluginRoute::serve` and
+                    // profiles.rs check their own limits.
                     .app_data(web::PayloadConfig::new(payload_cap))
                     .configure(Routes::store)
                     .configure(Routes::box_settings)
@@ -184,6 +185,7 @@ impl AdminApi {
                     .configure(Routes::machine_images)
                     .configure(Routes::image_copies)
                     .configure(Routes::chat)
+                    .configure(crate::http::repairs::RepairRoutes::add)
                     // Everything else is a plugin's, or nobody's (crate::plugin).
                     .default_service(web::route().to(crate::http::plugin_route::PluginRoute::serve))
             })

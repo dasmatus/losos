@@ -13,6 +13,7 @@ import { Plus } from "@keyline-icons/react";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
 import { DeployedApps } from "./deployed-list";
+import { RepairsSection } from "./repairs/section";
 import { GateReading } from "./gate";
 import { useShop } from "./shop";
 import type { StoreItem } from "./types";
@@ -46,6 +47,7 @@ export function LandingPage({ form }: { form: SettingsForm }) {
       <div className="flex flex-col gap-8">
         <YourApps mine={mine} disabled={form.locked} />
         <DeployedApps />
+        <RepairsSection />
         <Recommended make={mine.full ? null : make} />
         <SiteFolds form={form} />
       </div>

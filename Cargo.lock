@@ -6828,6 +6828,8 @@ dependencies = [
  "losos-password-rules-core",
  "losos-people-core",
  "losos-plugin-host",
+ "losos-redact",
+ "losos-repair-core",
  "losos-report",
  "losos-script-check-core",
  "losos-search-core",
@@ -7650,6 +7652,18 @@ dependencies = [
  "zcash_address",
  "zcash_note_encryption",
  "zcash_protocol",
+]
+
+[[package]]
+name = "losos-repair-core"
+version = "0.9.1"
+dependencies = [
+ "losos-ai-core",
+ "losos-fields",
+ "losos-states",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

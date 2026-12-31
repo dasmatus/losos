@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/input";
 import type { OptionDoc, OptionEditor, OptionValue, SettingsResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { ON_PANE } from "@/lib/on-pane";
 import {
   nixUnquote,
   featurePaneOwns,
-  ON_PANE,
   OWNED,
   toLiteral,
 } from "@/lib/option-value";

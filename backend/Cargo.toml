@@ -85,6 +85,7 @@ losos-office-core = { path = "office-core" }
 losos-workbook-core = { path = "workbook-core" }
 losos-search-core = { path = "search-core" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
+losos-redact = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 losos-trace = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 losos-grow = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 losos-credentials = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
@@ -102,11 +103,11 @@ losos-report = { path = "plugins/report" }
 # keys for the mail key store's tests; the version losos-access and rPGP use.
 rand = "0.10"
 
-# Release, Git owner, repository and Cloud path names, as the pins plugin.
 losos-names = { path = "plugins/names" }
 losos-apps-core = { path = "apps-core" }
 losos-store-core = { path = "store-core" }
 losos-docker-core = { path = "docker-core" }
+losos-repair-core = { path = "repair-core" }
 losos-windows-core = { path = "windows-core" }
 losos-secure-chat-core = { path = "secure-chat-core" }
 losos-gate = { workspace = true } # add-ons, the Forum and the blogs close on it
@@ -202,8 +203,7 @@ pgp = { version = "0.22", default-features = false }
 sha1 = "0.11"
 
 [dev-dependencies]
-# The CLI book's trio: run the real binary, assert on its output, and give it a
-# throwaway filesystem. rcgen makes the mock rqlite's certificate.
+# Run the real binary in a throwaway filesystem. rcgen makes the mock rqlite's certificate.
 assert_cmd = "2"
 predicates = "3"
 assert_fs = "1"

@@ -1,7 +1,8 @@
 import type { OptionDoc } from "@/lib/api";
 import { MESSAGES } from "@/i18n";
 import type { MessageKey } from "@/lib/i18n";
-import { featurePaneOwns, ON_PANE, OWNED } from "@/lib/option-value";
+import { ON_PANE } from "@/lib/on-pane";
+import { featurePaneOwns, OWNED } from "@/lib/option-value";
 import type { SettingsPaneId } from "@/screens/settings/panes";
 
 /* Where an option stands on the gateway's page and what it is called: under
@@ -38,6 +39,8 @@ const titles: Readonly<Record<string, MessageKey>> = {
   "tag.enable": "settings.ai.tag.title",
   "calls.agent.enable": "settings.ai.callsAgent.title",
   "cloud.photos.faces": "settings.ai.faces.title",
+  "repair.enable": "repairs.settings.enable.title",
+  "repair.automatic": "repairs.settings.automatic.title",
 };
 
 /** The message that names the option, or null: then its own name does. */

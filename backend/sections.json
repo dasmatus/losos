@@ -195,6 +195,8 @@
     "POST /api/backup/run": "backup",
 
     "GET /api/services": "apps",
+    "GET /api/repairs": "apps",
+    "POST /api/repairs": "admin",
     "GET /api/apps": "apps",
     "GET /api/statistics": "apps",
     "POST /api/apps/compose": "apps",

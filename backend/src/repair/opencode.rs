@@ -1,0 +1,60 @@
+//! One run of OpenCode in its own container, the unit `losos-repair`
+//! (`modules/repair.nix`). It gets the prompt and the model as files, and
+//! what it prints comes back as one.
+
+use std::io::Read;
+use std::path::PathBuf;
+use std::process::Command;
+
+use losos_repair_core::Model;
+
+/// The folder the unit reads and writes, on `/run`, root's alone.
+pub(super) struct OpenCode {
+    dir: PathBuf,
+}
+
+/// How much of its output is read.
+enum Most {
+    Bytes = 1 << 20,
+}
+
+impl OpenCode {
+    pub(super) fn from_env() -> Self {
+        let dir = std::env::var_os("LOSOS_REPAIR_RUN");
+        Self {
+            dir: dir.map_or_else(|| PathBuf::from("/run/losos-repair"), PathBuf::from),
+        }
+    }
+
+    /// What it printed, empty when it did not run.
+    pub(super) fn ask(&self, model: Model, prompt: &str) -> String {
+        let answer = self.run(model, prompt).unwrap_or_else(|error| {
+            tracing::warn!(?error, "OpenCode did not run");
+            String::new()
+        });
+        for file in ["prompt", "model", "answer"] {
+            let _ = std::fs::remove_file(self.dir.join(file));
+        }
+        answer
+    }
+
+    fn run(&self, model: Model, prompt: &str) -> anyhow::Result<String> {
+        let write = crate::io_backend::atomic_write_secret;
+        write(&self.dir.join("prompt"), prompt.as_bytes())?;
+        write(
+            &self.dir.join("model"),
+            format!("MODEL=opencode/{}\n", model.id()).as_bytes(),
+        )?;
+        // It ends by itself when OpenCode does, or when its time is up. A
+        // limit is a failure to systemd, and still an answer here.
+        let status = Command::new("systemctl")
+            .args(["start", "losos-repair.service"])
+            .status()?;
+        tracing::info!(model = model.id(), %status, "OpenCode ended");
+        let mut answer = Vec::new();
+        std::fs::File::open(self.dir.join("answer"))?
+            .take(Most::Bytes as u64)
+            .read_to_end(&mut answer)?;
+        Ok(String::from_utf8_lossy(&answer).into_owned())
+    }
+}

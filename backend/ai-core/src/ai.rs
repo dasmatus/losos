@@ -36,6 +36,12 @@ impl<Lookup: Fn(&str) -> Option<String>> Switches<Lookup> {
         self.disable() || self.flag(&format!("LOSOS_AI_{feature}")) == Some(false)
     }
 
+    /// Whether this feature was turned on. One that sends anything off the
+    /// box needs the word: silence keeps it off.
+    fn is_on(&self, feature: &str) -> bool {
+        !self.disable() && self.flag(&format!("LOSOS_AI_{feature}")) == Some(true)
+    }
+
     /// Whether this feature may run.
     pub fn allowed(&self, feature: &str) -> bool {
         !self.blocked(feature)
@@ -54,6 +60,7 @@ impl<Lookup: Fn(&str) -> Option<String>> Switches<Lookup> {
             "lend": self.allowed("LEND"),
             "callsAgent": self.allowed("CALLS_AGENT"),
             "faces": self.allowed("FACES"),
+            "repair": self.is_on("REPAIR"),
         })
     }
 }
