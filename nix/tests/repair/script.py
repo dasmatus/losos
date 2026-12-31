@@ -126,6 +126,20 @@ if AFTER:
         assert (wiki["code"], wiki["changes"][0]["name"]) == ("noHelp", "WIKI_MODE"), wiki
         until("the old file", lambda: box.succeed(f"cat {SOURCE.format('wiki')}") == WIKI, 5)
 
+    with subtest("a person's edit during a repair stays"):
+        mine = "# By hand.\n" + WIKI
+        body = json.dumps({"release": "wiki", "title": "Wiki", "compose": mine})
+        box.succeed(f"cat > /tmp/mine.json <<'END'\n{body}\nEND")
+        before = ended("Wiki")["at"]
+        post = f"curl -sf -X POST -H 'Authorization: Bearer {TOKEN}' http://127.0.0.1:8082/api"
+        box.succeed(f"""{post}/repairs -d '{{"kind":"app","id":"wiki"}}'""")
+        box.wait_until_succeeds(f"grep WIKI_MODE {SOURCE.format('wiki')}", timeout=600)
+        # Refused while the change is being started.
+        box.wait_until_succeeds(f"{post}/apps/compose -d @/tmp/mine.json", timeout=600)
+        until("the second repair of Wiki", lambda: (ended("Wiki") or {"at": 0})["at"] > before, 30)
+        assert box.succeed(f"cat {SOURCE.format('wiki')}") == mine
+        assert not api("GET", "/api/repairs")["running"]
+
     for plan in ["history", "phone"]:
         capture(plan)
 

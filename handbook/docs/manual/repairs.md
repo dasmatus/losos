@@ -96,3 +96,9 @@ long as they say, and the Store shows until when.
 The **Repairs** list in the Store says how each attempt ended, why the service
 did not start, and what was changed. When the box could not or may not repair
 a service, the reason often says what to change by hand.
+
+**Edit** beside the service, and below an attempt that did not help, opens
+its [Compose file](apps#edit-a-compose-file). When you save an app's file
+while a repair is running, your version stays and the box does not put the
+old one back. The box does not repair a Store service that runs from a file
+you wrote.

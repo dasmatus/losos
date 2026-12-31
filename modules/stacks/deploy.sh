@@ -69,7 +69,7 @@ down() {
   while read -r image _; do
     [[ -z "$image" ]] || docker image rm "$image" > /dev/null 2>&1 || true
   done <<< "$images"
-  [[ "$name" != app-* ]] || rm -rf "/var/lib/losos-stacks/$account/${name#app-}"
+  rm -rf "$(mounted_files)"
   root=/nonexistent unpin_images
   rm -f "$gone/$account.$name"
 }

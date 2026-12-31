@@ -104,7 +104,7 @@ impl Mount {
                 "The service {service} mounts the volume {source}, which the compose file does not define."
             ));
         }
-        let path = format!("{}/{source}", shaper.root);
+        let path = shaper.ctx.volume(source);
         shaper.dirs.push(path.clone());
         Ok(json!({ "type": "bind", "source": path, "target": target, "read_only": read_only }))
     }

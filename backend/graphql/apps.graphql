@@ -3,6 +3,11 @@ extend type Query {
   appsList: Apps! @route(is: "GET /api/apps")
   "How every app and store service on the box is doing now, and where its page is."
   servicesStatus: ServicesStatus! @route(is: "GET /api/services")
+  """
+  An app's Compose file and the files beside it, which may hold secrets, and the last version that
+  ran when this one does not.
+  """
+  appCompose(release: String!): AppCompose! @route(is: "GET /api/apps/compose/{release}")
 }
 
 extend type Mutation {
@@ -11,6 +16,8 @@ extend type Mutation {
   under the same name.
   """
   appInstallCompose(input: ComposeAppInput!): InstalledApp! @route(is: "POST /api/apps/compose")
+  "Check a Compose file the way appInstallCompose would, and save nothing."
+  appComposeCheck(input: AppComposeCheckInput!): ComposeVerdict! @route(is: "POST /api/apps/check")
   "Take an app off the box. Its files stay, so installing it again finds them."
   appRemove(input: AppRemoveInput!): InstalledApp! @route(is: "POST /api/apps/remove")
 }
@@ -64,6 +71,41 @@ input ComposeAppInput {
   "The app's name on this box; it never changes."
   release: String!
   title: String
+  "Compose YAML or JSON."
+  compose: String!
+  "The files beside it: an object of path to text."
+  files: JSON
+  "The version this change started from, or `new`. With another one there by now, nothing is saved."
+  revision: String
+}
+
+type AppCompose {
+  release: String!
+  title: String
+  "The Compose file as it was written."
+  compose: String!
+  "The files beside it: an object of path to text."
+  files: JSON!
+  "A name for exactly this text, sent back with a change to it."
+  revision: String!
+  "The last version that ran, when this one does not."
+  worked: ComposeText
+}
+
+type ComposeText {
+  compose: String!
+  files: JSON!
+}
+
+type ComposeVerdict {
+  "What the box refuses, in a sentence; null when it takes the file."
+  problem: String
+  "The port its page is on, when it has one."
+  port: Int
+}
+
+input AppComposeCheckInput {
+  release: String!
   "Compose YAML or JSON."
   compose: String!
   "The files beside it: an object of path to text."

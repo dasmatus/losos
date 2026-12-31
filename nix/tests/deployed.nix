@@ -12,7 +12,10 @@
 #   3. the app stands in the same list; stopping it is seen;
 #   4. in the browser the page of the Store shows all three, the pin puts the
 #      service in the sidebar, and the pages without a script do the same;
-#   5. a service taken off leaves the list.
+#   5. an administrator mends the broken service in the browser: its page
+#      says why it does not work, the editor what the box would refuse, and
+#      the corrected Compose file runs; the Store's version comes back;
+#   6. a service taken off leaves the list.
 #
 # `tree` is the source the box is built from; an earlier one is the "before"
 # of a pull request and only takes pictures. `lososPkgs` are that tree's
@@ -47,6 +50,7 @@ let
     };
   films = image "jellyfin/jellyfin" 8096;
   notes = image "losos-notes" 8091;
+  graphs = image "losos-graphs" 3333;
 in
 pkgs.testers.nixosTest {
   name = if after then "losos-deployed" else "losos-deployed-before";
@@ -90,6 +94,7 @@ pkgs.testers.nixosTest {
       systemd.tmpfiles.rules = [ "d /home/notshared/data 0700 notshared notshared -" ];
       environment.etc."losos-test/films.tar.gz".source = films;
       environment.etc."losos-test/notes.tar.gz".source = notes;
+      environment.etc."losos-test/graphs.tar.gz".source = graphs;
       virtualisation = {
         memorySize = 3072;
         cores = 2;

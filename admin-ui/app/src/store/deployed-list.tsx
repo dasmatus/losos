@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n-react";
 import { RemoveAppDialog } from "@/screens/settings/remove-app-dialog";
 import { useRemoveApp } from "@/screens/settings/use-remove-app";
 import { RetryAlert } from "./catalogue-state";
-import { DeployedCells, DeployedOpen, DeployedPin } from "./deployed-actions";
+import { DeployedCells, DeployedEdit, DeployedOpen, DeployedPin } from "./deployed-actions";
 import { RepairButton } from "./repairs/button";
 import { useShop } from "./shop";
 import { useStoreDeployed } from "./use-store-deployed";
@@ -63,6 +63,7 @@ export function DeployedApps() {
 }
 
 function DeployedRow({ row, onRemoveApp }: { row: Deployed; onRemoveApp: () => void }) {
+  const shop = useShop();
   return (
     <TableRow data-testid="box-app" data-key={row.key}>
       <DeployedCells name={row.name} row={row} />
@@ -71,6 +72,7 @@ function DeployedRow({ row, onRemoveApp }: { row: Deployed; onRemoveApp: () => v
         <span className="inline-flex items-center gap-1.5">
           <RepairButton row={row} />
           <DeployedOpen row={row} />
+          <DeployedEdit row={row} admin={shop.admin} disabled={shop.disabled} />
           <DeployedPin row={row} />
           <RemoveDeployed row={row} onRemoveApp={onRemoveApp} />
         </span>

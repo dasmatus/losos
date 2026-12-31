@@ -56,6 +56,8 @@ await check('a private image is named, with the promise that nothing was sent', 
   const { page, clean } = await openStore(ground, { deployed: [broken], repairs: repairs({ attempts: [kept] }) });
   const text = await page.getByTestId('repair').innerText();
   assert.ok(text.includes(`${image} is private, or does not exist. Nothing about this service was sent to OpenCode.`), text);
+  const edit = page.getByTestId('repair').getByRole('link', { name: 'Edit the Compose file of Jellyfin' });
+  assert.match((await edit.getAttribute('href')) ?? '', /installed-2/);
   await clean();
 });
 

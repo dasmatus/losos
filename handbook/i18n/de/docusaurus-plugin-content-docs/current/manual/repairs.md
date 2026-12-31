@@ -98,3 +98,9 @@ lange, wie sie sagen, und der Store zeigt, bis wann.
 Die Liste **Reparaturen** im Store sagt, wie jeder Versuch ausging, warum der
 Dienst nicht startete und was geändert wurde. Konnte oder durfte die Box einen
 Dienst nicht reparieren, sagt der Grund oft, was von Hand zu ändern ist.
+
+**Bearbeiten** neben dem Dienst und unter einem Versuch, der nicht half,
+öffnet seine [Compose-Datei](apps#edit-a-compose-file). Speicherst du die
+Datei einer App, während eine Reparatur läuft, bleibt deine Version, und die
+Box stellt die alte nicht wieder her. Einen Store-Dienst, der nach deiner
+eigenen Datei läuft, repariert die Box nicht.

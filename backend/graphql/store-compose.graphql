@@ -1,0 +1,46 @@
+extend type Query {
+  "The Compose file a store service runs from and the files beside it, which may hold secrets."
+  storeServiceCompose(id: String!): ServiceCompose! @route(is: "GET /api/store/installed/{id}/compose")
+}
+
+extend type Mutation {
+  "Check a Compose file the way storeServiceComposeSave would, and save nothing."
+  storeServiceComposeCheck(id: String!, input: ServiceComposeInput!): ComposeVerdict!
+    @route(is: "POST /api/store/installed/{id}/check")
+  "Run a store service from this Compose file instead of the Store's."
+  storeServiceComposeSave(id: String!, input: ServiceComposeInput!): ServiceCompose!
+    @route(is: "POST /api/store/installed/{id}/compose")
+  "Run a store service as the Store has it again. The Compose file written for it goes."
+  storeServiceComposeReset(id: String!): ServiceComposeReset!
+    @route(is: "DELETE /api/store/installed/{id}/compose")
+}
+
+type ServiceCompose {
+  "The service's ins-…."
+  id: String!
+  name: String!
+  "Somebody wrote this file for the service; otherwise it is the Store's."
+  own: Boolean!
+  "The Compose file as it was written."
+  compose: String!
+  "The files beside it: an object of path to text."
+  files: JSON!
+  "A name for exactly this text, sent back with a change to it."
+  revision: String!
+  "The last version that ran, when this one does not."
+  worked: ComposeText
+}
+
+type ServiceComposeReset {
+  id: String!
+  own: Boolean!
+}
+
+input ServiceComposeInput {
+  "Compose YAML or JSON."
+  compose: String!
+  "The files beside it: an object of path to text."
+  files: JSON
+  "The version this change started from. With another one there by now, nothing is saved."
+  revision: String
+}

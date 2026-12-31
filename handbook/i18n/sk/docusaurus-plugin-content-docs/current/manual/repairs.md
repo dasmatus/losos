@@ -96,3 +96,8 @@ ako povedia, a Obchod ukazuje dokedy.
 Zoznam **Opravy** v Obchode hovorí, ako sa každý pokus skončil, prečo sa služba
 nespustila a čo sa zmenilo. Keď zariadenie službu opraviť nevedelo alebo
 nesmelo, dôvod často hovorí, čo zmeniť ručne.
+
+**Upraviť** vedľa služby a pod pokusom, ktorý nepomohol, otvorí jej
+[súbor Compose](apps#edit-a-compose-file). Ak uložíte súbor aplikácie počas
+opravy, zostane vaša verzia a zariadenie nevráti starú. Službu z Obchodu,
+ktorá beží podľa vášho súboru, zariadenie neopravuje.

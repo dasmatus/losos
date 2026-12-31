@@ -5,7 +5,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { RepairAttempt } from "@/graph/box/repairs-types";
 import { useT } from "@/lib/i18n-react";
 import { usePartRead } from "@/screens/settings/box-read";
+import { DeployedEdit } from "../deployed-actions";
 import { useShop } from "../shop";
+import { useStoreDeployed } from "../use-store-deployed";
 import { repairsRead } from "./read";
 import { changesOf, clock, reasonOf, stateOf } from "./words";
 
@@ -70,6 +72,7 @@ function AttemptRow({ attempt }: { attempt: RepairAttempt }) {
           </span>
         ))}
         <Sources links={attempt.sources} />
+        <EditInstead attempt={attempt} />
       </TableCell>
       <TableCell className="align-top max-sm:hidden">
         <ResultBadge attempt={attempt} />
@@ -83,6 +86,19 @@ function ResultBadge({ attempt }: { attempt: RepairAttempt }) {
   const t = useT();
   const variant = attempt.state === "done" ? "ok" : attempt.state === "failed" ? "crit" : "neutral";
   return <Badge variant={variant}>{stateOf(attempt, t)}</Badge>;
+}
+
+/** The editor of its Compose file, after an attempt that did not help. */
+function EditInstead({ attempt }: { attempt: RepairAttempt }) {
+  const shop = useShop();
+  const { rows } = useStoreDeployed();
+  const row = rows?.find((one) => one.kind === attempt.kind && one.id === attempt.id);
+  if (row === undefined || !["failed", "refused"].includes(attempt.state)) return null;
+  return (
+    <span className="mt-1.5 block">
+      <DeployedEdit row={row} admin={shop.admin} disabled={shop.disabled} />
+    </span>
+  );
 }
 
 /** The pages OpenCode read. */

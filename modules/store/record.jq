@@ -100,4 +100,6 @@ def cargook: test("^[a-z0-9][a-z0-9_-]{0,63}(@[A-Za-z0-9._+-]+)?$");
             elif $r.source == "cargo" then $cargo
             else $r.installRef end),
     env: ($v | del(.transport, .command, .port, .frontPort)),
+    # It runs from a Compose file an administrator wrote.
+    own: ($r.kind == "service" and ($r.compose | type) == "object"),
   }

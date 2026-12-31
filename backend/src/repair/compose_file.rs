@@ -9,7 +9,7 @@ use losos_repair_core::{Kind, Proposal, Service};
 use serde_json::{json, Value};
 
 use super::OnBox;
-use crate::apps::{AppKind, ComposeRequest, Record};
+use crate::apps::{AppEditor, AppKind, ComposeRequest, Record};
 use crate::losos::Losos;
 
 impl OnBox {
@@ -69,7 +69,14 @@ impl OnBox {
                 "files": files,
             })
         };
-        Ok((sent(&text), sent(&changed)))
+        let (mut before, mut after) = (sent(&text), sent(&changed));
+        // Each is saved only over the other, never over what a person wrote
+        // in the meantime.
+        let revision = |one: &Value| anyhow::Ok(ComposeRequest::parse(one)?.source().revision());
+        let (old, new) = (revision(&before)?, revision(&after)?);
+        before["revision"] = json!(new);
+        after["revision"] = json!(old);
+        Ok((before, after))
     }
 
     /// The files beside it, by their path from it.
@@ -129,6 +136,18 @@ impl OnBox {
         let out = yq.wait_with_output()?;
         anyhow::ensure!(out.status.success(), "yq ended with {}", out.status);
         Ok(String::from_utf8(out.stdout)?)
+    }
+
+    /// Whether a person changed the app after a repair did: its file is not
+    /// the one `before` may be saved over.
+    pub(super) fn is_edited_since(&self, id: &str, before: &Value) -> bool {
+        let now = self
+            .backend()
+            .serialized(|losos| AppEditor::new(id).source(losos));
+        match (now, before["revision"].as_str()) {
+            (Ok(Some(now)), Some(expected)) => now.revision() != expected,
+            _ => false,
+        }
     }
 
     /// The same way a file saved on the Apps page goes.

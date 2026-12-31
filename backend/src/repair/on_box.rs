@@ -164,6 +164,10 @@ impl Hands for OnBox {
         let Some(kind) = undo.kind() else {
             return;
         };
+        if kind == Kind::App && self.is_edited_since(undo.id(), undo.before()) {
+            tracing::info!(id = %undo.id(), "a person changed it since, so it stays as it is");
+            return self.undo.remove();
+        }
         match self.write(kind, undo.id(), undo.before()) {
             Ok(()) => self.undo.remove(),
             Err(error) => tracing::error!(id = %undo.id(), ?error, "the old settings are not back"),

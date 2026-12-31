@@ -11,6 +11,25 @@ let
     waitFor = { selector = "main h1"; };
   };
   settled = { sleep = 2500; };
+  # The Compose file of the service that does not work, from its row.
+  edit = [
+    { click = { role = "link"; name = "Edit the Compose file of Grafana"; }; }
+    { waitFor = id "compose-editor"; }
+    settled
+  ];
+  write = text: [
+    { click = { selector = ".cm-content"; }; }
+    { press = "Control+a"; }
+    { press = "Delete"; }
+    { fill = { label = "Compose file"; value = text; }; }
+  ];
+  file = more: ''
+    x-losos:
+      port: 3333
+    services:
+      service:
+        image: losos-graphs:latest
+  '' + more;
   pinned = lib.optional after { waitFor = { role = "link"; name = "Jellyfin"; }; };
   # Without a script: the service's page as a link, and its pin in the sidebar.
   linked = lib.optionals after [
@@ -56,6 +75,29 @@ in
   };
 }
 // lib.optionalAttrs after {
+  mend = plan "mend" {
+    shots = [
+      (look "broken" "/apps" edit)
+      (look "refused" "/apps" (edit ++ write (file "    privileged: true\n") ++ [ { waitFor = id "compose-refused"; } settled ]))
+      (look "mended" "/apps" (
+        edit
+        ++ write (file "")
+        ++ [
+          { sleep = 3000; }
+          { click = id "compose-save"; }
+          { waitFor.selector = "[data-toast][data-tone=success]"; }
+        ]
+      ))
+    ];
+  };
+  # Dark, and the last version that ran is offered.
+  worked = plan "worked" {
+    variants = [
+      { suffix = "dark"; colorScheme = "dark"; }
+      { suffix = "phone"; colorScheme = "light"; width = 390; height = 844; }
+    ];
+    shots = [ (look "worked" "/apps" (edit ++ [ { waitFor = { role = "button"; name = "Load the version that worked"; }; } { waitFor = id "compose-failed"; } ])) ];
+  };
   why = plan "why" {
     shots = [
       (look "why" "/apps" [

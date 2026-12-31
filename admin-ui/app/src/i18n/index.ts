@@ -30,6 +30,7 @@ import swarm from "./swarm-all";
 import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
+import compose from "./compose";
 import contacts from "./contacts";
 import folds from "./folds";
 import forum from "./forum";
@@ -116,6 +117,7 @@ export const MESSAGES = {
   ...userApps,
   ...cloud,
   ...collab,
+  ...compose,
   ...notes,
   ...notifications,
   ...privacy,

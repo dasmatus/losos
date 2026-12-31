@@ -30,7 +30,7 @@ pub(crate) use manage::Managed;
 pub(crate) use mesh::cmd_mesh_sync;
 
 /// Anything the commands need from the outside world.
-pub trait Losos {
+pub trait Losos: crate::compose::ComposeSources {
     /// Current persisted state. Missing or corrupt input yields
     /// [`State::default`] rather than an error.
     /// # Errors
@@ -136,16 +136,6 @@ pub trait Losos {
     /// # Errors
     /// When the record cannot be written.
     fn save_app_record(&mut self, record: &crate::apps::Record) -> anyhow::Result<()>;
-    /// A Compose app's file and the files beside it, where the job reads
-    /// them (`<apps dir>/<release>/source/`), replacing what was there.
-    /// # Errors
-    /// When the files cannot be written.
-    fn save_app_source(
-        &mut self,
-        release: &str,
-        compose: &str,
-        files: &[(String, String)],
-    ) -> anyhow::Result<()>;
     /// Start the job that installs or removes `release`, from its record.
     /// # Errors
     /// When the job unit cannot be started.
