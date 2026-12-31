@@ -35,6 +35,7 @@ let
     ];
     outside = [
       "mail.keyserver"
+      "repair"
       "report.api"
       "report.clientId"
       "report.login"

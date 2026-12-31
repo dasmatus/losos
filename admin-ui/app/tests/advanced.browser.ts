@@ -60,7 +60,7 @@ const OWNED: Record<string, string> = {
  * box-wide settings on the Apps pane, the memory this box lends to AI
  * models on the Market pane, the Windows share and the Tor and I2P
  * addresses on the Network pane and the release channel on the History
- * pane (lib/option-value.ts, ON_PANE). The Advanced row shows the value and
+ * pane (lib/on-pane.ts). The Advanced row shows the value and
  * links there, to the app's fold on the Apps pane. */
 const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
   DOC.options.flatMap((option) =>
@@ -80,7 +80,7 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
                 option.name === 'builder.enable' ||
                 option.name === 'tag.enable' ||
                 option.name === 'calls.agent.enable' ||
-                option.name === 'cloud.photos.faces'
+                /^(cloud\.photos\.faces|repair\.(enable|automatic))$/.test(option.name)
               ? [[option.name, 'ai']]
               : [],
   ),

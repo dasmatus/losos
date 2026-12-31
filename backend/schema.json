@@ -2133,6 +2133,17 @@
         "out": "appsResponse",
         "note": "The apps installed from Compose files (backend/src/apps.rs, records in /var/lib/losos/apps/<release>/app.json, mode 0600). Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches. HTTP-only, following GET /api/apps."
       },
+      "GET /api/repairs": {
+        "auth": true,
+        "out": "{\"enabled\", \"automatic\", \"asksLeft\", \"paused\": {\"code\", \"until\"}|null, \"models\": [{\"id\", \"until\"}], \"running\": {\"kind\", \"id\"}|null, \"attempts\": [{\"kind\", \"id\", \"name\", \"at\", \"byHand\", \"state\", \"code\", \"image\", \"model\", \"cause\", \"changes\", \"sources\"}]}",
+        "note": "Repairs with OpenCode (backend/src/repair.rs, rules in backend/repair-core), the newest attempt first. Times are unix seconds. A change names the setting and never its value."
+      },
+      "POST /api/repairs": {
+        "auth": true,
+        "in": "{\"kind\": \"app\"|\"service\", \"id\": \"<id>\", \"lang\": \"en\"|\"sk\"|\"de\"?}",
+        "out": "202 with what GET /api/repairs answers",
+        "note": "Repair this one now. Administrators only. 409 while repairs are off, another one runs, the service is still starting, or a limit is reached (then with `reason` and `until`), 404 for a service that is not there or whose file only a person changes."
+      },
       "POST /api/apps/compose": {
         "auth": true,
         "in": "{\"release\": \"<name>\", \"title\"?, \"compose\": \"<Compose YAML or JSON>\", \"files\"?: {path: text}, \"revision\"?: \"<the version it started from>\"}",
@@ -2222,7 +2233,7 @@
       },
       "GET /api/ai": {
         "auth": true,
-        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"callsAgent\", \"faces\"}",
+        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"callsAgent\", \"faces\", \"repair\"}",
         "note": "The AI master switch and each feature as they are now (`modules/ai.nix`). disable true means every feature is off. Each other field is whether that feature may run: the master switch is off and its own toggle is on. A 200 in every case."
       },
       "GET /api/builder": {
