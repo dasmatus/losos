@@ -51,7 +51,7 @@ import type { SettingsForm } from "./use-settings-form";
  * Lending is two lines of overrides.nix (`losos.inference.lend.*`), edited
  * through form.extra like the Apps pane's site settings, so it goes out
  * with Apply and the Advanced pane links here (lib/option-value.ts,
- * ON_PANE). */
+ * onPane). */
 
 const LEND_ENABLE = "inference.lend.enable";
 const LEND_MEMORY = "inference.lend.memoryMiB";

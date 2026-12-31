@@ -1,7 +1,7 @@
 import type { OptionDoc } from "@/lib/api";
 import { MESSAGES } from "@/i18n";
 import type { MessageKey } from "@/lib/i18n";
-import { ON_PANE } from "@/lib/on-pane";
+import { onPane } from "@/lib/on-pane";
 import { featurePaneOwns, OWNED } from "@/lib/option-value";
 import type { SettingsPaneId } from "@/screens/settings/panes";
 
@@ -51,7 +51,7 @@ export function titleOf(name: string): MessageKey | null {
 
 /** The pane of a box that draws the option. */
 export function paneOf(option: OptionDoc): SettingsPaneId {
-  return OWNED[option.name]?.pane ?? ON_PANE[option.name] ?? (featurePaneOwns(option) ? "features" : "advanced");
+  return OWNED[option.name]?.pane ?? onPane(option.name) ?? (featurePaneOwns(option) ? "features" : "advanced");
 }
 
 /** The order the panes come in. */

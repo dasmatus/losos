@@ -1,6 +1,6 @@
 import { nixString, type OptionDoc, type OptionEditor, type OptionValue, type SettingsResponse } from "@/lib/api";
 import type { SettingsPaneId } from "@/screens/settings/panes";
-import { ON_PANE } from "./on-pane";
+import { onPane } from "./on-pane";
 
 /* One Nix literal per option, and the rules for reading and writing it.
  *
@@ -216,6 +216,6 @@ export function featurePaneOwns(
     !option.danger &&
     option.hidden !== true &&
     OWNED[option.name] === undefined &&
-    ON_PANE[option.name] === undefined
+    onPane(option.name) === undefined
   );
 }
