@@ -11,8 +11,8 @@ LosOS is a NixOS appliance: tmpfs root rebuilt every boot, state on an
 encrypted `/persist` (LUKS on LVM over every fixed disk), no SSH and no
 login shell — the owner gets the admin pages on the LAN and a console
 banner showing the address. The installer ISO wipes every fixed disk it
-finds, encrypts them, and installs unattended after a 30 s firmware-mode
-menu. Unlock is TPM2-sealed where a chip exists, keyfile-in-initrd where
+finds, encrypts them, and installs unattended, with no
+question and no wait. Unlock is TPM2-sealed where a chip exists, keyfile-in-initrd where
 it does not.
 
 That makes a manual hypervisor run different from `nix/tests/` in one
@@ -44,8 +44,8 @@ Cell definitions: [references/matrix.md](references/matrix.md).
    `modules/boot.nix`. Booting only from the medium hides exactly the
    failures this skill exists to catch (a stage-1 that cannot see its
    own disk drops to an emergency shell nobody can log into).
-2. **The installer wipes disks.** After the firmware menu (30 s, then
-   autodetect — unattended), it formats every whole, non-removable,
+2. **The installer wipes disks.** As soon as it has started, with
+   no key pressed, it formats every whole, non-removable,
    unmounted disk over 1 GiB it finds. Snapshot or copy-on-write the
    virtual disk first, and list what is attached before you start power
    on: only sacrificial virtual disks, never a host `/dev/sd*`, never
@@ -137,8 +137,7 @@ scripts/run-qemu.sh --mode worst --phase install --iso <iso> --workdir <dir>
 scripts/run-qemu.sh --mode X     --phase disk    --workdir <dir>   # phase 2 + 3
 ```
 
-Watch the firmware menu: the choice must match the firmware that
-actually booted the medium (a BIOS-booted stick refuses a UEFI target
+The installer installs for the firmware that booted the medium (a BIOS-booted stick refuses `--uefi`
 *before* touching any disk). Note the unlock line the installer
 prints — TPM-sealed, or the keyfile warning — that is a result, not
 noise. Pre-seed the target disk with a marker partition/file where

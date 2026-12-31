@@ -30,7 +30,7 @@ const profile = (name: string, displayName: string, page: Kept) => ({
   name, displayName, pronouns: '', about: '', accent: 'violet', accentChosen: true, picture: null, banner: null, role: 'member', page,
 });
 
-async function open(path: string, mine: Kept = blank(), viewport = { width: 1280, height: 900 }) {
+async function open(path: string, mine: Kept = blank(), viewport = { width: 1280, height: 900 }, locked: string[] = []) {
   const context = await browser.newContext({ viewport, locale: 'en-US' });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -39,13 +39,21 @@ async function open(path: string, mine: Kept = blank(), viewport = { width: 1280
   page.on('console', (line) => {
     if (/Content Security Policy/i.test(line.text())) errors.push(line.text());
   });
-  await shellRoutes(page, { ...SHELL_ME, shared: ['contacts'] });
+  await shellRoutes(page, { ...SHELL_ME, shared: ['contacts'], locked });
   const people = () => [profile(SHELL_ME.name, 'Matus', mine), profile('eva', 'Eva', evas)];
   await page.route('**/api/profiles', (route) => json(route, 200, { people: people() }));
   await page.route('**/api/profiles/*', (route) => {
     const found = people().find((person) => route.request().url().endsWith(`/${person.name}`));
     return found === undefined ? json(route, 404, { error: 'no account' }) : json(route, 200, found);
   });
+  await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
+  await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
+  await page.route('**/api/settings', (route) =>
+    json(route, 200, { sharingMyStorage: false, hostName: 'mattbox', clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00' }),
+  );
+  await page.route('**/api/account', (route) =>
+    json(route, 200, { name: SHELL_ME.name, displayName: 'Matus', factors: { app: false, passkeys: [] }, passwordSetAt: null, passwordExpiresAt: null, rules: { twoFactor: false, passwordDays: 0 }, locked }),
+  );
   await page.route('**/api/account/page', (route) => {
     const change = route.request().postDataJSON() as Partial<Kept>;
     if (change.accolades?.some((one) => one.title === 'Refused')) return json(route, 400, { error: 'the box said no' });
@@ -133,6 +141,31 @@ await check('the parts of a page move, hide and come back', async () => {
 await check('an address with nobody behind it says so', async () => {
   const { page } = await open('/people/nobody');
   await page.getByText('Nobody on this box is called nobody.').waitFor();
+  await page.close();
+});
+
+await check('your name in the sidebar and Your account both lead to your page', async () => {
+  const { page, errors } = await open('/settings/account');
+  const own = `/people/${SHELL_ME.name}`;
+  await page.getByTestId('profile-arrange-link').click();
+  await page.getByTestId('accolade-add').waitFor();
+  assert.equal(new URL(page.url()).pathname, own);
+  await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
+  await page.getByTestId('signed-in-as').click();
+  await page.getByRole('menuitem', { name: 'Your profile' }).click();
+  await page.getByTestId('profile-arrange').waitFor();
+  assert.equal(new URL(page.url()).pathname, own);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('someone a sign-in rule holds is offered no page they cannot open', async () => {
+  const { page } = await open('/settings/account', blank(), undefined, ['password']);
+  await page.getByTestId('profile-card').waitFor();
+  assert.equal(await page.getByTestId('profile-arrange-link').count(), 0);
+  await page.getByTestId('signed-in-as').click();
+  await page.locator('[data-slot=person-menu]').waitFor();
+  assert.equal(await page.getByTestId('person-menu-profile').count(), 0);
   await page.close();
 });
 

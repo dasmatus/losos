@@ -92,11 +92,6 @@ pkgs.testers.nixosTest {
   testScript = ''
     import json
 
-    def menu_shown(times):
-        def shown(_):
-            return medium.get_tty_text("1").count("firmware menu on the boot screen") >= times
-        retry(shown)
-
     def requests():
         out = medium.succeed("cat /var/lib/github/requests.jsonl 2>/dev/null || true")
         return [json.loads(line) for line in out.splitlines() if line.strip()]
@@ -109,9 +104,6 @@ pkgs.testers.nixosTest {
     medium.wait_for_unit("github-stand-in.service")
 
     with subtest("a failure the handbook does not explain offers a report"):
-        menu_shown(1)
-        medium.sleep(8)
-        medium.send_key("1")
         medium.wait_until_tty_matches("2", "losos-test: disko script started")
         # Long enough for the watcher to see two seconds over the line.
         medium.sleep(5)
@@ -160,8 +152,6 @@ pkgs.testers.nixosTest {
         medium.succeed("systemctl restart plymouth-start.service")
         medium.succeed("rm -rf /run/losos-install")
         medium.succeed("systemctl restart losos-installer.service")
-        menu_shown(2)
-        medium.send_key("1")
         medium.wait_until_tty_matches("2", "losos-test: disko script started")
         medium.sleep(5)
         medium.succeed("touch /run/losos-go")

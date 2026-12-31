@@ -1,6 +1,5 @@
 import * as React from "react";
 import { CloudPicker } from "@/components/cloud-picker";
-import { ProfileCard } from "@/components/profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -26,6 +25,7 @@ import { useT } from "@/lib/i18n-react";
 import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
 import { AccentPicker } from "@/components/accent-picker";
 import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
+import { OwnProfileCard } from "@/people/page/own-card";
 import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
 import { partRead, usePartRead } from "./box-read";
 import { useCloudHere } from "./cloud-here";
@@ -239,7 +239,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
 
   return (
     <PaneSection data-testid="account-profile" title={t("profile.title")} hint={t("profile.caption")}>
-      <ProfileCard profile={preview} data-testid="profile-card" />
+      <OwnProfileCard profile={preview} />
       <input
         ref={fileRef}
         type="file"

@@ -34,8 +34,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 
-# poll(2) on stdin, so the installer's firmware menu can time out.
-rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
+# sync(2) at the end of an install.
+rustix = { version = "1", features = ["fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
 # found one LosOS runs, or a company's own? The same crate edge/registrar

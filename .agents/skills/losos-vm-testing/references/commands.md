@@ -9,8 +9,8 @@ the matrix, not constants of nature.
 Every hypervisor follows the same rhythm:
 
 1. Create the empty disk (and, for a wipe-check, write a marker).
-2. Power on with ISO attached; answer the firmware menu to match the
-   firmware that booted (or let 30 s autodetect — deliberately).
+2. Power on with ISO attached. It installs for the firmware that booted
+   it, without a question.
 3. Wait for the installer's “done” screen. Power off cleanly.
 4. Detach/eject the ISO. Change nothing else.
 5. Boot the disk alone; probe from the host; reboot; boot again.
