@@ -47,8 +47,8 @@ assert.ok(selectionWords(drawing, { nodes: [], edges: ['kv-Outside'] }).endsWith
 const three = [card('a', 0, 0), card('b', 0, 90), card('c, d', 0, 180)];
 const read = (nodes: CardNode[], edges: ArrowEdge[]) => selectionWords(snap(nodes, edges), { nodes: nodes.map((one) => one.id), edges: [] });
 
-// Cards that point to the same one share a sentence, and so do several targets.
-assert.equal(read(three, [edge('b', 'c, d'), edge('a', 'c, d')]), '"a" and "b" point to "c, d".');
+// Each card has its own sentence, with everything it points to.
+assert.equal(read(three, [edge('b', 'c, d'), edge('a', 'c, d')]), '"a" points to "c, d".\n"b" points to "c, d".');
 assert.equal(read(three, [edge('a', 'b'), edge('a', 'c, d')]), '"a" points to "b" and "c, d".');
 
 // The heads say which way it goes.

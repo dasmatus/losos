@@ -31,6 +31,17 @@ impl Ask {
     fn is_a_drawing(&self) -> bool {
         self.context == "diagrams"
     }
+
+    /// What to look up in the handbook. Diagrams' own question says on its
+    /// second line how to answer, which is not what the question is about.
+    pub(crate) fn subject(&self) -> &str {
+        let first = self.question.lines().next().unwrap_or_default();
+        if self.is_a_drawing() {
+            first
+        } else {
+            &self.question
+        }
+    }
 }
 
 /// What the model is told and asked.

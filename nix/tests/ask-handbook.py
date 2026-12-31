@@ -152,5 +152,6 @@ if not OLD and not REAL:
         drawn = next(t for t in turns if "Summarise this" in t)
         assert 'title="Untitled diagram"' in drawn, drawn
         assert "Group: How it works" in drawn, drawn
-        assert '"LosOS cache" and "LosOS Desktop cache" point to "KV cache on Render".' in drawn, drawn
+        assert "Go through the arrows" in drawn and "LosOS handbook" not in drawn, drawn
+        assert '"LosOS Desktop cache" points to "KV cache on Render".' in drawn, drawn
         assert '"KV cache on Render" points to "LosOS db for paths on Neon" and' in drawn, drawn

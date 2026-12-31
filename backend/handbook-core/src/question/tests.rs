@@ -32,3 +32,12 @@ fn work_on_a_text_asks_for_nothing() {
         );
     }
 }
+
+#[test]
+fn asking_for_an_answer_is_no_subject() {
+    let asked = Question::of(
+        "Who answers here, and what do my files say about the lake?",
+        Language::English,
+    );
+    assert_eq!(*asked.words(), ["fil", "lak"]);
+}

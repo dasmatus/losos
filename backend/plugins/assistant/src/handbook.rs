@@ -20,7 +20,7 @@ impl Shelf {
         if folder.is_empty() {
             return None;
         }
-        Handbook::first(ask.question(), Language::of(ask.lang()), |language| {
+        Handbook::first(ask.subject(), Language::of(ask.lang()), |language| {
             let path = format!("{folder}/{}", language.file());
             Fs::read(&path)
                 .inspect_err(|why| Log::warn(&format!("the handbook at {path}: {why}")))

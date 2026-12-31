@@ -304,7 +304,7 @@ export function AskAiDialog({
       <DialogFooter>
         {run.state === "asking" ? (
           <>
-            <Button variant="ghost" size="sm" className="mr-auto" onClick={() => void go(t("together.ai.summary"))} data-action="summarise">
+            <Button variant="ghost" size="sm" className="mr-auto" onClick={() => void go(t(context === "diagrams" ? "dg.summary" : "together.ai.summary"))} data-action="summarise">
               {t("together.ai.summarise")}
             </Button>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>

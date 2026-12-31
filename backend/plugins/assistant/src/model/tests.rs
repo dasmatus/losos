@@ -111,6 +111,16 @@ fn a_diagram_is_read_as_a_drawing_and_kept_to() {
 }
 
 #[test]
+fn how_to_answer_a_diagram_is_not_looked_up() {
+    let subject = |context: &str| {
+        let ask = json!({ "question": "Sum up.\nFollow the arrows.", "context": context });
+        parse_ask(&ask).unwrap().subject().to_string()
+    };
+    assert_eq!(subject("diagrams"), "Sum up.");
+    assert_eq!(subject("cloud"), "Sum up.\nFollow the arrows.");
+}
+
+#[test]
 fn a_model_without_a_tag_is_its_latest() {
     let tags = json!({ "models": [{ "name": "gemma3:1b" }, { "model": "qwen2.5-coder" }] });
     assert!(has_model(&tags, "gemma3:1b"));

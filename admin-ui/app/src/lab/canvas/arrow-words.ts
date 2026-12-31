@@ -1,5 +1,5 @@
 /* The arrows of a diagram as sentences. The box's small model reads
- * `"A" and "B" point to "C".` right far more often than a list of `A -> C`. */
+ * `"A" points to "C".` right far more often than a list of `A -> C`. */
 
 import type { ArrowEdge } from "../core";
 import { directionOf } from "./directions";
@@ -10,16 +10,13 @@ interface Way { from: string; to: string; label: string }
 const listed = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 const quoted = (names: readonly string[]): string => listed(names.map((name) => `"${name}"`));
 
-/** Cards that point to the same ones share a sentence. */
+/** One sentence for each card: when two cards shared one, the model often
+ * left the second out. */
 function pointing(ways: readonly Way[], order: readonly string[]): string[] {
-  const shared = new Map<string, string[]>();
-  for (const from of order) {
-    const targets = ways.filter((way) => way.from === from).map((way) => `"${way.to}"${way.label}`);
-    if (targets.length === 0) continue;
-    const said = listed([...new Set(targets)]);
-    shared.set(said, [...(shared.get(said) ?? []), from]);
-  }
-  return [...shared].map(([targets, from]) => `${quoted(from)} ${from.length > 1 ? "point" : "points"} to ${targets}.`);
+  return order.flatMap((from) => {
+    const targets = new Set(ways.filter((way) => way.from === from).map((way) => `"${way.to}"${way.label}`));
+    return targets.size === 0 ? [] : [`"${from}" points to ${listed([...targets])}.`];
+  });
 }
 
 /** `names` holds the name of every card, in the order they are read. */

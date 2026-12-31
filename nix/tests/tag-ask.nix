@@ -129,7 +129,9 @@ pkgs.testers.nixosTest {
         assert len(requests()) == 4
 
     with subtest("a question about the box comes with the handbook's parts"):
-        assert "LosOS handbook" not in json.dumps(requests()[-1]["messages"]), requests()[-1]
+        # What the files say about a lake is no question about the box. (Who
+        # answers in a call is one: the page on calls says it.)
+        assert "LosOS handbook" not in json.dumps(requests()[0]["messages"]), requests()[0]
         seen = ask({"question": "How do I back up my box?"})
         assert seen["state"] == "done", seen
         told = json.dumps(requests()[4]["messages"])
