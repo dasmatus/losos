@@ -18,7 +18,7 @@ VAULT = "x-losos:\n  port: 8093\nservices:\n  web:\n    image: ghcr.io/example/v
 SOURCE = "/var/lib/losos/apps/{}/source/compose.yaml"
 
 
-def install(release, title, compose):
+def install_app(release, title, compose):
     api("POST", "/api/apps/compose", {"release": release, "title": title, "compose": compose})
 
 
@@ -51,7 +51,7 @@ with subtest("an app that misses a setting does not start"):
     box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
     for image in ["notes", "wiki"]:
         box.succeed(f"{DOCKER} load < /etc/losos-test/{image}.tar.gz")
-    install("notes", "Notes", NOTES)
+    install_app("notes", "Notes", NOTES)
     until("Notes failing", lambda: state("Notes") == "failed")
 
 capture("broken")
@@ -96,14 +96,14 @@ if AFTER:
 
     with subtest("a private image never reaches OpenCode, and no one has to press anything"):
         before = len(asked())
-        install("vault", "Vault", VAULT)
+        install_app("vault", "Vault", VAULT)
         vault = until("the look at Vault", lambda: ended("Vault"), 60)
         assert (vault["state"], vault["code"], vault["byHand"]) == ("refused", "needsAccount", False), vault
         assert vault["image"] == "ghcr.io/example/vault" and vault["model"] == "", vault
         assert len(asked()) == before
 
     with subtest("a change that does not help is taken back"):
-        install("wiki", "Wiki", WIKI)
+        install_app("wiki", "Wiki", WIKI)
         wiki = until("the repair of Wiki", lambda: ended("Wiki"), 60)
         assert (wiki["code"], wiki["changes"][0]["name"]) == ("noHelp", "WIKI_MODE"), wiki
         until("the old file", lambda: box.succeed(f"cat {SOURCE.format('wiki')}") == WIKI, 5)
