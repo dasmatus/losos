@@ -55,8 +55,7 @@ impl Cache {
             read.then(|| Plain::file(&path, NoteKind::longest() + 1))
                 .flatten()
                 .filter(|text| NoteKind::is_read(text.len() as u64))
-                .map(|text| kind.scan(&String::from_utf8_lossy(&text), decode_path))
-                .unwrap_or_default(),
+                .map_or_default(|text| kind.scan(&String::from_utf8_lossy(&text), decode_path)),
         );
         let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
         // A bound on what is kept: a box with many vaults reads again.
