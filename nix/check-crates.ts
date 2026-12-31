@@ -12,7 +12,8 @@
 //   every crates.json path (a path with a *: each match with a Cargo.toml) is a
 //   workspace member with a Cargo.toml
 //   every workspace member is covered by crates.json
-//   every tracked Cargo.toml but the root's is a workspace member
+//   every tracked Cargo.toml but the root's is a workspace member, or is in
+//   the root's `exclude`
 //   every member forbids unsafe code: it takes the workspace's lints
 //   (`[lints] workspace = true`), or, until it passes clippy's pedantic set,
 //   says `unsafe_code = "forbid"` under its own `[lints.rust]`
@@ -23,6 +24,7 @@
 
 import { CrateVersion } from "../.github/scripts/crate-version.ts";
 import { readVersion } from "../.github/scripts/sync-version.ts";
+import { WorkspaceMembers } from "../.github/scripts/workspace-members.ts";
 
 type Crate = { path: string; fmt: boolean; test: boolean; why?: string };
 
@@ -37,8 +39,10 @@ function tracked(pattern: string): string[] {
   return p.stdout.toString().split("\0").filter(Boolean);
 }
 
+const rootToml = await Bun.file(`${root}Cargo.toml`).text();
+const workspace = WorkspaceMembers.read(rootToml);
 const manifests = tracked("*Cargo.toml").filter((f) => f !== "Cargo.toml");
-const manifestDirs = manifests.map((f) => f.slice(0, -"/Cargo.toml".length));
+const manifestDirs = manifests.map((f) => f.slice(0, -"/Cargo.toml".length)).filter((dir) => !workspace.excludes(dir));
 
 /** The crate directories one path names, in crates.json or the workspace's `members`. */
 function expand(path: string): string[] {
@@ -58,7 +62,6 @@ const crates = ((await Bun.file(`${root}crates.json`).json()) as { crates: Crate
 if (!Array.isArray(crates) || crates.length === 0) throw new Error("crates.json has no `crates` array");
 
 // The workspace's members, read from the root manifest.
-const rootToml = await Bun.file(`${root}Cargo.toml`).text();
 const block = rootToml.match(/^members\s*=\s*\[([^\]]*)\]/m);
 if (!block) throw new Error("Cargo.toml has no workspace `members` list");
 // A path with a * is every directory it matches that has a Cargo.toml.

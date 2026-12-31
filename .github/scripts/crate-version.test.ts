@@ -72,6 +72,14 @@ test("a tag is written to every file that names the release", async () => {
   await rm(top, { recursive: true });
 });
 
+test("a crate outside the workspace does not stop the others", async () => {
+  const fixture = '[package]\nname = "fixture"\nversion = "0.1.0"\n';
+  const top = await checkout({ "nix/version.nix": '"v0.8.0"\n', "Cargo.toml": root, "Cargo.lock": lock, "a/Cargo.toml": member, "tests/fixture/Cargo.toml": fixture, "admin-ui/app/src-tauri/tauri.conf.json": app });
+  expect(await new ReleaseTree(top).set("v0.9.0")).toContain("Cargo.toml");
+  expect(await Bun.file(`${top}/tests/fixture/Cargo.toml`).text()).toBe(fixture);
+  await rm(top, { recursive: true });
+});
+
 test("an older tag's crates keep the versions they were tagged with", async () => {
   const own = member.replace("version.workspace = true", 'version = "0.1.0"');
   const top = await checkout({ "flake/version.nix": '"v0.1.9"\n', "Cargo.toml": root, "Cargo.lock": lock, "a/Cargo.toml": own });
