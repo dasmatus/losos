@@ -44,6 +44,7 @@ again on its own:
     bash stage2.sh                download missing images and run the demo
     bash stage2.sh download       download only (build is an alias)
     bash stage2.sh demo           same as run
+    bash stage2.sh pc [1-9]       plug a new, empty PC into the running full demo
     bash stage2.sh down           stop the VMs; keep disks/images
     bash stage2.sh host-mdns-off  remove the host network device
     bash stage2.sh clean          stop everything and delete the demo folder
@@ -107,6 +108,24 @@ other; run `bash stage2.sh down` in between.
 
 The edge gateway is discovered through mDNS. The public names resolve to the
 edge through the tunnel path.
+
+## A PC that installs itself
+
+In the full demo, an empty PC can join the network and install itself:
+
+1. Open box 1 on `https://127.0.0.1:18081/` and, on its Mesh page, turn on
+   sharing with this network's edge gateways.
+2. Open the edge's page on `http://127.0.0.1:18443/manage/`, go to **New PCs**
+   and switch on **Install LosOS on new PCs**. Wait until a box shows **Image
+   ready**. The first image takes as long as building a system on that box.
+3. Run `bash stage2.sh pc`. The VM boots from the network before its disk, like
+   a PC somebody plugs in. It finds its disk empty and installs with the box's
+   settings. Nothing has to be pressed.
+
+This needs images of a release that has New PCs. The light demo's boxes cannot
+build the image. The check [`netboot.nix`](netboot.nix) does the same with an
+image made in advance, and adds a PC with a system on its disk, which waits for
+**Accept** and is not written to before that.
 
 ## The official edge
 

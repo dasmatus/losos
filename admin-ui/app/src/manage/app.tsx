@@ -31,11 +31,12 @@ import { BoxList } from "./box-list";
 import { BoxView } from "./box-view";
 import { everyBoxRead, FleetSettings } from "./fleet/pages";
 import { PeoplePage } from "./people/page";
+import { NewPcsPage } from "./new-pcs";
 import { peopleRead } from "./people/read";
-import { adminsRead, boxesRead, edgeStatistics } from "./reads";
+import { adminsRead, boxesRead, edgeStatistics, newPcsRead } from "./reads";
 import { signOut } from "./session";
 import { forgetPerson, SignIn, signInRead } from "./sign-in";
-import { ChartLine, Key, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
+import { ChartLine, Key, Laptop, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
 
 /* An edge gateway's page for the boxes that joined it (served by the gateway
  * at /manage/, edge/registrar/src/server/manage.rs), opened by one of its
@@ -79,6 +80,7 @@ function Shell() {
                 <Route path="/boxes/:id" element={<BoxView />} />
                 <Route path="/settings" element={<FleetSettings />} />
                 <Route path="/people" element={<PeoplePage />} />
+                <Route path="/new-pcs" element={<NewPcsPage />} />
                 <Route path="/admins" element={<AdminsPage />} />
                 <Route path="/statistics" element={<EdgeStatistics />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
@@ -124,6 +126,7 @@ function ManageSidebar({ signedIn }: { signedIn: boolean }) {
         <SidebarContent>
           <SidebarMenu>
             <NavItem to="/" active={pathname === "/" || pathname.startsWith("/boxes/")} icon={Server} label={t("manage.boxes.title")} ahead={() => start(boxesRead)} />
+            <NavItem to="/new-pcs" active={pathname === "/new-pcs"} icon={Laptop} label={t("newPcs.title")} ahead={() => start(newPcsRead)} />
             <NavItem to="/settings" active={pathname === "/settings"} icon={SlidersHorizontal} label={t("fleet.nav")} ahead={() => start(everyBoxRead)} />
             <NavItem to="/people" active={pathname === "/people"} icon={Users} label={t("gatewayPeople.title")} ahead={() => start(peopleRead)} />
             <NavItem to="/admins" active={pathname === "/admins"} icon={Key} label={t("admins.title")} ahead={() => start(adminsRead)} />

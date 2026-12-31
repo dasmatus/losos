@@ -7,53 +7,81 @@ mdx:
 
 # Autoprovision vrátane netboot média
 
-Autoprovision je obmena inštalátora pre stroje, ktoré mesh bootuje zo
-siete, a súčasne synchronizácia upravenej konfigurácie, takže má každý box
-lokálneho meshe rovnakú. Tri kusy:
+Autoprovision inštaluje LosOS na nové počítače cez sieť. Zapojte počítač do
+siete, v ktorej sú vaše boxy, spustite ho a nainštaluje sa sám s nastaveniami
+vašich boxov. Zároveň udržiava rovnaké nastavenia na všetkých boxoch
+lokálneho meshu.
 
-* `losos-ctl provision` — obmena `losos-ctl install` s jedným krokom
-  navrchu: stroj vezme konfiguráciu meshe zo *zrkadla*, takže box
-  nainštalovaný provisionom beží s tým, čo mesh beží, nie so východzími
-  predvoľbami.
-* `nixosConfigurations.netboot` — netbootová obmena inštalačného média:
-  kernel, initrd a squashfs store pre klienta PXE/iPXE, ktorého autorun
-  končí v `losos-ctl provision`.
-* `losos.autoprovision.enable` — synchronizácia na boxi: lososd udržuje
-  `modules/overrides.nix` tohto boxu rovnaký ako na boxoch, s ktorými je
-  spárovaný v [hivemind](hivemind.md), takže zmena aplikovaná na jednom boxi
-  dosiahne aj ostatné.
+O počítače sa stará [edge gateway](edge-federation.md) v tej istej sieti. Obraz
+pripravujú boxy.
 
-## Zrkadlo
+## Nové počítače cez sieť
 
-Zrkadlo slúži len strojom, ktoré ešte nemajú systém: netbootovaný stroj nemá
-spárovaný box, ktorého by sa spýtal. Nainštalované boxy si udržiavajú rovnakú
-konfiguráciu cez hivemind ([Ako si boxy udržiavajú rovnakú
-konfiguráciu](#ako-boxy-zostávajú-v-kroku)). Je to jedna vetva jednej git
-adresy, dosiahnuteľná bez pýtania zo všetkých boxov meshe (obyčajné http(s),
-bare repozitár na ceste k súboru, alebo ssh adresa, ktorú daemon otvorí bez
-otázok po kľúči). Všetko na ňom je zdieľané v meshe a nič na ňom nie je tajné:
-LUKS kľúče a tokeny neopustia box, ktorému patria.
+Zapnite to raz pre každú sieť: otvorte stránku edge gatewaya, prejdite na **Nové
+počítače** a zapnite **Inštalovať LosOS na nové počítače**. Odvtedy:
 
-```
-refs/heads/provision
-├── modules/overrides.nix                upravená konfigurácia meshe
-└── boxes/
-    ├── box-9f13c4ad/install-target.nix  hardvér samotného stroja
-    ├── box-9f13c4ad/overrides.nix       konfigurácia, s ktorou bol nainštalovaný
-    └── mattbox/…
-```
+* počítač, ktorý má všetky disky prázdne, sa nainštaluje sám. Nikto nemusí nič
+  stlačiť, ani na počítači, ani na stránke;
+* počítač, ktorý má na niektorom disku údaje, čaká a na stránke sa objaví s
+  tlačidlom **Prijať**. Dovtedy sa naň nič nezapíše. Po dvoch minútach bez
+  odpovede spustí svoj vlastný systém. Ak ho prijmete neskôr, nainštaluje sa pri
+  ďalšom spustení zo siete. Inštalácia vymaže všetky jeho pevné disky.
 
-Stroj netbootovaný na provision sa volá `box-<first 8 hex of the machine
-id>`, pokiaľ operátor nežiada meno (`losos-autoprovision --name lease-3`).
-V LosOS Repose meshe boxu je to ďalší súkromný klon repozitára: vytvorte ho
-tam pre zrkadlo, alebo ukazačte na ľubovoľný git vzdialený repozitár, ktorý
-mesh dosiahne.
+Disk sa považuje za prázdny, keď jeho prvých a posledných 16 MiB obsahuje samé
+nuly alebo samé jednotky. Nový disk taký je. Disk, na ktorom bol systém, nie je,
+pokiaľ ho niekto nevymazal.
+
+V nastaveniach firmvéru počítača musí byť zapnuté spúšťanie zo siete a musí byť
+pred diskom, alebo ho vyberte v ponuke spúšťania. Secure Boot musí byť vypnutý.
+Počítač potrebuje káblové pripojenie, dosť pamäte pre inštalátor (4 GiB) a
+internet, lebo inštalátor si LosOS sťahuje.
+
+Počítač, ktorý je vypnutý alebo sa spúšťa z vlastného disku, sa siete na nič
+nepýta, takže ho edge gateway nemôže ukázať.
+
+### Čo sa deje v sieti
+
+1. Kým je prepínač zapnutý, edge gateway vysiela DISCOVER (UDP port 4793).
+   Opakuje ho každých 10 sekúnd, kým sa neozve nejaký box, potom každých päť
+   minút.
+2. Každý box, ktorý zdieľa s gatewaymi v sieti alebo má zapnuté
+   `losos.autoprovision.enable`, zostaví inštalačný obraz zo svojej kópie LosOS a
+   odpovie ponukou: kde obraz je a svoje podpísané nastavenia. Prvé zostavenie
+   môže chvíľu trvať. Dovtedy stránka ukazuje **Pripravuje obraz**.
+3. Počítač, ktorý sa spúšťa zo siete, si pýta súbor na spustenie. Adresu mu
+   naďalej dáva DHCP server siete a edge gateway doplní, ktorý súbor má načítať.
+   Nastavenia routera sa nemenia.
+4. Počítač načíta obraz z boxu. Inštalátor sa pozrie na disky, vypýta si od edge
+   gatewaya nastavenia a overí ich podpis.
+5. Nainštaluje sa ako z USB kľúča, reštartuje sa a spustí sa z vlastného disku.
+   Edge gateway odvtedy posiela nainštalovaný počítač na jeho disk, aj keď sa
+   najprv pýta siete.
+
+Nový box prevezme nastavenia boxu, ktorý ponúkol obraz, ale nie jeho názov. Pri
+neskorších zmenách dôveruje kľúču toho boxu. Boxy, ktoré už v sieti sú, dôverujú
+novému, až keď pridáte jeho kľúč ([Podpisy](#podpisy)).
+
+### Zapnite to len v sieti, ktorej dôverujete
+
+* Každý počítač, ktorý sa spustí zo siete, kým je prepínač zapnutý, dostane obraz
+  a nastavenia vašich boxov. Nie je v nich heslo, token ani kľúč disku.
+* Samotné spustenie nie je podpísané, ako pri každom počítači spustenom zo siete,
+  takže by mohol skôr odpovedať iný stroj v sieti.
+* Edge gateway odpovedá každému počítaču, ktorý sa spúšťa zo siete. Ak to v nej už
+  robí iný server, budú si konkurovať.
+* Nový box sa pripojí ako každý iný box ku gatewayu s otvorenou registráciou.
+
+Keď skončíte, prepínač vypnite a počítačom už nič neodpovie. Edge na internete
+toto nikdy neponúka: `losos.edgeGateway.netboot.enable` je zapnuté len v obraze
+edge gatewaya.
+
+Ak to chcete vidieť bez voľného počítača, spustite [ukážku vo virtuálnych
+strojoch](../start/try-in-vms.md) a pridajte do nej počítač.
 
 ## Podpisy
 
-Každá konfigurácia sa pred prevzatím overí, takže zrkadlu ani spárovanému boxu
-netreba dôverovať: obyčajný `git://` alebo `http://` je rovnako bezpečný ako
-ssh. Každé zariadenie so zapnutou synchronizáciou má vlastný kľúč Ed25519
+Každá konfigurácia sa pred prevzatím overí. Každé zariadenie so zapnutou
+synchronizáciou a každé, ktoré ponúka obraz novým počítačom, má vlastný kľúč Ed25519
 (prihlasovací údaj `mesh-config-key`, v časti Prihlasovacie údaje) a každá
 konfigurácia, ktorú zapíše, má vedľa seba podpis, `modules/overrides.nix.sig`,
 nad textom, menom zariadenia a chvíľou, keď ju zapísalo.
@@ -88,53 +116,29 @@ losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:�
 `trustedKeys` je jediné nastavenie autoprovision, ktoré zariadenie prevezme od
 iného, takže ostatné zariadenia dostanú zoznam z ďalšieho zápisu toho
 zariadenia. Na prvý raz dôveruje každé zariadenie len sebe: nastavte teda
-zoznam raz na každom zariadení, alebo ostatné provisionujte zo zrkadla, ktoré
-ho už má.
+zoznam raz na každom zariadení. Počítač nainštalovaný cez sieť už dôveruje
+boxu, z ktorého má obraz.
 
-## Provisioning netbootovaného stroja
+## Inštalátor ručne
 
-Nabootujte stroj s `boot.ipxe` z netboot image, alebo spustite príkaz
-ručne na ľubovoľnom inštalačnom médiu:
+Obraz je `nixosConfigurations.netboot`: inštalátor ako kernel a initrd, v ktorom
+je celý systém. Končí príkazom `losos-ctl provision`, čo je `losos-ctl install`,
+pred ktorým sa inštalátor pýta edge gatewaya:
 
-```
+```sh
 nix build .#nixosConfigurations.netboot.config.system.build.netbootImage
-# serve the result over http, point iPXE at boot.ipxe, and
-# replace SERVER in it with the netboot server
 ```
 
-Čo jeden provision urobí, v poradí:
+`provision` berie rovnaké voľby ako inštalácia: ako sa otvára disk
+(`--tpm`/`--no-tpm`, `--tang`/`--tang-edge`), firmvér (`--bios`/`--uefi`) a
+disky. Skôr než zapíše na disk, zastaví sa, ak nastavenia nepodpísal box, ktorý
+ich ponúkol, alebo ak neprejdú kontrolami, ktoré robí Apply.
 
-1. Prečíta zrkadlo (`git ls-remote`, potom plytký fetch vetvy `provision`)
-   a vezme jeho `modules/overrides.nix`. Zrkadlo bez vetvy, vetva bez
-   konfigurácie, konfigurácia nepodpísaná kľúčom, ktorý médium dostalo
-   (`--mesh-key ed25519:…` alebo `LOSOS_MESH_KEYS` v prostredí buildu
-   média), konfigurácia, ktorej vlastné `trustedKeys` podpisujúci kľúč
-   neuvádzajú, alebo konfigurácia, ktorá neprejde tým istým tvarovým
-   testom, čím Apply na boxi, sa zastaví tu, pred diskami.
-2. Ponuka firmwaru nezmenená zo sticku: vyráta 30 sekúnd a ukáže, čo
-   urobí.
-3. Obyčajný inštalačný plán s jedným krokom navyše: `modules/overrides.nix` z
-   meshe sa skopíruje do klonu flake vedľa generovaného
-   `modules/install-target.nix`, takže inštalácia stavia nastavenia meshe.
-4. Keď je strom na disku, box sa zapíše do zrkadla ako `boxes/<name>/` na nový
-   commit cez hlavičku vetvy (iba fast-forward, takže pri dvoch strojoch
-   provisionovaných naraz sa druhý push odmietne a nič neprepíše). Zrkadlo,
-   ktoré zápis nevezme, je varovanie, nikdy neúspešná inštalácia.
-
-Vlajky, ktoré inštalácia berie, berie `provision` tiež: voľby otvárania
-diskov (`--tpm`/`--no-tpm`, `--tang`/`--tang-edge`, `--bios`/`--uefi`,
-zoznam diskov) a `--no-install`. Testové cesty, ktorými prebuilt disko
-skript alebo `--emit-target` formuje, odmieta, pretože tie stromy boxu
-nestavia.
-
-Prostredie buildu (alebo `losos.autoprovision.tang`) môže vlastné voľby meshe
-predpísať do média, takže pri boxe nikto nič nepíše:
-`LOSOS_TANG=URL#THUMBPRINT[,more]` (alebo možnosť `losos.autoprovision.tang`)
-spôsobí, že autorun inštaluje s `--tang` — kľúč disku je zapečatený na TPM2
-*a* na tom Clevis Tang serveri (`tang-show-keys` na serveri vytlačí
-thumbprint). Box provisionovaný takto sa nepodarí otvoriť z jeho disku samej,
-od prvého bootu; `--tpm`, `--tang-edge` a každa iná rukou napísaná voľba má
-stále prednosť pred predpísanou.
+Obraz môže niesť vašu voľbu pre kľúč disku: s `losos.autoprovision.tang` (alebo
+`LOSOS_TANG=URL#THUMBPRINT[,more]` v prostredí zostavenia) inštaluje s `--tang`,
+takže kľúč je zapečatený na TPM2 *aj* na tom serveri Clevis Tang (odtlačok na ňom
+vypíše `tang-show-keys`). Takto nainštalovaný box sa nedá otvoriť len z jeho
+disku.
 
 ## Ako si boxy udržiavajú rovnakú konfiguráciu {#ako-boxy-zostávajú-v-kroku}
 
@@ -142,8 +146,7 @@ Každý box so zapnutým `losos.autoprovision.enable` beží s hivemind a drží
 ňom priečinok s konfiguráciou meshe. Boxy spárujte raz, ako sa párujú
 ľubovoľné dva boxy hivemind (jeden ukáže kód, druhý ho zadá); odvtedy si každý
 box zbiera priečinok od boxov, s ktorými je spárovaný, cez ich šifrované
-spojenie. Box provisionovaný zo zrkadla má synchronizáciu predvolene zapnutú;
-na inom boxi ju zapnite v **Nastavenia → Rozšírené** alebo z terminálu:
+spojenie. Synchronizáciu zapnite v **Nastavenia → Rozšírené** alebo z terminálu:
 
 ```sh
 losos options set autoprovision.enable true
@@ -171,10 +174,7 @@ Prevzatie prejde kontrolami z [Podpisov](#podpisy) a potom kontrolami, ktorými
 prechádza každé Apply — kontrolou tvaru, dokumentom volieb a bránou edge — a
 ak sa niečo odmietne, zostane odmietnuté s dôvodom v riadku meshe v paneli
 História (`GET /api/config`, pole `mesh`). Keď priečinok ešte nemá žiadnu
-podpísanú kópiu, prvý box, ktorý ho skontroluje, zapíše svoju. A keď
-provisionovaný box nainštaluje konfiguráciu, ktorá sa neskôr zmení, ďalšia
-synchronizácia ju zapíše a každý box sa s ňou prebuduje; na to synchronizácia
-slúži.
+podpísanú kópiu, prvý box, ktorý ho skontroluje, zapíše svoju.
 
 ## Vzájomné pôsobenie
 
@@ -188,6 +188,6 @@ a berú jeden zámok stavu, takže nemôžu zapisovať naraz:
   nikdy nezapisujú.
 
 Prevziať konfiguráciu meshe znamená spúšťať to, čo podpíšu boxy, ktorým
-dôverujete: `losos.autoprovision.enable` je vypnuté, kým box nebol
-provisionovaný zo zrkadla alebo ho nezapnete, a dosiahne len boxy, ktoré ste
-spárovali.
+dôverujete: `losos.autoprovision.enable` je vypnuté, kým ho nezapnete, a
+dosiahne len boxy, ktoré ste spárovali. Počítač nainštalovaný cez sieť ho má
+zapnuté, ak ho má zapnuté box, z ktorého má nastavenia.

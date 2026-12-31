@@ -126,7 +126,7 @@ let
     "edgeGateway.tokenFile"
     "edgeGateway.tunnelPinFile"
     "cache"
-    # Whose signed word this box takes from the mesh's mirror.
+    # Whose signed word this box takes from the mesh.
     "autoprovision.trustedKeys"
   ];
 

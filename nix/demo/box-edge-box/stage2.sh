@@ -9,6 +9,8 @@ source "$SCRIPT_DIR/stage2-lib.sh"
 source "$SCRIPT_DIR/stage2-images.sh"
 # shellcheck source=stage2-vm.sh
 source "$SCRIPT_DIR/stage2-vm.sh"
+# shellcheck source=stage2-pc.sh
+source "$SCRIPT_DIR/stage2-pc.sh"
 
 require_tools() {
   QEMU_SYSTEM="$(find_tool qemu-system-x86_64 || true)"
@@ -45,9 +47,13 @@ case "$cmd" in
     host_mdns_up
     log "demo started in $DIR; stop with: bash $0 down"
     ;;
+  pc)
+    require_tools
+    start_pc "${2:-1}"
+    ;;
   down) down ;;
   host-mdns-off) host_mdns_off ;;
   clean) clean ;;
-  -h|--help) echo "usage: bash $0 [download|build|demo|run|down|host-mdns-off|clean]" ;;
-  *) die "usage: bash $0 [download|build|demo|run|down|host-mdns-off|clean]" ;;
+  -h|--help) echo "usage: bash $0 [download|build|demo|run|pc [1-9]|down|host-mdns-off|clean]" ;;
+  *) die "usage: bash $0 [download|build|demo|run|pc [1-9]|down|host-mdns-off|clean]" ;;
 esac

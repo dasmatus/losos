@@ -86,6 +86,7 @@ pub mod mail_setup;
 pub mod market;
 pub mod mesh_folder;
 pub mod mesh_sign;
+pub mod provision;
 pub use losos_state_core::{box_id, model, options, overrides};
 pub mod moderation;
 pub mod office;

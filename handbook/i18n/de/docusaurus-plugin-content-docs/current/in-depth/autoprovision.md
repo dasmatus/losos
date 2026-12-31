@@ -7,55 +7,86 @@ mdx:
 
 # Autoprovision, einschließlich des Netboot-Mediums
 
-Autoprovision ist die Variante des LosOS-Installateurs für Maschinen, die
-das Mesh aus dem Netz bootet, und zugleich die Synchronisation, die die
-veränderte Box-Konfiguration auf jeder Box des lokalen Mesh gleich hält.
-Die drei Teile:
+Autoprovision installiert LosOS über das Netzwerk auf neuen PCs. Schließe einen
+PC an das Netzwerk an, in dem deine Boxen stehen, starte ihn, und er installiert
+sich selbst mit den Einstellungen deiner Boxen. Außerdem hält es die
+Einstellungen auf allen Boxen des lokalen Meshs gleich.
 
-* `losos-ctl provision` — `losos-ctl install` mit einem Zusatzschritt: Die
-  Maschine nimmt die Konfiguration des Meshs aus einem *Spiegel*, damit
-  eine per Provision installierte Box läuft, was das Mesh läuft, nicht mit
-  den Standardwerten.
-* `nixosConfigurations.netboot` — die Netboot-Variante des
-  Installationsmediums: Kernel, initrd und Squashfs-Store für einen
-  PXE/iPXE-Client, dessen Autorun in `losos-ctl provision` endet.
-* `losos.autoprovision.enable` — die Synchronisation auf der Box: lososd hält
-  `modules/overrides.nix` dieser Box auf demselben Stand wie auf den Boxen,
-  mit denen sie in [hivemind](hivemind.md) gekoppelt ist, sodass eine auf
-  einer Box angewandte Änderung die anderen erreicht.
+Ein [Edge-Gateway](edge-federation.md) in diesem Netzwerk kümmert sich um die
+PCs. Die Boxen bereiten das Image vor.
 
-## Der Spiegel
+## Neue PCs über das Netzwerk
 
-Der Spiegel dient nur Maschinen, die noch kein System haben: eine netbootete
-Maschine hat keine gekoppelte Box, die sie fragen könnte. Installierte Boxen
-behalten über hivemind dieselbe Konfiguration ([Wie die Boxen dieselbe
-Konfiguration behalten](#wie-die-boxen-im-schritt-bleiben)). Er ist ein Branch
-einer Git-Adresse, von jeder Box des Mesh ohne Prompt erreichbar (gewöhnliches
-http(s), ein Bare-Repository auf einem Pfad, oder eine SSH-Adresse, die der
-Daemon ohne Schlüsselfragen öffnet). Alles darauf ist innerhalb des Mesh
-geteilt und nichts darauf ist geheim: LUKS-Schlüssel und Token verlassen nie
-die Box, der sie gehören.
+Schalte es einmal pro Netzwerk ein: Öffne die Seite des Edge-Gateways, gehe zu
+**Neue PCs** und schalte **LosOS auf neuen PCs installieren** ein. Ab dann gilt:
 
-```
-refs/heads/provision
-├── modules/overrides.nix                die veränderte Konfiguration des Meshs
-└── boxes/
-    ├── box-9f13c4ad/install-target.nix  die Hardware der Maschine selbst
-    ├── box-9f13c4ad/overrides.nix       die Konfiguration, mit der sie installiert wurde
-    └── mattbox/…
-```
+* ein PC, dessen Festplatten alle leer sind, installiert sich selbst. Niemand
+  muss etwas drücken, weder am PC noch auf der Seite;
+* ein PC mit Daten auf einer seiner Festplatten wartet und erscheint auf der
+  Seite mit **Annehmen**. Vorher wird nichts auf ihn geschrieben. Nach zwei
+  Minuten ohne Antwort startet er sein eigenes System. Nimmst du ihn später an,
+  installiert er beim nächsten Start aus dem Netzwerk. Die Installation löscht
+  alle seine fest eingebauten Festplatten.
 
-Eine für Provision gebootete Maschine heißt `box-<first 8 hex of the
-machine id>`, solange kein Operator einen Namen wünscht
-(`losos-autoprovision --name lease-3`). Im LosOS Repos einer Mesh-Box ist dies
-ein weiteres privates Repository-klon: Lege es dort für den Spiegel an oder
-zeige auf ein beliebiges Git-Remote-Repo, das das Mesh erreicht.
+Eine Festplatte gilt als leer, wenn ihre ersten und letzten 16 MiB nur Nullen
+oder nur Einsen enthalten. Bei einer neuen ist das so. Bei einer, auf der ein
+System war, nicht, außer sie wurde gelöscht.
+
+In den Firmware-Einstellungen des PCs muss der Netzwerkstart an sein und vor der
+Festplatte kommen, oder du wählst ihn im Startmenü. Secure Boot muss aus sein.
+Der PC braucht eine Kabelverbindung, genug Arbeitsspeicher für das
+Installationsprogramm (4 GiB) und das Internet, weil es LosOS herunterlädt.
+
+Ein PC, der aus ist oder von seiner eigenen Festplatte startet, fragt das
+Netzwerk nach nichts. Das Edge-Gateway kann ihn deshalb nicht anzeigen.
+
+### Was im Netzwerk passiert
+
+1. Solange der Schalter an ist, sendet das Edge-Gateway ein DISCOVER an alle
+   (UDP-Port 4793). Es wiederholt das alle 10 Sekunden, bis eine Box antwortet,
+   danach alle fünf Minuten.
+2. Jede Box, die mit den Gateways des Netzwerks teilt oder
+   `losos.autoprovision.enable` an hat, baut das Installations-Image aus ihrer
+   eigenen Kopie von LosOS und antwortet mit einem Angebot: wo das Image liegt,
+   und ihre signierten Einstellungen. Das erste Bauen kann dauern. Bis dahin
+   zeigt die Seite **Bereitet das Image vor**.
+3. Ein PC, der aus dem Netzwerk startet, fragt nach einer Startdatei. Die Adresse
+   gibt ihm weiterhin der DHCP-Server des Netzwerks, und das Edge-Gateway ergänzt,
+   welche Datei er laden soll. Die Einstellungen deines Routers bleiben gleich.
+4. Der PC lädt das Image von einer Box. Das Installationsprogramm sieht sich die
+   Festplatten an, fragt das Edge-Gateway nach den Einstellungen und prüft ihre
+   Signatur.
+5. Er installiert wie von einem USB-Stick, startet neu und startet von seiner
+   eigenen Festplatte. Das Edge-Gateway schickt einen installierten PC ab dann zu
+   seiner eigenen Festplatte, auch wenn er zuerst das Netzwerk fragt.
+
+Die neue Box übernimmt die Einstellungen der Box, die das Image angeboten hat,
+aber nicht ihren Namen. Bei späteren Änderungen vertraut sie dem Schlüssel dieser
+Box. Die Boxen, die schon da sind, vertrauen der neuen erst, wenn du ihren
+Schlüssel einträgst ([Signaturen](#signaturen)).
+
+### Schalte es nur in einem Netzwerk ein, dem du vertraust
+
+* Jeder PC, der bei eingeschaltetem Schalter aus dem Netzwerk startet, bekommt das
+  Image und die Einstellungen deiner Boxen. Darin steht kein Passwort, kein Token
+  und kein Festplattenschlüssel.
+* Der Start selbst ist nicht signiert, wie bei jedem PC, der aus dem Netzwerk
+  startet. Ein anderer Rechner im Netzwerk könnte also zuerst antworten.
+* Das Edge-Gateway antwortet jedem PC, der aus dem Netzwerk startet. Tut das dort
+  schon ein anderer Server, kommen sich beide in die Quere.
+* Die neue Box tritt bei wie jede Box an einem Gateway mit offener Anmeldung.
+
+Schalte den Schalter aus, wenn du fertig bist, dann antwortet den PCs nichts mehr.
+Eine Edge im Internet bietet das nie an: `losos.edgeGateway.netboot.enable` ist nur
+im Image des Edge-Gateways an.
+
+Um es ohne freien PC zu sehen, starte die [Demo in VMs](../start/try-in-vms.md)
+und füge ihr einen PC hinzu.
 
 ## Signaturen
 
-Jede Konfiguration wird geprüft, bevor eine Box sie nimmt, also muss weder dem
-Spiegel noch einer gekoppelten Box jemand vertrauen: einfaches `git://` oder
-`http://` ist so sicher wie ssh. Jede Box mit eingeschaltetem Sync hat ihren
+Jede Konfiguration wird geprüft, bevor eine Box sie nimmt. Jede Box mit
+eingeschaltetem Sync und jede, die neuen PCs ein Image anbietet, hat ihren
 eigenen Ed25519-Schlüssel (die Zugangsdaten `mesh-config-key`, im Bereich
 Zugangsdaten), und jede Konfiguration, die sie schreibt, hat daneben eine
 Signatur, `modules/overrides.nix.sig`, über den Text, den Namen der Box und
@@ -94,59 +125,31 @@ losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:�
 `trustedKeys` ist die eine autoprovision-Einstellung, die eine Box von einer
 anderen übernimmt, also bekommen die anderen Boxen die Liste beim nächsten
 Schreiben dieser Box. Beim ersten Mal vertraut jede Box nur sich selbst: Setze
-die Liste also einmal auf jeder Box, oder provisioniere die anderen von einem
-Spiegel, der sie schon führt.
+die Liste also einmal auf jeder Box. Ein über das Netzwerk installierter PC vertraut
+der Box, von der sein Image kam, schon.
 
-## Provision einer netbooten Maschine
+## Das Installationsprogramm von Hand
 
-Boote die Maschine mit `boot.ipxe` aus dem Netboot-Image, oder führe den
-Befehl von Hand auf einem beliebigen Installationsmedium aus:
+Das Image ist `nixosConfigurations.netboot`: das Installationsprogramm als Kernel
+und initrd, die das ganze System enthält. Es endet in `losos-ctl provision`, das
+ist `losos-ctl install` mit den Fragen an das Edge-Gateway davor:
 
-```
+```sh
 nix build .#nixosConfigurations.netboot.config.system.build.netbootImage
-# serve the result over http, point iPXE at boot.ipxe, and
-# replace SERVER in it with the netboot server
 ```
 
-Was eine Provision tut, der Reihe nach:
+`provision` nimmt dieselben Optionen wie eine Installation: wie sich die
+Festplatte öffnet (`--tpm`/`--no-tpm`, `--tang`/`--tang-edge`), die Firmware
+(`--bios`/`--uefi`) und die Laufwerke. Es hält an, bevor es auf eine Festplatte
+schreibt, wenn die Einstellungen nicht von der Box signiert sind, die sie
+angeboten hat, oder die Prüfungen eines Apply nicht bestehen.
 
-1. Sie liest den Spiegel (`git ls-remote`, dann ein flacher Fetch des
-   Branches `provision`) und nimmt sein `modules/overrides.nix`. Ein
-   Spiegel ohne Branch, ein Branch ohne Konfiguration, eine Konfiguration,
-   die nicht von einem Schlüssel signiert ist, den das Medium kennt
-   (`--mesh-key ed25519:…`, oder `LOSOS_MESH_KEYS` in der Umgebung des
-   Medien-Builds), eine, deren eigene `trustedKeys` den signierenden
-   Schlüssel nicht führen, oder eine, die dieselbe Formenprüfung nicht
-   passiert, die ein Apply auf der Box durchläuft, hält hier an, vor den
-   Disks.
-2. Das Firmware-Menü, unverändert vom Stick: Es wartet seine 30 Sekunden
-   ab und zeigt, was es tun wird.
-3. Der normale Installationsplan mit einem Zusatzschritt: Das
-   `modules/overrides.nix` des Meshs wird in den Flake-Klon neben das erzeugte
-   `modules/install-target.nix` kopiert, sodass die Installation die
-   Einstellungen des Meshs baut.
-4. Nachdem der Baum auf der Platte ist, schreibt sich die Box selbst in den
-   Spiegel, als `boxes/<name>/` auf einem neuen Commit über dem Kopf des
-   Branches (nur fast-forward, sodass bei zwei Maschinen, die gleichzeitig
-   provisionieren, der zweite Push abgelehnt wird und nichts überschreibt).
-   Ein Spiegel, der den Eintrag nicht nimmt, ist eine Warnung, nie eine
-   fehlgeschlagene Installation.
-
-Die Flags, die die Installation nimmt, nimmt `provision` ebenso: die
-Wahlen für die Plattenöffnung (`--tpm`/`--no-tpm`,
-`--tang`/`--tang-edge`, `--bios`/`--uefi`, die Drive-Liste) und
-`--no-install`. Die Testpfade, aus denen ein vorgefertigtes
-Disko-Skript oder `--emit-target` gebildet wird, lehnt es ab, weil diese
-den Baum der Box nicht bauen.
-
-Das Medium kann die eigenen Wahlen des Meshs vorgeben, damit niemand an der
-Box tippt: `losos.autoprovision.tang` (oder `LOSOS_TANG=URL#THUMBPRINT[,more]`
-in der Umgebung des Builds) lässt den Autorun mit `--tang` installieren —
-der Disk-Schlüssel ist an den TPM2 *und* den genannten Clevis-Tang-Server
-gesiegelt (`tang-show-keys` auf dem Server druckt den Fingerabdruck). Eine
-so provisionierte Box lässt sich vom ersten Boot an nicht allein aus ihrer
-Platte öffnen; `--tpm`, `--tang-edge` und jedes andere getippte Flag
-überschreiben weiterhin die Vorgabe.
+Ein Image kann deine Wahl für den Festplattenschlüssel enthalten: Mit
+`losos.autoprovision.tang` (oder `LOSOS_TANG=URL#THUMBPRINT[,more]` in der
+Umgebung des Builds) installiert es mit `--tang`, der Schlüssel ist also an den
+TPM2 *und* diesen Clevis-Tang-Server gebunden (`tang-show-keys` auf dem Server gibt
+den Fingerabdruck aus). Eine so installierte Box lässt sich nicht allein von ihrer
+Festplatte öffnen.
 
 ## Wie die Boxen dieselbe Konfiguration behalten {#wie-die-boxen-im-schritt-bleiben}
 
@@ -154,9 +157,8 @@ Jede Box mit `losos.autoprovision.enable` betreibt hivemind und hält darin den
 Konfigurationsordner des Meshs. Kopple die Boxen einmal, wie zwei beliebige
 hivemind-Boxen gekoppelt werden (eine zeigt einen Code, die andere tippt ihn
 ein); von da an sammelt jede Box den Ordner von den Boxen, mit denen sie
-gekoppelt ist, über deren verschlüsselte Verbindung. Eine aus einem Spiegel
-provisionierte Box hat den Sync standardmäßig an; auf jeder anderen Box
-schalte ihn unter **Einstellungen → Erweitert** ein, oder im Terminal:
+gekoppelt ist, über deren verschlüsselte Verbindung. Schalte
+den Sync unter **Einstellungen → Erweitert** ein, oder im Terminal:
 
 ```sh
 losos options set autoprovision.enable true
@@ -187,10 +189,7 @@ die Prüfungen, die jedes Apply durchläuft — die Formprüfung, das
 Optionsdokument und das Edge-Tor — und wird etwas abgelehnt, bleibt es
 abgelehnt, mit dem Grund in der Mesh-Zeile des Verlaufs-Bereichs (`GET
 /api/config`, Feld `mesh`). Hält der Ordner noch keine signierte Kopie,
-schreibt die erste Box, die ihn prüft, ihre eigene. Und wenn eine
-provisionierte Box eine Konfiguration installiert, die sich später ändert,
-schreibt der nächste Sync sie, und jede Box baut damit neu; dafür ist der Sync
-da.
+schreibt die erste Box, die ihn prüft, ihre eigene.
 
 ## Das Zusammenspiel
 
@@ -206,6 +205,7 @@ schreiben:
   Maschinendaten werden dort nie gespeichert.
 
 Die Konfiguration eines Meshs zu nehmen heißt, auszuführen, was die Boxen
-signieren, denen du vertraust: `losos.autoprovision.enable` ist aus, solange
-die Box nicht aus einem Spiegel provisioniert wurde oder du es einschaltest,
-und es erreicht nur die Boxen, die du gekoppelt hast.
+signieren, denen du vertraust: `losos.autoprovision.enable` ist aus, bis
+du es einschaltest, und es erreicht nur die Boxen, die du gekoppelt hast. Ein
+über das Netzwerk installierter PC hat es an, wenn die Box es an hat, von der
+seine Einstellungen kommen.

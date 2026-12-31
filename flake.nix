@@ -400,18 +400,15 @@
           modules = [ ./nix/demo/official-edge/medium.nix ];
         };
         # autoprovision: the install medium over the network, for the machine
-        # with no stick. The same module set as `iso` above, PXE/iPXE boot
-        # shape (kernel + initrd + squashfs store) instead of an El Torito
-        # image — so no iso-specific module (live-branding, secure-boot) rides
-        # along — and its autorun ends in `losos-ctl provision` (the mesh's
-        # modified box configuration, from the mirror the netboot server's
-        # environment names) instead of the stock install. There is no Secure
-        # Boot half here: nothing signs a netboot chain, booting it is
-        # deliberately what a mesh operator does, and the firmware menu
-        # before any destructive work stays.
-        #
-        # The mirror is read at boot (LOSOS_MESH_CONFIG_URL) — a released
-        # medium cannot name a mesh that does not exist yet.
+        # with no stick. The same module set as `iso` above in a PXE boot
+        # shape (kernel and initrd with the squashfs store inside) instead of
+        # an El Torito image, so no iso-specific module (live-branding,
+        # secure-boot) rides along. Boxes build it when an edge asks for it
+        # (modules/netboot-offer.nix). Its autorun ends in `losos-ctl
+        # provision`: it looks at the PC's disks and takes the settings from
+        # the edge that booted it (`losos.lease=` on the command line) before
+        # it writes anything. Nothing signs a network boot, so Secure Boot is
+        # off on such a PC.
         netboot = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs.self = self;
@@ -451,10 +448,10 @@
                     raw = builtins.getEnv "LOSOS_TANG";
                   in
                   lib.mkIf (raw != "") (lib.mkDefault (lib.splitString "," raw));
-                # The mesh boxes' keys the mirror's configuration must be
-                # signed with (LOSOS_MESH_KEYS, `ed25519:<base64>`, comma
-                # separated), baked like LOSOS_TANG; `--mesh-key` typed later
-                # outranks them. Without any, a provision stops before disks.
+                # The boxes' keys the settings must be signed with
+                # (LOSOS_MESH_KEYS, `ed25519:<base64>`, comma separated), baked
+                # like LOSOS_TANG. Without any, the PC takes the key that came
+                # with the settings from the edge.
                 losos.autoprovision.trustedKeys =
                   let
                     raw = builtins.getEnv "LOSOS_MESH_KEYS";
@@ -470,22 +467,11 @@
                 # The clean-up comment of `iso`'s `disko.enableConfig` above
                 # applies here in full: no target layout in the ramdisk.
                 disko.enableConfig = false;
-                # Everything to hand a PXE/iPXE client: kernel, initrd, the
-                # command line with the toplevel's init, and a boot.ipxe
-                # naming a server the operator fills in.
+                # What the edge sends a PC to: kernel, initrd, and the command
+                # line with the toplevel's init.
                 system.build.netbootImage =
                   let
                     cmdline = pkgs.writeText "cmdline" "init=${config.system.build.toplevel}/init ${toString config.boot.kernelParams}";
-                    ipxe = pkgs.writeText "boot.ipxe" ''
-                      #!ipxe
-                      # LosOS autoprovision. Serve this directory over http and
-                      # PXE to it; replace SERVER with the host. The installer
-                      # shows its menu on the console before touching disks.
-                      echo LosOS autoprovision - reading the mesh's configuration
-                      kernel http://SERVER/bzImage init=${config.system.build.toplevel}/init ${toString config.boot.kernelParams}
-                      initrd http://SERVER/initrd
-                      boot
-                    '';
                   in
                   pkgs.linkFarm "losos-netboot" [
                     {
@@ -499,10 +485,6 @@
                     {
                       name = "cmdline";
                       path = cmdline;
-                    }
-                    {
-                      name = "boot.ipxe";
-                      path = ipxe;
                     }
                   ];
               }
@@ -640,7 +622,7 @@
             # Git (modules/config-repo.nix, backend/src/{options,config_repo}.rs).
             ./modules/config-repo.nix
             # The option document is read through modules/config-repo.nix; the
-            # mesh's configuration mirror rides the same daemon
+            # mesh's configuration folder rides the same daemon
             # (losos.autoprovision.*, backend/src/autoprovision.rs).
             ./modules/autoprovision.nix
             # modules/overrides.nix is imported through onBox below, never here.
@@ -783,6 +765,10 @@
         losos-edge-lan-two-boxes = import ./nix/demo/edge-lan/two-boxes.nix { inherit pkgs; };
         # Two boxes and an edge gateway: nix/demo/box-edge-box/bootstrap.sh's light mode.
         losos-box-edge-box = import ./nix/demo/box-edge-box/demo.nix { inherit pkgs; };
+        # New PCs that boot from the network of that demo and install themselves.
+        losos-box-edge-box-netboot = import ./nix/demo/box-edge-box/netboot.nix {
+          inherit pkgs common;
+        };
         losos-edge-market = import ./nix/tests/market-vm.nix { inherit pkgs; };
         losos-edge-dns = import ./nix/tests/edge-dns.nix { inherit pkgs; };
         losos-box-wallet-name = import ./nix/tests/box-wallet-name.nix { inherit pkgs; };
@@ -832,7 +818,7 @@
         losos-profile-screens = import ./nix/tests/profile-screens.nix { inherit pkgs; };
         losos-plugins = import ./nix/tests/plugins.nix { inherit pkgs; };
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
-        # The mesh's configuration mirror, signed: two boxes, one open mirror.
+        # The mesh's configuration, signed: two boxes that keep it in step.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };

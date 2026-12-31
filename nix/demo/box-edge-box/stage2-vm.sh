@@ -81,11 +81,11 @@ tpm_args() {
   local pid; pid="$(read_pid "$pidfile")"
   if alive "$pid" && [ -S "$sock" ]; then :; else
     stop_pid "$pidfile"; rm -f "$sock" "$pidfile"
-    "$SWTPM" socket --tpm2 --tpmstate "dir=$tpm_dir" --ctrl "type=unixio,path=$sock" --pid "file=$pidfile" --log "file=$logf" -d || { tail_log "$logf" 40; die "could not start swtpm for box $n"; }
+    "$SWTPM" socket --tpm2 --tpmstate "dir=$tpm_dir" --ctrl "type=unixio,path=$sock" --pid "file=$pidfile" --log "file=$logf" -d || { tail_log "$logf" 40; die "could not start swtpm for $n"; }
     local i
     for i in $(seq 1 50); do pid="$(read_pid "$pidfile")"; if [ -S "$sock" ] && alive "$pid"; then break; fi; if [ "${pid:-0}" -gt 0 ] && ! alive "$pid"; then break; fi; sleep 0.1; done
     pid="$(read_pid "$pidfile")"
-    if ! [ -S "$sock" ] || ! alive "$pid"; then tail_log "$logf" 40; die "swtpm for box $n did not start"; fi
+    if ! [ -S "$sock" ] || ! alive "$pid"; then tail_log "$logf" 40; die "swtpm for $n did not start"; fi
   fi
   printf '%s\n' -chardev "socket,id=chrtpm,path=$sock" -tpmdev "emulator,id=tpm0,chardev=chrtpm" -device "tpm-tis,tpmdev=tpm0"
 }
@@ -173,8 +173,8 @@ host_mdns_off() {
 
 down() {
   host_mdns_off
-  for name in box1 box2 edge dhcp; do stop_pid "$STATE_DIR/${name}.pid"; done
-  for n in 1 2; do stop_pid "$STATE_DIR/tpm${n}/swtpm.pid"; done
+  for name in box1 box2 pc{1..9} edge dhcp; do stop_pid "$STATE_DIR/${name}.pid"; done
+  for n in 1 2 pc{1..9}; do stop_pid "$STATE_DIR/tpm${n}/swtpm.pid"; done
   log "down (disks and images kept in $DIR)"
 }
 
