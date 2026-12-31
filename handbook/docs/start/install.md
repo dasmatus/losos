@@ -46,12 +46,13 @@ own. **It wipes every fixed disk in the machine.**
    box needs Secure Boot off either way, because its own loader is not
    signed.
 3. Boot from the stick. While it starts it shows the LosOS logo, above the
-   boot menu on a BIOS machine and alone on a UEFI one. Then a menu under
-   the logo offers **BIOS**, **UEFI** or **autodetect** on the keys 1, 2
-   and 3, and takes autodetect after 30 seconds, so an unattended boot
-   still installs. Autodetect picks the mode
-   the stick itself was booted in, which is right for almost everyone. [Install variants](../types/install-variants)
-   explains the choice. Nothing else is asked.
+   boot menu on a BIOS machine and alone on a UEFI one. The installer then
+   starts by itself and counts down 10 seconds, naming the disks it is about
+   to erase. Press any key in that time to cancel, and nothing is erased.
+   Otherwise it goes on: **it erases every fixed disk in the machine**.
+   It installs for the mode the stick itself was booted in, UEFI or BIOS.
+   [Install variants](../types/install-variants#uefi-or-bios) explains the
+   two.
 4. Wait. The installer finds every fixed disk, puts them in one encrypted
    volume, downloads the system and installs it, and the screen marks each
    step as it runs. On a machine with a TPM chip one step seals the disk
@@ -64,8 +65,6 @@ own. **It wipes every fixed disk in the machine.**
    banner under it holding the box's address. Open that address in a
    browser on any computer on the same network and follow
    [The first run](first-run).
-
-![The installer's menu under the salmon: press 1 for BIOS, 2 for UEFI or 3 for autodetect, which starts by itself after 30 seconds.](../img/installer-screen-menu.png)
 
 ![The installer's steps under the salmon, the running one marked. This machine has no network yet, so the screen says to plug in a cable, and it has no TPM chip, so it says where the disk key goes.](../img/installer-screen-steps.png)
 

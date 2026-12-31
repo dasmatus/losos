@@ -5,6 +5,7 @@ import { defineMessages } from "./define";
 
 export default defineMessages({
   "profile.page.open": { en: "See the whole profile", sk: "Zobraziť celý profil", de: "Ganzes Profil ansehen" },
+  "profile.page.yours": { en: "Your profile", sk: "Váš profil", de: "Dein Profil" },
   "profile.page.nobody": {
     en: "Nobody on this box is called {name}.",
     sk: "Nikto na tomto boxe sa nevolá {name}.",

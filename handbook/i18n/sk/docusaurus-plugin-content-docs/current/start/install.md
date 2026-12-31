@@ -47,13 +47,13 @@ beží sám. **Vymaže všetky pevné disky v počítači.**
    správy. Nainštalované zariadenie potrebuje Secure Boot vypnutý v každom
    prípade, pretože jeho vlastný zavádzač podpísaný nie je.
 3. Naštartujte z USB kľúča. Počas štartu ukazuje logo LosOS, na počítači
-   s BIOS nad bootovacím menu a na počítači s UEFI samostatne. Potom menu pod
-   logom ponúkne **BIOS**, **UEFI** alebo **autodetect** na klávesoch 1, 2
-   a 3 a po 30 sekundách zvolí autodetect, takže inštalácia prebehne aj bez
-   obsluhy. Autodetect zvolí režim, v ktorom naštartoval samotný USB kľúč,
-   a to je správne takmer pre každého. [Varianty inštalácie](../types/install-variants)
-   túto voľbu vysvetľujú. Na nič iné sa
-   inštalátor nepýta.
+   s BIOS nad bootovacím menu a na počítači s UEFI samostatne. Potom sa
+   inštalátor spustí sám, odpočíta 10 sekúnd a ukáže disky, ktoré sa chystá
+   vymazať. Ak v tom čase stlačíte ľubovoľný kláves, inštalácia sa zruší a nič
+   sa nevymaže. Inak pokračuje: **vymaže všetky pevné disky v počítači**.
+   Inštaluje pre režim, v ktorom naštartoval samotný USB kľúč,
+   UEFI alebo BIOS. [Varianty inštalácie](../types/install-variants#uefi-or-bios)
+   oba vysvetľujú.
 4. Čakajte. Inštalátor nájde všetky pevné disky, spojí ich do jedného
    šifrovaného zväzku, stiahne systém a nainštaluje ho a na obrazovke
    označuje každý krok, ktorý práve beží. Na počítači s čipom TPM jeden krok
@@ -66,8 +66,6 @@ beží sám. **Vymaže všetky pevné disky v počítači.**
    ukazuje lososa a pod ním banner s adresou zariadenia. Otvorte túto adresu
    v prehliadači na ľubovoľnom počítači v tej istej sieti a pokračujte podľa
    [Prvého spustenia](first-run).
-
-![Menu inštalátora pod lososom: stlačte 1 pre BIOS, 2 pre UEFI alebo 3 pre autodetect, ktorý sa po 30 sekundách spustí sám.](@site/docs/img/installer-screen-menu.png)
 
 ![Kroky inštalátora pod lososom, bežiaci krok je označený. Tento počítač ešte nemá sieť, takže obrazovka hovorí, aby ste zapojili kábel, a nemá čip TPM, takže hovorí, kam ide kľúč disku.](@site/docs/img/installer-screen-steps.png)
 

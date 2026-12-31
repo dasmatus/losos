@@ -97,8 +97,10 @@ otvorí jeho stránku.
 
 ## Vlastná profilová stránka \{#profile-page}
 
-Každý na zariadení má svoju profilovú stránku. Otvorí ju **Zobraziť celý
-profil** na karte človeka a na vašej karte rovnaký odkaz otvorí tú vašu.
+Každý na zariadení má svoju profilovú stránku. Tú svoju otvoríte kliknutím na
+svoje meno dole v bočnom paneli a voľbou **Váš profil**. **Usporiadať stránku**
+v časti **Nastavenia > Váš účet** ju otvorí rovno na úpravy. Stránku niekoho
+iného otvorí **Zobraziť celý profil** na jeho karte.
 
 Na svojej stránke zapnete úpravy tlačidlom **Usporiadať stránku**:
 

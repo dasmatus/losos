@@ -328,9 +328,7 @@ pub(crate) fn read_block_devices() -> anyhow::Result<Vec<BlockDev>> {
 /// Whether the installer medium itself was booted in legacy BIOS mode.
 ///
 /// The kernel only creates `/sys/firmware/efi` when the firmware handed it EFI
-/// tables, so its absence is the standard test. The installed system has to
-/// boot the way the machine did, because that is the only firmware proven to
-/// work on it.
+/// tables, so its absence is the standard test.
 #[must_use]
 pub fn booted_in_bios() -> bool {
     !Path::new("/sys/firmware/efi").exists()
@@ -546,6 +544,7 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
                 .current(0)
                 .drives(drives)
                 .tpm(opts.tpm())
+                .secure_boot(secure_boot_state().banner())
                 .network_wait(None)
                 .activity(Some("Preparing installer".into()))
                 .done();
