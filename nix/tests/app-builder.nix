@@ -220,7 +220,7 @@ pkgs.testers.nixosTest {
             first = asked[0]
             assert first["model"] == "${model}", first["model"]
             assert first["messages"][0]["role"] == "system", first["messages"][0]
-            assert "small apps for LosOS" in first["messages"][0]["content"]
+            assert all(words in first["messages"][0]["content"] for words in ("small apps for LosOS", "Slop Sans"))
             assert first["messages"][-1]["content"].startswith("A chore chart for the kids"), first["messages"][-1]
 
         with subtest("the try and the check sent the model back, each with what it found"):

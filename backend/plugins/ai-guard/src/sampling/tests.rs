@@ -1,4 +1,4 @@
-use super::{Budget, Mode};
+use super::{Budget, Mode, Writing};
 
 #[test]
 fn thinking_reasons_within_a_bound_and_plain_does_not_reason() {
@@ -11,6 +11,7 @@ fn thinking_reasons_within_a_bound_and_plain_does_not_reason() {
     );
     assert_eq!(body["options"]["presence_penalty"], 1.5);
     assert_eq!(body["options"]["top_k"], 20);
+    assert_eq!(body["messages"][0]["content"], Writing::with("sys"));
     assert!(body["options"]["stop"]
         .as_array()
         .is_some_and(|stops| !stops.is_empty()));
