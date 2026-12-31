@@ -61,6 +61,8 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
   optionalen Schalter.
 - [Startbewertung](/in-depth/boot-assessment.md). GRUB zählt die Versuche einer
   neuen Generation und kehrt von selbst zur letzten guten zurück.
+- [Der Binär-Cache](/in-depth/binary-cache.md). Wo die gebauten Pakete liegen und
+  was der LosOS-Cache wo speichert.
 - [TPM und der Festplattenschlüssel](/reference/tpm.md). Was der Chip leistet
   und was einer Box ohne ihn fehlt.
 - [Sicherheitsmodell](/reference/security-model.md). Wogegen geschützt wird und wogegen
