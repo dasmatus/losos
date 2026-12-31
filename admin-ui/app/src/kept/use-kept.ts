@@ -95,6 +95,11 @@ export function askShown(about: (key: string) => boolean): void {
   kept.askShown(about);
 }
 
+/** Forget what the box said for the keys `about` takes, none of it on screen. */
+export function forget(about: (key: string) => boolean): void {
+  kept.forget(about);
+}
+
 /** Keep an answer the page read by itself. */
 export function keep<T>(key: string, value: T): void {
   kept.of<T>(key, () => Promise.resolve(value)).put(value);

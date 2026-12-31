@@ -94,6 +94,14 @@ stránke vydania v časti **Assets**.
 </TabItem>
 </Tabs>
 
+### Spustenie aplikácie \{#start-the-app}
+
+Prvýkrát sa aplikácia opýta, ktoré zariadenie je vaše. Odvtedy hneď po
+spustení otvorí zariadenie, ktoré ste použili naposledy. Ak neodpovedá alebo
+ukáže iný certifikát, aplikácia to povie a dá vám vybrať. **Je to iné** ukončí
+čakanie na zariadenie, ktoré odpovedá pomaly. Na iné zariadenie neskôr
+prejdete cez **Prepnúť zariadenie**.
+
 ### Nastavenie počítača z aplikácie \{#set-up-from-the-app}
 
 Na 64-bitovom x86 Linuxe aplikácia, ak nie je z Flatpaku, nastaví aj `losos`,

@@ -11,8 +11,10 @@ mod chunk;
 mod repeats;
 mod sampling;
 mod turn;
+pub mod writing;
 
 pub use chunk::Chunk;
 pub use repeats::Repeats;
 pub use sampling::{Budget, Mode, Penalty};
 pub use turn::{Step, Turn};
+pub use writing::Writing;

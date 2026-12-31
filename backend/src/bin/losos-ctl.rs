@@ -703,8 +703,7 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
     if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
         return install_failed(splash, e);
     }
-    let screen = unlock_choice::Screen::of(splash, interactive);
-    let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso, screen) {
+    let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso) {
         Ok(choice) => choice,
         Err(e) => return install_failed(splash, &e),
     };

@@ -31,6 +31,15 @@ await check('the first answer settles the wait and is kept', async () => {
   assert.equal(answer.held()?.value, 'one');
 });
 
+await check('what is forgotten is asked again, and nothing else', () => {
+  const kept = new Kept();
+  const box = new Box();
+  const [old, other] = [kept.of('git repo ["eva","notes"]', box.load), kept.of('git repo ["eva","beds"]', box.load)];
+  kept.forget((key) => key.includes('notes'));
+  assert.notEqual(kept.of('git repo ["eva","notes"]', box.load), old);
+  assert.equal(kept.of('git repo ["eva","beds"]', box.load), other);
+});
+
 await check('the newest question wins, whichever answer comes last', async () => {
   const box = new Box();
   const answer = new Answer(box.load);

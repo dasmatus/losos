@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::Given;
 use crate::builder::{Config, Kind, Limit, Repair, Request};
+use crate::writing::Writing;
 
 #[test]
 fn the_model_reads_the_request_and_the_widget_file_by_file() {
@@ -51,6 +52,10 @@ fn the_model_reads_the_request_and_the_widget_file_by_file() {
         .as_str()
         .unwrap()
         .starts_with("You write widgets"));
+    assert!(messages[0]["content"]
+        .as_str()
+        .unwrap()
+        .ends_with(Writing::rule()));
     assert_eq!(messages[1]["role"], "user");
     assert_eq!(messages[2]["role"], "assistant");
     assert!(messages[2]["content"]

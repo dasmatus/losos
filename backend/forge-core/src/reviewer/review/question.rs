@@ -3,6 +3,8 @@
 use alloc::format;
 use alloc::string::String;
 
+use losos_ai_guard::Writing;
+
 use crate::reviewer::patch::{FileKind, Piece};
 
 /// The three questions of a review.
@@ -17,8 +19,18 @@ pub(super) enum Question {
 }
 
 impl Question {
+    /// The system prompt, with the rule on wording where the answer is prose.
+    /// `Find` goes without: its answer is a fixed shape about code, and the
+    /// small model reported bugs in correct lines once the rule was there.
+    pub(super) fn system(self) -> String {
+        match self {
+            Question::Find => String::from(self.instructions()),
+            Question::Describe | Question::Overview => Writing::with(self.instructions()),
+        }
+    }
+
     /// What the model is told it is and how it is to answer.
-    pub(super) fn system(self) -> &'static str {
+    fn instructions(self) -> &'static str {
         match self {
             Question::Find => {
                 "\
@@ -74,3 +86,6 @@ Answer with at most two plain sentences on what the pull request does as a whole
         format!("Title: {title}\n\nFiles:\n{}", described.join("\n"))
     }
 }
+
+#[cfg(test)]
+mod tests;
