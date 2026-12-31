@@ -25,6 +25,6 @@ let
     };
 in
 {
-  notes = image "losos-notes" "SITE_ROOT" 8091;
-  wiki = image "losos-wiki" "PAGES_ROOT" 8092;
+  notes = image "notes-site" "SITE_ROOT" 8091;
+  wiki = image "wiki-site" "PAGES_ROOT" 8092;
 }

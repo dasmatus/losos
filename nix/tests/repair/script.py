@@ -7,13 +7,13 @@ x-losos:
   port: 8091
 services:
   web:
-    image: losos-notes:latest # built last week
+    image: notes-site:latest # built last week
     environment:
       SITE_DIR: /site
       NOTES_PASSWORD: {SECRET}
       OWNER_MAIL: matus@home.example
 """
-WIKI = "x-losos:\n  port: 8092\nservices:\n  web:\n    image: losos-wiki:latest\n"
+WIKI = "x-losos:\n  port: 8092\nservices:\n  web:\n    image: wiki-site:latest\n"
 VAULT = "x-losos:\n  port: 8093\nservices:\n  web:\n    image: ghcr.io/example/vault:1\n"
 SOURCE = "/var/lib/losos/apps/{}/source/compose.yaml"
 

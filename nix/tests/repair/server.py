@@ -7,7 +7,7 @@ import json
 import ssl
 import sys
 
-PUBLIC = {"library/losos-notes", "library/losos-wiki"}
+PUBLIC = {"library/notes-site", "library/wiki-site"}
 CERTIFICATE, KEY, KEPT = sys.argv[1:4]
 
 
