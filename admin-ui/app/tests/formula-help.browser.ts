@@ -53,8 +53,9 @@ async function sheet(): Promise<Sheet> {
   await answer('/w1/sheets', [{ id: 's1', name: 'Data', fields }]);
   await answer('/w1/sheets/s1/rows', [{ _row: 1, cells: cells('Bread', 2, 3) }, { _row: 2, cells: cells('Milk', 4, 1.5) }]);
   await answer('/w1/sheets/s1/charts', []);
-  await page.route('**/sheets/api/workbooks/w1/sheets/s1/cells', (route) => {
-    saved.push((route.request().postDataJSON() as { value: unknown }).value);
+  await page.route('**/sheets/api/workbooks/w1/sheets/s1/cells/many', (route) => {
+    const sent = route.request().postDataJSON() as { cells: { value: unknown }[] };
+    saved.push(...sent.cells.map((cell) => cell.value));
     return json(route, 200, { ok: true });
   });
   await page.goto(`${origin}/sheets`);
@@ -78,7 +79,7 @@ console.log('admin-ui formula help checks');
 
 await check('a cell of formulas opens on its formula, offers the columns and saves on Enter', async () => {
   const { page, saved } = await sheet();
-  await page.locator('[data-cell="1:f3"] input').click();
+  await page.locator('[data-cell="1:f3"]').click();
   const cell = line(page, 'Total 1');
   await cell.waitFor();
   assert.equal(await cell.textContent(), '=Qty*Price');
@@ -98,7 +99,7 @@ await check('a cell of formulas opens on its formula, offers the columns and sav
 
 await check('a word that is already whole needs one Enter, and Escape keeps the old formula', async () => {
   const { page, saved } = await sheet();
-  await page.locator('[data-cell="1:f2"] input').click();
+  await page.locator('[data-cell="1:f2"]').click();
   await page.keyboard.press('Tab');
   await page.keyboard.type('=Qty', { delay: 30 });
   await take(page, 'Qty');
@@ -116,7 +117,7 @@ await check('a word that is already whole needs one Enter, and Escape keeps the 
 
 await check('the formula bar marks a column the sheet does not have, and saves when it is left', async () => {
   const { page, saved } = await sheet();
-  await page.locator('[data-cell="1:f3"] input').click();
+  await page.locator('[data-cell="1:f3"]').click();
   const bar = line(page, 'Formula bar');
   await bar.click();
   await clear(page);
