@@ -87,7 +87,7 @@ if AFTER:
 
     with subtest("its file is the owner's own, with one line more"):
         text = box.succeed(f"cat {SOURCE.format('notes')}")
-        for part in ["# Mine, by hand.", "# built last week", SECRET, "SITE_ROOT: /site"]:
+        for part in ["# Mine, by hand.", "# built last week", SECRET, 'SITE_ROOT: "/site"']:
             assert part in text, (part, text)
 
     with subtest("nothing private was sent"):
