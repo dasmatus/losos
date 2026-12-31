@@ -99,6 +99,7 @@ ALPHA = alpha.succeed("ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1"
 
 with subtest("alpha's pages show them"):
     alpha.wait_for_open_port(443)
+    laptop.wait_until_succeeds(f"curl -fsSk https://{ALPHA}/api/setup/claim | grep -q ready", timeout=900)
     claim = json.dumps({"name": "matus", "password": PASSWORD})
     laptop.succeed(
         f"curl -fsSk -X POST https://{ALPHA}/api/setup/claim -H 'Content-Type: application/json' -d '{claim}'"
