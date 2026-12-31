@@ -1,0 +1,32 @@
+/* The LosOS app's own rows on syncing, in Settings › Your account
+ * (screens/settings/app-sync.tsx): each looks as the other rows there do,
+ * and without any the section is not drawn. */
+@layer components {
+  [data-losos-app-section]:not(:has(.losos-app-button)) {
+    display: none;
+  }
+
+  [data-losos-app-section] [data-losos-app-slot] {
+    gap: 0;
+  }
+
+  [data-losos-app-section] [data-losos-app-slot] .losos-app-button {
+    position: relative;
+    min-height: 42px;
+    border-radius: 0;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+
+  [data-losos-app-section] [data-losos-app-slot] .losos-app-button:hover {
+    background: var(--sunk);
+  }
+
+  [data-losos-app-section] [data-losos-app-slot] .losos-app-button:not(:last-child)::after {
+    position: absolute;
+    inset: auto 0 0 14px;
+    height: 1px;
+    background: var(--hair);
+    content: "";
+  }
+}

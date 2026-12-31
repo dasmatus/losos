@@ -428,12 +428,26 @@ path GHCR holds. The proxy reads the three newest releases when it starts, so
 it finds their paths without asking GHCR, and looks up every other path as
 before. The files stay on GHCR. `publish-system.yml` writes the list on a tag.
 To list a release again, run that workflow on `main` with `release` set to its
-tag. The addresses hold passwords, so they are entered by hand:
+tag. The same database has a table of the paths the proxy looked up itself,
+`losos_ghcr_cache_seen`. The proxy fills it as they are asked for and reads it
+when it starts.
+
+The proxy asks GHCR for the signed link of a NAR as soon as it has served the
+narinfo, so the download does not wait for it. When no link is at hand, it
+sends the download to a Neon bucket if the NAR is there. The bucket holds the
+small NARs asked for most: the proxy counts the downloads of each hash and
+copies those NARs in the background. It sends at most 4,000 MB a month from
+the bucket, because the free plan ends at 5 GB. The bucket is in Frankfurt and
+GitHub's runners are in North America, so a link comes first. Every minute the
+proxy also copies its keys in the Key Value to the bucket (`clone/`).
+
+The addresses hold passwords, so they are entered by hand:
 
 | Address of | On Render | In GitHub |
 | ---------- | --------- | --------- |
 | `losos-cache-stats` | `LOSOS_GHCR_CACHE_POSTGRES_URL` | not needed |
 | `losos-release-list` | `LOSOS_GHCR_CACHE_LIST_URL` | secret `NIX_CACHE_LIST_URL` |
+| `losos-cache-nars` (the bucket) | `LOSOS_GHCR_CACHE_BUCKET_URL` | not needed |
 
 `publish-system.yml` (the `rust-binaries` environment) builds the whole
 `#install` toplevel on every push to `main` and tag, and publishes its full

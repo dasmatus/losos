@@ -12,6 +12,8 @@ fn install_references_translate_to_the_sync_workers_runtimes() {
             .summary(String::new())
             .source("LosOS".into())
             .publisher("x".into())
+            .author(None)
+            .author_url(None)
             .verified(None)
             .category(None)
             .install_ref(install_ref.into())

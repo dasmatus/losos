@@ -128,13 +128,32 @@ pre ne zatiaľ nie je.
 
 ### Súbory v tomto zariadení \{#sync-with-the-app}
 
-**Synchronizovať súbory do tohto zariadenia** dole v bočnom paneli aplikácie
-udržiava priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
+V aplikácii otvorte **Nastavenia** > **Váš účet** > **Súbory v tomto
+zariadení** a zvoľte **Synchronizovať súbory do tohto zariadenia**. Aplikácia
+bude udržiavať priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
 súbory v LosOS Cloud, oboma smermi. Funguje v Linuxe, vo Windowse aj na Macu,
-spustí sa znova po prihlásení do počítača a pokračuje aj so zatvorenou
-aplikáciou. Flatpak namiesto neho používa `LosOS boxes` a synchronizuje, kým je
-otvorený. Bočný panel ukazuje stav synchronizácie, kliknutie naň otvorí
-priečinok a **Zastaviť synchronizáciu** ju ukončí a súbory nechá na mieste.
+spustí sa znova po prihlásení do počítača a pokračuje aj so zatvoreným oknom.
+Flatpak namiesto neho používa `LosOS boxes`. To isté miesto ukazuje stav
+synchronizácie, kliknutie naň otvorí priečinok a **Zastaviť synchronizáciu** ju
+ukončí a súbory nechá na mieste.
+
+Kým je synchronizácia zapnutá, aplikácia má ikonu v oznamovacej oblasti, na
+Macu v lište s ponukami: aktuálne, synchronizuje sa, pozastavené alebo
+zastavené chybou. Jej ponuka hovorí, ako je na tom každé zariadenie, a otvorí
+aplikáciu alebo synchronizovaný priečinok. Môžete v nej aj:
+
+- **Pozastaviť synchronizáciu** a **Pokračovať v synchronizácii**, naraz pre
+  všetky zariadenia.
+- Vypnúť **Synchronizovať aj po zatvorení okna**, čo je aj v časti **Súbory v
+  tomto zariadení**. Synchronizácia potom skončí s oknom a aplikácia sa už
+  nespustí po prihlásení.
+- **Ukončiť a zastaviť synchronizáciu**, kým aplikáciu znova neotvoríte alebo
+  sa znova neprihlásite do počítača.
+
+V Linuxe ikona potrebuje prostredie alebo lištu, ktorá takéto ikony ukazuje,
+napríklad KDE Plasma alebo Waybar; GNOME potrebuje rozšírenie AppIndicator.
+Flatpak sa po prihlásení spustí len tam, kde to prostredie pre Flatpaky
+podporuje.
 
 Súbor zmenený na oboch stranách zostane dvakrát: ten zo zariadenia pod svojím
 názvom, váš pod názvom ako `notes (laptop 2026-12-22 16.30).md`. Súbor, ktorý
@@ -153,7 +172,7 @@ Každé zariadenie má v LosOS Cloud v časti **Zariadenia** jeden záznam a jeh
 zmazaním sa synchronizácia skončí. To isté urobí z terminálu
 [`losos sync`](terminal#keep-a-folder-in-sync).
 
-![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a stav synchronizácie dole v bočnom paneli.](@site/docs/img/app-sync.png)
+![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a stav synchronizácie v časti Súbory v tomto zariadení v Nastaveniach.](@site/docs/img/app-sync.png)
 
 ### Okno aplikácie \{#the-apps-window}
 
@@ -198,11 +217,19 @@ Keď sa aplikácia prvýkrát pripojí k zariadeniu, ukáže odtlačok jeho
 certifikátu. Skôr než zvolíte **Áno, rovnaký**, porovnajte ho s tým v časti
 **Prístup** vo webovom rozhraní zariadenia.
 
-**Synchronizovať súbory do tohto zariadenia** je v bočnom paneli aj v telefóne.
+**Synchronizovať súbory do tohto zariadenia** je v telefóne na tom istom
+mieste.
 
 - **Android.** Vaše súbory sú aj v aplikácii Súbory a vo výbere súborov každej
   aplikácie, v časti **LosOS**. Dajú sa tam otvoriť, meniť, pridávať aj mazať.
-  Kým synchronizácia beží, Android ukazuje upozornenie.
+  Kým je synchronizácia zapnutá, Android ukazuje upozornenie s jej stavom, aj
+  so zatvorenou aplikáciou, a môžete ju v ňom pozastaviť.
 - **iPhone a iPad.** Vaše súbory sú v aplikácii Súbory v časti **Na mojom
-  iPhone**, **LosOS**. Keď je aplikácia zatvorená, o čase synchronizácie
-  rozhoduje iOS.
+  iPhone**, **LosOS**. So zapnutým **Synchronizovať aj na pozadí** aplikácia
+  synchronizuje aj za inými aplikáciami a upozornenie ukazuje stav. Aby smela,
+  prehráva ticho, čo spotrebuje trochu batérie a vašu hudbu nezastaví. S
+  vypnutým sa veľké kopírovanie, ktoré ste spustili, v systéme iOS 26 alebo
+  novšom aj tak dokončí na pozadí, inak o čase synchronizácie rozhoduje iOS.
+  Upozornenie môžete v iOS odstrániť potiahnutím; pri ďalšej zmene sa vráti.
+  Zatvorením aplikácie v prepínači aplikácií sa synchronizácia zastaví, kým ju
+  znova neotvoríte.

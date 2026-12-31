@@ -25,6 +25,7 @@ const built = await Bun.build({
   outdir,
   root: `${import.meta.dir}/..`,
   target: "browser",
+  splitting: true,
   plugins: [tailwind, losos({ publicPath: "/", workers: new Map() })],
   define: { "process.env.NODE_ENV": '"development"' },
 });
@@ -89,6 +90,23 @@ try {
     assert.equal(await field(page).getAttribute("data-value"), "a👍b");
     await page.keyboard.insertText("c");
     assert.equal(await field(page).getAttribute("data-value"), "a👍cb", "the caret lands after the emoji");
+    await done();
+  });
+
+  await check("Enter pressed before the list has loaded puts the first hit in once it has", async () => {
+    const { page, done } = await open();
+    const list = Promise.withResolvers<void>();
+    await page.route("**/*", async (route) => {
+      await list.promise;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Emoji", exact: true }).click();
+    await search(page).fill("fish");
+    await search(page).press("Enter");
+    assert.equal(await cells(page).count(), 0, "the list is still on its way");
+    list.resolve();
+    await picker(page).waitFor({ state: "detached", timeout: 5000 });
+    assert.equal(await field(page).getAttribute("data-value"), "🐟");
     await done();
   });
 

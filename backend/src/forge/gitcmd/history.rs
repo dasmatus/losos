@@ -27,6 +27,15 @@ impl Git {
         Ok((code == 0 && found.starts_with(start)).then(|| found.to_string()))
     }
 
+    /// The first parent of `commit`, a whole id: what a merge stands on.
+    pub(crate) fn parent_of(&self, repo: &Path, commit: &str) -> anyhow::Result<Option<String>> {
+        let Some(args) = Commit::parent_args(commit) else {
+            return Ok(None);
+        };
+        let (code, out, _) = self.run_status(repo, &args)?;
+        Ok((code == 0).then(|| out.trim().to_string()))
+    }
+
     pub(crate) fn merge_base(
         &self,
         repo: &Path,

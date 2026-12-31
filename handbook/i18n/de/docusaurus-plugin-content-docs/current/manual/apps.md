@@ -46,7 +46,8 @@ unter Store in der Seitenleiste eine eigene Seite:
 - **Installiert** listet alles, was aus dem Store kam, wohin und wann.
 - **MCP / Assistenten** enthält Add-ons für die Assistenten.
 - **Systemdienste**, **Automatisierung**, **Dateien** und **Medien** enthalten
-  Dienste, die die Box ausführen kann.
+  Dienste, die die Box ausführen kann. **Systemdienste** zeigt alle, nach
+  ihrem Zweck gruppiert.
 - **Fähigkeiten** und **Vorlagen** enthalten Anleitungen für die Assistenten
   und Dokumente für LosOS Office.
 - **Teilen** enthält die Fähigkeiten und Einstellungen, die Leute auf der Box
@@ -71,7 +72,9 @@ zusätzliche Rechte und mit einem eigenen Ordner.
 Die Dienste stammen aus der Liste auf
 [awesome-selfhosted.net](https://awesome-selfhosted.net), deren Namen und
 Beschreibungen unter
-[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) stehen. Jeder
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) stehen. Die
+Spalte Autor führt zu dem Konto auf GitHub oder einer anderen Plattform, unter
+dem der Quellcode des Dienstes liegt. Jeder
 wurde so gestartet, wie eine Box ihn startet, und nur die, deren Seite
 geantwortet hat, werden angeboten. Ein Dienst fehlt, wenn eine LosOS-App
 dieselbe Aufgabe hat, etwa Dateiabgleich, Chat, Mail, Git-Hosting, Notizen,

@@ -23,6 +23,35 @@ await check('each kind of service has its own page', async () => {
   await clean();
 });
 
+await check('the author of a service is a link to their account, on a phone too', async () => {
+  const { page, clean } = await openStore(ground, { view: 'services' });
+  const author = rowOf(page, 'DocuSeal').getByTestId('store-author');
+  await author.waitFor();
+  assert.equal(await author.getAttribute('href'), 'https://github.com/docusealco');
+  assert.equal(await author.textContent(), 'docusealco');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await author.isVisible(), 'the credit stays');
+  assert.ok(await rowOf(page, 'DocuSeal').getByTestId('store-install').isVisible(), 'and so does the button');
+  await clean();
+});
+
+await check('all services together stand under a heading per category', async () => {
+  const { page, clean } = await openStore(ground, { view: 'services' });
+  await rowOf(page, 'DocuSeal').waitFor();
+  const rows = page.locator('[data-testid="store-group"], [data-testid="store-item"]');
+  const read = await rows.evaluateAll((all) =>
+    all.map((row) => row.getAttribute('data-item-id') ?? row.textContent?.trim()),
+  );
+  assert.deepEqual(read, [
+    'Media', 'service-jellyfin', 'Files and documents', 'service-docuseal', 'Automation', 'service-home-assistant',
+  ]);
+  await clean();
+  const media = await openStore(ground, { view: 'media' });
+  await rowOf(media.page, 'Jellyfin').waitFor();
+  assert.equal(await media.page.getByTestId('store-group').count(), 0, 'one category needs no heading');
+  await media.clean();
+});
+
 await check('a service has a name the box takes, and its settings travel with it', async () => {
   const { page, sent, clean } = await openStore(ground, { view: 'services' });
   await rowOf(page, 'DocuSeal').getByTestId('store-install').click();

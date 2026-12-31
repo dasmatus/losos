@@ -2,7 +2,7 @@
 //! name, and the person's own programs (git, a terminal, systemd) are not
 //! there, so the app does itself what `losos` does elsewhere.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(crate) struct Sandbox;
 
@@ -15,7 +15,8 @@ impl Sandbox {
     /// Where the files of the box at `url` are kept: a folder for each box
     /// in the one the Flatpak may write. Not in `~/LosOS`, which a `losos`
     /// outside may sync with the same box.
-    pub(crate) fn folder(home: &Path, url: &str) -> PathBuf {
+    #[cfg(desktop)]
+    pub(crate) fn folder(home: &Path, url: &str) -> std::path::PathBuf {
         let bare = url.split_once("://").map_or(url, |(_, rest)| rest);
         let host = bare.split('/').next().unwrap_or(bare);
         let plain = |letter: char| match letter {

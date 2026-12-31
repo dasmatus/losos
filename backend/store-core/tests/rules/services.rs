@@ -38,6 +38,51 @@ fn every_service_has_an_image_the_box_can_run() {
     }
 }
 
+/// The Store's pages have a heading for these words and no others.
+#[test]
+fn every_service_is_in_a_category_with_a_heading() {
+    for item in list().items() {
+        let category = item.category().as_deref().unwrap_or_default();
+        assert!(
+            matches!(
+                category,
+                "media"
+                    | "files"
+                    | "reading"
+                    | "home"
+                    | "automation"
+                    | "monitoring"
+                    | "databases"
+                    | "programming"
+                    | "other"
+            ),
+            "{}: {category}",
+            item.name()
+        );
+    }
+}
+
+/// The Store credits the author with a link to that account.
+#[test]
+fn every_service_links_to_its_author() {
+    for item in list().items() {
+        let name = item.author().as_deref().unwrap_or_default();
+        let address = item.author_url().as_deref().unwrap_or_default();
+        let forge = address
+            .strip_suffix(&format!("/{name}"))
+            .unwrap_or_default();
+        assert!(!name.is_empty(), "{}", item.name());
+        assert!(
+            matches!(
+                forge,
+                "https://github.com" | "https://gitlab.com" | "https://codeberg.org"
+            ),
+            "{}: {address}",
+            item.name()
+        );
+    }
+}
+
 #[test]
 fn an_image_of_docker_hub_keeps_the_id_boxes_have_recorded() {
     let ids: BTreeSet<String> = list()

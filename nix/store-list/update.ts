@@ -8,7 +8,8 @@
 // image starts on a box is in recipes.json, written by hand and tried: the image was
 // started with no capabilities, one data folder and that port, and its page
 // answered. own.json holds the services whose images the box
-// knows by name. rules.json names what is left out because a LosOS app does
+// knows by name. Each author is the account on GitHub, GitLab or another forge
+// that the source code is in. rules.json names what is left out because a LosOS app does
 // that job, by the list's tags or by the service.
 //
 // It stops when a recipe names a service that is gone, archived or left out,
@@ -17,6 +18,7 @@
 interface Listed {
   name: string;
   description: string;
+  source_code_url: string;
   tags: string[];
   archived?: boolean;
 }
@@ -31,6 +33,8 @@ interface Rules {
 interface Recipe {
   image: string;
   tag?: string;
+  /** For a service whose tags on the list say nothing about what it is for. */
+  category?: string;
   start: Record<string, unknown>;
 }
 
@@ -59,6 +63,14 @@ async function known(): Promise<void> {
   }
 }
 
+/** The account the source code is in: the first part of its address. */
+function author(slug: string, source: string): string {
+  const { origin, pathname } = new URL(source);
+  const [account, repository] = pathname.split("/").filter((part) => part !== "");
+  if (account === undefined || repository === undefined) throw new Error(`${slug} has no account in ${source}`);
+  return `${origin}/${account}`;
+}
+
 async function row(slug: string, recipe: Recipe): Promise<Record<string, unknown>> {
   const file = Bun.file(`${list}/software/${slug}.yml`);
   if (!(await file.exists())) throw new Error(`${slug} is no longer on the list`);
@@ -66,11 +78,12 @@ async function row(slug: string, recipe: Recipe): Promise<Record<string, unknown
   if (listed.archived === true) throw new Error(`${slug} is archived`);
   const app = ours(slug, listed.tags);
   if (app !== undefined) throw new Error(`${slug} does the job of ${app}`);
-  const category = listed.tags.map((tag) => rules.categories[tag.trim()]).find((known) => known !== undefined);
+  const category = recipe.category ?? listed.tags.map((tag) => rules.categories[tag.trim()]).find((known) => known !== undefined);
   return {
     image: recipe.image,
     ...(recipe.tag === undefined ? {} : { tag: recipe.tag }),
     name: listed.name.trim(),
+    author: author(slug, listed.source_code_url),
     summary: listed.description.trim().replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, ""),
     category: category ?? rules.otherwise,
     source: "awesome-selfhosted",

@@ -19,7 +19,7 @@ export function useStoreActions(
     id: `store-${item.id}`,
     title: t("store.installLabel", { name: item.name }),
     icon: Download,
-    words: [item.summary, item.publisher, item.source, item.category ?? ""].join(" "),
+    words: [item.summary, item.publisher, item.author ?? "", item.source, item.category ?? ""].join(" "),
     whenTyped: true,
     hidden: installer === null || shop.disabled || shop.recordsOf(item).length > 0,
     run: () => installer?.open(item),

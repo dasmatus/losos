@@ -4,6 +4,7 @@
 import type { Page, Route } from 'playwright';
 import type { StoreItem, StoreList } from '../src/store/types.ts';
 import { deployedApp, deployedService } from './deployed-fixtures.ts';
+import { service } from './store-fixtures.ts';
 import { stubStoreApi } from './store-stub.ts';
 
 const json = (route: Route, body: unknown) =>
@@ -20,25 +21,11 @@ const madeApps = () => ({
   limits: { apps: 24, nameChars: 40, sourceBytes: 65536, dataBytes: 1048576 },
 });
 
-const service = (name: string, category: string, summary: string): StoreItem => {
-  const slug = name.toLowerCase().replaceAll(' ', '-');
-  return {
-    id: `service-${slug}`,
-    kind: 'service',
-    name,
-    summary,
-    source: 'awesome-selfhosted',
-    publisher: slug,
-    category,
-    installRef: `${slug}/${slug}:latest`,
-  };
-};
-
 const more = (): StoreItem[] => [
-  service('Audiobookshelf', 'media', 'Stream your own audiobooks and podcasts.'),
-  service('FreshRSS', 'web', 'Read the feeds of the sites you follow.'),
-  service('Navidrome', 'media', 'Stream your own music collection.'),
-  service('changedetection.io', 'automation', 'Watch web pages and tell you what changed.'),
+  service('Audiobookshelf', 'media', 'Stream your own audiobooks and podcasts.', 'audiobookshelf'),
+  service('FreshRSS', 'reading', 'Read the feeds of the sites you follow.', 'FreshRSS'),
+  service('Navidrome', 'media', 'Stream your own music collection.', 'navidrome'),
+  service('changedetection.io', 'automation', 'Watch web pages and tell you what changed.', 'dgtlmoon'),
 ];
 
 const template = (slug: string, category: string, name: string, summary: string, country: string): StoreItem => ({

@@ -541,7 +541,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
           {rail && <OfflineSyncStatus rail />}
-          <AppSyncSlot />
+          {me !== null && !paneOpen("account") && <AppSyncSlot />}
           {/* On the rail the bell sits directly above the account button. */}
           <GitAccount />
           <div

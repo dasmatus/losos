@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use super::base::Base;
-use super::status::Status;
+use super::status::{Stage, Status};
 use crate::problem::{Problem, Result};
 use crate::tr;
 
@@ -125,14 +125,20 @@ impl Folder {
     /// When the record cannot be written.
     pub fn want(&self, on: bool) -> Result<()> {
         let mark = self.state.join("wanted");
+        // Turned on is not paused, whatever it was before.
+        self.pause(false)?;
         let done = if on {
             fs::create_dir_all(&self.state)
+                // What stopped it last time is no longer how it is doing.
+                .and_then(|()| {
+                    Status::default()
+                        .with_stage(Stage::Syncing)
+                        .with_folder(self.at.display().to_string())
+                        .save(&self.state)
+                })
                 .and_then(|()| fs::write(mark, format!("{:016x}", rand::random::<u64>())))
         } else {
-            fs::remove_file(mark).or_else(|error| match error.kind() {
-                std::io::ErrorKind::NotFound => Ok(()),
-                _ => Err(error),
-            })
+            Folder::gone(fs::remove_file(mark))
         };
         done.map_err(|error| Problem::new("losos::sync::folder", error.to_string()))
     }
@@ -141,7 +147,12 @@ impl Folder {
     #[must_use]
     pub fn status(&self) -> Status {
         if self.wanted() {
-            Status::load(&self.state)
+            let last = Status::load(&self.state);
+            // Said even before whatever syncs it has heard of the pause.
+            if self.paused() {
+                return last.with_stage(Stage::Paused).with_detail(None);
+            }
+            last
         } else {
             Status::default().with_folder(self.at.display().to_string())
         }

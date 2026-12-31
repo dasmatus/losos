@@ -44,7 +44,8 @@ under Store in the sidebar:
 - **Installed** lists all that came from the Store, where it went and when.
 - **MCP / assistants** holds add-ons for the assistants.
 - **System services**, **Automation**, **Files** and **Media** hold services
-  the box can run.
+  the box can run. **System services** has all of them, grouped by what they
+  are for.
 - **Skills** and **Templates** hold instructions for the assistants and
   documents for LosOS Office.
 - **Sharing** holds the skills and settings people on the box have shared.
@@ -68,7 +69,9 @@ extra privileges and one folder of its own.
 The services are taken from the list at
 [awesome-selfhosted.net](https://awesome-selfhosted.net), whose names and
 descriptions are licensed under
-[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Each one was
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The Author
+column links to the account on GitHub, or another forge, that has the source
+code of the service. Each one was
 started the way a box starts it, and only those whose page answered are
 offered. A service is left out when a LosOS app does the same job, such as
 file sync, chat, mail, Git hosting, notes, photos or office documents, and

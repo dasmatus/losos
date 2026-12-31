@@ -64,6 +64,10 @@ type StoreItem {
   source: String!
   "Who published it."
   publisher: String!
+  "Who wrote it: their account on the forge with the source code. Services only."
+  author: String
+  "The address of that account."
+  authorUrl: String
   "True when the source has checked it; absent or false when nobody has."
   verified: Boolean
   "Free-form grouping ('productivity', 'databases', …), when the source has one."

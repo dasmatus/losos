@@ -33,6 +33,8 @@ pub(crate) enum Action {
     SyncOn,
     SyncOff,
     OpenFolder,
+    /// Whether syncing goes on when the window is closed.
+    Stay,
     ZoomIn,
     ZoomOut,
     ZoomReset,
@@ -121,6 +123,13 @@ impl Frame {
             Action::SyncOn => Sync::turn(window, true),
             Action::SyncOff => Sync::turn(window, false),
             Action::OpenFolder => Sync::open(window)?,
+            #[cfg(desktop)]
+            Action::Stay => {
+                use crate::resident::{Choice, Resident};
+                Resident::chosen(window.app_handle(), Choice::Stay);
+            }
+            #[cfg(mobile)]
+            Action::Stay => Sync::turn_stays(window),
             Action::ZoomIn => Scale::zoom(window, Zoom::In),
             Action::ZoomOut => Scale::zoom(window, Zoom::Out),
             Action::ZoomReset => Scale::zoom(window, Zoom::Reset),

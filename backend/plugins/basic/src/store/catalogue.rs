@@ -1,7 +1,7 @@
 //! The catalogues of the Store, each a table of the things there are
 //! (`super::item` draws one of them).
 
-use super::Store;
+use super::{groups::Group, Store};
 use alloc::{format, vec::Vec};
 use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
@@ -11,9 +11,10 @@ use losos_page::table::Table;
 use losos_page::ui;
 use serde_json::Value;
 
-/// The third column of a catalogue: where its rows come from.
+/// The middle column of a catalogue: where its rows come from.
 #[derive(Clone, Copy)]
-enum Column {
+pub(super) enum Column {
+    Author,
     Publisher,
     Repository,
     Country,
@@ -22,14 +23,24 @@ enum Column {
 impl Column {
     fn title(self) -> &'static str {
         match self {
+            Self::Author => "store.col.author",
             Self::Publisher => "store.col.publisher",
             Self::Repository => "store.col.repository",
             Self::Country => "store.col.country",
         }
     }
 
-    fn field(self) -> &'static str {
+    /// An author is credited on a phone too.
+    pub(super) fn classes(self) -> &'static str {
         match self {
+            Self::Author => "max-w-52 max-sm:max-w-28",
+            _ => "max-w-52 max-sm:hidden",
+        }
+    }
+
+    pub(super) fn field(self) -> &'static str {
+        match self {
+            Self::Author => "author",
             Self::Repository => "source",
             Self::Publisher | Self::Country => "publisher",
         }
@@ -51,6 +62,8 @@ impl Store<'_> {
             .collect();
         let from = if self.asked.view() == StoreView::Skills {
             Column::Repository
+        } else if self.asked.view().whole_box() {
+            Column::Author
         } else {
             Column::Publisher
         };
@@ -102,7 +115,15 @@ impl Store<'_> {
             .filter(|item| self.shelf.records(item).next().is_none())
             .take(6)
             .collect();
-        self.rows(&items, Column::Publisher)
+        let services = items.iter().all(|item| item["kind"] == "service");
+        self.rows(
+            &items,
+            if services {
+                Column::Author
+            } else {
+                Column::Publisher
+            },
+        )
     }
 
     /// The document templates, a fold per kind of letter.
@@ -155,11 +176,23 @@ impl Store<'_> {
         let m = self.messages();
         let mut table = Table::of(&[
             (&m.t("store.col.name"), ""),
-            (&m.t(from.title()), "max-sm:hidden"),
+            (&m.t(from.title()), from.classes()),
         ])
         .with_actions(&m.t("store.col.actions"));
-        for item in items {
-            table.push(self.item(item, from.field()));
+        if self.asked.view() == StoreView::Services {
+            for group in Group::sorted(items) {
+                let heading = Table::group(&m.t(&group.label()), 3)
+                    .attr("data-testid", "store-group")
+                    .attr("data-group", group.category());
+                table.push(heading);
+                for item in group.items() {
+                    table.push(self.item(item, from));
+                }
+            }
+        } else {
+            for item in items {
+                table.push(self.item(item, from));
+            }
         }
         table.drawn("store-catalogue")
     }

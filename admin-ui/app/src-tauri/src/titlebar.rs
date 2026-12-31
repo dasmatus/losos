@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tauri::{Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::agent::Controls;
 
@@ -40,6 +40,35 @@ impl Titlebar {
                 ""
             };
             Self::laid_out(right)
+        }
+    }
+
+    /// The same from any thread: GTK answers on its own alone.
+    pub(crate) fn ask(app: &AppHandle) -> Self {
+        let (say, said) = std::sync::mpsc::channel();
+        let asked = app.run_on_main_thread(move || {
+            let _ = say.send(Self::here());
+        });
+        asked
+            .ok()
+            .and_then(|()| said.recv().ok())
+            .unwrap_or_default()
+    }
+
+    /// Keep `self` for the window made next, and follow the desktop from the
+    /// first one on.
+    pub(crate) fn keep(self, app: &AppHandle) {
+        if let Some(held) = app.try_state::<Mutex<Self>>() {
+            if let Ok(mut now) = held.lock() {
+                *now = self;
+            }
+            return;
+        }
+        app.manage(Mutex::new(self));
+        #[cfg(target_os = "linux")]
+        {
+            let own = app.clone();
+            let _ = app.run_on_main_thread(move || desktop::Desktop::follow(&own));
         }
     }
 
@@ -76,11 +105,11 @@ impl Titlebar {
 
     /// Keep `self` and put it into the page.
     #[cfg(target_os = "linux")]
-    pub(crate) fn change(self, window: &WebviewWindow) {
-        if let Ok(mut now) = window.state::<Mutex<Self>>().lock() {
-            *now = self;
+    pub(crate) fn change(self, app: &AppHandle) {
+        self.keep(app);
+        if let Some(window) = app.get_webview_window("main") {
+            Self::tell(&window);
         }
-        Self::tell(window);
     }
 
     /// Put the buttons as they are now into the page, which may have

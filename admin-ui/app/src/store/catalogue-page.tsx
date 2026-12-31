@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n-react";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
 import { GateNotice, GateReading } from "./gate";
+import { serviceGroups } from "./service-groups";
 import { mcpsRead, servicesRead, useCatalogue } from "./use-catalogue";
 import { useInstaller } from "./use-installer";
 import { useStoreActions } from "./use-store-actions";
@@ -49,7 +50,7 @@ function ListFrom() {
   );
 }
 
-/** Every service, or the ones of the view's category. */
+/** Every service, grouped by what it is for, or the ones of the view's category. */
 export function ServicesPage({ view }: { view: StoreViewMeta }) {
   const t = useT();
   const catalogue = useCatalogue(servicesRead);
@@ -66,7 +67,13 @@ export function ServicesPage({ view }: { view: StoreViewMeta }) {
       <CatalogueState catalogue={catalogue} items={items}>
         {(shown) => (
           <>
-            <CatalogueTable items={shown} from="publisher" fromLabel={t("store.col.publisher")} installer={installer} />
+            <CatalogueTable
+              items={shown}
+              groups={category === undefined ? serviceGroups(shown) : undefined}
+              from="author"
+              fromLabel={t("store.col.author")}
+              installer={installer}
+            />
             <ListFrom />
           </>
         )}

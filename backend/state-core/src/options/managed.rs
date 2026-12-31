@@ -2,7 +2,7 @@
 
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::{Alias, OptionDoc, OptionsDoc};
@@ -15,15 +15,27 @@ use crate::overrides::Overrides;
 pub struct Keeper {
     /// The gateway sets it. A document that does not say keeps the option
     /// with the box.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "Keeper::said")]
     managed: bool,
     /// Managed, but with a value of its own on each box.
-    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[serde(
+        default,
+        deserialize_with = "Keeper::said",
+        skip_serializing_if = "core::ops::Not::not"
+    )]
     per_box: bool,
     /// Why the gateway may not set it: `updates`, `secrets`, `link`,
     /// `access`, `outside`, `folders` or `fixed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     owner_only: Option<String>,
+}
+
+impl Keeper {
+    /// GraphQL answers a field the document leaves out with `null`, and the
+    /// page hands its answer to the settings help as it came.
+    fn said<'de, D: Deserializer<'de>>(answer: D) -> Result<bool, D::Error> {
+        Option::<bool>::deserialize(answer).map(Option::unwrap_or_default)
+    }
 }
 
 impl OptionDoc {

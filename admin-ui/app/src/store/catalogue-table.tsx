@@ -1,10 +1,11 @@
+import * as React from "react";
 import { Explained } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
-import { KeylineIcon } from "@/lib/icon";
-import { CircleCheck } from "@keyline-icons/react";
+import { ItemFrom, type FromColumn } from "./item-from";
 import { useShop } from "./shop";
+import type { ServiceGroup } from "./service-groups";
 import type { StoreInstalled, StoreItem } from "./types";
 import type { Installer } from "./use-installer";
 
@@ -13,8 +14,10 @@ import type { Installer } from "./use-installer";
 
 export interface CatalogueTableProps {
   items: readonly StoreItem[];
-  /** The third column: who published it, or the repository it is in. */
-  from: "publisher" | "source";
+  /** The same items under a heading each; without it they are one list. */
+  groups?: readonly ServiceGroup[];
+  /** The middle column: who wrote or published it, or the repository it is in. */
+  from: FromColumn;
   fromLabel: string;
   installer: Installer;
   /** Nothing of this kind can be added right now; the page says why. */
@@ -23,38 +26,55 @@ export interface CatalogueTableProps {
   installedAction?: (item: StoreItem, record: StoreInstalled) => React.ReactNode;
 }
 
-export function CatalogueTable({ items, from, fromLabel, installer, blocked = false, installedAction }: CatalogueTableProps) {
+export function CatalogueTable({ items, groups, from, fromLabel, installer, blocked = false, installedAction }: CatalogueTableProps) {
   const t = useT();
+  // An author is credited on a phone too.
+  const fromClass = from === "author" ? "max-w-52 max-sm:max-w-28" : "max-w-52 max-sm:hidden";
+  const row = (item: StoreItem) => (
+    <TableRow key={item.id} data-testid="store-item" data-item-id={item.id} data-kind={item.kind}>
+      <TableCell className="w-full max-w-0">
+        <ItemName item={item} />
+      </TableCell>
+      <TableCell className={fromClass}>
+        <ItemFrom item={item} from={from} />
+      </TableCell>
+      <TableCell className="py-1.5 text-right">
+        <ItemAction item={item} installer={installer} blocked={blocked} installedAction={installedAction} />
+      </TableCell>
+    </TableRow>
+  );
   return (
     <Table data-testid="store-catalogue">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead>{t("store.col.name")}</TableHead>
-          <TableHead className="max-sm:hidden">{fromLabel}</TableHead>
+          <TableHead className={from === "author" ? undefined : "max-sm:hidden"}>{fromLabel}</TableHead>
           <TableHead>
             <span className="sr-only">{t("store.col.actions")}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {items.map((item) => (
-          <TableRow key={item.id} data-testid="store-item" data-item-id={item.id} data-kind={item.kind}>
-            <TableCell className="w-full max-w-0">
-              <ItemName item={item} />
-            </TableCell>
-            <TableCell className="max-w-52 max-sm:hidden">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{item[from]}</span>
-                {item.verified === true && <Verified />}
-              </span>
-            </TableCell>
-            <TableCell className="py-1.5 text-right">
-              <ItemAction item={item} installer={installer} blocked={blocked} installedAction={installedAction} />
-            </TableCell>
-          </TableRow>
-        ))}
+        {groups === undefined
+          ? items.map(row)
+          : groups.map((group) => (
+              <React.Fragment key={group.id}>
+                <GroupHeading label={t(group.labelKey)} id={group.id} />
+                {group.items.map(row)}
+              </React.Fragment>
+            ))}
       </TableBody>
     </Table>
+  );
+}
+
+function GroupHeading({ label, id }: { label: string; id: string }) {
+  return (
+    <TableRow className="hover:bg-transparent" data-testid="store-group" data-group={id}>
+      <th colSpan={3} scope="colgroup" className="px-3.5 pt-7 pb-2 text-left text-[15px] font-semibold text-ink">
+        {label}
+      </th>
+    </TableRow>
   );
 }
 
@@ -64,21 +84,6 @@ function ItemName({ item }: { item: StoreItem }) {
     <Explained text={item.summary}>
       <span className="block w-fit max-w-full truncate font-medium text-ink">{item.name}</span>
     </Explained>
-  );
-}
-
-function Verified() {
-  const t = useT();
-  return (
-    <KeylineIcon
-      icon={CircleCheck}
-      size={14}
-      strokeWidth={1.5}
-      color="currentColor"
-      className="shrink-0 text-ok"
-      role="img"
-      aria-label={t("store.verified")}
-    />
   );
 }
 
