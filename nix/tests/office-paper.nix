@@ -17,7 +17,6 @@
 #   * with `beforeUi` given, the box switches to the admin UI as it was
 #     before (specialisation `before`) for the pictures' "before" column.
 #     The flake check runs without it.
-#
 # nix/cluster.nix is not imported. The admin UI is built without LosOS Lab,
 # as in nix/tests/notes.nix.
 {
@@ -52,6 +51,7 @@ let
     fileset = lib.fileset.unions [
       ./office-paper-shots.ts
       ./office-paper-opened.ts
+      ./office-paper-present.ts
     ];
   };
 
