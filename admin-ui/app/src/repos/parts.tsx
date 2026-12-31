@@ -136,7 +136,7 @@ export function BranchPicker({
     <NativeSelect aria-label={label} value={shown} onChange={(e) => pick(e.target.value)} className={className}>
       {names.map((n) => (
         <NativeSelectOption key={n} value={n}>
-          {n}
+          {/^[0-9a-f]{40}$/u.test(n) ? n.slice(0, 7) : n}
         </NativeSelectOption>
       ))}
     </NativeSelect>

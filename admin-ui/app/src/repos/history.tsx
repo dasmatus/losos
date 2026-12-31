@@ -3,9 +3,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
-import { type Commit, type Repo } from "./api";
+import type { Repo } from "./api";
+import { commitAddress } from "./commit/address";
+import { CommitTable } from "./commit/table";
 import { when, whenFull } from "./format";
-import { BranchPicker, ErrorAlert, RepoHeader, Sha, WithRepo } from "./parts";
+import { BranchPicker, ErrorAlert, RepoHeader, WithRepo } from "./parts";
 import { ask } from "./questions";
 import { useRead } from "./use-read";
 import { gp } from "./paths";
@@ -41,43 +43,9 @@ function Commits({ repo }: { repo: Repo }) {
       ) : commits.data.length === 0 ? (
         <p className="text-[13px] text-ink">{t("git.commits.none")}</p>
       ) : (
-        <CommitTable commits={commits.data} />
+        <CommitTable repo={repo} branch={asked} commits={commits.data} />
       )}
     </div>
-  );
-}
-
-export function CommitTable({ commits }: { commits: readonly Commit[] }) {
-  const t = useT();
-  return (
-    <Table data-commits>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          <TableHead>{t("git.commits.col.subject")}</TableHead>
-          <TableHead className="max-md:hidden">{t("git.commits.col.author")}</TableHead>
-          <TableHead className="max-sm:hidden">{t("git.commits.col.date")}</TableHead>
-          <TableHead className="w-0">{t("git.commits.col.id")}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {commits.map((c) => (
-          <TableRow key={c.sha}>
-            <TableCell className="max-w-96 truncate font-medium text-ink" title={c.body || c.subject}>
-              {c.subject}
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-ink max-md:hidden" title={c.author.email}>
-              {c.author.name}
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(c.date)}>
-              {when(c.date)}
-            </TableCell>
-            <TableCell>
-              <Sha sha={c.sha} />
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }
 
@@ -121,7 +89,11 @@ function Branches({ repo }: { repo: Repo }) {
                     {b.default && <Badge variant="local">{t("git.branches.default")}</Badge>}
                   </span>
                 </TableCell>
-                <TableCell className="max-w-80 truncate text-ink max-md:hidden">{b.commit.subject}</TableCell>
+                <TableCell className="max-w-80 truncate text-ink max-md:hidden">
+                  <Link to={commitAddress(repo, b.commit.sha, b.name)} className="hover:underline">
+                    {b.commit.subject}
+                  </Link>
+                </TableCell>
                 <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(b.commit.date)}>
                   {when(b.commit.date)}
                 </TableCell>

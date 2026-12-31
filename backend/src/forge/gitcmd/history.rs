@@ -36,6 +36,18 @@ impl Git {
         Ok((code == 0).then(|| out.trim().to_string()))
     }
 
+    /// Every parent of `commit`, a whole id; none for a first commit.
+    pub(crate) fn parents_of(&self, repo: &Path, commit: &str) -> anyhow::Result<Vec<String>> {
+        let out = self.run(repo, &Commit::parents_args(commit))?;
+        Ok(out.lines().map(str::to_string).collect())
+    }
+
+    /// The tree of files `commit`, a whole id, holds.
+    pub(crate) fn tree_of(&self, repo: &Path, commit: &str) -> anyhow::Result<String> {
+        let out = self.run(repo, &Commit::tree_args(commit))?;
+        Ok(out.trim().to_string())
+    }
+
     pub(crate) fn merge_base(
         &self,
         repo: &Path,

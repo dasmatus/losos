@@ -112,6 +112,18 @@ speedrun clone https://<name>.local/repos/notshared/notes
 speedrun sync push https://<name>.local/repos/notshared/notes
 ```
 
+## Commits
+
+Click a commit to open its page, from **Commits**, from the last commit of a
+branch, or from a pull request. The page shows who made the commit and when,
+its whole message, its parent, and every line it changed.
+
+- **Files at this commit** shows the repository's files as they were then.
+- **Go back to this commit** puts all files of the branch back to how they
+  were at that commit. LosOS Repos adds a new commit for it, so the later
+  commits stay in the history, and you can go back to one of those the same
+  way. Only people who can push see it.
+
 ## Issues
 
 The issue tracker at **Issues** in the sidebar keeps the bugs, tasks and
