@@ -10,6 +10,12 @@ def refusals(profile):
     )
 
 
+def open_files(limits):
+    """The soft and the hard limit in a copy of /proc/PID/limits."""
+    words = box.succeed(f"grep '^Max open files' {limits}").split()
+    return int(words[3]), int(words[4])
+
+
 # One at a time: two first starts of containerd at once crawl under TCG.
 for machine in (box, plain):
     boot(machine)
@@ -88,10 +94,14 @@ with subtest("krun's monitor runs in its own profile, which refuses it nothing")
     box.succeed("systemctl restart losos-docker-notshared")
     box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
     # Emulated KVM ends the machine within seconds, so the watch starts first.
-    seen = "ps -eo label:40,comm | grep -q '^losos-container-vm (enforce) *VM:'"
-    box.succeed(f"(until {seen}; do sleep 0.1; done; touch /tmp/vm-seen) >/dev/null 2>&1 &")
+    # Its limits are read at once: one file is open for each the machine uses.
+    seen = "ps -eo pid,label:40,comm | grep -m1 'losos-container-vm (enforce) *VM:'"
+    limits = "cat /proc/$1/limits >/tmp/vm-limits && touch /tmp/vm-seen"
+    box.succeed(f"(until found=$({seen}) && set -- $found && {limits}; do sleep 0.1; done) >/dev/null 2>&1 &")
     box.succeed(f"{DOCKER} run -d --network host --runtime krun --name vm tiny:1")
     box.wait_until_succeeds("test -e /tmp/vm-seen", timeout=60)
+    soft, hard = open_files("/tmp/vm-limits")
+    assert soft == hard >= 524288, (soft, hard)
     assert refusals("losos-container-vm") == "", refusals("losos-container-vm")
     box.fail(f"{DOCKER} exec vm true")
     box.succeed(f"{DOCKER} rm -f vm")
@@ -104,6 +114,8 @@ with subtest("a container given /dev/kvm is not put inside another machine"):
         label = box.succeed(f"{DOCKER} exec machine {command} {LABEL}").strip()
         assert label == "losos-container (enforce)", label
     box.succeed(f"{DOCKER} exec machine sh -c ': <>/dev/kvm'")
+    box.succeed(f"{DOCKER} exec machine cat /proc/1/limits > /tmp/machine-limits")
+    assert open_files("/tmp/machine-limits")[0] == 1024, open_files("/tmp/machine-limits")
     box.succeed(f"{DOCKER} rm -f machine")
     box.wait_until_fails(
         "ls -d /sys/fs/cgroup/user.slice/*/user@*.service/user.slice/docker-*.scope", timeout=60
