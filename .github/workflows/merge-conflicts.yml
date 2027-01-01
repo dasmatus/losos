@@ -5,13 +5,14 @@ name: merge-conflicts
 # conflict and leaves a comment. This bot picks those pull requests up
 # (.github/scripts/merge-conflicts.ts) and, one job per pull request, merges
 # the base in and has OpenCode settle the conflicted hunks:
-#   - OpenCode runs on its free tier, which needs no account and no key.
-#     The model is an input; the default is one of the free ones.
+#   - OpenCode runs on its free tier, which needs no account and no key
+#     (.github/actions/opencode). The model is an input; when it does not
+#     answer, the other free ones are asked.
 #   - OpenCode sees the tree and nothing else. No token is in its
 #     environment, it may read and edit files but not run commands or
 #     fetch pages (/etc/opencode/opencode.json, which outranks any config in
-#     the tree), and --pure loads no plugin. A tree that carries its own
-#     OpenCode config or plugins is refused.
+#     the tree). A tree that carries its own OpenCode config or plugins is
+#     refused.
 #   - Lock files are not given to the model: the base's copy is taken and
 #     regenerated from the merged manifests (bun install, cargo metadata),
 #     and fix-hashes.py then refreshes the Nix hashes that pin them.
@@ -122,15 +123,11 @@ jobs:
         working-directory: branch
         run: bash ../bot/.github/scripts/merge-conflicts-merge.sh
 
-      - name: install OpenCode with a locked-down config
+      - uses: ./bot/.github/actions/opencode
         if: steps.merge.outputs.files != ''
-        run: |
-          set -euo pipefail
-          npm install --global --no-fund --no-audit opencode-ai@1.19.6
-          sudo mkdir -p /etc/opencode
-          sudo cp bot/.github/scripts/merge-conflicts-opencode.json /etc/opencode/opencode.json
 
       - name: let OpenCode resolve the conflicted files
+        id: ask
         if: steps.merge.outputs.files != ''
         working-directory: branch
         env:
@@ -138,9 +135,8 @@ jobs:
         run: |
           set -euo pipefail
           prompt="$(cat ../bot/.github/scripts/merge-conflicts-prompt.md)"
-          # shellcheck disable=SC2086
-          timeout 40m opencode run --pure --auto --model "$MODEL" \
-            "$prompt Files: $FILES" | tail -n 40
+          ANSWERED="$RUNNER_TEMP/model" losos-opencode "$prompt Files: $FILES"
+          echo "model=$(cat "$RUNNER_TEMP/model")" >>"$GITHUB_OUTPUT"
 
       - name: check the result and commit it
         id: check
@@ -173,6 +169,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           NUMBER: ${{ matrix.pull.number }}
           RESOLVED: ${{ steps.merge.outputs.files }}
+          ANSWERED: ${{ steps.ask.outputs.model }}
           LOCKS: ${{ steps.merge.outputs.locks }}
         run: |
           set -euo pipefail
@@ -185,6 +182,6 @@ jobs:
           # next pass starts again from the new tip.
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth}" \
             push origin "HEAD:refs/heads/$HEAD"
-          body="Merged \`$BASE\` into this branch. OpenCode ($MODEL) resolved the conflicts in: ${RESOLVED:-none}."
+          body="Merged \`$BASE\` into this branch. OpenCode ($ANSWERED) resolved the conflicts in: ${RESOLVED:-none}."
           [ -z "$LOCKS" ] || body="$body Regenerated from the merged manifests: $LOCKS."
           gh api "repos/$GH_REPO/issues/$NUMBER/comments" -f body="$body Please check those hunks."

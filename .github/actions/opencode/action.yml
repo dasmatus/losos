@@ -1,0 +1,22 @@
+# Installs OpenCode for a workflow and puts `losos-opencode` on the PATH
+# (./ask.sh): one prompt in, files edited in the current directory, the
+# model's last words out. Shared by merge-conflicts.yml, opencode-issues.yml
+# and opencode-babysit.yml.
+#
+# It runs on OpenCode's free models, which need no account and no key. What
+# it may do is in .github/scripts/merge-conflicts-opencode.json, installed as
+# the machine's managed config, which outranks any other: read and edit files
+# of the checkout, no commands, no web. A config or plugin in the checkout
+# itself is not read.
+name: OpenCode
+description: Install OpenCode with the locked-down config, as `losos-opencode`.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        npm install --global --no-fund --no-audit opencode-ai@1.19.6
+        sudo install -Dm644 "$GITHUB_ACTION_PATH/../../scripts/merge-conflicts-opencode.json" /etc/opencode/opencode.json
+        sudo install -Dm644 "$GITHUB_ACTION_PATH/../../../modules/repair/limit.ts" /etc/opencode/limit.ts
+        sudo install -Dm755 "$GITHUB_ACTION_PATH/ask.sh" /usr/local/bin/losos-opencode

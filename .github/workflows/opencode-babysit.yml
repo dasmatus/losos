@@ -1,0 +1,185 @@
+name: opencode-babysit
+
+# A second OpenCode looks after the pull requests opencode-issues.yml opens.
+# When a check fails that is green on main, or a maintainer leaves a review,
+# it gets the logs and the reviews, changes the branch until the checks pass
+# (.github/scripts/opencode/fix.sh), and the result is pushed.
+#
+#   - Conflicts are merge-conflicts.yml's, and a branch that fell behind is
+#     branch-update.yml's. Both take these pull requests like any other.
+#   - Only reviews and line comments by people who may write to the repository
+#     count. Anyone may comment here, so nobody else's words reach the model.
+#   - Only branches named bot/issue-<issue>-<run> of this repository.
+#   - One round per commit for failed checks, five rounds in all. Each ends
+#     with a comment, which is also how the rounds are counted.
+#   - The jobs are split as in opencode-issues.yml: the one that runs the
+#     branch's code has a token that only reads.
+# The label `no-opencode` keeps it off a pull request. It never merges one.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+  schedule:
+    - cron: "52 * * * *"
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: "Only this pull request (number)."
+        type: string
+        default: ""
+
+concurrency:
+  group: opencode-babysit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pick:
+    name: "bot: find pull requests that need work"
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       startsWith(github.event.workflow_run.head_branch, 'bot/issue-'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      pulls: ${{ steps.pick.outputs.pulls }}
+    steps:
+      # The default branch's scripts, never the pull request's.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: list them
+        id: pick
+        env:
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL: ${{ inputs.pull }}
+        run: bun .github/scripts/opencode/babysit.ts pick >>"$GITHUB_OUTPUT"
+
+  mend:
+    name: "bot: mend #${{ matrix.pull.number }}"
+    needs: pick
+    if: needs.pick.outputs.pulls != '[]' && needs.pick.outputs.pulls != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        pull: ${{ fromJSON(needs.pick.outputs.pulls) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: bot
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.pull.head }}
+          path: branch
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - uses: ./bot/.github/actions/setup-nix
+      - uses: ./bot/.github/actions/opencode
+      - name: collect the logs and the reviews
+        env:
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL: ${{ matrix.pull.number }}
+        run: bun bot/.github/scripts/opencode/babysit.ts prompt "$RUNNER_TEMP/round"
+      - name: let OpenCode mend it, and check the change
+        working-directory: branch
+        run: |
+          git rev-parse HEAD >"$RUNNER_TEMP/base"
+          bash ../bot/.github/scripts/opencode/fix.sh "$RUNNER_TEMP/round/prompt.md" "$RUNNER_TEMP/result"
+          cp "$RUNNER_TEMP/base" "$RUNNER_TEMP/result/base"
+          cp "$RUNNER_TEMP/round/comment.md" "$RUNNER_TEMP/result/comment.md"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opencode-pull-${{ matrix.pull.number }}
+          path: ${{ runner.temp }}/result
+          retention-days: 7
+
+  publish:
+    name: "bot: push to #${{ matrix.pull.number }}"
+    needs: [pick, mend]
+    if: >-
+      always() && needs.pick.outputs.pulls != '[]' && needs.pick.outputs.pulls != '' &&
+      needs.mend.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pull: ${{ fromJSON(needs.pick.outputs.pulls) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: bot
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.pull.head }}
+          path: branch
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - uses: actions/download-artifact@v8
+        with:
+          name: opencode-pull-${{ matrix.pull.number }}
+          path: result
+      - name: push the change
+        if: hashFiles('result/fix.patch') != ''
+        env:
+          TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+          HEAD: ${{ matrix.pull.head }}
+        working-directory: branch
+        run: |
+          set -euo pipefail
+          # The commit it was written on. If the branch has moved, the push
+          # is refused and the next run starts from the new tip.
+          base="$(cat ../result/base)"
+          [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+          git checkout -q --detach "$base"
+          bash ../bot/.github/scripts/opencode/push.sh "$PWD/../result" "$HEAD" "fix: mend what the checks or the reviews found"
+      - name: say on the pull request what was done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ matrix.pull.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$(cat result/outcome)" = silent ]; then
+            echo "::warning::No free model answered; the next run asks again."
+            exit 0
+          fi
+          bun bot/.github/scripts/opencode/round-comment.ts result >comment.md
+          gh api "repos/$GH_REPO/issues/$NUMBER/comments" -F body=@comment.md >/dev/null
