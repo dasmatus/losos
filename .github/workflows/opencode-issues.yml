@@ -130,10 +130,12 @@ jobs:
   publish:
     name: "bot: open the pull request for #${{ matrix.issue.number }}"
     needs: [pick, fix]
-    # always(): one issue that fails must not hold back the other.
+    # always(): one issue that fails must not hold back the other. Only a run by
+    # hand has inputs: elsewhere `inputs.publish` is empty, which equals false.
     if: >-
       always() && needs.pick.outputs.issues != '[]' && needs.pick.outputs.issues != '' &&
-      needs.fix.result != 'cancelled' && inputs.publish != false
+      needs.fix.result != 'cancelled' &&
+      (github.event_name != 'workflow_dispatch' || inputs.publish)
     runs-on: ubuntu-latest
     permissions:
       contents: read
