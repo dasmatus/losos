@@ -4,7 +4,8 @@ use std::net::{TcpListener, UdpSocket};
 
 /// A free TCP port. The UDP port of the same number is held as long as this
 /// lives, so no test beside this one is given it before lososd binds it, and
-/// none talks to another test's daemon.
+/// none talks to another test's daemon. A stand-in server takes its port here
+/// too, or it can land on one that a daemon is about to bind.
 pub(super) struct HeldPort {
     marker: UdpSocket,
 }

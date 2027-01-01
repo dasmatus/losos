@@ -12,7 +12,7 @@ struct Registrar {
 
 impl Registrar {
     fn start(status: u16, body: &'static str) -> Registrar {
-        let socket = TcpListener::bind("127.0.0.1:0").unwrap();
+        let socket = TcpListener::bind(("127.0.0.1", HeldPort::new().number())).unwrap();
         let url = format!("http://{}", socket.local_addr().unwrap());
         let (seen, asked) = std::sync::mpsc::channel();
         std::thread::spawn(move || {

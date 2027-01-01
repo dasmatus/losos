@@ -12,7 +12,7 @@ struct Shop {
 
 impl Shop {
     fn open(package: &'static [u8], given: &'static [u8]) -> Shop {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", HeldPort::new().number())).unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let registry = Self::zipped(&Self::registry());
         let sums = format!(
