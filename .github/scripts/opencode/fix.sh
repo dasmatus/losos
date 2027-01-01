@@ -40,7 +40,8 @@ placeholders() {
 # Build flake outputs. A hash OpenCode could not know is a placeholder that
 # Nix names in its error beside the real one; put those in and build again.
 # All of one round go in together: every round downloads the sources anew,
-# and servers limit that.
+# and servers limit that. Only files of the change are touched: the
+# placeholders also stand in the prompts beside this script.
 build() {
   local wanted got found
   for _ in 1 2 3 4; do
@@ -48,7 +49,7 @@ build() {
     found="$(placeholders)"
     [ -n "$found" ] || return 1
     while read -r wanted got; do
-      grep -rlF --exclude-dir=.git -- "$wanted" . | xargs -r sed -i "s|$wanted|$got|g"
+      git diff --cached --name-only --diff-filter=d -z | xargs -0r sed -i "s|$wanted|$got|g" --
     done <<<"$found"
     git add -A
   done
