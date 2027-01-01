@@ -13,7 +13,7 @@ test("an ordinary change passes", () => {
 
 test("the workflows, the gates and the agents' instructions are closed", () => {
   const closed = [
-    ".github/workflows/ci.yml", "CLAUDE.md", ".claude/settings.json", "opencode.json", "admin-ui/app/.opencode/plugin/a.ts",
+    ".github/workflows/ci.yml", "CLAUDE.md", ".claude/settings.json", "opencode.json", "bunfig.toml", "admin-ui/app/.opencode/plugin/a.ts",
     "nix/check-code.ts", "nix/hooks/pre-push", "nix/line-limit.json", "nix/rule-debt/rules.json", "flake.lock", "admin-ui/tui/release-key.pem",
   ];
   for (const path of closed) expect(problems(path)).toHaveLength(1);

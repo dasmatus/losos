@@ -12,7 +12,8 @@ name: opencode-issues
 #
 # Three jobs, so that no job has both a secret and code a model wrote:
 #   pick     lists the issues.
-#   fix      asks OpenCode and runs the checks (fix.sh). Its token only reads.
+#   fix      asks OpenCode and runs the checks (fix.sh). Its token only reads,
+#            and both run as an account of their own (guest.sh).
 #   publish  has the push token. It runs no code from the change, and refuses
 #            one that touches the workflows, the gates, a lock file or the
 #            agents' instructions (patch-guard.ts).
@@ -115,12 +116,11 @@ jobs:
           cat "$RUNNER_TEMP/sources.md" >>"$RUNNER_TEMP/prompt.md"
       - name: let OpenCode fix it, and check the fix
         env:
+          REPO: ${{ github.repository }}
           MODEL: ${{ inputs.model }}
           TARGET: ${{ matrix.issue.target }}
         run: |
-          git rev-parse HEAD >"$RUNNER_TEMP/base"
-          bash .github/scripts/opencode/fix.sh "$RUNNER_TEMP/prompt.md" "$RUNNER_TEMP/result"
-          cp "$RUNNER_TEMP/base" "$RUNNER_TEMP/result/base"
+          bash .github/scripts/opencode/guest.sh "$(git rev-parse HEAD)" "$RUNNER_TEMP/prompt.md" "$RUNNER_TEMP/result"
       - uses: actions/upload-artifact@v7
         with:
           name: opencode-issue-${{ matrix.issue.number }}

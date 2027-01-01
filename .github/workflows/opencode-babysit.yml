@@ -92,12 +92,6 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           path: bot
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ matrix.pull.head }}
-          path: branch
-          fetch-depth: 0
-          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.2"
@@ -109,12 +103,16 @@ jobs:
           REPO: ${{ github.repository }}
           PULL: ${{ matrix.pull.number }}
         run: bun bot/.github/scripts/opencode/babysit.ts prompt "$RUNNER_TEMP/round"
+      # The branch's code never lands in this account's own folders: the
+      # guest clones it itself.
       - name: let OpenCode mend it, and check the change
-        working-directory: branch
+        env:
+          REPO: ${{ github.repository }}
+          HEAD: ${{ matrix.pull.head }}
         run: |
-          git rev-parse HEAD >"$RUNNER_TEMP/base"
-          bash ../bot/.github/scripts/opencode/fix.sh "$RUNNER_TEMP/round/prompt.md" "$RUNNER_TEMP/result"
-          cp "$RUNNER_TEMP/base" "$RUNNER_TEMP/result/base"
+          set -euo pipefail
+          tip="$(git -C bot ls-remote origin "refs/heads/$HEAD" | cut -f1)"
+          bash bot/.github/scripts/opencode/guest.sh "$tip" "$RUNNER_TEMP/round/prompt.md" "$RUNNER_TEMP/result"
           cp "$RUNNER_TEMP/round/comment.md" "$RUNNER_TEMP/result/comment.md"
       - uses: actions/upload-artifact@v7
         with:
@@ -142,12 +140,6 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           path: bot
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ matrix.pull.head }}
-          path: branch
-          fetch-depth: 0
-          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.2"
@@ -160,15 +152,16 @@ jobs:
         env:
           TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
           HEAD: ${{ matrix.pull.head }}
-        working-directory: branch
         run: |
           set -euo pipefail
           # The commit it was written on. If the branch has moved, the push
           # is refused and the next run starts from the new tip.
-          base="$(cat ../result/base)"
+          base="$(cat result/base)"
           [[ "$base" =~ ^[0-9a-f]{40}$ ]]
-          git checkout -q --detach "$base"
-          bash ../bot/.github/scripts/opencode/push.sh "$PWD/../result" "$HEAD" "fix: mend what the checks or the reviews found"
+          git -C bot fetch -q --depth=1 origin "$base"
+          git -C bot worktree add -q --detach ../change "$base"
+          results="$PWD/result"
+          cd change && bash ../bot/.github/scripts/opencode/push.sh "$results" "$HEAD" "fix: mend what the checks or the reviews found"
       - name: say on the pull request what was done
         env:
           GH_TOKEN: ${{ github.token }}

@@ -13,7 +13,9 @@ if [ -z "${TOKEN:-}" ]; then
   exit 1
 fi
 git apply --index --binary "$1/fix.patch"
-bun "$here/patch-guard.ts" .
+# From outside the checkout: Bun reads a bunfig.toml where it is started, and
+# one there could name code to load.
+(change="$PWD" && cd "$here" && env -u TOKEN bun patch-guard.ts "$change")
 git -c core.hooksPath=/dev/null \
   -c user.name="github-actions[bot]" \
   -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \

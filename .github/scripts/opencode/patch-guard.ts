@@ -20,7 +20,7 @@ export class PatchGuard {
     /^\.github\//,
     /(^|\/)\.(claude|git|opencode)(\/|$)/,
     /(^|\/)(CLAUDE|AGENTS)\.md$/,
-    /(^|\/)(opencode\.jsonc?|\.gitattributes|\.gitmodules|\.envrc)$/,
+    /(^|\/)(opencode\.jsonc?|bunfig\.toml|\.gitattributes|\.gitmodules|\.envrc)$/,
     /^nix\/(hooks|keys|rule-debt|code-rules|versions|gray-text|ai-prompts)\//,
     /^nix\/(check-[^/]*|crates|version|line-limit|cargo-rules|code-rules|gray-text|tree-rules)\.(ts|json|nix)$/,
     /^docs\/provisioning\//,
