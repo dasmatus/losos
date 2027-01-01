@@ -13,6 +13,7 @@ mod gate;
 mod join;
 mod literal;
 mod managed;
+mod requires;
 
 pub use alias::Alias;
 pub use editor::Editor;
@@ -72,11 +73,14 @@ pub struct OptionDoc {
     /// takes it.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     hidden: bool,
-    /// The bool option this one takes effect under (`sharingMyStorage` for
-    /// the two federation switches): while that is off, the pane shows this
-    /// one as unavailable and says why.
+    /// The option this one takes effect under (`sharingMyStorage` for
+    /// `vms.host`): while that is off or empty, the pane shows this one as
+    /// unavailable and says why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     needs: Option<String>,
+    /// The option this one does not build without.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    requires: Option<String>,
     /// Whether the gateway the box joined sets it.
     #[serde(flatten)]
     keeper: Keeper,

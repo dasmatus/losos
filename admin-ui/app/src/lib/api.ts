@@ -3363,8 +3363,8 @@ export interface OptionDoc {
   hidden?: boolean | null;
   /** The literal modules/overrides.nix assigns it, or null for none. */
   set: string | null;
-  /** The bool option this one takes effect under; while that is off the
-   *  pane shows this row as unavailable. */
+  /** The option this one takes effect under; while that is off or empty
+   *  the pane shows this row as unavailable. */
   needs?: string | null;
   /** A local edge gateway sets it on the boxes that joined it. */
   managed?: boolean | null;

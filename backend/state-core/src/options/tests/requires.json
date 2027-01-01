@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "options": [
+    {"name": "docker.enable", "group": "docker", "editor": {"kind": "bool"}, "nixType": "boolean", "default": false, "current": true},
+    {"name": "store.enable", "group": "store", "editor": {"kind": "bool"}, "nixType": "boolean", "default": true, "current": true, "requires": "docker.enable"},
+    {"name": "cluster.enable", "group": "cluster", "editor": {"kind": "bool"}, "nixType": "boolean", "default": false, "current": false, "requires": "docker.enable"},
+    {"name": "cache.substituters", "group": "cache", "editor": {"kind": "list"}, "nixType": "list of string", "default": ["http://127.0.0.1:8787"], "current": ["http://127.0.0.1:8787"], "requires": "cache.trustedPublicKeys"},
+    {"name": "cache.trustedPublicKeys", "group": "cache", "editor": {"kind": "list"}, "nixType": "list of string", "default": ["losos-1:k"], "current": ["losos-1:k"]},
+    {"name": "identity.rqlite.join", "group": "identity", "editor": {"kind": "list"}, "nixType": "list of string", "default": [], "current": [], "requires": "identity.rqlite.advertiseAddr"},
+    {"name": "identity.rqlite.advertiseAddr", "group": "identity", "editor": {"kind": "nullable", "inner": {"kind": "str"}}, "nixType": "null or string", "default": null, "current": null}
+  ]
+}
