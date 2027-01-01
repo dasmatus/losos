@@ -1,4 +1,4 @@
-/* Import from GitHub in LosOS Repos: the form, what it sends, and the notice
+/* Import from VCS in LosOS Repos: the form, what it sends, and the notice
  * above the repository until everything is here. TalkBox stands in for the
  * box. */
 
@@ -83,7 +83,7 @@ const notice = (page: Page) => page.locator('[data-import]');
 await check('the form sends the address, the token and the name, and opens the repository', async () => {
   const box = new ImportBox(at('code'));
   const { page, done } = await open(box, '/');
-  await page.getByRole('button', { name: 'Import from GitHub' }).click();
+  await page.getByRole('button', { name: 'Import from VCS' }).click();
   const form = page.locator('[data-import-form]');
   assert.equal(await form.getByRole('button', { name: 'Import', exact: true }).isDisabled(), true, 'nothing to import yet');
   await form.getByLabel('Address on GitHub').fill('https://github.com/octo/notes');
@@ -100,7 +100,7 @@ await check('the form sends the address, the token and the name, and opens the r
 
 await check('a refusal is said under the address', async () => {
   const { page, done } = await open(new ImportBox(null, 'GitHub shows no such repository'), '/');
-  await page.getByRole('button', { name: 'Import from GitHub' }).click();
+  await page.getByRole('button', { name: 'Import from VCS' }).click();
   const form = page.locator('[data-import-form]');
   await form.getByLabel('Address on GitHub').fill('octo/gone');
   await form.getByRole('button', { name: 'Import', exact: true }).click();

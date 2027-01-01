@@ -87,7 +87,7 @@ await check('it is deleted once its name is typed, and can be imported again', a
   assert.match(page.url(), /\/repos\/?$/u);
   assert.equal(box.asked(), 1);
 
-  await page.getByRole('button', { name: 'Import from GitHub' }).click();
+  await page.getByRole('button', { name: 'Import from VCS' }).click();
   await page.getByLabel('Address on GitHub').fill('octo/notes');
   await page.locator('[data-import-form]').getByRole('button', { name: 'Import', exact: true }).click();
   await page.getByText('This folder is empty.').waitFor();

@@ -79,10 +79,10 @@ nicht gekoppelt ist, etwa `eva@kitchenbox.local`, kannst du ganz eintippen. Wie
 sie sich dann anmeldet, steht unter
 [Leute von anderen Boxen](#people-of-other-boxes).
 
-### Von GitHub importieren \{#import-from-github}
+### Aus VCS importieren \{#import-from-vcs}
 
-**Von GitHub importieren** auf der ersten Seite kopiert ein Repository auf die
-Box: den Code mit allen Branches und Tags, die Issues, die Pull-Requests, die
+**Aus VCS importieren** auf der ersten Seite kopiert ein Repository von GitHub auf
+die Box: den Code mit allen Branches und Tags, die Issues, die Pull-Requests, die
 Kommentare und die Labels. Nummern, Daten und Autoren bleiben gleich, `#12`
 meint also weiterhin dasselbe Issue. Die Reviews, die Zeilenkommentare und die
 Checks kommen bei den offenen Pull-Requests mit. Zuständige, das Wiki und
