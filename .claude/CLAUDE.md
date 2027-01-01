@@ -982,6 +982,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   shell) resolve the conflicted files, regenerates lock files, refuses a
   resolution that loses anything either side added
   (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
+  `opencode-issues.yml` has OpenCode (`.github/actions/opencode`, free models,
+  no shell, no web) fix the issues our own workflows file and the ones a
+  maintainer wrote and labelled `opencode`, and opens `bot/issue-<n>-<run>`;
+  `opencode-babysit.yml` mends those pull requests when a check or a
+  maintainer's review asks. The job that runs a model's code holds no secret,
+  and `.github/scripts/opencode/patch-guard.ts` keeps it out of the workflows
+  and the gates: never join the two jobs or widen who is trusted.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
   a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes a

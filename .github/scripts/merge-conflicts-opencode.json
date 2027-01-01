@@ -13,5 +13,8 @@
     "websearch": "deny",
     "external_directory": "deny",
     "task": "deny"
-  }
+  },
+  "plugin": [
+    "file:///etc/opencode/limit.ts"
+  ]
 }

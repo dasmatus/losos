@@ -260,8 +260,7 @@ pull request, it merges the base into each conflicting branch of this
 repository and lets OpenCode resolve the conflicted files on its free
 tier, with no account or key. OpenCode gets the tree only: no token in its
 environment, read and edit tools but no shell or web
-(`.github/scripts/merge-conflicts-opencode.json`, installed as the
-machine's managed config), and no plugins. `bun.lock` and `Cargo.lock` are
+(`.github/actions/opencode`, shared by every workflow that uses OpenCode). `bun.lock` and `Cargo.lock` are
 not given to it: the base's copy is regenerated from the merged manifests
 and `fix-hashes.py` refreshes the Nix hashes. Nothing is pushed unless no
 conflict marker is left, nothing either side added was lost
@@ -269,6 +268,34 @@ conflict marker is left, nothing either side added was lost
 `Merge branch '<base>'` with `LOCKFILE_UPDATE_TOKEN`, so CI runs, and a
 comment names the files OpenCode wrote, for the reviewer. The label
 `no-conflict-bot` makes it skip a pull request.
+
+`opencode-issues.yml` has OpenCode fix issues. Every hour, and after
+`package-freshness.yml`, it takes up to two of these:
+
+- a report this repository's workflows filed: a package behind upstream, or a
+  Nix build that failed on `main` or a tag;
+- an issue a maintainer wrote and labelled `opencode`.
+
+Anyone can open an issue here, so nobody else's issue is read, even with the
+label, and comments never are. OpenCode changes a checkout of `main`, and
+`fix.sh` runs the code rules, `nix/check-flake.ts` and the builds the change
+needs; what fails goes back to OpenCode, three tries in all. Both run as an account of their own on the runner
+(`.github/scripts/opencode/guest.sh`), since a job on `main` may write the
+build cache that `main` reads. That job's token only reads. A second job, which runs none of the changed code, pushes
+`bot/issue-<issue>-<run>` with `LOCKFILE_UPDATE_TOKEN` and opens the pull
+request. It refuses a change to a workflow, a gate, a lock file or the agents'
+instructions, and one that sets up an SSH server
+(`.github/scripts/opencode/patch-guard.ts`). A comment on the
+issue says what came of it, and the issue is not taken again until the report
+names other releases. To have one taken again, run the workflow by hand with
+its number; with `publish` off it only tries.
+
+`opencode-babysit.yml` has another OpenCode look after those pull requests.
+When a check fails that is green on `main`, or a maintainer leaves a review,
+it works on the branch the same way and pushes, five rounds at most. Conflicts
+and branches that fell behind stay with the two bots above. The label
+`no-opencode` keeps both off an issue or a pull request. Neither merges
+anything.
 
 `dependency-hashes.yml` and `channels.yml` start on `pull_request_target`,
 which GitHub blocks on public repositories until the owner allows it in
