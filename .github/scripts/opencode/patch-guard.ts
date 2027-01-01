@@ -64,10 +64,16 @@ export class PatchGuard {
     return added.length === 0 ? [] : ["An SSH server is not OpenCode's to set up: take those lines out again"];
   }
 
+  /** No list forced over the one the other modules fill together. */
+  static forcedIn(patch: string): string[] {
+    const forced = /^\+.*\bmkForce\s*(\(\s*)?(\[|$)/m.test(patch);
+    return forced ? ["`mkForce` on a list throws away what the other modules put in it: take it out, and leave that package out if nothing else works"] : [];
+  }
+
   static async ofCheckout(directory: string): Promise<string[]> {
     const diff = ["-C", directory, "diff", "--cached", "--no-renames", "-z"];
     const [raw, counts, patch] = await Promise.all([Bun.$`git ${diff} --raw --abbrev=40`.text(), Bun.$`git ${diff} --numstat`.text(), Bun.$`git -C ${directory} diff --cached --unified=0 -- ${"*.nix"}`.text()]);
-    return [...PatchGuard.problems(raw, counts), ...PatchGuard.sshIn(patch)];
+    return [...PatchGuard.problems(raw, counts), ...PatchGuard.sshIn(patch), ...PatchGuard.forcedIn(patch)];
   }
 }
 
