@@ -4,6 +4,17 @@
 { lib, ... }:
 {
   options.losos.installer = {
+    carriedSystem = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      internal = true;
+      description = ''
+        Finished systems and disk layouts the medium installs as they are, with
+        no clone and no network, in place of a box. Only the edge gateway's
+        medium has them (nix/edge-installer/).
+      '';
+    };
+
     firmware = lib.mkOption {
       type = lib.types.enum [
         "auto"

@@ -12,14 +12,14 @@ use alloc::string::String;
 pub struct Rejected(String);
 
 impl OptionsDoc {
-    /// Check every assignment in an Apply, which `nixos-rebuild` evaluates
-    /// as root.
+    /// Check an Apply, which `nixos-rebuild` evaluates as root.
     ///
     /// # Errors
-    /// When an assignment is refused, naming its key.
+    /// When an assignment is refused, naming its key, or one option is on
+    /// without another it does not build without.
     pub fn check_body(&self, body: &str) -> Result<(), Rejected> {
-        Overrides::new(body)
-            .assignments()
+        let lines = Overrides::new(body).assignments();
+        lines
             .iter()
             // An older box's line for something it no longer has: the write
             // drops it.
@@ -27,7 +27,8 @@ impl OptionsDoc {
             .try_for_each(|(key, raw)| {
                 self.check_assignment(key, raw)
                     .map_err(|why| Rejected(format!("losos.{key} {why}")))
-            })
+            })?;
+        self.check_requires(&lines).map_err(Rejected)
     }
 
     /// Why `key` may not be set to `raw`, to be read after the key.

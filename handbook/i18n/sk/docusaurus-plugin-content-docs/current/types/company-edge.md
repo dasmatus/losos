@@ -47,7 +47,31 @@ počítač v LAN a zariadenia ho nájdu samy.
 
 ## Nastavenie \{#setting-it-up}
 
-Edge je modul NixOS, ktorý je súčasťou LosOS, `nixosModules.edge`. Edge
+### Na voľnom počítači \{#on-a-spare-pc}
+
+Každé vydanie má inštalátor hotovej edge brány,
+`losos-edge-gateway-installer-<verzia>.iso`. Je určený pre edge vo vašej
+vlastnej sieti, na počítači, ktorý nerobí nič iné.
+
+1. Zapíšte súbor na USB kľúč rovnako ako
+   [inštalátor zariadenia](../start/install#steps).
+2. Pripojte počítač do siete káblom a spustite ho z USB kľúča. **Každý disk
+   v tom počítači sa vymaže** po desaťsekundovom odpočte. Zastaví ho
+   ktorýkoľvek kláves.
+3. Keď obrazovka oznámi, že edge brána je nainštalovaná, vytiahnite USB kľúč
+   a stlačte ktorýkoľvek kláves.
+4. Po reštarte obrazovka ukáže adresu a kľúč. Otvorte adresu v prehliadači
+   v tej istej sieti a prihláste sa kľúčom. Zariadenia v tej sieti nájdu bránu
+   samy.
+
+Inštalátor nepotrebuje internet. Brána sa sama neaktualizuje: novšia verzia
+znamená novú inštaláciu, ktorá vymaže jej nastavenia.
+
+![Koniec inštalácie: edge brána LosOS je nainštalovaná, vytiahnite USB kľúč a stlačte ktorýkoľvek kláves.](@site/docs/img/edge-installer-done.png)
+
+### Na serveri s NixOS \{#on-a-server-with-nixos}
+
+Edge je aj modul NixOS, ktorý je súčasťou LosOS, `nixosModules.edge`. Edge
 server nainštalujete rovnako, ako sa konfiguruje zariadenie, krátkym súborom
 v Nixe. Ten určuje verejnú doménu, zariadenia, ktoré sa smú pripojiť, či má
 bežať riadiaca vrstva mesh a či sa má edge ohlasovať v LAN. Postup pre

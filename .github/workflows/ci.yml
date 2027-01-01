@@ -1719,7 +1719,7 @@ jobs:
             candidates="$GITHUB_REF_NAME"
           elif [ "$WANT" = missing ]; then
             candidates=$(gh api --paginate "repos/${REPO}/releases?per_page=100" --jq \
-              '.[] | select(.draft | not) | select([.assets[].name | endswith(".iso")] | any | not) | .tag_name')
+              '.[] | select(.draft | not) | select([.assets[].name | startswith("losos-installer-") and endswith(".iso")] | any | not) | .tag_name')
           else
             candidates="$WANT"
           fi

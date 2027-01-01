@@ -57,12 +57,13 @@ a firmvér so zapísaným certifikátom LosOS ho overí. Vlastný zavádzač
 nainštalovaného zariadenia podpísaný nie je, takže zariadenie potrebuje vypnutý
 Secure Boot. Pozrite si [Secure Boot a podpísané médiá](../start/secure-boot).
 
-## Tri médiá \{#the-three-media}
+## Médiá \{#the-media}
 
 | Médium                       | Veľkosť   | Použitie                                                                                     |
 | ---------------------------- | --------- | -------------------------------------------------------------------------------------------- |
 | **Inštalačné ISO**           | malé      | Bežné médium, priložené ku každému vydaniu. Cieľový počítač si systém, ktorý inštaluje, stiahne. |
 | **ISO s celým systémom**     | veľké     | Nesie zostavený systém, takže inštalácia ho kopíruje namiesto sťahovania. Zostavte si ho sami. |
+| **Inštalačné ISO edge brány** | veľké    | Namiesto zariadenia nainštaluje [edge bránu](company-edge#setting-it-up). Nesie celý systém, takže nepotrebuje sieť. Priložené ku každému vydaniu. |
 | **Demo obraz disku** (QCOW2) | veľký     | Predinštalovaný virtuálny disk pre QEMU alebo virt-manager. Bez šifrovania, bez inštalátora. Na ukážky. |
 
 ## Rozšírenie do zvyšku disku \{#growing-into-the-rest-of-the-disk}

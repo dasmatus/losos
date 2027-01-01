@@ -153,6 +153,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: bot
+          fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
@@ -161,7 +162,7 @@ jobs:
         with:
           name: opencode-issue-${{ matrix.issue.number }}
           path: result
-      # The same commit the fix was written on; main may have moved since.
+      # The commit the fix was written on; main may have moved since.
       - name: push the fix
         if: hashFiles('result/fix.patch') != ''
         env:
@@ -170,7 +171,7 @@ jobs:
           set -euo pipefail
           base="$(cat result/base)"
           [[ "$base" =~ ^[0-9a-f]{40}$ ]]
-          git -C bot fetch -q --depth=1 origin "$base"
+          base="$(cd bot && bash .github/scripts/opencode/main-commit.sh "$base" "$BASE")"
           git -C bot worktree add -q --detach ../change "$base"
           subject="$(TITLE_ONLY=1 bun bot/.github/scripts/opencode/open-pull.ts result)"
           results="$PWD/result"

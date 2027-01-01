@@ -1479,7 +1479,7 @@
     },
     "edge/registrar/src/exit.rs": {
       "constant": 2,
-      "free-function": 13,
+      "free-function": 11,
       "long-doc-comment": 1,
       "short-name": 3
     },

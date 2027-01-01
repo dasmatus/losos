@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use losos_ai_core::tag::small_talk::SmallTalk;
 use losos_handbook_core::{Found, Handbook, Language};
 
 /// What one turn reads of the handbook.
@@ -15,7 +16,7 @@ impl TagHandbook {
     /// the box carries no handbook.
     pub(super) fn for_question(question: &str, lang: &str) -> Self {
         std::env::var_os("LOSOS_HANDBOOK_PASSAGES")
-            .filter(|folder| !folder.is_empty())
+            .filter(|folder| !folder.is_empty() && !SmallTalk::is(question))
             .map_or_default(|folder| Self::in_folder(Path::new(&folder), question, lang))
     }
 

@@ -73,9 +73,9 @@ kto môže, alebo človeka odobrať. Adresu v chate z boxu, ktorý nie je spáro
 napríklad `eva@kitchenbox.local`, môžete napísať celú. Ako sa potom taký človek
 prihlási, je v časti [Ľudia z iných boxov](#people-of-other-boxes).
 
-### Import z GitHubu \{#import-from-github}
+### Import z VCS \{#import-from-vcs}
 
-**Importovať z GitHubu** na prvej stránke skopíruje repozitár na box: kód so
+**Importovať z VCS** na prvej stránke skopíruje repozitár z GitHubu na box: kód so
 všetkými vetvami a tagmi, úlohy, pull requesty, komentáre a štítky. Čísla,
 dátumy a autori zostanú rovnaké, takže `#12` stále znamená tú istú úlohu.
 Review, komentáre k riadkom a kontroly sa prenesú pri otvorených pull

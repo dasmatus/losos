@@ -1,0 +1,164 @@
+diff --git a/flake.nix b/flake.nix
+index 66afb6119..8bbee4019 100644
+--- a/flake.nix
++++ b/flake.nix
+@@ -94,6 +94,7 @@
+       });
+       # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
+       rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
++      edgeInstaller = import ./nix/edge-installer { inherit self nixpkgs system; };
+       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
+       # keeps the file on the newest tag; see its header.
+       version = import ./nix/version.nix;
+@@ -141,6 +142,7 @@
+         # `build-media discovery`.
+         // {
+           losos-demo = import ./nix/demo/shared-storage { inherit pkgs; };
++          losos-edge-iso = edgeInstaller.iso-edge-gateway.config.system.build.isoImage;
+           losos-disk-discovery-box = self.nixosConfigurations.discovery-box.config.system.build.discoveryBox;
+         };
+ 
+@@ -239,6 +241,7 @@
+             common.nixosModules.disko
+             (
+               {
++                config,
+                 lib,
+                 modulesPath,
+                 pkgs,
+@@ -274,19 +277,12 @@
+                 #
+                 # `losos-admin-ui` is a React/Tailwind bundle built with Bun
+                 # from a node_modules fetch. Without this, `nixos-install`
+-                # realises that derivation on the target, so a repurposed
+-                # mini-PC with no shell fetches packages and runs Bun as part
+-                # of a first install, over a network it may not have.
+-                # storeContents puts the finished output in the live system's
+-                # store, and nix copies rather than builds anything it already
+-                # has.
+-                #
+-                # Cheap: one small output, well inside GitHub's 2 GiB release limit.
+-                isoImage.storeContents = [
++                # would fetch packages and run Bun on the target, over a
++                # network it may not have. Small, well inside GitHub's 2 GiB
++                # release limit. A medium with a finished system needs neither.
++                isoImage.storeContents = lib.optionals (config.losos.installer.carriedSystem == null) [
+                   self.packages.${system}.losos-admin-ui
+-                  # Same argument: the handbook is a Docusaurus build, its
+-                  # packages and all, and belongs on the medium rather than
+-                  # on the target.
++                  # Same argument: the handbook is a Docusaurus build.
+                   self.packages.${system}.losos-handbook
+                 ];
+                 # The default (zstd level 19, cache sized off host RAM) gets
+@@ -707,11 +703,8 @@
+         modules = [ ./nix/tests/discovery/box.nix ];
+       };
+ 
+-      # The edge gateway (handbook/docs/in-depth/edge-federation.md): the edge
+-      # module with LAN advertising, open enrolment and a runtime uplink, as a
+-      # VM image for a LAN that has no NixOS machine to import nixosModules.edge
+-      # on. `nix build .#losos-disk-edge-qcow2` images it
+-      # (nix/disk-images.nix); this configuration is what the image boots.
++      # The edge gateway (modules/edge-gateway.nix) as a VM image,
++      # `nix build .#losos-disk-edge-qcow2`.
+       nixosConfigurations.edge-gateway = nixpkgs.lib.nixosSystem {
+         inherit system;
+         modules = [
+@@ -719,6 +712,9 @@
+           ./nix/edge-gateway-vm.nix
+         ];
+       };
++      # The same gateway on a PC, and its installer, `nix build .#losos-edge-iso`.
++      nixosConfigurations.edge-gateway-pc = edgeInstaller.edge-gateway-pc;
++      nixosConfigurations.iso-edge-gateway = edgeInstaller.iso-edge-gateway;
+ 
+       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
+       # at its top what it asserts. Most boot VMs, which CI never builds.
+@@ -1051,6 +1047,9 @@
+           iso = self.nixosConfigurations.iso;
+           inherit (self.packages.${system}) losos-sign-iso;
+         };
++        # The edge gateway's installer, offline, then the disks it wrote.
++        losos-edge-installer = import ./nix/tests/edge-installer.nix { inherit pkgs; iso = self.nixosConfigurations.iso-edge-gateway; };
++        losos-edge-installer-bios = import ./nix/tests/edge-installer.nix { inherit pkgs; iso = self.nixosConfigurations.iso-edge-gateway; bios = true; };
+         # The installer ISO as a file on a Ventoy stick, under UEFI and BIOS.
+         losos-ventoy = import ./nix/tests/ventoy.nix { inherit pkgs self; };
+         # Two edgeless appliances over mDNS: share, then refuse a changed key.
+diff --git a/modules/boot.nix b/modules/boot.nix
+index 6efea3c89..60a171bfb 100644
+--- a/modules/boot.nix
++++ b/modules/boot.nix
+@@ -122,5 +122,6 @@ in
+   # impermanence bind-mounts from /persist, so /persist must be mounted before
+   # the sysroot is populated. losos.common.impermanence marks it too; this
+   # line keeps it for the tests that import boot.nix without impermanence.
+-  fileSystems."/persist".neededForBoot = true;
++  # The edge gateway on a PC has its root there (nix/edge-installer/).
++  fileSystems.${config.losos.common.disko.persist.mountpoint}.neededForBoot = true;
+ }
+diff --git a/modules/installer.nix b/modules/installer.nix
+index 0cc6af439..8dc7555d9 100644
+--- a/modules/installer.nix
++++ b/modules/installer.nix
+@@ -7,9 +7,8 @@
+ # `--disko-script …`, `--tpm` / `--no-tpm`, `--drives …`, `--no-install`.
+ #
+ # It stays free of any flake coupling (no `self`) so the VM test can import it:
+-# the losos-ctl derivation is supplied via the `losos.installer.package` option
+-# (the flake's iso system sets it to self.packages.<system>.losos-ctl; the test
+-# sets it via nix/packages.nix). The flake the installer builds from is
++# losos-ctl comes in as `losos.installer.package` (the flake's iso system sets
++# it, the test does through nix/packages.nix). The flake the installer builds from is
+ # cloned at run time (LOSOS_FLAKE_URL, default the public GitHub repo). The
+ # plain ISO needs network for that clone and for flake evaluation; the
+ # closure-carrying medium (`losos.installer.bundledFlakeUrl`) carries this
+@@ -35,11 +34,9 @@
+ # Unset on a stock medium too: the installed box discovers its edge over
+ # mDNS. Never bake a discovery host into the default.
+ #
+-# With `losos.autoprovision.medium` too (the netboot medium,
+-# nixosConfigurations.netboot), the autorun unit runs `losos-autoprovision`
+-# (`losos-ctl provision`) instead of the stock install: it takes the settings
+-# from the edge that booted the PC, whose address is on the kernel's command
+-# line, and installs only on empty disks or once an admin accepted the PC.
++# With `losos.autoprovision.medium` too (the netboot medium), the autorun runs
++# `losos-ctl provision`: settings from the edge that booted the PC, and only
++# empty disks or a PC an admin accepted.
+ {
+   pkgs,
+   lib,
+@@ -152,7 +149,10 @@ let
+   # The medium's presets (options-installer.nix): nothing for `auto`, so the
+   # installer decides by itself. A flag typed on the CLI outranks them.
+   presetEnv =
+-    lib.optionals (config.losos.installer.firmware != "auto") [
++    lib.optionals (config.losos.installer.carriedSystem != null) [
++      "--set LOSOS_CARRIED_SYSTEM ${config.losos.installer.carriedSystem}"
++    ]
++    ++ lib.optionals (config.losos.installer.firmware != "auto") [
+       "--set-default LOSOS_FIRMWARE ${config.losos.installer.firmware}"
+     ]
+     ++ lib.optionals (config.losos.installer.unlock != "auto") [
+diff --git a/modules/options-installer.nix b/modules/options-installer.nix
+index f55c8a714..b4b3abd2c 100644
+--- a/modules/options-installer.nix
++++ b/modules/options-installer.nix
+@@ -4,6 +4,17 @@
+ { lib, ... }:
+ {
+   options.losos.installer = {
++    carriedSystem = lib.mkOption {
++      type = lib.types.nullOr lib.types.package;
++      default = null;
++      internal = true;
++      description = ''
++        Finished systems and disk layouts the medium installs as they are, with
++        no clone and no network, in place of a box. Only the edge gateway's
++        medium has them (nix/edge-installer/).
++      '';
++    };
++
+     firmware = lib.mkOption {
+       type = lib.types.enum [
+         "auto"

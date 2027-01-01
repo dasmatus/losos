@@ -3,7 +3,8 @@ import assert from './assert.ts';
 const storageModule = await import('../src/chat/secure/storage.ts');
 const route = await import('../src/chat/secure/route.ts');
 
-const { flagRoom, flaggedKey, readFlagged, readSwitched, setSwitched, switchedKey } = storageModule;
+const { Held } = await import('../src/chat/secure/held.ts');
+const { readSwitched, setSwitched, switchedKey } = storageModule;
 const { parseSuperDuperHash, superDuperConversationHash, superDuperJoinHash, superDuperJoinUrl } = route;
 
 class MemoryStorage implements storageModule.SuperDuperStorage {
@@ -51,44 +52,59 @@ assert.deepEqual(parseSuperDuperHash(`#/super-duper-secure/join?link=${encodeURI
 
 const room = '@matus:mattbox.local|!room:mattbox.local';
 const storage = new MemoryStorage();
-assert.equal(readFlagged(room, storage), null);
 assert.equal(readSwitched(room, storage), null);
-flagRoom(room, 'tax', storage);
-assert.equal(readFlagged(room, storage), 'tax');
-assert.equal(storage.getItem(flaggedKey(room)), 'tax');
-assert.equal(readFlagged(room, storage), 'tax');
-flagRoom(room, 'secrecy', storage);
-assert.equal(readFlagged(room, storage), 'tax');
+
+// The message box holds Send only while the text that did it is there.
+assert.equal(Held.ground(room, storage), null);
+Held.draft(room, 'credentials');
+assert.deepEqual(Held.ground(room, storage), { category: 'credentials', event: null });
+Held.draft(room, null);
+assert.equal(Held.ground(room, storage), null, 'reworded');
+Held.draft(room, 'credentials');
+Held.emptied(room);
+assert.equal(Held.ground(room, storage), null, 'deleted');
+assert.equal(storage.length, 0, 'nothing of a draft is kept');
+
+// "This isn't confidential" covers this text until the box is empty.
+Held.draft(room, 'tax');
+Held.release(room, { category: 'tax', event: null }, storage);
+Held.draft(room, 'tax');
+assert.equal(Held.ground(room, storage), null);
+Held.emptied(room);
+Held.draft(room, 'tax');
+assert.equal(Held.ground(room, storage)?.category, 'tax', 'the next text is checked again');
+Held.emptied(room);
+
+// A received message holds until a person releases it, also after a reload.
+Held.message(room, '$one', 'tax', storage);
+Held.message(room, '$two', 'health', storage);
+assert.deepEqual(Held.ground(room, storage), { category: 'tax', event: '$one' });
+assert.equal(Held.ground('@eva:mattbox.local|!room:mattbox.local', storage), null);
+Held.release(room, { category: 'tax', event: '$one' }, storage);
+assert.deepEqual(Held.ground(room, storage), { category: 'health', event: '$two' });
+Held.message(room, '$one', 'tax', storage);
+assert.deepEqual(Held.ground(room, storage), { category: 'health', event: '$two' }, 'released for good');
+Held.drop(room, '$two', storage);
+assert.equal(Held.ground(room, storage), null, 'deleted by its sender');
+Held.message(room, '$three', 'tax', storage);
 
 const switchedRef = { kind: 'contact', id: 42 } as const;
 setSwitched(room, switchedRef, storage);
-assert.equal(readFlagged(room, storage), null);
+Held.moved(room, storage);
+assert.equal(Held.ground(room, storage), null);
 assert.deepEqual(readSwitched(room, storage), switchedRef);
 assert.equal(storage.getItem(switchedKey(room)), JSON.stringify(switchedRef));
-assert.equal(storage.getItem(flaggedKey(room)), null);
 
 setSwitched(room, { kind: 'group', id: 43 }, storage);
 assert.deepEqual(readSwitched(room, storage), { kind: 'group', id: 43 });
-
-flagRoom(room, 'health', storage);
-assert.equal(readFlagged(room, storage), null);
 
 // Another person on the same browser sees none of it.
 assert.equal(readSwitched('@eva:mattbox.local|!room:mattbox.local', storage), null);
 const old = new MemoryStorage();
 old.setItem('losos.sssm.switched.!room:mattbox.local', '{"kind":"group","id":1}');
+old.setItem('losos.sdsmm.flagged.@matus:mattbox.local|!room:mattbox.local', 'credentials');
 old.setItem('unrelated', 'kept');
-storageModule.forgetUnscoped(old);
+storageModule.forgetOld(old);
 assert.deepEqual([...old.values.keys()], ['unrelated']);
-
-const persisted = new MemoryStorage();
-flagRoom('!other:mattbox.local', 'credentials', persisted);
-assert.equal(readFlagged('!other:mattbox.local', persisted), 'credentials');
-assert.equal(persisted.getItem(flaggedKey('!other:mattbox.local')), 'credentials');
-
-// The card cannot be dismissed: nothing exports a way to clear a flag.
-for (const name of Object.keys(storageModule)) {
-  assert.equal(/dismiss|clear/i.test(name), false, `dismissal export: ${name}`);
-}
 
 console.log('super-duper-secure: ok');

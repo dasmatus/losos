@@ -1,6 +1,7 @@
 use super::*;
 use losos_install_core::{ClevisPolicy, Mountpoints, Removable};
 
+mod carried;
 mod drives;
 mod edge_pin;
 mod finding;
@@ -33,6 +34,7 @@ fn opts() -> Options {
         edgeless: false,
         official_edge: None,
         host_name: String::new(),
+        carried: None,
     }
 }
 

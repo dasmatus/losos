@@ -2,6 +2,7 @@
 //! tty2, short ones quietly, each with the splash's activity line; the clone
 //! waits for a network and retries; notes and [`Extra`] use the installer's words.
 
+mod pointing;
 mod waiting;
 
 use crate::install_models::Predownload;
@@ -88,6 +89,9 @@ impl Console {
                 );
                 self.live("Sealing the disk key to the TPM", argv)
             }
+            Activity::Install if argv.iter().any(|arg| arg == "--system") => {
+                self.live("Copying the system from this medium", argv)
+            }
             Activity::Install => {
                 installer_io::log_line("losos-install: starting nixos-install");
                 installer_io::log_line(
@@ -117,6 +121,7 @@ impl Console {
             }
             Extra::NameBox(work, name) => Console::name_box(work, name),
             Extra::HandOver(path, text) => atomic_write(path, text.as_bytes()),
+            Extra::PointDrives(links) => pointing::DriveLinks::make(links),
         }
     }
 

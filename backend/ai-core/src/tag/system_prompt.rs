@@ -6,6 +6,8 @@ use alloc::format;
 use alloc::string::String;
 use core::fmt::Write as _;
 
+use super::confidentiality::ConfidentialityCheck;
+use super::small_talk::SmallTalk;
 use super::{Assistant, NoGo, Skill, TagName};
 
 /// What one ask's system prompt is made of.
@@ -27,10 +29,21 @@ impl SystemPrompt<'_> {
         }
     }
 
+    /// The short prompt a greeting gets instead.
+    #[must_use]
+    pub fn small_talk(&self) -> String {
+        let persona = self.assistant.map_or("", |one| one.prompt().as_str());
+        SmallTalk::prompt(self.who(), self.language(), persona)
+    }
+
+    fn who(&self) -> &str {
+        let builtin = TagName::BuiltinDisplay.text();
+        self.assistant.map_or(builtin, |one| one.display().as_str())
+    }
+
     #[must_use]
     pub fn text(&self) -> String {
-        let builtin = TagName::BuiltinDisplay.text();
-        let who = self.assistant.map_or(builtin, |one| one.display().as_str());
+        let who = self.who();
         let language = self.language();
         let mut out = format!(
             "{who} is the assistant on the person's own LosOS box. It runs on the box; nothing a \
@@ -47,6 +60,7 @@ or a shell. Never buy, sell, rent or lend storage or compute. Never touch a file
 in notshared's directories.\n\
 Be brief; plain text, no headings, no tables. Write in {language}."
         );
+        let _ = writeln!(out, "\n{}", ConfidentialityCheck::text());
         for no_go in NoGo::all() {
             let _ = writeln!(out, "- {}", no_go.text());
         }

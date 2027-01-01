@@ -50,7 +50,32 @@ von selbst.
 
 ## Einrichtung \{#setting-it-up}
 
-Die Edge ist ein NixOS-Modul, das mit LosOS ausgeliefert wird,
+### Auf einem freien PC \{#on-a-spare-pc}
+
+Jedes Release hat einen Installer für ein fertiges Edge-Gateway,
+`losos-edge-gateway-installer-<Version>.iso`. Er ist für eine Edge in deinem
+eigenen Netz gedacht, auf einem PC, der nichts anderes tut.
+
+1. Schreib die Datei auf einen USB-Stick, so wie
+   [den Installer der Box](../start/install#steps).
+2. Verbinde den PC per Kabel mit dem Netz und starte ihn vom Stick. **Jede
+   Festplatte in diesem PC wird gelöscht**, nach einem Countdown von zehn
+   Sekunden. Jede Taste hält ihn an.
+3. Wenn der Bildschirm meldet, dass das Edge-Gateway installiert ist, zieh den
+   Stick ab und drück eine beliebige Taste.
+4. Nach dem Neustart zeigt der Bildschirm eine Adresse und einen Schlüssel.
+   Öffne die Adresse in einem Browser im selben Netz und melde dich mit dem
+   Schlüssel an. Boxen in diesem Netz finden das Gateway von selbst.
+
+Der Installer braucht kein Internet. Das Gateway aktualisiert sich nicht
+selbst: Eine neuere Version heißt neu installieren, und das löscht seine
+Einstellungen.
+
+![Das Ende der Installation: Das LosOS-Edge-Gateway ist installiert, zieh den Stick ab und drück eine beliebige Taste.](@site/docs/img/edge-installer-done.png)
+
+### Auf einem Server mit NixOS \{#on-a-server-with-nixos}
+
+Die Edge ist auch ein NixOS-Modul, das mit LosOS ausgeliefert wird,
 `nixosModules.edge`. Du installierst den Edge-Server so, wie eine Box
 konfiguriert wird, mit einer kurzen Nix-Datei. Sie nennt die öffentliche
 Domain, die Boxen, die sich verbinden dürfen, ob die Control Plane des Mesh

@@ -4,6 +4,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use losos_states::State;
+use serde_json::Value;
 
 use super::{Attempt, Fault, Hands, Images, Kept, Kind, Probe, Service, Shown};
 
@@ -41,10 +42,12 @@ impl From<Kept> for End {
 pub struct Repair<'a, H>(&'a H);
 
 impl<H: Hands> Repair<'_, H> {
-    /// Tries to repair one service, and writes down how it went.
-    pub fn run(&self, kind: Kind, id: &str, by_hand: bool) {
+    /// Tries to repair one service, and writes down how it went. Says whether
+    /// the models are next, once the service has its old settings again.
+    #[must_use]
+    pub fn run(&self, kind: Kind, id: &str, by_hand: bool) -> bool {
         let Some(service) = self.0.service(kind, id) else {
-            return;
+            return false;
         };
         let now = self.0.now();
         let attempt = Attempt::new(kind, id, service.name(), now, by_hand);
@@ -52,6 +55,8 @@ impl<H: Hands> Repair<'_, H> {
         self.0.book(|book| book.begin(attempt));
         let end = self.steps(&service).unwrap_or_else(|end| end);
         self.end(&end);
+        self.0
+            .book(|book| book.last(kind, id).is_some_and(Attempt::is_for_models))
     }
 
     /// Takes up a change that was being tried when the box stopped.
@@ -79,7 +84,10 @@ impl<H: Hands> Repair<'_, H> {
 
     fn steps(&self, service: &Service) -> Result<End, End> {
         // Nothing of the service leaves the box before this has passed.
-        self.is_public(service)?;
+        self.is_public(service.compose())?;
+        if let Some(end) = self.project(service) {
+            return Ok(end);
+        }
         let now = self.0.now();
         let paused = self
             .0
@@ -111,18 +119,28 @@ impl<H: Hands> Repair<'_, H> {
         Ok(self.outcome(service.kind(), service.id()))
     }
 
-    fn outcome(&self, kind: Kind, id: &str) -> End {
-        if self.0.works(kind, id) {
+    /// Waits for the service, and puts the old settings back if it does not
+    /// work. Without a model it was the project's own file that was tried.
+    pub(crate) fn outcome(&self, kind: Kind, id: &str) -> End {
+        let works = self.0.works(kind, id);
+        if works {
             self.0.forget();
-            return End::new(State::Done, "repaired");
+        } else {
+            self.0.restore();
         }
-        self.0.restore();
-        End::new(State::Failed, "noHelp")
+        let asked = self
+            .0
+            .book(|book| book.last(kind, id).is_some_and(Attempt::asked));
+        match (asked, works) {
+            (false, _) => Self::tried(works),
+            (true, true) => End::new(State::Done, "repaired"),
+            (true, false) => End::new(State::Failed, "noHelp"),
+        }
     }
 
     /// Every image is proven public, asked of its registry with no account.
-    fn is_public(&self, service: &Service) -> Result<(), Kept> {
-        for image in Images::of(service.compose())? {
+    pub(crate) fn is_public(&self, compose: &Value) -> Result<(), Kept> {
+        for image in Images::of(compose)? {
             let probe = Probe::of(&image);
             let (first, _) = self.0.fetch(&probe.first());
             let Some(everyone) = probe.token(&first)? else {

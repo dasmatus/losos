@@ -17,13 +17,8 @@ let
 in
 {
   config = lib.mkIf config.lososInternal.chat {
-    assertions = [
-      {
-        assertion = !cfg.giphy.enable || cfg.giphy.key != "";
-        message = "losos.chat.gifs.giphy.enable needs losos.chat.gifs.giphy.key: GIPHY answers no search without one.";
-      }
-    ];
-
+    # No assertion on the key: a switch in Settings must not stop the box
+    # from building. Without a key lososd offers no GIPHY.
     systemd.services.lososd.environment = {
       LOSOS_CHAT_GIPHY_KEY = lib.optionalString cfg.giphy.enable cfg.giphy.key;
       LOSOS_CHAT_GIPHY_RATING = cfg.giphy.rating;

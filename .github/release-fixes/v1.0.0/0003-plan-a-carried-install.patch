@@ -1,0 +1,195 @@
+diff --git a/backend/src/install_console.rs b/backend/src/install_console.rs
+index 29c51e8f4..ab8535f71 100644
+--- a/backend/src/install_console.rs
++++ b/backend/src/install_console.rs
+@@ -2,6 +2,7 @@
+ //! tty2, short ones quietly, each with the splash's activity line; the clone
+ //! waits for a network and retries; notes and [`Extra`] use the installer's words.
+ 
++mod pointing;
+ mod waiting;
+ 
+ use crate::install_models::Predownload;
+@@ -88,6 +89,9 @@ impl Console {
+                 );
+                 self.live("Sealing the disk key to the TPM", argv)
+             }
++            Activity::Install if argv.iter().any(|arg| arg == "--system") => {
++                self.live("Copying the system from this medium", argv)
++            }
+             Activity::Install => {
+                 installer_io::log_line("losos-install: starting nixos-install");
+                 installer_io::log_line(
+@@ -117,6 +121,7 @@ impl Console {
+             }
+             Extra::NameBox(work, name) => Console::name_box(work, name),
+             Extra::HandOver(path, text) => atomic_write(path, text.as_bytes()),
++            Extra::PointDrives(links) => pointing::DriveLinks::make(links),
+         }
+     }
+ 
+diff --git a/backend/src/install_console/pointing.rs b/backend/src/install_console/pointing.rs
+new file mode 100644
+index 000000000..0dd2870a7
+--- /dev/null
++++ b/backend/src/install_console/pointing.rs
+@@ -0,0 +1,30 @@
++//! The names a carried layout knows its disks by.
++
++use anyhow::Context;
++use std::path::Path;
++
++/// Links from a layout's names to the disks of this PC.
++pub(super) struct DriveLinks;
++
++impl DriveLinks {
++    /// Make each link anew: an earlier run may have left another disk there.
++    pub(super) fn make(links: &[(String, String)]) -> anyhow::Result<()> {
++        for (link, disk) in links {
++            let link = Path::new(link);
++            if let Some(folder) = link.parent() {
++                std::fs::create_dir_all(folder)
++                    .with_context(|| format!("making {}", folder.display()))?;
++            }
++            if link.is_symlink() {
++                std::fs::remove_file(link)
++                    .with_context(|| format!("removing {}", link.display()))?;
++            }
++            std::os::unix::fs::symlink(disk, link)
++                .with_context(|| format!("pointing {} at {disk}", link.display()))?;
++        }
++        Ok(())
++    }
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/backend/src/installer/carried.rs b/backend/src/installer/carried.rs
+new file mode 100644
+index 000000000..c0c1eafa2
+--- /dev/null
++++ b/backend/src/installer/carried.rs
+@@ -0,0 +1,83 @@
++//! The plan for a medium that carries its finished system: the box's own
++//! plan, with the clone and the evaluation left out.
++
++use super::{Extra, Options, LUKS_HEADER_DEVICE};
++use losos_install_core::{Drives, Format, Paths, System, Until};
++use losos_installer_core::carried::Carried;
++use losos_installer_core::screen::Product;
++use std::path::{Path, PathBuf};
++
++impl Options {
++    /// The system the medium carries, if it does.
++    pub(crate) fn carried_by_medium() -> Option<Carried> {
++        std::env::var(Carried::variable())
++            .ok()
++            .filter(|folder| !folder.is_empty())
++            .map(Carried::new)
++    }
++
++    /// What this install makes of the PC.
++    #[must_use]
++    pub fn product(&self) -> Product {
++        match self.carried {
++            Some(_) => Product::Gateway,
++            None => Product::Box,
++        }
++    }
++
++    /// The name of the new machine when none was asked for: a box draws one,
++    /// a carried system has its own (nix/edge-installer/pc.nix).
++    #[must_use]
++    pub fn first_name(&self) -> String {
++        match self.carried {
++            Some(_) => "losos-edge".to_owned(),
++            None => crate::host_name::HostName::pick(rand::random())
++                .value()
++                .clone(),
++        }
++    }
++
++    /// The system a link on the medium leads to. Nix makes a profile of the
++    /// whole store path it is given, which for the link is the folder of all
++    /// four systems.
++    pub(super) fn store_path(link: String) -> PathBuf {
++        std::fs::canonicalize(&link).unwrap_or_else(|_| PathBuf::from(link))
++    }
++
++    /// common's options for a carried system on `drives`. Its root is the
++    /// encrypted volume itself, so there is no `/persist` under the mount.
++    pub(super) fn carried_core(
++        &self,
++        carried: &Carried,
++        drives: &[String],
++    ) -> Result<losos_install_core::Options<Extra>, String> {
++        if !self.tang.is_empty() || self.provision_stage.is_some() {
++            return Err("this medium installs the system it carries; it takes no Tang server and no mesh settings".to_owned());
++        }
++        let mount = Path::new("/mnt");
++        let device = Path::new(LUKS_HEADER_DEVICE);
++        Ok(losos_install_core::Options {
++            drives: Drives::Named(drives.to_vec()),
++            unlock: self.unlock(),
++            paths: Paths {
++                store: (mount.join("nix"), mount.join("nix")),
++                persist_keys: mount.join("etc/keys"),
++                config: mount.join("etc/nixos"),
++                ..Paths::impermanent(mount, "persist", &self.keyfile, device)
++            },
++            config: None,
++            work: self.flake_work.clone(),
++            target: None,
++            format: Format::Script(PathBuf::from(carried.layout(self.firmware, drives.len())?)),
++            system: System::Closure(Self::store_path(carried.system(self.firmware, self.tpm))),
++            until: if self.no_install {
++                Until::Mounted
++            } else {
++                Until::Installed
++            },
++            persist_secrets: Vec::new(),
++            before_format: vec![Extra::PointDrives(Carried::links(drives))],
++            after_install: Vec::new(),
++        })
++    }
++}
+diff --git a/backend/src/installer/words.rs b/backend/src/installer/words.rs
+new file mode 100644
+index 000000000..276859548
+--- /dev/null
++++ b/backend/src/installer/words.rs
+@@ -0,0 +1,34 @@
++//! What the installer calls itself and says on the console.
++
++use super::{Options, NO_TPM_WARNING};
++use losos_install_core::{Committer, Note, UnlockKind, Until};
++
++impl Options {
++    /// Who commits the configuration laid on the box.
++    #[must_use]
++    pub fn committer() -> Committer {
++        Committer {
++            name: "losos-install".into(),
++            email: "losos@local".into(),
++            message: "losos install".into(),
++        }
++    }
++
++    /// What the console says for a note of the plan.
++    #[must_use]
++    pub fn note_text(&self, note: &Note) -> String {
++        match note {
++            Note::Drives(ds) => format!("losos-install: target drives: {}", ds.join(" ")),
++            Note::Unlock(UnlockKind::Clevis) => format!(
++                "losos-install: unlock: TPM2 and a Tang server on this network ({}); recovery key kept inside /persist",
++                self.tang.iter().map(|t| t.url.as_str()).collect::<Vec<_>>().join(", ")
++            ),
++            Note::Unlock(UnlockKind::Tpm) => "losos-install: unlock: TPM2 (disk key sealed to the chip; recovery key kept inside /persist)".to_string(),
++            Note::Unlock(UnlockKind::Keyfile) => "losos-install: unlock: keyfile in the initrd (no TPM2 chip, or --no-tpm)".to_string(),
++            Note::KeyOnBootPartition => NO_TPM_WARNING.to_string(),
++            Note::Stopped(Until::Formatted) => "losos-install: format+mount complete (test mode, no install).".to_string(),
++            Note::Stopped(Until::Mounted) => "losos-install: --no-install set; stopping after disko. /mnt is ready.".to_string(),
++            Note::Stopped(Until::Installed) | Note::Done => "losos-install: done. Remove the install medium and reboot into the installed system.".to_string(),
++        }
++    }
++}

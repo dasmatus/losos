@@ -79,13 +79,22 @@ Relay-Server können sie nicht lesen; Gruppen sind nur Text.
 
 Enthält eine Matrix-Unterhaltung (eine Direktnachricht oder ein Raum) etwas,
 das das Gesetz vertraulich zu halten verlangt,
-erscheint über dem Nachrichtenfeld ein Hinweis. Du kannst weiter
-schreiben, aber **Senden**, Anhänge und Sprachnachrichten
-bleiben in diesem Gespräch gesperrt, bis du
-es auf SDSMM umstellst. Sein Titel lautet „Das Gesetz verlangt, dass das
-vertraulich bleibt“, darunter stehen der Grund und das Gesetz, das es
-verlangt. Er bietet nur eine Schaltfläche, **Zu SDSMM wechseln**. Er lässt
-sich nicht schließen, nur wechseln. Abschalten lässt er sich nur mit
+erscheint über dem Nachrichtenfeld ein Hinweis. Sein Titel lautet „Das Gesetz
+verlangt, dass das vertraulich bleibt“, darunter stehen der Grund und das
+Gesetz, das es verlangt. Du kannst weiter schreiben, aber **Senden**, Anhänge
+und Sprachnachrichten bleiben gesperrt, bis du eines davon tust:
+
+- **Zu SDSMM wechseln** verlegt die Unterhaltung dorthin.
+- **Das ist nicht vertraulich** gibt das Nachrichtenfeld für den Text frei, der
+  den Hinweis ausgelöst hat. Der nächste Text wird wieder geprüft.
+- Formuliere den Text im Nachrichtenfeld um oder lösche ihn, dann verschwindet
+  der Hinweis.
+
+Die Assistenten von LosOS Tag kennen die Prüfung und wissen, worauf sie achtet.
+Sie sollen solche Angaben aus ihren Antworten und ihren Überlegungen
+heraushalten. Was ein Assistent schreibt, löst den Hinweis nicht aus.
+
+Abschalten lässt sich der Hinweis mit
 `losos.superDuperSecureMessaging.suggestions.enable` unter **Einstellungen** >
 **Funktionen** oder **Einstellungen** > **Erweitert**.
 
@@ -118,14 +127,14 @@ Die Gründe, die er erkennt, und das Recht, das er in der Slowakei nennt:
 Die Entscheidung wird in deinem Browser getroffen, nie auf der Box; was du
 tippst oder bekommst, wird zur Prüfung nirgends hingeschickt. Zuerst laufen
 exakte Prüfungen: eine Karten- oder IBAN-Nummer mit gültigen Prüfziffern, eine
-gültige Geburtsnummer, ein Passwort samt Wert, eine genannte NDA. Alles andere
-prüft ein kleines mehrsprachiges Modell, **multilingual-e5-small**
+gültige Geburtsnummer, ein Passwort samt Wert, eine genannte NDA. Jeden anderen
+Text ab drei Wörtern, Namen nach einem @ und Links nicht mitgezählt, prüft ein kleines mehrsprachiges Modell, **multilingual-e5-small**
 (MIT-Lizenz, 118 MB), das der Browser einmal von der Box lädt und behält. Es
 vergleicht die Nachricht mit beschrifteten Beispielen auf Englisch, Deutsch
 und Slowakisch und zeigt den Hinweis nur, wenn die Nachricht den Beispielen
 eines Grundes klar ähnlicher ist als alltäglichem Plaudern. Auf zwei Kernen
 braucht es etwa 20 ms pro Nachricht. Auf dem Testsatz des Projekts erkannte es
-98 von 108 Nachrichten mit Grund und markierte 1 von 33 alltäglichen. Ist die
+95 von 108 Nachrichten mit Grund und markierte 2 von 104 alltäglichen. Ist die
 KI auf der Box aus, laufen nur die exakten Prüfungen.
 
 Umgeschaltet wird nur per Klick. Ein Klick schreibt eine Nachricht mit

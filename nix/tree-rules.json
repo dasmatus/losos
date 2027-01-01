@@ -629,12 +629,6 @@
     "cargo:wit-bindgen": {
       "dependency": 1
     },
-    "cargo:wit-bindgen-core": {
-      "dependency": 1
-    },
-    "cargo:wit-bindgen-rust": {
-      "dependency": 1
-    },
     "cargo:wit-component": {
       "dependency": 1
     },

@@ -46,7 +46,31 @@ their own.
 
 ## Setting it up
 
-The edge is a NixOS module that ships with LosOS, `nixosModules.edge`. You
+### On a spare PC \{#on-a-spare-pc}
+
+Every release has an installer for a ready-made edge gateway,
+`losos-edge-gateway-installer-<version>.iso`. It is for an edge on your own
+network, on a PC that does nothing else.
+
+1. Write the file to a USB stick, as you would
+   [the box's installer](../start/install#steps).
+2. Plug the PC into the network by cable and start it from the stick.
+   **Every disk in that PC is erased** after a ten-second countdown. Any key
+   stops it.
+3. When the screen says the edge gateway is installed, remove the stick and
+   press any key.
+4. After the restart the screen shows an address and a key. Open the address
+   in a browser on the same network and sign in with the key. Boxes on that
+   network find the gateway on their own.
+
+The installer needs no internet. The gateway does not update itself: a newer
+version means installing again, which erases its settings.
+
+![The end of the install: the LosOS edge gateway is installed, remove the stick and press any key to restart.](../img/edge-installer-done.png)
+
+### On a server with NixOS \{#on-a-server-with-nixos}
+
+The edge is also a NixOS module that ships with LosOS, `nixosModules.edge`. You
 install the edge server the same way a box is configured, with a short Nix
 file. It names the public domain, the boxes allowed to connect, whether to
 run the mesh control plane, and whether to announce itself on the LAN. The

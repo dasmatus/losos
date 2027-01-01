@@ -399,9 +399,9 @@ stroje s konfiguráciou NixOS. Kontroluje súbor s kľúčom, `/relay` s passom,
 zápis väzby do `relay-routes.json` a to, že väzba po reštarte
 registrara stále existuje.
 
-## Dodanie: brána bez ISO {#delivery-the-gateway-without-an-iso}
+## Dodanie: brána na vlastnom počítači {#delivery-the-gateway-on-a-machine-of-its-own}
 
-Dve podoby, jedna konfigurácia:
+Tri podoby, jedna konfigurácia:
 
 1. **Obraz VM**, `nix build .#losos-disk-edge-qcow2` (`nix run
    .#losos-disk-edge-qcow2-run` ho spustí v QEMU), priložený ku každému
@@ -420,7 +420,17 @@ Dve podoby, jedna konfigurácia:
    ID nájomcu, URL registrátora (napríklad `https://register.losos.cfd`),
    koncový bod tunela (`edge.losos.cfd:2333`) a token. **Zastaviť prenos**
    ho zruší. Stránka volá `PUT` a `DELETE /manage/api/gateway/uplink`.
-2. **Existujúci stroj s NixOS**: importujte `nixosModules.edge` a buď
+2. **Inštalačné ISO**, `nix build .#losos-edge-iso`, priložené ku každému
+   vydaniu ako `losos-edge-gateway-installer-<tag>.iso`. Tú istú bránu dá na
+   počítač. Médium aj jeho obrazovky sú z inštalátora zariadenia, ale nesie
+   hotový systém (`losos.installer.carriedSystem`, `nix/edge-installer/`),
+   takže ho inštalácia len skopíruje a nepotrebuje sieť. Vymaže každý disk
+   v počítači, a to po desaťsekundovom odpočte, ktorý zruší ktorýkoľvek
+   kláves. Celý koreň brány je jeden šifrovaný zväzok cez tieto disky. Otvára
+   ho čip TPM 2.0. Bez čipu je kľúč na zavádzacom oddiele, rovnako ako na
+   zariadení. Brána sa sama neaktualizuje. Aktualizujete ju inštaláciou
+   novšieho vydania, ktorá vymaže jej nastavenia aj zoznam zariadení.
+3. **Existujúci stroj s NixOS**: importujte `nixosModules.edge` a buď
    nastavte `losos.edgeGateway.appliance.enable = true` (konfigurácia obrazu),
    alebo zapíšte voľby uvedené vyššie ručne, ako to robí demo s dvoma VM a
    `nix/tests/edge-lan.nix`.

@@ -2827,10 +2827,10 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Show a notice above a chat's input bar, which cannot be dismissed,
-        when a conversation touches secrecy Slovak or EU law requires, naming
-        the ground and offering the switch to Super duper secure messaging
-        mode. The decision runs in the person's browser, never on the box,
+        Show a notice above a chat's input bar when a conversation touches
+        secrecy Slovak or EU law requires, naming the ground. Sending waits
+        until the person switches to Super duper secure messaging mode, says
+        that the text is not confidential or takes it out. The decision runs in the person's browser, never on the box,
         and the model files are served by this box. Only takes effect with
         superDuperSecureMessaging.enable.
       '';
