@@ -1,0 +1,39 @@
+/* The LosOS app's own rows at the top of Settings › Your account
+ * (screens/settings/app-section.tsx): each looks as the other rows there do,
+ * and without any the section is not drawn. */
+@layer components {
+  [data-losos-app-section]:not(:has(.losos-app-button)) {
+    display: none;
+  }
+
+  [data-losos-app-section] [data-losos-app-slot]:not(:empty) {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 0;
+  }
+
+  [data-losos-app-section] [data-losos-app-slot] .losos-app-button {
+    position: relative;
+    min-height: 42px;
+    border: 0;
+    border-radius: 0;
+    padding: 8px 14px;
+    background: transparent;
+    font-size: 14px;
+    text-align: left;
+  }
+
+  [data-losos-app-section] [data-losos-app-slot] .losos-app-button:hover {
+    background: var(--sunk);
+  }
+
+  /* The line over every row but the first of the card. */
+  [data-losos-app-section] .losos-app-button:not(:first-child)::after,
+  [data-losos-app-section] [data-losos-app-slot]:not(:empty) ~ [data-losos-app-slot] .losos-app-button::after {
+    position: absolute;
+    inset: 0 0 auto 14px;
+    height: 1px;
+    background: var(--hair);
+    content: "";
+  }
+}

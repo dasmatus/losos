@@ -115,12 +115,11 @@ export const acts = (page: Page) => page.evaluate(() => (window as unknown as Ap
 export const synced = (page: Page, on: boolean, more: { stays?: boolean } = {}) =>
   page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync(next), { on, label: 'Up to date', state: 'synced', ...more });
 
-/** Its rows in Settings › Your account, unfolded. */
-export const syncRows = async (page: Page) => {
-  const fold = page.getByRole('button', { name: 'Files on this device' });
-  await fold.waitFor();
-  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
-  return page.locator('main [data-losos-app-slot=sync]');
+/** Its rows in Settings › Your account, which are there with no press. */
+export const appRows = async (page: Page) => {
+  const rows = page.getByTestId('app-options');
+  await rows.waitFor();
+  return rows;
 };
 
 export const stop = async () => {
