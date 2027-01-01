@@ -134,7 +134,9 @@ minor version into the tree with the refresh (`.github/scripts/next-minor.ts`),
 runs the Git hooks on the result, without the VM tests, and pushes it straight
 to `main` with `[skip ci]`. When a check fails, OpenCode on its free tier changes
 the code that uses the newer libraries, as a commit of its own, and the hooks run
-again. It gets two tries. `.github/scripts/refresh-fix.ts` keeps it off the
+again. It gets two tries. The web UI's browser check, 85 minutes long, runs only
+once all others pass, so that both tries fit into GitHub's six hours for a job.
+`.github/scripts/refresh-fix.ts` keeps it off the
 workflows, the hooks, the gates and the lock files, and refuses a change that
 drops or skips a test. If the hooks still fail, nothing is pushed that day.
 Started by hand with `push` off, the workflow runs all of this and pushes

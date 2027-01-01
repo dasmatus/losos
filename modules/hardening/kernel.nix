@@ -13,7 +13,9 @@ lib.mkIf config.losos.hardening.enable {
     "ia32_emulation=0"
   ];
 
-  boot.kernel.sysctl = {
+  # Newer versions of losos-project/common set these two themselves. As
+  # defaults they give way to it, where a plain value would be a clash.
+  boot.kernel.sysctl = lib.mapAttrs (_: lib.mkDefault) {
     # The most address randomisation x86-64 has for mmap; the default is 28.
     "vm.mmap_rnd_bits" = 32;
     # Ignore a stray RST for a connection that is closing (RFC 1337).
