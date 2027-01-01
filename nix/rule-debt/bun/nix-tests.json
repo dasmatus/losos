@@ -54,7 +54,7 @@
     "em-dash": 3
   },
   "nix/tests/installer-edge.nix": {
-    "em-dash": 2
+    "em-dash": 1
   },
   "nix/tests/invariants.nix": {
     "em-dash": 3

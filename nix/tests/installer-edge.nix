@@ -4,13 +4,12 @@
 # The seam of nix/tests/iso-install.nix (the installer walks its real clone +
 # disko path, offline, because the tree and its inputs ride in the store) on
 # the edge machinery of nix/tests/edge-unlock.nix (a registrar serving Tang
-# on the 192.168.1/24, the medium node on .2). What is new here is the
-# medium: nobody types anything, the installer picks the firmware, and the `--tang-edge` prefilled into the autorun unit does the
-# asking. Asserted:
-#   1. the tty1 unit really carries the prefilled flag,
-#   2. the unattended install binds the target disk to the TPM2 AND the
-#      medium's edge, whose registry names the box's claim hash, and whose
-#      answer is required both at boot and at the `clevis decrypt` beside it,
+# on the 192.168.1/24, the medium node on .2). Nobody types anything: the
+# medium's autorun passes `--tang-edge` itself. Asserted:
+#   1. tty1 runs the installer with the prefilled flag,
+#   2. the unattended install formats the disk and binds it to the TPM2 AND
+#      the medium's edge, whose registry names the box's claim hash; the key
+#      Clevis gets back from the two opens the volume,
 #   3. with the edge off the network, that same JWE opens no more,
 #   4. the same flavor on a chip-less box stops with its reason and touches
 #      no disk and no registry entry, instead of installing weaker.
@@ -31,7 +30,7 @@
 }:
 
 let
-  lososPkgs = import ../packages.nix { inherit pkgs; };
+  lososPkgs = self.packages.${pkgs.stdenv.hostPlatform.system};
 
   # Machines are numbered in name order: edge is .1, machine is .2, tpmless
   # is .3 — the same convention nix/tests/edge-unlock.nix takes, and the
@@ -40,73 +39,16 @@ let
   edgeUrl = "http://192.168.1.1:${toString port}";
 
   offlineFlake = import ../offline-flake.nix { inherit self pkgs; };
-  inherit (offlineFlake) repo inputSources;
-
-  # The medium node's module stack: edge-unlock.nix's, since the flavor's
-  # subject is exactly what that stack realizes — an installer whose target
-  # is written for the TPM path and whose boot opens through the edge.
-  # `tangEdge` turns the medium's autorun from the plain installer into the
-  # edge-prefilled one; the chip is the only thing that varies between the
-  # two nodes built from this module.
-  medium = tpm: { lib, pkgs, ... }: {
-    imports = [
-      # The system the clone evaluates, as in iso-install.nix: too many
-      # inodes for virtiofsd's default descriptor limit.
-      (import ./virtiofs.nix pkgs)
-      self.inputs.common.nixosModules.disko
-      ../../modules/options.nix
-      ../../modules/disko.nix
-      ../../modules/boot.nix
-      ../../modules/network-unlock.nix
-      ../../modules/installer.nix
-    ];
-
-    losos.installer.package = lososPkgs.losos-ctl;
-    losos.targetDrives = [ "/dev/vdb" ];
-    losos.installer.autorun = true;
-    losos.installer.tangEdge = true;
-    # The medium's edge, which the prefilled `--tang-edge` with no
-    # address asks.
-    losos.edgeGateway.registrarUrl = edgeUrl;
-
-    disko.enableConfig = false;
-    boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
-    system.switch.enable = true;
-
-    services.lvm.enable = true;
-    environment.systemPackages = with pkgs; [
-      clevis
-      cryptsetup
-      lvm2
-      util-linux
-    ];
-
-    nix.settings = {
-      experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
-      substituters = lib.mkForce [ ];
+  medium =
+    tpm:
+    import ./installer-edge/medium.nix {
+      inherit
+        self
+        offlineFlake
+        edgeUrl
+        tpm
+        ;
     };
-
-    virtualisation = {
-      # Evaluating the clone disko runs against takes a few GiB, as
-      # iso-install.nix says for the same reason.
-      memorySize = 6144;
-      cores = 2;
-      useBootLoader = true;
-      useEFIBoot = true;
-      # The chip when there is one, and the disk the flavor binds to it and
-      # to the edge. The root is a separate drive detection skips
-      # (edge-unlock.nix).
-      tpm.enable = tpm;
-      emptyDiskImages = [ 4096 ];
-    };
-
-    virtualisation.additionalPaths = [ repo ] ++ inputSources;
-
-    losos.installer.bundledFlakeUrl = offlineFlake.flakeUrl;
-  };
 in
 pkgs.testers.runNixOSTest {
   name = "losos-installer-edge";
@@ -114,54 +56,7 @@ pkgs.testers.runNixOSTest {
   # the VM's evaluation of the clone alone passes the default hour.
   globalTimeout = 4 * 3600;
 
-  nodes.edge =
-    { lib, ... }:
-    {
-      environment.etc."losos-test/tenants.json".text = "{}";
-      systemd.tmpfiles.rules = [ "d /var/lib/reg 0700 root root -" ];
-      # The registrar as modules/edge.nix starts it with losos.edgeGateway.tang,
-      # stripped of what this test does not need (edge-unlock.nix).
-      systemd.services.registrar = {
-        wantedBy = [ "multi-user.target" ];
-        after = [ "systemd-tmpfiles-setup.service" ];
-        environment.RUST_LOG = "info";
-        serviceConfig.ExecStart = lib.escapeShellArgs [
-          "${lososPkgs.losos-registrar}/bin/losos-registrar"
-          "serve"
-          "--listen"
-          "0.0.0.0:${toString port}"
-          "--port-range"
-          "20000-20010"
-          "--registry"
-          "/var/lib/reg/registry.json"
-          "--traefik-provider-listen"
-          "127.0.0.1:8090"
-          "--tunnel-config"
-          "/var/lib/reg/tunnel.json"
-          "--tenants-file"
-          "/etc/losos-test/tenants.json"
-          "--tang-dir"
-          "/var/lib/reg/tang"
-          "--tangd"
-          "${pkgs.tang}/libexec/tangd"
-          "--tangd-keygen"
-          "${pkgs.tang}/libexec/tangd-keygen"
-        ];
-      };
-      services.dnsmasq = {
-        enable = true;
-        settings = {
-          interface = "eth1";
-          bind-interfaces = true;
-          port = 0;
-          dhcp-range = [ "192.168.1.100,192.168.1.200,255.255.255.0,1h" ];
-        };
-      };
-      networking.firewall.allowedTCPPorts = [ port ];
-      networking.firewall.allowedUDPPorts = [ 67 ];
-      environment.systemPackages = [ pkgs.curl ];
-    };
-
+  nodes.edge = import ./installer-edge/edge-node.nix { inherit lososPkgs port; };
   nodes.machine = medium true;
 
   # The same medium with the chip gone from the slot. Nothing here needs a
@@ -187,9 +82,8 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("multi-user.target")
 
-    with subtest("the tty1 unit really carries the prefilled unlock"):
-        unit = machine.succeed("systemctl cat losos-installer.service")
-        assert "--tang-edge" in unit, unit
+    with subtest("tty1 runs the installer with the prefilled unlock"):
+        machine.wait_until_succeeds("pgrep -f 'losos-ctl install --tang-edge'", timeout=600)
         # The flavor's own words on the medium's screen: the plain chipful
         # default would print a line of its own about the chip alone.
         machine.wait_until_succeeds(
@@ -208,6 +102,13 @@ pkgs.testers.runNixOSTest {
         # The edge keeps the claim's hash, never the claim.
         stored = edge.succeed(f"cat /var/lib/reg/tang/{box}/claim").strip()
         assert stored == hashlib.sha256(key["claim"].encode()).hexdigest(), stored
+        # The clone, the format and the seal come after the edge's answer.
+        machine.wait_until_succeeds(
+            f"test -s /etc/keys/persist.jwe || {onScreen} 'The installer has stopped'",
+            timeout=7200,
+        )
+        sealed, _ = machine.execute("test -s /etc/keys/persist.jwe")
+        assert sealed == 0, machine.succeed("cat /dev/vcs2 | fold -w 160")
         dump = machine.succeed("cryptsetup luksDump /dev/persist-vg/persist")
         assert "systemd-tpm2" not in dump, dump
         # The policy: the TPM2 AND the edge, both required (sss t of 2).
@@ -215,7 +116,10 @@ pkgs.testers.runNixOSTest {
         header = json.loads(base64.urlsafe_b64decode(protected + "=" * (-len(protected) % 4)))
         sss = header["clevis"]["sss"]
         assert sss["t"] == 2 and len(sss["jwe"]) == 2, sss
-        machine.succeed("clevis decrypt < /etc/keys/persist.jwe | cmp - /etc/keys/persist-keyfile")
+        machine.succeed(
+            "clevis decrypt < /etc/keys/persist.jwe"
+            " | cryptsetup open --test-passphrase --key-file=- /dev/persist-vg/persist"
+        )
 
     with subtest("with the edge off the network that same JWE opens no more"):
         edge.succeed("systemctl stop registrar.service")
