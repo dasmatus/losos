@@ -31,3 +31,9 @@ test("a change too large to review is refused", () => {
   const many = Array.from({ length: 26 }, (_, at) => `${at}.ts`);
   expect(PatchGuard.problems(many.map((path) => raw(path)).join(""), many.map((path) => count(path)).join(""))).toHaveLength(1);
 });
+
+test("a change about SSH is refused, taking it away is not", () => {
+  expect(PatchGuard.sshIn("+  programs.ssh.package = pkgs.openssh;")).toHaveLength(1);
+  expect(PatchGuard.sshIn("+  services.openssh.enable = true;")).toHaveLength(1);
+  expect(PatchGuard.sshIn("-    pkgs.openssh\n+    pkgs.procps\n")).toEqual([]);
+});

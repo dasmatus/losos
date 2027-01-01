@@ -58,10 +58,16 @@ export class PatchGuard {
     return problems;
   }
 
+  /** SSH on a box is a person's decision, a newer OpenSSH included. */
+  static sshIn(patch: string): string[] {
+    const added = patch.split("\n").filter((line) => line.startsWith("+") && /openssh|\bsshd\b|programs\.ssh/i.test(line));
+    return added.length === 0 ? [] : ["SSH is not OpenCode's to change: take every line about OpenSSH out again"];
+  }
+
   static async ofCheckout(directory: string): Promise<string[]> {
     const diff = ["-C", directory, "diff", "--cached", "--no-renames", "-z"];
-    const [raw, counts] = await Promise.all([Bun.$`git ${diff} --raw --abbrev=40`.text(), Bun.$`git ${diff} --numstat`.text()]);
-    return PatchGuard.problems(raw, counts);
+    const [raw, counts, patch] = await Promise.all([Bun.$`git ${diff} --raw --abbrev=40`.text(), Bun.$`git ${diff} --numstat`.text(), Bun.$`git -C ${directory} diff --cached --unified=0 -- ${"*.nix"}`.text()]);
+    return [...PatchGuard.problems(raw, counts), ...PatchGuard.sshIn(patch)];
   }
 }
 
