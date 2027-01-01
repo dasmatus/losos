@@ -86,7 +86,7 @@ that ends in `.rhai`.
 | Rules | 30 |
 | A rule's sentence | 160 characters, on one line |
 | The script | 64 KiB |
-| Steps for one password | 50,000 |
+| Steps for one password | 250,000 |
 | A text the script makes | 4,096 bytes |
 | Entries in a list or a map | 500 |
 | Different regular expressions | 40, of 1,000 characters each |

@@ -21,7 +21,11 @@ impl Cert {
         &self.key_der
     }
 
+    /// The mock box takes the process's provider, and this build of rustls has
+    /// two to choose from. Another test may have named it already.
     pub(crate) fn config(&self) -> tiny_http::SslConfig {
+        #[cfg(not(target_arch = "wasm32"))]
+        drop(rustls::crypto::aws_lc_rs::default_provider().install_default());
         tiny_http::SslConfig {
             certificate: self.pem.clone().into_bytes(),
             private_key: self.key.clone().into_bytes(),

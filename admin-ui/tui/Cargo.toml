@@ -29,7 +29,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # Blocking HTTPS with rustls; the certificate check is ours (src/http.rs),
 # so a box's self-signed certificate can be pinned. The provider is chosen
 # per target below: aws-lc-rs where it builds, for its post-quantum key
-# exchange, and ring in the browser build.
+# exchange, and parts of ring in the browser build (src/http/browser.rs).
 ureq = { version = "2", default-features = false, features = ["tls"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
 webpki-roots = "1.0"

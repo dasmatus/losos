@@ -1,15 +1,17 @@
 #!/usr/bin/env bun
-// Starts the next minor release once a lockfile refresh is on main and passed
-// CI there (minor-release.yml).
+// Starts the next minor release, one a week, once a lockfile refresh is on main
+// and passed CI there (minor-release.yml).
 //
 //   bun .github/scripts/minor-release.ts            start it, or say what it waits for
 //   bun .github/scripts/minor-release.ts --check    only say so
+//   bun .github/scripts/minor-release.ts --due      whether this week's is still to come
 //
 // Needs a checkout of main with its history and tags.
 
 import { MinorRelease, type ReleaseFacts } from "./minor-release-plan.ts";
 import { GitHubReleases } from "./release-host.ts";
 import { ReleasePublisher } from "./release-publisher.ts";
+import { ReleaseWeek } from "./release-week.ts";
 import { FILE, newestTag, readVersion } from "./sync-version.ts";
 
 type Run = { status: string; conclusion: string | null; head_sha: string; event: string };
@@ -19,8 +21,8 @@ class MainState {
 
   async facts(): Promise<ReleaseFacts> {
     const tag = newestTag(await Bun.$`git ls-remote --tags --refs origin ${"v*"}`.text());
-    const [unfinished, ci, scrubs, releases, head] = await Promise.all([
-      this.unfinished(tag),
+    const [newest, ci, scrubs, releases, head] = await Promise.all([
+      this.newest(tag),
       this.ci(),
       this.runs("history-scrub.yml", "branch=main&per_page=1"),
       this.runs("release.yml", "per_page=20"),
@@ -28,7 +30,7 @@ class MainState {
     ]);
     return {
       newestTag: tag,
-      unfinished,
+      ...newest,
       ci,
       treeVersion: ci ? await this.treeVersion(tag, ci.commit) : "",
       scrubbed: scrubs[0]?.head_sha === head.trim() && scrubs[0].conclusion === "success",
@@ -41,11 +43,13 @@ class MainState {
   }
 
   /** A locked release can never get another file, so it is complete as it is. */
-  private async unfinished(tag: string): Promise<string[]> {
+  private async newest(tag: string): Promise<Pick<ReleaseFacts, "unfinished" | "week">> {
     const release = (await this.host.releases()).find((one) => one.tag_name === tag);
-    if (!release) return ["it has no release"];
-    if (release.draft) return ["it is still a draft"];
-    return release.immutable ? [] : new ReleasePublisher(this.host).problems(release);
+    const week = new ReleaseWeek(release?.published_at ? new Date(release.published_at) : undefined, new Date());
+    if (!release) return { unfinished: ["it has no release"], week };
+    if (release.draft) return { unfinished: ["it is still a draft"], week };
+    const unfinished = release.immutable ? [] : await new ReleasePublisher(this.host).problems(release);
+    return { unfinished, week };
   }
 
   private async ci(): Promise<ReleaseFacts["ci"]> {
@@ -68,9 +72,11 @@ class MainState {
 }
 
 const state = new MainState();
-const release = new MinorRelease(await state.facts());
+const facts = await state.facts();
+const release = new MinorRelease(facts);
 const reasons = release.waitsFor();
-if (reasons.length > 0) console.log(`v${release.version()} waits:\n  ${reasons.join("\n  ")}`);
+if (Bun.argv[2] === "--due") console.log(facts.week.due());
+else if (reasons.length > 0) console.log(`v${release.version()} waits:\n  ${reasons.join("\n  ")}`);
 else if (Bun.argv[2] === "--check") console.log(`v${release.version()} can be released from ${release.commit()}`);
 else {
   await state.start(release);
