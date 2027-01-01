@@ -68,15 +68,8 @@ assert must
   "boot.initrd.availableKernelModules lacks a VMware SCSI driver (mptspi/mpt3sas/vmw_pvscsi): a VMware VM's disk is invisible in stage 1, decrypting /persist times out waiting for its device and the boot drops to an emergency shell no one can log in to";
 assert must (lib.elem "--impure" config.system.autoUpgrade.flags)
   "system.autoUpgrade does not pass --impure (${toString config.system.autoUpgrade.flags}): a remote upgradeFlakeUri then evaluates the published tree without this box's install-target.nix and overrides.nix, flips a keyfile box to the TPM shape and resets every setting";
-assert must
-  (
-    let
-      release = lib.removePrefix "v" (import ../version.nix);
-      stable = !(lib.hasInfix "-" release) && lib.versionAtLeast release "1.0.0";
-    in
-    config.losos.updates.channel == (if stable then "weekly" else "daily")
-  )
-  "losos.updates.channel defaults to ${config.losos.updates.channel}: boxes follow the daily channel before LosOS 1.0.0 and the weekly one from then on";
+assert must (config.losos.updates.channel == "weekly")
+  "losos.updates.channel defaults to ${config.losos.updates.channel}: a box whose owner picked no channel follows the weekly one";
 assert must (config.losos.configRepo.upstream.branch == "channel/${config.losos.updates.channel}")
   "losos.configRepo.upstream.branch is ${config.losos.configRepo.upstream.branch}, not the release channel: the box would follow a branch .github/workflows/channels.yml does not move";
 assert must config.losos.configRepo.upstream.enable

@@ -5,7 +5,7 @@
 
 import type { Page } from 'playwright';
 import assert from './assert.ts';
-import { acts, type AppPage, open, shot, stop, synced, syncRows } from './app-frame.ts';
+import { acts, type AppPage, open, shot, stop, synced, appRows } from './app-frame.ts';
 import { runner } from './harness.ts';
 
 const { check, finish } = runner();
@@ -43,9 +43,9 @@ await check('what the menu bar has is not in the page as well', async () => {
   await page.getByTestId('folds-toggle-all').waitFor();
   await synced(page, false);
   assert.equal(await page.locator('[data-losos-app-slot] button').count(), 0);
-  assert.equal(await page.getByText('Files on this device').isVisible(), false);
+  assert.equal(await page.getByTestId('app-options').isVisible(), false);
   await synced(page, true);
-  await syncRows(page);
+  await appRows(page);
   assert.equal(await page.locator('[data-losos-app-slot] button').count(), 1);
   await shot(page, 'app-menus');
   await close();

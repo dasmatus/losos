@@ -795,9 +795,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   losos-project/common's `losos.common.updates`. `nix/tests/invariants.nix`
   pins these at eval time.
 - Release channels (`losos.updates.channel`, `channels.yml`,
-  `.github/scripts/channels.py`): boxes follow `channel/daily` before
-  1.0.0 and `channel/weekly` from then on (`nix/version.nix` decides), or
-  `channel/monthly`. A cut takes the newest main whose `ci` passed with
+  `.github/scripts/channels.py`): boxes follow `channel/weekly`
+  unless the owner picks `channel/daily`, `channel/monthly` or `main`. A cut takes the newest main whose `ci` passed with
   `publish-cache`, as a fast-forward or a merge commit with main's tree; a
   merged PR labelled `hotfix` is cherry-picked onto each channel as
   `hotfix/<channel>/<n>`, CI is dispatched there, and the channel

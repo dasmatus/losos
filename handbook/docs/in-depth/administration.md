@@ -497,8 +497,8 @@ channel (`losos.updates.channel`):
 
 Each move takes the newest commit of `main` whose CI run passed, the upload
 to the binary cache included, so a box never builds a version that failed
-its checks and never compiles what CI already built. Before LosOS 1.0.0 a
-box follows the daily channel, and the weekly one from then on. "Every
+its checks and never compiles what CI already built. A box follows
+the weekly channel until the owner picks another one. "Every
 change" (`main`) follows `main` itself, checked or not, and is for testing
 LosOS.
 
