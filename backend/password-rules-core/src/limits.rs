@@ -10,8 +10,9 @@ pub(crate) enum Limit {
     SentenceChars = 160,
     /// Bytes in a script.
     ScriptBytes = 65_536,
-    /// Steps one run may take.
-    Steps = 50_000,
+    /// Steps one run may take, as Rhai 1.28 counts them: about four times as
+    /// many as 1.27 did for the same script.
+    Steps = 250_000,
     /// How deep brackets and blocks may stand in each other.
     Depth = 32,
     /// Bytes in a text a rule makes.

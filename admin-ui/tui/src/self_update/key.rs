@@ -4,7 +4,6 @@
 use base64::Engine as _;
 use rustls::pki_types::alg_id;
 
-use super::install::Agent;
 use crate::problem::Problem;
 
 /// The public half of the release key (docs/provisioning/release-key/).
@@ -51,7 +50,7 @@ impl ReleaseKey {
     /// # Errors
     /// When it is not.
     pub fn verify(&self, signed: &[u8], signature: &[u8]) -> Result<(), Problem> {
-        let provider = Agent::provider();
+        let provider = crate::http::Http::provider();
         let good = provider
             .signature_verification_algorithms
             .all

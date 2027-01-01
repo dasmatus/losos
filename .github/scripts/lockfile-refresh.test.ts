@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { DevenvPins } from "./devenv-pins.ts";
 import { FoundryLibrary, FoundryRelease } from "./foundry-lock.ts";
 import { MetainfoReleases } from "./metainfo-releases.ts";
-import { RefreshTurn } from "./refresh-turn.ts";
 
 const [old, next, other] = ["1", "2", "3"].map((digit) => digit.repeat(40));
 
@@ -31,13 +30,4 @@ test("the app's metainfo lists the next release once, first", async () => {
   expect(once.match(/<release version="[^"]+" date="[^"]+">/)?.[0]).toBe('<release version="9.1.0" date="2027-01-02">');
   const twice = new MetainfoReleases(once).with("9.1.0", "2027-01-03");
   expect(twice).toBe(once.replace("2027-01-02", "2027-01-03"));
-});
-
-test("a refresh is left alone while CI runs on it or a person works on it", () => {
-  const bot = "github-actions[bot]";
-  const waits = (authors: string[], ciRuns: string[]) => new RefreshTurn({ number: 7, authors, ciRuns }).waitsFor();
-  expect(new RefreshTurn(undefined).waitsFor()).toBe("");
-  expect(waits([bot], ["completed"])).toBe("");
-  expect(waits([bot], ["completed", "queued"])).toBe("CI is still running on #7");
-  expect(waits([bot, "Matus"], ["completed"])).toBe("#7 has a commit by Matus");
 });

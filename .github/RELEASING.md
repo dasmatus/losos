@@ -14,7 +14,7 @@ GitHub applies the setting to every release published after it is turned on, wha
 
 ## Minor releases
 
-A lockfile refresh that reaches `main` becomes the next minor release without anyone starting it: v1.0.0, v1.1.0, v1.2.0. `docs/ci-and-releases.md` says what it waits for. Its title is a random name, such as "Quiet river", and its notes are the list of merged pull requests. Both can be edited at any time. To stop these releases, disable the **Minor release** workflow under Actions.
+Every Monday the lockfile refreshes that reached `main` become the next minor release without anyone starting it: v1.0.0, v1.1.0, v1.2.0. `docs/ci-and-releases.md` says what it waits for. Its title is a random name, such as "Quiet river", and its notes are the list of merged pull requests. Both can be edited at any time. To stop these releases, disable the **Minor release** workflow under Actions.
 
 A release that lacks a file holds back every minor release after it. Re-run its failed build, or publish it with `leave_out`.
 
