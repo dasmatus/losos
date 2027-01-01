@@ -99,7 +99,7 @@ export async function fetchScreen(path: string): Promise<ScreenModule | null> {
   // A chunk that cannot be fetched now is fetched, and explained, on the visit.
   // One that fails while it runs is only explained here: WebKit hands the
   // visit the same half-run code and says nothing.
-  return screen === undefined ? null : screen().catch((error: unknown) => (console.error(path, error), null));
+  return screen === undefined ? null : screen().catch((error: unknown) => (console.error("%s", path, error), null));
 }
 
 /** Have the screen at `path` ready: its code, then its first answers. */
