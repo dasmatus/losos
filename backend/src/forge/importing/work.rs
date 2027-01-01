@@ -1,23 +1,28 @@
-//! One import, step by step.
+//! One import, step by step. What each kind of site is asked is beside.
 
 use super::again::Again;
-use super::github::Github;
+use super::forge::Forge;
 use super::under_way::Going;
 use super::Stop;
 use crate::forge::db::{Repo, Rows};
 use crate::forge::server::State;
 use crate::forge::{statuses, tracker};
-use losos_forge_core::github::{
-    Check, CheckRuns, Entry, Listed, Marks, Page, Phase, Pull, Trouble,
-};
+use losos_forge_core::import::{Asked, Listed, Phase, Site, Trouble};
+use losos_forge_core::status::NewStatus;
+use serde::de::DeserializeOwned;
 use std::path::PathBuf;
+
+mod bases;
+mod bitbucket;
+mod github;
+mod gitlab;
 
 #[derive(losos_fields::Fields)]
 #[fields(new)]
 pub(super) struct Work<'a> {
     state: &'a State,
     repo: &'a Repo,
-    github: &'a Github,
+    forge: &'a Forge,
     going: &'a Going,
 }
 
@@ -32,7 +37,7 @@ impl Work<'_> {
             Err(Stop::CalledOff) => return,
             Err(Stop::Said(trouble)) => store.stop_import(self.repo.id(), trouble),
             Err(Stop::Broke(error)) => {
-                tracing::error!(error = ?error, "an import from GitHub broke");
+                tracing::error!(error = ?error, "an import broke");
                 store.stop_import(self.repo.id(), Trouble::Box)
             }
         };
@@ -41,12 +46,30 @@ impl Work<'_> {
         }
     }
 
+    fn steps(&self) -> Result<(), Stop> {
+        let source = self.forge.source();
+        let mut rows = Rows::new(self.state.store(), self.repo.id(), source);
+        self.begin(Phase::Code)?;
+        if let Some(bundle) = self.ask(Forge::code)? {
+            self.still_wanted()?;
+            self.state.git().take_bundle(&self.dir(), bundle)?;
+        }
+        match source.site() {
+            Site::Github | Site::Forgejo => self.github(&mut rows)?,
+            Site::Gitlab => self.gitlab(&mut rows)?,
+            Site::Bitbucket => self.bitbucket(&mut rows)?,
+            Site::Git => return Ok(()),
+        }
+        tracker::adopt::adopt_repo_issues(self.state.store())?;
+        Ok(())
+    }
+
     fn begin(&self, phase: Phase) -> Result<(), Stop> {
         self.still_wanted()?;
         Ok(self.state.store().set_import(self.repo.id(), phase)?)
     }
 
-    /// Asked before every write, since GitHub may take minutes to answer.
+    /// Asked before every write, since a site may take minutes to answer.
     fn still_wanted(&self) -> Result<(), Stop> {
         if self.going.is_called_off() {
             return Err(Stop::CalledOff);
@@ -54,69 +77,33 @@ impl Work<'_> {
         Ok(())
     }
 
-    /// One question to GitHub, asked again when no answer comes.
-    fn ask<T>(&self, question: impl Fn(&Github) -> Result<T, Trouble>) -> Result<T, Stop> {
-        Again::new(self.going, self.github.patience()).ask(|| question(self.github))
+    /// One question to the site, asked again when no answer comes.
+    fn ask<T>(&self, question: impl Fn(&Forge) -> Result<T, Trouble>) -> Result<T, Stop> {
+        Again::new(self.going, self.forge.patience()).ask(|| question(self.forge))
     }
 
-    fn dir(&self) -> PathBuf {
-        let (owner, name) = (self.repo.owner(), self.repo.name());
-        self.state.config().repo_path(owner, name)
+    /// The answer to a question about a part that a repository can be
+    /// without, `None` when this one is.
+    fn part<T>(&self, question: impl Fn(&Forge) -> Result<T, Trouble>) -> Result<Option<T>, Stop> {
+        match self.ask(question) {
+            Err(Stop::Said(why)) if why.leaves_the_rest(self.forge.has_token()) => Ok(None),
+            answer => answer.map(Some),
+        }
     }
 
-    fn steps(&self) -> Result<(), Stop> {
-        let mut rows = Rows::new(self.state.store(), self.repo.id());
-        self.begin(Phase::Code)?;
-        if let Some(bundle) = self.ask(Github::code)? {
-            self.still_wanted()?;
-            self.state.git().take_bundle(&self.dir(), bundle)?;
-        }
-        self.begin(Phase::Issues)?;
-        self.pages(Page::Issues, |entries: Vec<Entry>| {
-            let issues: Vec<_> = entries.into_iter().filter(|one| !one.is_pull()).collect();
-            Ok(rows.issues(&issues)?)
-        })?;
-        self.begin(Phase::Pulls)?;
-        let mut open = Vec::new();
-        self.pages(Page::Pulls, |pulls: Vec<Pull>| {
-            let based = pulls.into_iter().map(|pull| self.based(pull));
-            let pulls = based.collect::<anyhow::Result<Vec<_>>>()?;
-            rows.pulls(&pulls)?;
-            open.extend(
-                pulls
-                    .into_iter()
-                    .map(|(pull, _)| pull)
-                    .filter(Pull::is_open),
-            );
-            Ok(())
-        })?;
-        self.begin(Phase::Comments)?;
-        self.pages(Page::Comments, |said| Ok(rows.comments(&said)?))?;
-        // GitHub lists reviews of one pull request at a time, so only the
-        // open ones, whose verdicts still count, are asked about.
-        for pull in &open {
-            let asked = Page::Reviews(pull.number());
-            let reviews: Listed<_> = self.ask(|github| github.list(asked))?;
-            self.still_wanted()?;
-            rows.reviews(pull.number(), &reviews.into_entries())?;
-        }
-        self.pages(Page::LineComments, |lines| Ok(rows.lines(&lines)?))?;
-        self.begin(Phase::Checks)?;
-        for pull in &open {
-            self.checks(pull.head())?;
-        }
-        tracker::adopt::adopt_repo_issues(self.state.store())?;
-        Ok(())
-    }
-
-    /// Every page of a list, one after another.
-    fn pages<T: serde::de::DeserializeOwned>(
+    /// Every page of a list, one after another. `false` when the
+    /// repository has no such list.
+    fn pages<T: DeserializeOwned, P: Asked>(
         &self,
-        page: impl Fn(usize) -> Page<'static>,
+        page: impl Fn(usize) -> P,
         mut keep: impl FnMut(Vec<T>) -> Result<(), Stop>,
-    ) -> Result<(), Stop> {
+    ) -> Result<bool, Stop> {
         for number in 1.. {
-            let listed: Listed<T> = self.ask(|github| github.list(page(number)))?;
+            let asked = page(number);
+            let listed: Option<Listed<T>> = self.part(|forge| forge.list(&asked))?;
+            let Some(listed) = listed else {
+                return Ok(false);
+            };
             let more = listed.more();
             self.still_wanted()?;
             keep(listed.into_entries())?;
@@ -124,49 +111,21 @@ impl Work<'_> {
                 break;
             }
         }
-        Ok(())
+        Ok(true)
     }
 
-    /// A pull request and the commit its changes are counted from. One from
-    /// a fork gets a branch here while it is open.
-    fn based(&self, pull: Pull) -> anyhow::Result<(Pull, String)> {
-        let (git, dir) = (self.state.git(), self.dir());
-        if pull.is_open() {
-            let kept = format!("refs/pull/{}/head", pull.number());
-            if pull.is_from_a_fork() && git.commit_of(&dir, pull.head())?.is_some() {
-                git.branch_at(&dir, &pull.branch(), &kept)?;
-            }
-            let base = pull.base().to_owned();
-            return Ok((pull, base));
-        }
-        // GitHub may have dropped the commit the base was at. What the merge
-        // stands on is next best, then the head itself: no changes.
-        let mut base = git.commit_of(&dir, pull.base())?;
-        if let (None, Some(merge)) = (&base, pull.merge_commit()) {
-            base = git.parent_of(&dir, merge)?;
-        }
-        let base = base.unwrap_or_else(|| pull.head().to_owned());
-        Ok((pull, base))
+    fn dir(&self) -> PathBuf {
+        let (owner, name) = (self.repo.owner(), self.repo.name());
+        self.state.config().repo_path(owner, name)
     }
 
-    /// What GitHub's checks said about `commit`.
-    fn checks(&self, commit: &str) -> Result<(), Stop> {
-        let mut found = Vec::new();
-        for page in 1.. {
-            let asked = Page::CheckRuns(commit, page);
-            let runs: CheckRuns = self.ask(|github| github.one(asked))?;
-            found.extend(runs.check_runs().iter().map(Check::status));
-            if runs.check_runs().len() < Page::length() {
-                break;
-            }
-        }
-        let marks: Marks = self.ask(|github| github.one(Page::Statuses(commit)))?;
-        found.extend(marks.statuses());
+    /// What the site's checks said about `commit`.
+    fn keep_checks(&self, commit: &str, found: &[NewStatus]) -> Result<(), Stop> {
         self.still_wanted()?;
-        let fit = found.iter().filter(|status| status.fault().is_none());
-        for status in fit {
+        let called = Site::called(self.forge.source().host());
+        for status in found.iter().filter(|status| status.fault().is_none()) {
             let store = self.state.store();
-            statuses::set(store, self.repo.id(), commit, status, "GitHub")?;
+            statuses::set(store, self.repo.id(), commit, status, called)?;
         }
         Ok(())
     }

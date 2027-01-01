@@ -17,22 +17,26 @@ fn a_question_and_an_answer_go_over_a_line() {
 }
 
 #[test]
-fn a_question_about_github_leads_nowhere_else() {
-    let read = |path: &str, token: &str| {
-        let line = serde_json::json!({ "ask": "github", "path": path, "token": token });
+fn a_question_about_a_site_leads_nowhere_else() {
+    let read = |host: &str, path: &str, token: &str| {
+        let source = serde_json::json!({ "site": "gitlab", "host": host, "path": "a/b" });
+        let line =
+            serde_json::json!({ "ask": "page", "source": source, "path": path, "token": token });
         Ask::read(&alloc::format!("{line}"))
     };
-    let token = "ghp_0123456789abcdefghij";
-    assert!(read("/repos/a/b", token).is_some());
-    assert!(read(".evil.example/repos", token).is_none());
-    assert!(read("/repos/a/b\nurl", token).is_none());
-    assert!(read("/repos/a/b", "x\"\nurl = \"y\"").is_none());
-    let code = |owner: &str| {
-        let source = serde_json::json!({ "owner": owner, "name": "losos" });
+    let token = "glpat-0123456789";
+    assert!(read("gitlab.com", "/projects/a%2Fb", token).is_some());
+    assert!(read("gitlab.com", ".evil.example/", token).is_none());
+    assert!(read("gitlab.com", "/a\nurl", token).is_none());
+    assert!(read("gitlab.com", "/a", "x\"\nurl = \"y\"").is_none());
+    assert!(read("localhost", "/a", token).is_none());
+    assert!(read("x.org@127.0.0.1", "/a", token).is_none());
+    let code = |path: &str| {
+        let source = serde_json::json!({ "site": "git", "host": "x.org", "path": path });
         let line = serde_json::json!({ "ask": "code", "source": source, "token": null });
         Ask::read(&alloc::format!("{line}"))
     };
-    assert!(code("dasmatus").is_some());
+    assert!(code("dasmatus/losos").is_some());
     assert!(code("a/../b").is_none());
     assert!(code("--upload-pack=x").is_none());
 }

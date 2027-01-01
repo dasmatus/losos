@@ -1,9 +1,9 @@
-//! Asking GitHub again, since one answer that never came is no reason to
+//! Asking a site again, since one answer that never came is no reason to
 //! give up an import of an hour.
 
 use super::under_way::Going;
 use super::Stop;
-use losos_forge_core::github::Trouble;
+use losos_forge_core::import::Trouble;
 use std::time::Duration;
 
 /// How long an import goes on asking the same question.

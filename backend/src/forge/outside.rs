@@ -1,8 +1,8 @@
-//! Reading other sites, for the pictures in descriptions and comments and
-//! for imports from GitHub. `losos-repos read-outside` does it, one process
-//! per question, with the network and no files (`modules/repos-outside.nix`):
-//! the server itself, with everyone's code in it, cannot. The question is one
-//! line, the answer a line and the bytes ([`losos_forge_core::outside`]).
+//! Reading other sites, for linked pictures and for imports. The server has
+//! everyone's code in it and cannot, so `losos-repos read-outside` does, one
+//! process per question with the network and no files
+//! (`modules/repos-outside.nix`). The question is one line, the answer a line
+//! and the bytes ([`losos_forge_core::outside`]).
 
 use code::Code;
 use losos_forge_core::outside::{Answer, Ask, Curl, Limit};
@@ -18,7 +18,7 @@ mod code;
 /// Where such questions go.
 #[derive(Debug, Clone)]
 pub enum Outside {
-    /// To the fetchers: pictures and GitHub's API on this socket, a whole
+    /// To the fetchers: pictures and the pages of an API on this socket, a whole
     /// repository on `code.sock` beside it.
     Socket(PathBuf),
     /// To these programs, run by the server itself: on a developer's

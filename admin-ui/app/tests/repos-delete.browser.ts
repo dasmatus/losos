@@ -29,7 +29,7 @@ class DeleteBox extends TalkBox {
   }
 
   private repo() {
-    const importing = this.stopped ? { source: 'octo/notes', phase: 'failed', count: 0, trouble: 'network' } : null;
+    const importing = this.stopped ? { source: 'octo/notes', site: 'GitHub', phase: 'failed', count: 0, trouble: 'network' } : null;
     return { ...fixtureRepo(), chat_room: null, importing, permissions: { admin: this.admin, push: true, pull: true } };
   }
 
@@ -47,6 +47,8 @@ class DeleteBox extends TalkBox {
     });
     await page.route(`${api}/repos/notshared/notes/contents*`, (route) => route.fulfill({ json: { type: 'dir', path: '', entries: [] } }));
     await page.route(`${api}/user/repos`, (route) => route.fulfill({ json: this.here ? [this.repo()] : [] }));
+    const found = { site: 'GitHub', source: 'octo/notes', profile: false, repos: [] };
+    await page.route(`${api}/user/repos/import/find`, (route) => route.fulfill({ json: found }));
     await page.route(`${api}/user/repos/import`, (route) => {
       this.here = true;
       this.stopped = false;
@@ -88,7 +90,7 @@ await check('it is deleted once its name is typed, and can be imported again', a
   assert.equal(box.asked(), 1);
 
   await page.getByRole('button', { name: 'Import from VCS' }).click();
-  await page.getByLabel('Address on GitHub').fill('octo/notes');
+  await page.getByLabel('Address', { exact: true }).fill('octo/notes');
   await page.locator('[data-import-form]').getByRole('button', { name: 'Import', exact: true }).click();
   await page.getByText('This folder is empty.').waitFor();
   assert.equal(await page.locator('[data-import="failed"]').count(), 0, 'the notice of the one before is gone');

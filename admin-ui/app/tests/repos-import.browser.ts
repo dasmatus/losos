@@ -12,7 +12,7 @@ const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
 const { check, finish } = runner();
 
-type Progress = { source: string; phase: string; count: number; trouble: string | null };
+type Progress = { source: string; site: string; phase: string; count: number; trouble: string | null };
 
 /** The box with one repository, which is coming over from GitHub. */
 class ImportBox extends TalkBox {
@@ -52,6 +52,8 @@ class ImportBox extends TalkBox {
       return route.fulfill({ json: { type: 'dir', path: '', entries: this.importing?.phase === 'code' ? [] : [beds] } });
     });
     await page.route(`${api}/user/repos`, (route) => route.fulfill({ json: [this.repo()] }));
+    const found = { site: 'GitHub', source: 'octo/notes', profile: false, repos: [] };
+    await page.route(`${api}/user/repos/import/find`, (route) => route.fulfill({ json: found }));
     await page.route(`${api}/user/repos/import`, (route) => {
       this.sent.push(route.request().postDataJSON());
       return this.refusal === null ? route.fulfill({ status: 201, json: this.repo() }) : route.fulfill({ status: 422, json: { message: this.refusal } });
@@ -75,7 +77,7 @@ async function open(box: TalkBox, path: string) {
 }
 
 function at(phase: string, count = 0, trouble: string | null = null): Progress {
-  return { source: 'octo/notes', phase, count, trouble };
+  return { source: 'octo/notes', site: 'GitHub', phase, count, trouble };
 }
 
 const notice = (page: Page) => page.locator('[data-import]');
@@ -86,7 +88,7 @@ await check('the form sends the address, the token and the name, and opens the r
   await page.getByRole('button', { name: 'Import from VCS' }).click();
   const form = page.locator('[data-import-form]');
   assert.equal(await form.getByRole('button', { name: 'Import', exact: true }).isDisabled(), true, 'nothing to import yet');
-  await form.getByLabel('Address on GitHub').fill('https://github.com/octo/notes');
+  await form.getByLabel('Address', { exact: true }).fill('https://github.com/octo/notes');
   assert.equal(await form.getByLabel('Name here').getAttribute('placeholder'), 'notes');
   await form.getByLabel('Token (optional)').fill('ghp_secret');
   assert.equal(await form.getByLabel('Token (optional)').getAttribute('type'), 'password');
@@ -102,10 +104,10 @@ await check('a refusal is said under the address', async () => {
   const { page, done } = await open(new ImportBox(null, 'GitHub shows no such repository'), '/');
   await page.getByRole('button', { name: 'Import from VCS' }).click();
   const form = page.locator('[data-import-form]');
-  await form.getByLabel('Address on GitHub').fill('octo/gone');
+  await form.getByLabel('Address', { exact: true }).fill('octo/gone');
   await form.getByRole('button', { name: 'Import', exact: true }).click();
   await form.getByText('GitHub shows no such repository').waitFor();
-  assert.equal(await form.getByLabel('Address on GitHub').inputValue(), 'octo/gone', 'what was typed stays');
+  assert.equal(await form.getByLabel('Address', { exact: true }).inputValue(), 'octo/gone', 'what was typed stays');
   await done();
 });
 

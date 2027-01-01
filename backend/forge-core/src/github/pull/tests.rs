@@ -25,7 +25,7 @@ fn an_open_one_keeps_its_branch() {
         (pull.branch().as_str(), pull.base_branch()),
         ("early", "main")
     );
-    assert_eq!(pull.author(), "octocat@github");
+    assert_eq!(pull.author(), "octocat");
     assert_eq!(pull.body(), "");
     // GitHub names a trial merge here until it is merged.
     assert_eq!(pull.merge_commit(), None);
@@ -39,7 +39,19 @@ fn one_from_a_fork_gets_a_branch_of_its_own() {
     );
     let gone = pull(&[("/head/repo", Value::Null), ("/user", Value::Null)]);
     assert_eq!(gone.branch(), "pull/12");
-    assert_eq!(gone.author(), "ghost@github");
+    assert_eq!(gone.author(), "ghost");
+}
+
+#[test]
+fn forgejo_hides_a_deleted_branch_and_says_where_changes_start() {
+    let mut raw = json!({
+        "number": 4, "title": "x", "state": "closed", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+        "head": { "ref": "refs/pull/4/head", "sha": "aaaa", "repo": { "id": 1 } },
+        "base": { "ref": "main", "sha": "now", "repo": { "id": 1 } },
+    });
+    raw["merge_base"] = json!("then");
+    let pull: Pull = serde_json::from_value(raw).unwrap();
+    assert_eq!((pull.branch().as_str(), pull.base()), ("pull/4", "then"));
 }
 
 #[test]

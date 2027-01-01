@@ -81,22 +81,66 @@ sie sich dann anmeldet, steht unter
 
 ### Aus VCS importieren \{#import-from-vcs}
 
-**Aus VCS importieren** auf der ersten Seite kopiert ein Repository von GitHub auf
-die Box: den Code mit allen Branches und Tags, die Issues, die Pull-Requests, die
-Kommentare und die Labels. Nummern, Daten und Autoren bleiben gleich, `#12`
-meint also weiterhin dasselbe Issue. Die Reviews, die Zeilenkommentare und die
-Checks kommen bei den offenen Pull-Requests mit. Zuständige, das Wiki und
-Releases werden nicht kopiert, und auf GitHub ändert sich nichts.
+**Aus VCS importieren** auf der ersten Seite kopiert ein Repository von einer
+anderen Seite auf die Box. Gib die Adresse an, zum Beispiel
+`https://gitlab.com/group/name`, oder nur `owner/name` für eines auf GitHub.
 
-Gib die Adresse des Repositorys an, zum Beispiel
-`https://github.com/owner/name`. Ein privates Repository braucht zusätzlich
-einen [Token](https://github.com/settings/personal-access-tokens), der seinen
-Inhalt, Issues, Pull-Requests und Checks lesen darf. Ein großes öffentliches
-braucht ihn auch, denn ohne ihn beantwortet GitHub nur 60 Anfragen pro Stunde.
-Die Box speichert den Token nicht. Eine Zeile über dem Repository sagt, wie weit
-der Import ist. Antwortet GitHub nicht, fragt die Box noch dreimal nach, etwa drei
-Minuten lang. Bricht der Import trotzdem ab,
-[lösche das Repository](#delete-a-repository) und importiere es erneut.
+| Von | Was mitkommt |
+|---|---|
+| GitHub | Code, Issues, Pull-Requests, Kommentare und Labels |
+| GitLab, auch ein eigener Server | Dasselbe, Merge-Requests als Pull-Requests |
+| Codeberg, Forgejo und Gitea, auch ein eigener Server | Dasselbe wie von GitHub |
+| Bitbucket | Code, Pull-Requests und Kommentare |
+| Jeder andere Git-Server | Der Code |
+
+Der Code kommt mit allen Branches und Tags. Daten und Autoren bleiben gleich. Die
+Reviews und die Checks kommen bei den offenen Pull-Requests mit. Zuständige, das
+Wiki und Releases werden nicht kopiert, und auf der anderen Seite ändert sich
+nichts.
+
+Auch die Nummern bleiben gleich, `#12` meint also weiterhin dasselbe Issue.
+GitLab zählt Merge-Requests getrennt, und hier gibt es jede Nummer nur einmal. Hat
+ein GitLab-Projekt Issues, bekommen seine Merge-Requests deshalb höhere Nummern:
+In einem Projekt mit 340 Issues wird aus `!12` die `#1012`. Vertrauliche Issues
+und interne Notizen auf GitLab bleiben weg, ebenso offene Pull-Requests aus Forks
+auf Bitbucket.
+
+#### Alles einer Person oder Gruppe importieren \{#import-everything-a-person-or-a-group-has}
+
+Gib die Adresse einer Person, einer Gruppe oder einer Organisation an, zum
+Beispiel `https://github.com/owner`. Die Box zeigt ihre Repositories. Nimm den
+Haken bei denen weg, die du nicht willst, und drücke **Importieren**. Sie kommen
+nacheinander. Ein Repository, das dort privat ist, bleibt hier privat. Eines,
+dessen Namen du hier schon benutzt, lässt sich nicht auswählen. Haben zwei
+Projekte einer GitLab-Gruppe denselben Namen, bekommt das zweite den Namen seiner
+Untergruppe davor.
+
+#### Tokens \{#tokens}
+
+Ein privates Repository braucht einen Token, der es lesen darf: Inhalt, Issues,
+Pull-Requests und Checks auf
+[GitHub](https://github.com/settings/personal-access-tokens), oder `read_api` und
+`read_repository` auf
+[GitLab](https://gitlab.com/-/user_settings/personal_access_tokens). Zwei Seiten
+brauchen ihn auch für öffentliche Repositories:
+
+- GitHub beantwortet ohne ihn nur 60 Anfragen pro Stunde, zu wenig für ein großes
+  Repository.
+- GitLab zeigt Kommentare, Freigaben und Checks nur mit Token.
+
+Will die Seite auch einen Namen, schreibe `Name:Token`. Bitbucket will als Namen
+deine E-Mail-Adresse. Die Box speichert den Token nicht.
+
+#### Während des Imports \{#while-it-runs}
+
+Eine Zeile über dem Repository sagt, wie weit der Import ist. Antwortet die Seite
+nicht, fragt die Box noch dreimal nach, etwa drei Minuten lang. Bricht der Import
+trotzdem ab, [lösche das Repository](#delete-a-repository) und importiere es
+erneut. Auch der Neustart jede Nacht um 00:07 hält einen Import an, starte einen
+großen also morgens.
+
+Die Box importiert nicht von Adressen in deinem eigenen Netzwerk, denn sonst
+könnte sich jeder mit einem Konto hier darüber dort umsehen.
 
 ### Ein Repository löschen \{#delete-a-repository}
 

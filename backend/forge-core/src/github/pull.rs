@@ -1,14 +1,16 @@
 //! A pull request as GitHub lists it.
 
 use super::{Label, Person};
+use crate::import::Moment;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use serde::Deserialize;
 
 /// One side: a branch, the commit it was at and whose it is.
-#[derive(Debug, Clone, Deserialize)]
-struct Side {
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(build)]
+pub struct Tip {
     #[serde(rename = "ref")]
     branch: String,
     sha: String,
@@ -16,15 +18,27 @@ struct Side {
     repo: Option<Home>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-struct Home {
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(new)]
+pub struct Home {
     id: i64,
 }
 
 #[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
-#[fields(get(
-    number, title, labels, draft, created_at, updated_at, closed_at, merged_at
-))]
+#[fields(
+    get(
+        number,
+        title,
+        labels,
+        draft,
+        created_at,
+        updated_at,
+        closed_at,
+        merged_at,
+        review_comments
+    ),
+    build
+)]
 pub struct Pull {
     number: i64,
     title: String,
@@ -34,14 +48,24 @@ pub struct Pull {
     labels: Vec<Label>,
     #[serde(default)]
     draft: bool,
+    /// `open` or `closed`.
     state: String,
+    #[serde(deserialize_with = "Moment::read")]
     created_at: String,
+    #[serde(deserialize_with = "Moment::read")]
     updated_at: String,
+    #[serde(default, deserialize_with = "Moment::read_any")]
     closed_at: Option<String>,
+    #[serde(default, deserialize_with = "Moment::read_any")]
     merged_at: Option<String>,
     merge_commit_sha: Option<String>,
-    head: Side,
-    base: Side,
+    head: Tip,
+    base: Tip,
+    /// Where the changes start, which only Forgejo says.
+    merge_base: Option<String>,
+    /// How many comments stand on its lines, which only Forgejo says.
+    #[serde(default)]
+    review_comments: i64,
 }
 
 impl Pull {
@@ -51,7 +75,7 @@ impl Pull {
     }
 
     #[must_use]
-    pub fn author(&self) -> String {
+    pub fn author(&self) -> &str {
         Person::name(self.user.as_ref())
     }
 
@@ -80,7 +104,7 @@ impl Pull {
 
     #[must_use]
     pub fn base(&self) -> &str {
-        &self.base.sha
+        self.merge_base.as_deref().unwrap_or(&self.base.sha)
     }
 
     #[must_use]
@@ -96,9 +120,10 @@ impl Pull {
     }
 
     /// The branch it is on here: its own, or `pull/12` for one from a fork.
+    /// Forgejo names a hidden ref once the branch is deleted.
     #[must_use]
     pub fn branch(&self) -> String {
-        if self.is_from_a_fork() {
+        if self.is_from_a_fork() || self.head.branch.starts_with("refs/") {
             format!("pull/{}", self.number)
         } else {
             self.head.branch.clone()

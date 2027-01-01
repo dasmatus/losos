@@ -17,7 +17,7 @@ export interface Repo {
   /** Its room in LosOS Chat, and the server that knows the room. */
   chat_room: string | null;
   chat_via: string | null;
-  /** An import from GitHub that has not finished, or that stopped. */
+  /** An import from another forge that has not finished, or that stopped. */
   importing: RepoImport | null;
   empty: boolean;
   fork: boolean;
@@ -66,8 +66,10 @@ export interface NewRepoInput {
 }
 
 export interface RepoImport {
-  /** `owner/name` on GitHub. */
+  /** `owner/name` on GitHub, `gitlab.com/owner/name` elsewhere. */
   source: string;
+  /** What the site is called. */
+  site: string;
   /** `waiting`, `code`, `issues`, `pulls`, `comments`, `checks` or `failed`. */
   phase: string;
   /** How many issues, pull requests and comments are here. */
@@ -77,13 +79,60 @@ export interface RepoImport {
 }
 
 export interface RepoImportInput {
-  /** Like `https://github.com/owner/name`. */
+  /** Like `https://gitlab.com/owner/name`. */
   address: string;
-  /** A GitHub token that may read it; used once and not kept. */
+  /** A token of the site that may read it, or `name:token`; used once and not kept. */
   token?: string | null;
-  /** What it is called here; as on GitHub when left out. */
+  /** What it is called here; as there when left out. */
   name?: string | null;
   visibility?: string | null;
+}
+
+export interface RepoImportFindInput {
+  /** Of a repository, a person or a group. */
+  address: string;
+  token?: string | null;
+}
+
+export interface RepoImportFound {
+  site: string;
+  source: string;
+  /** Whether it is a person or a group, and not a repository. */
+  profile: boolean;
+  repos: RepoImportChoice[];
+}
+
+export interface RepoImportChoice {
+  /** What it will be called here. */
+  name: string;
+  source: string;
+  description: string;
+  /** Not everybody may read it there, so it will be private here. */
+  private: boolean;
+  fork: boolean;
+  /** The caller has a repository of this name already. */
+  taken: boolean;
+}
+
+export interface RepoImportManyInput {
+  /** Of a person or a group. */
+  address: string;
+  token?: string | null;
+  /** Which ones, by `RepoImportChoice.name`. */
+  names: string[];
+  /** For those anybody may read there; the others are private. */
+  visibility?: string | null;
+}
+
+export interface RepoImportStarted {
+  repos: Repo[];
+  /** The ones that could not be made. */
+  left: RepoImportLeft[];
+}
+
+export interface RepoImportLeft {
+  name: string;
+  why: string;
 }
 
 export interface RepoEditInput {

@@ -52,8 +52,8 @@ export function useFaceBook(me: User | null): Faces {
         if (byDisplay !== undefined) return byDisplay;
         return { name: login, displayName: me.full_name };
       }
-      // Whoever wrote it on GitHub, before the repository came here.
-      return { name: login, displayName: login.replace(/@github$/u, "") };
+      // Whoever wrote it on another site, before the repository came here.
+      return { name: login, displayName: login.replace(/@.+$/u, "") };
     },
     [profiles, me],
   );

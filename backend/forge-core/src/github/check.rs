@@ -1,6 +1,8 @@
 //! What GitHub knows of a commit's checks, as the statuses of LosOS Repos.
 
+use crate::import::Source;
 use crate::status::NewStatus;
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use losos_states::State;
@@ -56,6 +58,8 @@ pub struct Marks {
 #[derive(Debug, Clone, Deserialize)]
 struct Mark {
     context: String,
+    /// Forgejo calls it `status`.
+    #[serde(alias = "status")]
     state: String,
     description: Option<String>,
     target_url: Option<String>,
@@ -63,13 +67,18 @@ struct Mark {
 
 impl Marks {
     #[must_use]
-    pub fn statuses(&self) -> Vec<NewStatus> {
+    pub fn statuses(&self, source: &Source) -> Vec<NewStatus> {
+        // Forgejo names its own pages without the site.
+        let link = |url: &str| match url.strip_prefix('/') {
+            Some(page) => format!("https://{}/{page}", source.host()),
+            None => url.into(),
+        };
         let kept = |mark: &Mark| {
             NewStatus::build()
                 .state(State::read(&mark.state))
                 .context(mark.context.chars().take(200).collect())
                 .description(mark.description.clone().unwrap_or_default())
-                .target_url(mark.target_url.clone().unwrap_or_default())
+                .target_url(link(mark.target_url.as_deref().unwrap_or_default()))
                 .done()
         };
         self.statuses.iter().map(kept).collect()

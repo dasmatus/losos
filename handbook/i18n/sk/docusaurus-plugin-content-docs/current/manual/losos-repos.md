@@ -75,21 +75,62 @@ prihlási, je v časti [Ľudia z iných boxov](#people-of-other-boxes).
 
 ### Import z VCS \{#import-from-vcs}
 
-**Importovať z VCS** na prvej stránke skopíruje repozitár z GitHubu na box: kód so
-všetkými vetvami a tagmi, úlohy, pull requesty, komentáre a štítky. Čísla,
-dátumy a autori zostanú rovnaké, takže `#12` stále znamená tú istú úlohu.
-Review, komentáre k riadkom a kontroly sa prenesú pri otvorených pull
-requestoch. Priradení ľudia, wiki a vydania sa nekopírujú a na GitHube sa nič
-nezmení.
+**Importovať z VCS** na prvej stránke skopíruje repozitár z inej stránky na box.
+Zadajte adresu, napríklad `https://gitlab.com/group/name`, alebo len `owner/name`
+pri repozitári na GitHube.
 
-Zadajte adresu repozitára, napríklad `https://github.com/owner/name`. Súkromný
-repozitár potrebuje aj [token](https://github.com/settings/personal-access-tokens),
-ktorý smie čítať jeho obsah, úlohy, pull requesty a kontroly. Potrebuje ho aj
-veľký verejný repozitár, lebo bez neho GitHub odpovie len na 60 otázok za hodinu.
-Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak
-GitHub neodpovie, box sa spýta ešte trikrát v priebehu asi troch minút. Ak sa
-import aj tak zastaví, [odstráňte repozitár](#delete-a-repository) a importujte
-ho znova.
+| Odkiaľ | Čo sa prenesie |
+|---|---|
+| GitHub | Kód, úlohy, pull requesty, komentáre a štítky |
+| GitLab, aj vlastný server | To isté, merge requesty ako pull requesty |
+| Codeberg, Forgejo a Gitea, aj vlastný server | To isté ako z GitHubu |
+| Bitbucket | Kód, pull requesty a komentáre |
+| Iný Git server | Kód |
+
+Kód sa prenesie so všetkými vetvami a tagmi. Dátumy a autori zostanú rovnakí.
+Review a kontroly sa prenesú pri otvorených pull requestoch. Priradení ľudia,
+wiki a vydania sa nekopírujú a na druhej stránke sa nič nezmení.
+
+Rovnaké zostanú aj čísla, takže `#12` stále znamená tú istú úlohu. GitLab čísluje
+merge requesty zvlášť, no tu je každé číslo len raz. Ak má projekt na GitLabe
+úlohy, jeho merge requesty preto dostanú vyššie čísla: v projekte s 340 úlohami
+sa z `!12` stane `#1012`. Dôverné úlohy a interné poznámky na GitLabe sa
+vynechajú, rovnako ako otvorené pull requesty z forkov na Bitbuckete.
+
+#### Import všetkého, čo má človek alebo skupina \{#import-everything-a-person-or-a-group-has}
+
+Zadajte adresu človeka, skupiny alebo organizácie, napríklad
+`https://github.com/owner`. Box ukáže ich repozitáre. Odškrtnite tie, ktoré
+nechcete, a stlačte **Importovať**. Prenesú sa jeden po druhom. Repozitár, ktorý
+je tam súkromný, zostane súkromný aj tu. Repozitár, ktorého názov tu už máte, sa
+nedá zaškrtnúť. Ak majú dva projekty v skupine na GitLabe rovnaký názov, druhý
+dostane pred názov svoju podskupinu.
+
+#### Tokeny \{#tokens}
+
+Súkromný repozitár potrebuje token, ktorý ho smie čítať: jeho obsah, úlohy, pull
+requesty a kontroly na
+[GitHube](https://github.com/settings/personal-access-tokens), alebo `read_api` a
+`read_repository` na
+[GitLabe](https://gitlab.com/-/user_settings/personal_access_tokens). Dve stránky
+ho potrebujú aj pri verejných repozitároch:
+
+- GitHub bez neho odpovie len na 60 otázok za hodinu, čo je na veľký repozitár
+  málo.
+- GitLab ukáže komentáre, schválenia a kontroly len s tokenom.
+
+Ak stránka chce k tokenu aj meno, napíšte `meno:token`. Bitbucket chce ako meno
+váš e-mail. Box token neukladá.
+
+#### Kým import beží \{#while-it-runs}
+
+Riadok nad repozitárom hovorí, ako ďaleko import je. Ak stránka neodpovie, box sa
+spýta ešte trikrát v priebehu asi troch minút. Ak sa import aj tak zastaví,
+[odstráňte repozitár](#delete-a-repository) a importujte ho znova. Import zastaví
+aj nočný reštart o 00:07, preto veľký import spustite ráno.
+
+Box neimportuje z adries vo vašej vlastnej sieti, lebo každý, kto tu má účet, by
+si ju cez neho mohol prezerať.
 
 ### Odstránenie repozitára \{#delete-a-repository}
 
