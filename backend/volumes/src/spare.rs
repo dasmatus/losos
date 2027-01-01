@@ -21,7 +21,7 @@ impl Device {
         Ok(found)
     }
 
-    pub(crate) fn node(sys: &Path) -> PathBuf {
+    pub(crate) fn node_of(sys: &Path) -> PathBuf {
         Path::new("/dev").join(sys.file_name().unwrap_or_default())
     }
 
@@ -32,7 +32,7 @@ impl Device {
     pub(crate) fn spare() -> anyhow::Result<PathBuf> {
         let unused = Self::all()?.into_iter();
         let unused = unused.filter(|sys| !sys.join("pid").exists());
-        let mut nodes = unused.map(|sys| Self::node(&sys));
+        let mut nodes = unused.map(|sys| Self::node_of(&sys));
         let free = nodes.find(|node| Self::let_go_of(node));
         free.context("no NBD device is free")
     }

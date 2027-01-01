@@ -93,6 +93,11 @@ Volumes:
 | `/path` allein | ein anonymes Volume im Speicher von Docker, wird mit dem Container gelöscht |
 | `type: tmpfs` | Arbeitsspeicher |
 
+Teilen mindestens drei Boxen ihren Speicher, liegen alle benannten Volumes
+einer App [auf dreien davon](docker-volumes.md#apps), ohne dass in der Datei
+etwas dafür steht. `driver: losos` ist erlaubt und ändert nichts. Größe und
+Zahl der Kopien wählt die Box.
+
 Aus `secrets:` und `configs:` mit einer `file:`, die die App mitbringt,
 werden Secrets und Configs von Swarm. Ein Dienst liest sie unter
 `/run/secrets/<name>` und `/<name>`. Ein Secret liegt verschlüsselt im
@@ -104,8 +109,9 @@ Die Box lehnt ab, mit einem Satz, der den Dienst und den Schlüssel nennt:
 `privileged`, `cap_add`, `devices`, `pid` oder `ipc`, jeden `network_mode`
 außer `host`, `build` (Apps werden nicht auf der Box gebaut), `extends`,
 `volumes_from`, `sysctls`, einen Pfad außerhalb der App (`/etc`, `../`),
-ein benanntes Volume mit Treiber oder mit `external`, einen Port unter 1024
-oder einen, den die Box behält, und einen Port, den eine andere App nutzt.
+ein benanntes Volume mit einem anderen Treiber als `losos` oder `local`, mit
+`driver_opts` oder mit `external`, einen Port unter 1024 oder einen, den die
+Box behält, und einen Port, den eine andere App nutzt.
 
 Davor liest die Box jeden Schlüssel und Wert der Datei, in jeder Tiefe, und
 lehnt einen ab, der etwas nennt, das Zugang zu einer Container-Engine gibt:

@@ -6,6 +6,8 @@
 #
 #   losos-stack up ACCOUNT NAME [PORT]   deploy, wait, keep or go back
 #   losos-stack down ACCOUNT NAME        take it away
+#   losos-stack halt ACCOUNT NAME        stop its containers for a while
+#   losos-stack resume ACCOUNT NAME      start them again, and see it answers
 #   losos-stack tidy                     finish what a closed account left
 #
 # Who writes a stack: losos-app-shape for the apps (modules/apps/), and
@@ -50,6 +52,7 @@ let
       ./stacks/images.sh
       ./stacks/watch.sh
       ./stacks/keep.sh
+      ./stacks/pause.sh
       ./stacks/deploy.sh
     ];
   };

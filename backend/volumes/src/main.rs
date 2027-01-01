@@ -81,8 +81,9 @@ impl Service {
         let run = Config::path("LOSOS_VOLUMES_RUN", "/run/losos-volumes");
         let root = Config::path("LOSOS_VOLUMES_ROOT", "/var/lib/losos-volumes");
         let mut served = Vec::new();
+        let code = Config::path("LOSOS_RECOVERY_FILE", "/var/secrets/losos-recovery-code");
         Device::clear(&root).await?;
-        let mounts = Arc::new(Mounts::new(Self::hive(), run.clone(), root));
+        let mounts = Arc::new(Mounts::new(Self::hive(), run.clone(), root, code));
         Self::welcome(&mut served, &run, &mounts)?;
         tokio::spawn(Self::tidy(mounts.clone()));
         let mut stop = signal(SignalKind::terminate())?;

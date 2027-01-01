@@ -39,6 +39,15 @@ for id in $ids; do
     refuse "$id" "its data folder is a link"
     continue
   fi
+  if [[ "$dry" != 1 && "$kind" == service && "$runAs" == notshared ]]; then
+    # Its files may be in the pool. They do not move until it is written.
+    hold_files "store-$id"
+    losos-app-pool prepare "store-$id" || {
+      log "$id stays as it is: its files are on boxes that do not answer"
+      expected+=("store-$id")
+      continue
+    }
+  fi
   if [[ "$dry" == 1 ]]; then
     install -d -m 0700 "$data/$id"
   else

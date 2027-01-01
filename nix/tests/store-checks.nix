@@ -1,4 +1,4 @@
-# The Store's tests, merged into the flake's checks. Run one with
+# The tests of the Store and of where apps keep their files, merged into the flake's checks. Run one with
 # `nix build .#checks.x86_64-linux.<name>`.
 { pkgs, lososPkgs }:
 {
@@ -14,6 +14,8 @@
   losos-store-gate = import ./store-gate.nix { inherit pkgs; };
   losos-store-pages = import ./store-pages.nix { inherit pkgs lososPkgs; };
   losos-deployed = import ./deployed.nix { inherit pkgs lososPkgs; };
+  # Three boxes: the apps' files in the pool, and home again.
+  losos-app-pool = import ./app-pool.nix { inherit pkgs; };
   # Repairing an app that does not start with OpenCode, against stand-ins
   # for its models and the registries (nix/tests/repair.nix).
   losos-repair = import ./repair.nix { inherit pkgs lososPkgs; };

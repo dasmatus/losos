@@ -112,9 +112,9 @@ await check('with a bigger second screen the slides go there and the speaker kee
   // Its window is drawn in the page's own type and colours.
   const looks = (p: Page) => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sunk'));
   assert.equal(await looks(speaker), await looks(page));
-  await speaker.keyboard.press('Escape');
+  // Escape closes the window as the key goes down, so letting it go may find none.
+  await Promise.all([speaker.waitForEvent('close'), speaker.keyboard.press('Escape').catch(() => undefined)]);
   await page.getByTestId('paper-presenter').waitFor({ state: 'detached' });
-  assert.equal(speaker.isClosed() || (await speaker.waitForEvent('close').then(() => true)), true);
   assert.deepEqual(await page.evaluate(() => window.__violations), []);
   assert.deepEqual(errors, []);
   await context.close();

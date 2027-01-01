@@ -32,7 +32,10 @@ ist ausgegraut, oder Anwenden lehnt die Änderung mit einer Begründung ab.
 :::note[Abgelehnt wird nur das Einschalten]
 Die Box lehnt immer nur das *Einschalten* ab. Eine Box, deren Edge nicht mehr
 antwortet, behält das Teilen, das sie schon hatte, kann weiterhin jede andere
-Einstellung ändern und das Teilen jederzeit ausschalten.
+Einstellung ändern und das Teilen jederzeit ausschalten. Die eine Ausnahme sind
+[Apps, deren Dateien auf anderen Boxen liegen](../in-depth/docker-volumes.md#apps):
+Die Box kopiert die Dateien zuerst zurück und lehnt das Ausschalten ab, solange
+sie das nicht kann.
 :::
 
 ## Was das Teilen nie tut \{#what-sharing-never-does}

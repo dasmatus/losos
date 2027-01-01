@@ -67,13 +67,52 @@ impl Account {
         name.strip_prefix(self.name.as_str())?.strip_prefix('.')
     }
 
-    /// The options its volumes are mounted with, ids mapped as its
-    /// containers have them.
+    /// Whether its volumes are for this box alone, and so sealed. Those of
+    /// `mesh` move with their containers, and another box must read them.
     #[must_use]
-    pub fn mount_options(&self) -> String {
-        let (user, group, sub) = (self.user, self.group, self.first_sub_id);
-        let map = format!("u:0:{user}:1 g:0:{group}:1 b:1:{sub}:65536");
-        format!("nosuid,nodev,noatime,discard,errors=remount-ro,X-mount.idmap={map}")
+    pub fn seals(&self) -> bool {
+        self.name != "mesh"
+    }
+
+    /// The options `volume` is mounted with, ids mapped as the account's
+    /// containers have them. One of the box's own keeps the box's ids.
+    #[must_use]
+    pub fn mount_options(&self, volume: &Record) -> String {
+        let mut options = "nosuid,nodev,noatime,discard,errors=remount-ro".to_string();
+        if volume.sealed() {
+            // Zeros written ahead of use would be ciphertext in every copy.
+            options.push_str(",noinit_itable");
+        }
+        if !self.is_box_own(volume) {
+            let (user, group, sub) = (self.user, self.group, self.first_sub_id);
+            let map = format!("u:0:{user}:1 g:0:{group}:1 b:1:{sub}:65536");
+            options.push_str(",X-mount.idmap=");
+            options.push_str(&map);
+        }
+        options
+    }
+
+    /// Whether `volume` holds the files of one of the box's apps, which the
+    /// box and not Docker mounts.
+    #[must_use]
+    pub fn is_box_own(&self, volume: &Record) -> bool {
+        let own = self.own(volume.name());
+        own.is_some_and(|name| name.starts_with("box-"))
+    }
+
+    /// See that `volume` may be written to for this account. Its record is
+    /// other boxes' word, and must not have this box send them readable data.
+    ///
+    /// # Errors
+    /// It should be sealed and is not.
+    pub fn trusts(&self, volume: &Record, formatted: bool) -> anyhow::Result<()> {
+        let old = formatted && !self.is_box_own(volume);
+        ensure!(
+            volume.sealed() || !self.seals() || old,
+            "it is not encrypted, and the volumes of {} have to be",
+            self.name
+        );
+        Ok(())
     }
 }
 

@@ -89,6 +89,11 @@ Volumes:
 | `/path` alone | an anonymous volume in Docker's store, deleted with the container |
 | `type: tmpfs` | memory |
 
+With three or more boxes that share their storage, all of an app's named
+volumes are [kept on three of them](docker-volumes.md#apps), with nothing to
+write in the file. `driver: losos` is accepted and changes nothing. The box
+chooses the size and the number of copies.
+
 `secrets:` and `configs:` with a `file:` the app ships become Swarm secrets
 and configs. A service reads them at `/run/secrets/<name>` and `/<name>`. A
 secret is encrypted in Swarm's own store and is never stored on the disk as a
@@ -99,8 +104,9 @@ The box refuses, with a sentence naming the service and the key:
 `privileged`, `cap_add`, `devices`, `pid` or `ipc`, any `network_mode` but
 `host`, `build` (apps are not built on the box), `extends`,
 `volumes_from`, `sysctls`, a path outside the app (`/etc`, `../`), a named
-volume with a driver or one marked `external`, a port below 1024 or one the
-box keeps, and a port another app uses.
+volume with a driver other than `losos` or `local`, with `driver_opts` or
+marked `external`, a port below 1024 or one the box keeps, and a port another
+app uses.
 
 Before any of that, the box reads every key and value of the file, at any
 depth, and refuses one that names something that gives access to a container

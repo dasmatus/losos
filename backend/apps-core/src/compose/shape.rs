@@ -10,6 +10,7 @@ use alloc::{
     vec::Vec,
 };
 use image_archives::ImageArchives;
+use named_volume::NamedVolume;
 use names::Name;
 use serde_json::{json, Map, Value};
 
@@ -17,6 +18,7 @@ mod environment;
 mod image_archives;
 mod labels;
 mod mount;
+mod named_volume;
 mod names;
 mod service;
 mod service_key;
@@ -135,17 +137,7 @@ impl<'a> Shaper<'a> {
                     "The compose file names a strange volume ({name})."
                 ));
             }
-            if let Value::Object(def) = def {
-                if def.get("external").and_then(Value::as_bool) == Some(true)
-                    || def.get("driver").is_some()
-                    || def.get("driver_opts").is_some()
-                {
-                    return Refusal::because(format!(
-                        "The volume {name} asks for a driver or for something outside the app, \
-                         which apps on this box cannot have."
-                    ));
-                }
-            }
+            NamedVolume::new(name, def).check()?;
             named.insert(name.clone());
         }
         Ok(named)
