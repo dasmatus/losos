@@ -95,6 +95,6 @@ for try in 1 2 3; do
   fi
   echo "The checks failed:"
   tail -n 60 "$log"
-  problem="$(printf 'Your change is in the checkout, and the checks fail with the output below. Mend it, and write opencode-answer.md again.\n%s' "$(failure)")"
+  problem="$(printf 'Your change is in the checkout, and the checks fail with the output below. Mend it, and write opencode-answer.md again: describe the whole change against main for somebody who never saw the earlier tries, so do not mention them.\n%s' "$(failure)")"
 done
 finish failed
