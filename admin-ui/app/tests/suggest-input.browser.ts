@@ -55,7 +55,8 @@ async function openAccount(width: number): Promise<{ page: Page; field: Locator;
   return { page, field: page.getByTestId('profile-pronouns'), clean };
 }
 
-const listOf = (page: Page) => page.locator('[data-slot=suggest-input-list]');
+/* A list that fades out is still in the page beside the next one. */
+const listOf = (page: Page) => page.locator('[data-slot=suggest-input-list][data-open]');
 const offered = (page: Page): Promise<(string | null)[]> =>
   listOf(page).getByRole('option').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-value')));
 
