@@ -4,7 +4,7 @@ import subprocess
 
 API = "http://127.0.0.1:8082"
 URL = "https://mattbox.local"
-OFF = "/run/current-system/specialisation/gifsOff/bin/switch-to-configuration test"
+OFF = "/run/booted-system/specialisation/gifsOff/bin/switch-to-configuration test"
 NO_KEY = OFF.replace("gifsOff", "noKey")
 ON = "/run/booted-system/bin/switch-to-configuration test"
 TENOR_LINK = "https://tenor.com/view/salmon-linux-dobra-praca-gif-15689004941277764080"
@@ -72,7 +72,7 @@ with subtest("off, as main ships it: no GIFs offered and none let in"):
 
 with subtest("GIPHY on without a key: none offered, none let in, and Settings names the key"):
     row = {"selector": "[data-option='chat.gifs.giphy.enable'] label"}
-    capture("features", [{"name": "giphy", "path": "/settings/features", "waitFor": row,
+    capture("features", [{"live": True, "name": "giphy", "path": "/settings/features", "waitFor": row,
                           "steps": [{"hover": row}, {"waitFor": {"selector": "[data-slot=hint-popup]"}}, {"sleep": 800}]}])
     box.succeed(NO_KEY)
     box.wait_for_unit("lososd.service")

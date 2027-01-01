@@ -61,6 +61,7 @@ pkgs.testers.nixosTest {
         };
         # The same box as main ships it: no GIFs at all.
         specialisation.gifsOff.configuration.losos.chat.gifs = {
+          giphy.key = lib.mkForce "";
           giphy.enable = lib.mkForce false;
           tenor.enable = lib.mkForce false;
         };
