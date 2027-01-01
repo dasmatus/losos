@@ -76,6 +76,17 @@ checks() {
   printf '%s\n' "${targets[@]}" | sort -u >"$out/built"
 }
 
+# After a second try the answer tells of that try alone. Ask once more with the
+# whole change; only the answer file is taken from what that run leaves.
+describe() {
+  printf '%s\n\n%s\n\nEarlier notes:\n%s\n' "$(cat "$here/describe.md")" \
+    "$(head -c 60000 "$out/fix.patch")" "$(cat "$out/answer.md")" >"$log"
+  MINUTES=10 losos-opencode "$(cat "$log")"
+  if [ -f opencode-answer.md ]; then mv opencode-answer.md "$out/answer.md"; fi
+  git checkout-index --all --force
+  git clean -fdq
+}
+
 if [ -n "${TARGET:-}" ] && build "$TARGET"; then finish fine; fi
 problem=""
 [ -z "${TARGET:-}" ] || problem="$(printf 'Building it again fails with:\n%s' "$(failure)")"
@@ -91,10 +102,11 @@ for try in 1 2 3; do
   git diff --cached --quiet && finish none
   if checks; then
     git diff --cached --binary --no-renames >"$out/fix.patch"
+    [ "$try" -eq 1 ] || describe
     finish fixed
   fi
   echo "The checks failed:"
   tail -n 60 "$log"
-  problem="$(printf 'Your change is in the checkout, and the checks fail with the output below. Mend it, and write opencode-answer.md again: describe the whole change against main for somebody who never saw the earlier tries, so do not mention them.\n%s' "$(failure)")"
+  problem="$(printf 'Your change is in the checkout, and the checks fail with the output below. Mend it, and write opencode-answer.md again.\n%s' "$(failure)")"
 done
 finish failed
