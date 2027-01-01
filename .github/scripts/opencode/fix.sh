@@ -55,6 +55,16 @@ build() {
   return 1
 }
 
+# What to show of $log: the lines that name a failure, which builds running
+# side by side push far up, each with the patch it belongs to; then the end.
+failure() {
+  printf 'Lines that name a failure:\n%s\n\nThe end of the output:\n' "$(awk '
+    / applying patch / { patch[$1] = $0 }
+    /previously applied|FAILED|saving rejects/ { if (patch[$1]) print patch[$1]; delete patch[$1]; print }
+    /[Ee]rror:|hash mismatch/' "$log" | tail -c 5000)"
+  tail -c 12000 "$log"
+}
+
 # Every check, cheapest first; what failed is left in $log.
 checks() {
   local targets
@@ -68,7 +78,7 @@ checks() {
 
 if [ -n "${TARGET:-}" ] && build "$TARGET"; then finish fine; fi
 problem=""
-[ -z "${TARGET:-}" ] || problem="$(printf 'Building it again fails with:\n%s' "$(tail -c 16000 "$log")")"
+[ -z "${TARGET:-}" ] || problem="$(printf 'Building it again fails with:\n%s' "$(failure)")"
 
 for try in 1 2 3; do
   echo "::group::Try $try"
@@ -85,6 +95,6 @@ for try in 1 2 3; do
   fi
   echo "The checks failed:"
   tail -n 60 "$log"
-  problem="$(printf 'Your change is in the checkout, and the checks fail with the output below. Mend it, and write opencode-answer.md again.\n%s' "$(tail -c 16000 "$log")")"
+  problem="$(printf 'Your change is in the checkout, and the checks fail with the output below. Mend it, and write opencode-answer.md again.\n%s' "$(failure)")"
 done
 finish failed
