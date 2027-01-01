@@ -127,6 +127,8 @@ box's. The machine's sockets are opened in the daemon's network namespace, so
 a service on the host network still answers on the box's addresses. A store
 service's machine gets one virtual CPU and at most 512 MiB of memory, and the
 box gives it a page only once the machine uses it.
+The box keeps a file open for each one the machine uses, so the machine's own
+program may have as many open as the daemon's hard limit allows.
 
 A box without `/dev/kvm` (an old processor, or a virtual machine without
 nested virtualisation) runs its containers with runc as before, and so does a

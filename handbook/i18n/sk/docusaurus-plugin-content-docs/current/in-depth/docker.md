@@ -126,6 +126,8 @@ toho stroja, nie na jadre boxu. Sokety stroja sa otvárajú v sieťovom mennom
 priestore démona, takže služba na sieti hostiteľa stále odpovedá na adresách
 boxu. Stroj služby z obchodu dostane jeden virtuálny procesor a najviac 512
 MiB pamäte a box mu stránku pridelí, až keď ju stroj použije.
+Za každý súbor, ktorý stroj používa, drží box jeden otvorený. Program stroja
+ich preto smie mať otvorených toľko, koľko povoľuje tvrdý limit démona.
 
 Box bez `/dev/kvm` (starší procesor alebo virtuálny stroj bez vnorenej
 virtualizácie) spúšťa kontajnery cez runc ako doteraz, rovnako ako box v
