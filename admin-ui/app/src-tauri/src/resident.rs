@@ -1,6 +1,6 @@
-//! The app without its window. While syncing is on it stays, with an icon
-//! in the tray that says how it is doing; closing the window frees the web
-//! view alone, unless the person chose to have syncing end with it.
+//! The app's icon in the tray, there for as long as the app runs, and the
+//! app without its window: while syncing is on it stays, and closing the
+//! window frees the web view alone, unless the person chose otherwise.
 
 mod press;
 mod report;
@@ -24,7 +24,8 @@ pub(crate) use report::{Choice, Report, Row};
 #[derive(Default)]
 struct Now {
     every: Every,
-    report: Report,
+    /// What the tray was last told, once it was.
+    report: Option<Report>,
     tray: Option<Tray>,
     login: Option<bool>,
     /// The boxes whose syncing was begun.
@@ -76,10 +77,10 @@ impl Resident {
         resident.syncing.store(!kept.is_empty(), Ordering::Relaxed);
         Resident::begin(app, &mut now, &kept, stays);
         let report = Report::of(kept.iter().map(Kept::syncing), stays);
-        if now.report != report {
+        if now.report.as_ref() != Some(&report) {
             Tray::show(app, &mut now.tray, &report);
             Login::says(&report);
-            now.report = report;
+            now.report = Some(report);
         }
         let login = stays && !kept.is_empty();
         let before = now.login.replace(login);

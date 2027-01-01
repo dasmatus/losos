@@ -70,9 +70,8 @@ let
     && (lib.hasPrefix "http://" registrarUrl || lib.hasPrefix "https://" registrarUrl);
 
   # The flavor's prefilled flags, ahead of "$@": the autorun install asks the
-  # edge without anyone typing `--tang-edge`, and whatever is typed after
-  # still outranks anything the medium preselects. escapeShellArgs holds it
-  # to the CLI's spelling. LOSOS_REGISTRAR_URL is wrapped only on the
+  # edge without anyone typing `--tang-edge`, and flags typed after outrank
+  # them. LOSOS_REGISTRAR_URL is wrapped only on the
   # edge-prefilled medium (tangEdge): the stock stick and the edgeless
   # medium name no host, so a box finds an edge over mDNS, and `--tang-edge`
   # without an address has nothing to ask. The provision flavor prefills
@@ -306,9 +305,10 @@ in
       losos-autoprovision-wrapped
     ];
 
-    # Destructive reinstall medium: booting the ISO starts the installer on tty1.
-    # Gated so the VM test (which drives the installer manually) and normal
-    # targets never auto-wipe. The other consoles log root in to a shell.
+    # nixpkgs' installation image starts an SSH server; no LosOS medium needs one.
+    services.openssh.enable = false;
+    # Booting the ISO erases the disks, so only the autorun does it: never the
+    # VM tests or normal targets. The other consoles log root in to a shell.
     services.getty.autologinUser = lib.mkIf autorun (lib.mkForce "root");
 
     # A getty would take tty1 by hanging it up and resetting it, which

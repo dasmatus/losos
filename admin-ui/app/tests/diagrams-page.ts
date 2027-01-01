@@ -27,6 +27,8 @@ export interface Opening {
   viewport?: { width: number; height: number };
   locale?: string;
   scheme?: 'light' | 'dark';
+  /** A touchscreen, whose browser enlarges pages for two fingers. */
+  touch?: boolean;
   routes?: ((page: Page) => Promise<void>) | null;
   query?: string;
   /** What the page shows first: the canvas, or what stands in its place. */
@@ -34,7 +36,7 @@ export interface Opening {
 }
 
 export async function openDiagrams(browser: Browser, origin: string, o: Opening = {}) {
-  const page = await browser.newPage({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: o.locale ?? 'en-US', colorScheme: o.scheme ?? 'light', acceptDownloads: true });
+  const page = await browser.newPage({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: o.locale ?? 'en-US', colorScheme: o.scheme ?? 'light', acceptDownloads: true, hasTouch: o.touch ?? false, isMobile: o.touch ?? false });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
