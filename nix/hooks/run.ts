@@ -3,7 +3,6 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
-import { hookRecords, sha256File } from "./records.ts";
 import { checkSink, q, spawnC } from "./spawn.ts";
 import { currentHookTree } from "./state.ts";
 import {
@@ -28,7 +27,6 @@ export async function run(
   if (hookSkipping(name)) {
     console.log(`  - ${name}: SKIPPED (LOSOS_HOOKS_SKIP)`);
     recordSkipped(name);
-    hookRecords.push({ name, status: "skipped", exit: null, durationMs: 0, outputSha256: null });
     return;
   }
   const file = name.replaceAll("/", "_");
@@ -42,11 +40,10 @@ export async function run(
         `  ✓ ${name} (passed on this tree before: ${readFileSync(mark, "utf8").trim()})`,
       );
       recordPassed(name);
-      hookRecords.push({ name, status: "cached", exit: null, durationMs: 0, outputSha256: null });
       return;
     }
   }
-  const t0Ms = Date.now();
+  const started = Date.now();
   console.log(`  … ${name}`);
   const shown = Array.isArray(cmd) ? cmd : [cmd.name, ...args];
   writeFileSync(log, `# ${name}\n# in ${process.cwd()}\n# ${shown.map(q).join(" ")} \n`);
@@ -54,18 +51,10 @@ export async function run(
   const rc = Array.isArray(cmd)
     ? await checkSink.run(sink, () => spawnC(cmd))
     : await checkSink.run(sink, async () => await cmd(...args));
-  const durationMs = Date.now() - t0Ms;
-  const dt = Math.floor(durationMs / 1000);
+  const dt = Math.floor((Date.now() - started) / 1000);
   if (rc === 0) {
     console.log(`  ✓ ${name} (${dt}s)`);
     recordPassed(name);
-    hookRecords.push({
-      name,
-      status: "passed",
-      exit: 0,
-      durationMs,
-      outputSha256: sha256File(log),
-    });
     if (mark) {
       mkdirSync(path.dirname(mark), { recursive: true });
       writeFileSync(mark, `${log}\n`);
@@ -75,19 +64,12 @@ export async function run(
     const tail = readFileSync(log, "utf8").split("\n").slice(-40);
     for (const line of tail) console.error(`      ${line}`);
     recordFailed(name);
-    hookRecords.push({
-      name,
-      status: "failed",
-      exit: rc,
-      durationMs,
-      outputSha256: sha256File(log),
-    });
   }
 }
 
 /** Several checks at once, each in its own log: run() per check, run
- *  together. Output interleaves on the terminal; the logs and the
- *  hookRecords stay per check. Order of completion, not of listing. */
+ *  together. Output interleaves on the terminal; the logs
+ *  stay per check. Order of completion, not of listing. */
 export async function runParallel(
   checks: Array<[string, string[] | CheckFn, ...string[]]>,
 ): Promise<void> {

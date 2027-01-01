@@ -20,7 +20,7 @@ export class RefreshHooks {
       stdin: new Blob([update]),
       stdout: "pipe",
       stderr: "inherit",
-      env: { ...Bun.env, LOSOS_HOOKS_VM: "none", LOSOS_HOOKS_PROOF: "off" },
+      env: { ...Bun.env, LOSOS_HOOKS_VM: "none" },
     });
     const out = await this.echoed(hook.stdout);
     const passed = (await hook.exited) === 0;

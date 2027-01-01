@@ -28,25 +28,11 @@ bun nix/hooks/install.ts
 Hook pri commite naformátuje a skontroluje Rust, ktorý ste zmenili, nástrojom
 Cargo a vyhodnotí každý výstup flaku. Kontroluje sa iba nástrojmi Bun a Cargo.
 Hook pri pushi skontroluje každú správu commitu a spustí kontroly podľa
-zmenených súborov: testy labelera, odkazov na issue a vydávacích botov, testy
-overovateľa hook proofov, typovú kontrolu a kontroly príručky, Tear property
-sady, formátovanie LosOS app, testy Rustu, testy webového rozhrania v
-prehliadači a VM testy. Záznamy každého behu sú v `.git/losos-hooks/logs/`.
-Všetky kontroly vymenúvajú poznámky pre vývojárov v `docs/development.md`.
-
-Pred commitom hook zapíše miestny záznam o tom, čo prešlo. Pri pushi
-zostaví `proof.json`, podpíše ho vaším SSH alebo OpenPGP kľúčom na
-podpisovanie z `git config gpg.format` a `user.signingkey` a miestne overí,
-či je kľúč nahratý na GitHube ako Signing key (pri chýbajúcom kľúči sa vypíše
-varovanie; offline sa táto kontrola preskočí). Dôkaz nahrá na
-`refs/hook-proofs/<sha>`, mimo vetvy a diffu pull requestu. CI ho overí voči
-pushnutému commitu a podpisovým kľúčom autora na GitHube, potom ref pred
-zlúčením pull requestu a pri jeho zatvorení zmaže. Kontrola dôkazu je poradná,
-`result` ju nevyžaduje.
-
-Dôkaz vytvorený na strane prispievateľa sa dá sfalšovať: hooky bežia na
-stroji prispievateľa a dôkaz sa podpisuje tam, takže odrádza od vynechania
-kontrol a ukazuje, čo prebehlo, ale nie je bezpečnostnou hranicou.
+zmenených súborov: testy labelera, odkazov na issue a vydávacích botov, typovú
+kontrolu a kontroly príručky, Tear property sady, formátovanie LosOS app,
+testy Rustu, testy webového rozhrania v prehliadači a VM testy. Záznamy
+každého behu sú v `.git/losos-hooks/logs/`. Všetky kontroly vymenúvajú
+poznámky pre vývojárov v `docs/development.md`.
 
 ## Úpravy tejto príručky \{#changing-this-handbook}
 

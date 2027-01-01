@@ -136,12 +136,6 @@ jobs:
       - run: bun nix/check-pins.ts
       - run: bun nix/check-crates.ts
       - run: bun nix/check-code.ts HEAD^1
-      - name: no hook proofs in the tree
-        run: |
-          set -euo pipefail
-          # Proofs belong on refs/hook-proofs/*, never in the tree.
-          stray=$(git ls-files .github/hook-proofs '*hook-proof*.json' | grep -Ev '^(\.github/scripts|nix/hooks)/' || true)
-          test -z "$stray" || { echo "::error::hook proofs must not be checked in:"; printf '%s\n' "$stray"; exit 1; }
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,
