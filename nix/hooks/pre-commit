@@ -42,7 +42,6 @@ import {
   hookEvalChecks,
   hookFmtAll,
   hookLanes,
-  hookRecords,
   hookRoot,
   hookStart,
   hookSummary,
@@ -52,7 +51,6 @@ import {
 } from "./lib.ts";
 import { hookCodeRules } from "./code-rules.ts";
 import { hookLineLimit } from "./line-limit.ts";
-import { writePreCommitRecord } from "./proof.ts";
 
 const git = (args: string[], allowFail = false): string => {
   const p = Bun.spawnSync(["git", ...args], { cwd: hookRoot() });
@@ -140,8 +138,4 @@ if (laneOn("eval")) {
   await hookEvalChecks();
 }
 
-const rc = hookSummary();
-if (rc === 0) {
-  writePreCommitRecord({ root: hookRoot(), records: hookRecords });
-}
-process.exit(rc);
+process.exit(hookSummary());

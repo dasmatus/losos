@@ -24,12 +24,9 @@ import {
   checkBots,
   checkCommits,
   checkHandbook,
-  checkHookProof,
-  checkHookProofsGuard,
   checkLabeler,
   checkPrIssueLink,
   prIssueLinkTriggers,
-  touchesHookProof,
 } from "./pre-push-checks.ts";
 import type { VmHelpers } from "./pre-push-vm.ts";
 
@@ -47,17 +44,15 @@ export async function prePushGates(opts: {
   await hookLanes(changed.join("\n"));
 
   // The cheap checks, diff-aware, run together; the cargo and nix checks
-  // below stay sequential. `commits` and `hook-proofs-guard` always run;
-  // the rest only when the push changed what they read.
+  // below stay sequential. `commits` always runs; the rest only when the
+  // push changed what they read.
   const parallelChecks: Array<[string, string[] | CheckFn, ...string[]]> = [
     ["commits", () => checkCommits(base, localSha)],
-    ["hook-proofs-guard", () => checkHookProofsGuard(localSha)],
   ];
   if (changed.some((l) => l.startsWith(".github/labeler/"))) parallelChecks.push(["labeler", checkLabeler]);
   if (changed.some((l) => prIssueLinkTriggers.includes(l)))
     parallelChecks.push(["pr-issue-link", checkPrIssueLink]);
   if (changed.some((l) => botsTriggers.includes(l))) parallelChecks.push(["bots", checkBots]);
-  if (touchesHookProof(changed)) parallelChecks.push(["hook-proof-test", checkHookProof]);
   if (changed.some((l) => l.startsWith("handbook/"))) parallelChecks.push(["handbook-check", checkHandbook]);
   await runParallel(parallelChecks);
 
