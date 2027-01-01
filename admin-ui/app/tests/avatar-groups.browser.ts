@@ -96,6 +96,8 @@ await check('a phone shows the faces before the words in the list', async () => 
   await page.context().close();
 });
 
+const ofRepository = '[data-people-group]:not([data-pull] *)';
+
 /** LosOS Repos's pull request list, the repository shared with `shared`. */
 async function pulls(shared: string[], push = true): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, locale: 'en-US' });
@@ -117,9 +119,9 @@ async function pulls(shared: string[], push = true): Promise<Page> {
 
 await check('a repository shows who works on it, and a pull request whom it is given to', async () => {
   const page = await pulls(people);
-  const here = page.locator('[data-people-group]').first();
-  assert.equal(await here.locator('[data-slot=avatar]').count(), 4);
+  const here = page.locator(ofRepository);
   assert.equal(await here.locator('[data-slot=avatar-group-count]').innerText(), '+2', 'the owner counts too');
+  assert.equal(await here.locator('[data-slot=avatar]').count(), 4);
   await here.hover();
   await page.locator('[data-slot="hint-popup"]', { hasText: 'Eva, Jan, Nina, Peter, Zuzana' }).waitFor();
   assert.equal(await page.locator('[data-pull="22"] [data-people-group] [data-slot=avatar]').count(), 2);
@@ -131,7 +133,7 @@ await check('a repository shows who works on it, and a pull request whom it is g
 await check('a repository shared with nobody, or read by someone who may not push, has no group', async () => {
   for (const page of [await pulls([]), await pulls(people, false)]) {
     await page.waitForLoadState('networkidle');
-    assert.equal(await page.locator('[data-people-group]:not([data-pull] *)').count(), 0);
+    assert.equal(await page.locator(ofRepository).count(), 0);
     await page.close();
   }
 });
