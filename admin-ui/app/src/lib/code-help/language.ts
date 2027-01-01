@@ -12,7 +12,7 @@ export const codeLoader = new Loader(() => init({ module_or_path: wasmUrl }));
 /** YAML's keys have dashes in them, and its values start after `: ` or `- `.
  *  A space alone indents, which asks for nothing. */
 const yaml: Words = {
-  open: /[\p{L}_#][\p{L}\d_/@-]*|[:-] |\{\{ |[.['"]/u,
+  open: /[\p{L}_][\p{L}\d_/@-]*|#[\p{L}_][\p{L}\d_/@-]*|[:-] |\{\{ |[.['"]/u,
   more: /^[\p{L}\d_/@#-]*$/u,
 };
 
