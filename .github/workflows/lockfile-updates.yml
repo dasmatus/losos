@@ -140,13 +140,8 @@ jobs:
           git add --update
           git commit --allow-empty -m "chore(deps): refresh the lockfiles"
           echo "changed=true" >> "$GITHUB_OUTPUT"
-      - name: install OpenCode with a locked-down config
+      - uses: ./.github/actions/opencode
         if: steps.commit.outputs.changed == 'true'
-        run: |
-          set -euo pipefail
-          npm install --global --no-fund --no-audit opencode-ai@1.19.6
-          sudo mkdir -p /etc/opencode
-          sudo cp .github/scripts/merge-conflicts-opencode.json /etc/opencode/opencode.json
       - name: run the Git hooks, with OpenCode on what fails
         if: steps.commit.outputs.changed == 'true'
         env:

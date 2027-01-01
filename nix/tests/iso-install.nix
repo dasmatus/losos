@@ -7,10 +7,9 @@
 # The VM then powers off, the disk boots on its own (SeaBIOS, GRUB, LUKS
 # opened by the keyfile in the initrd, since the VM has no TPM), the
 # box's front door answers on port 80, lososd answers behind it and an
-# Apply reads the installed /etc/nixos (iso-install/apply.py). The other
-# install tests leave that out: install.nix and tpm.nix format through a
-# prebuilt disko script and install the test system, and CI's iso job stops
-# at the installer's first DNS query.
+# Apply reads the installed /etc/nixos (iso-install/apply.py). install.nix
+# and tpm.nix format through a prebuilt disko script and install the test
+# system, and CI's iso job stops at the installer's first DNS query.
 #
 # It runs offline, in the Nix sandbox or a session without network. Three
 # things make that work:
@@ -169,7 +168,7 @@ pkgs.testers.runNixOSTest {
 
     installer.start()
     installer.wait_for_unit("multi-user.target")
-
+    ${builtins.readFile ./iso-install/no-ssh.py}
     with subtest("the installer clones this tree, formats the disk and installs it"):
         installer.succeed(
             "LOSOS_FLAKE_URL=file://${repo} losos-install --bios --host-name ${hostName} >&2"

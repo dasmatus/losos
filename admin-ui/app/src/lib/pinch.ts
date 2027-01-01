@@ -25,11 +25,11 @@ enum Tap {
 }
 
 const between = (low: number, value: number, high: number) => Math.min(Math.max(value, low), high);
-const middle = (points: Point[]): Point => ({
+export const middle = (points: Point[]): Point => ({
   x: points.reduce((sum, at) => sum + at.x, 0) / points.length,
   y: points.reduce((sum, at) => sum + at.y, 0) / points.length,
 });
-const apart = ([first, second]: Point[]) => (first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0);
+export const apart = ([first, second]: Point[]) => (first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0);
 
 /** The fingers on one picture: two zoom it, one moves it once it is larger
  * than its frame, and two quick taps switch between fitted and enlarged. */

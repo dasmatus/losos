@@ -99,6 +99,8 @@ impl Guard {
             app.run_on_main_thread(move || {
                 #[cfg(target_os = "macos")]
                 crate::window::glass::Glass::lay(&own);
+                #[cfg(target_os = "linux")]
+                crate::window::pinch::Pinch::take(&own);
                 Scale::start(&own);
             })?;
             Ok(window)

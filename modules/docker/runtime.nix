@@ -17,6 +17,12 @@
 # may open what no container may, the engine's socket. containerd keeps them
 # in a namespace of their own, so no container can pass for one.
 #
+# The program that runs a krun machine opens each file the machine looks at on
+# the box and keeps it open, so the usual 1024 files are gone once a program
+# of some size has started ("No file descriptors available"). `manyFiles`
+# lifts the soft limit to the hard one for it. Inside the machine nothing
+# changes.
+#
 # Where the kernel runs no AppArmor (switched off, or on and not rebooted
 # yet) the container starts without one. Where it does, any failure here
 # stops the container: it never starts unconfined.
@@ -27,6 +33,7 @@
   profile,
   plugins,
   kvmOwner ? null,
+  manyFiles ? false,
 }:
 let
   jq = "${pkgs.jq}/bin/jq";
@@ -78,5 +85,8 @@ pkgs.writeShellScriptBin name ''
     create | run) name_profile "$bundle/config.json" .process.apparmorProfile ;;
     exec) name_profile "$process" .apparmorProfile ;;
   esac
+  ${pkgs.lib.optionalString manyFiles ''
+    [ "$runtime" != ${runtime} ] || ulimit -Sn "$(ulimit -Hn)"
+  ''}
   exec "$runtime" "$@"
 ''
