@@ -433,9 +433,9 @@ Es prüft die Schlüsseldatei, `/relay` mit einem Pass, dass die Bindung in
 `relay-routes.json` geschrieben wird und dass sie nach einem Neustart des
 Registrars noch da ist.
 
-## Auslieferung: das Edge-Gateway, ohne ISO {#delivery-the-gateway-without-an-iso}
+## Auslieferung: das Edge-Gateway auf einem eigenen Rechner {#delivery-the-gateway-on-a-machine-of-its-own}
 
-Zwei Formen, eine Konfiguration:
+Drei Formen, eine Konfiguration:
 
 1. **Ein VM-Image**, `nix build .#losos-disk-edge-qcow2` (`nix run
    .#losos-disk-edge-qcow2-run` bootet es in QEMU), an jedes getaggte
@@ -456,7 +456,20 @@ Zwei Formen, eine Konfiguration:
    Tunnel-Endpunkt (`edge.losos.cfd:2333`) und den Token. **Weiterleitung
    beenden** löscht sie. Die Seite ruft `PUT` und
    `DELETE /manage/api/gateway/uplink` auf.
-2. **Eine bestehende NixOS-Maschine**: Importiere `nixosModules.edge`
+2. **Ein Installer-ISO**, `nix build .#losos-edge-iso`, an jedes Release als
+   `losos-edge-gateway-installer-<tag>.iso` angehängt. Es bringt dasselbe
+   Gateway auf einen PC. Das Medium und seine Bildschirme sind die des
+   Box-Installers, aber es trägt das fertige System
+   (`losos.installer.carriedSystem`, `nix/edge-installer/`), sodass die
+   Installation es nur kopiert und kein Netz braucht. Es löscht jede
+   Festplatte im PC nach einem Countdown von zehn Sekunden, den jede Taste
+   abbricht. Das ganze Root-Dateisystem des Gateways ist ein verschlüsseltes
+   Volume über diese Festplatten. Ein TPM-2.0-Chip öffnet es. Ohne Chip liegt
+   der Schlüssel wie bei einer Box auf der Boot-Partition. Das Gateway
+   aktualisiert sich nicht selbst. Du aktualisierst es, indem du ein neueres
+   Release installierst, was seine Einstellungen und seine Liste der Boxen
+   löscht.
+3. **Eine bestehende NixOS-Maschine**: Importiere `nixosModules.edge`
    und setze entweder `losos.edgeGateway.appliance.enable = true` (die
    Konfiguration des Images) oder schreib die Optionen oben von Hand, wie es
    die Zwei-VM-Demo und `nix/tests/edge-lan.nix` tun.

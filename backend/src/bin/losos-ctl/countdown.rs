@@ -33,7 +33,7 @@ impl Gate {
         }
         let gate = Self::of(splash)?;
         // Without a disk to name, the install itself says what is wrong.
-        let countdown = Countdown::new(opts.settle_drives().ok()?);
+        let countdown = Countdown::new(opts.settle_drives().ok()?).with_product(opts.product());
         if !gate.cancelled(&countdown) {
             return None;
         }

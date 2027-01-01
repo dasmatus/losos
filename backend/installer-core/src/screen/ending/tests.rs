@@ -1,11 +1,11 @@
-use super::{Ending, Offer, Row};
+use super::{Ending, Offer, Product, Row};
 use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
 fn plain_finish(installed: bool, tpm: bool) -> Vec<Row> {
-    Ending::finished(installed, tpm, &[], &Offer::None)
+    Ending::finished(Product::Box, installed, tpm, &[], &Offer::None)
 }
 
 fn failure_line(error: &str) -> String {
@@ -74,7 +74,7 @@ fn a_problem_offers_the_handbook_or_a_report() {
         "Press R to send a report of this to the LosOS developers.".into()
     )));
     assert!(reported.contains(&Row::Muted("Press any other key for a shell.".into())));
-    let done = Ending::finished(true, true, &spikes, &Offer::Report);
+    let done = Ending::finished(Product::Box, true, true, &spikes, &Offer::Report);
     assert!(done.contains(&Row::Strong(
         "Remove the stick, then press any other key to restart.".into()
     )));

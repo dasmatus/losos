@@ -8,6 +8,7 @@ export enum ReleasePart {
   Android = "android",
   Ios = "ios",
   Client = "client",
+  Gateway = "gateway",
 }
 
 export class ReleaseFiles {
@@ -52,6 +53,8 @@ export class ReleaseFiles {
         return this.withSum(`losos-ios-${this.tag}.ipa`);
       case ReleasePart.Client:
         return [...this.withSum(`losos-linux-x86_64-${this.tag}`), `losos-linux-x86_64-${this.tag}.sha256.sig`];
+      case ReleasePart.Gateway:
+        return this.withSum(`losos-edge-gateway-installer-${this.tag}.iso`);
     }
   }
 

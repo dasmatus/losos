@@ -151,6 +151,15 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `flake.nix` builds two systems from one module set: `iso` (options, disko,
   installer) and `install` (everything). `specialArgs.self` lets
   `defaults.nix` wire `losos-ctl` and `losos-admin-ui` in.
+- `nix/edge-installer/` (`.#losos-edge-iso`, released by
+  `edge-installer.yml`): the box's medium carrying a finished edge gateway
+  instead of cloning a box. `losos.installer.carriedSystem` names four
+  toplevels (`{uefi,bios}-{tpm,keyfile}`) and a disk layout per number of
+  drives; `losos-ctl install` picks by what the PC is
+  (`installer-core`'s `Carried`) and points `/dev/losos-install/driveN` at
+  the disks, since the layouts are built ahead. The gateway's root is the
+  encrypted volume itself. `nix/tests/edge-installer.nix` boots the medium
+  offline, then the disk.
 - `modules/options.nix` declares every knob under `options.losos`;
   `defaults.nix` sets them. Modules read `config.losos.X`, never bare
   `config.X`.

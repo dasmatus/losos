@@ -13,7 +13,7 @@ name: Publish release
 
 on:
   workflow_run:
-    workflows: [ci, Desktop release, Mobile release, CLI release, Linux AppImage]
+    workflows: [ci, Desktop release, Mobile release, CLI release, Linux AppImage, Edge installer]
     types: [completed]
     branches: [main, "v[0-9]*"]
   workflow_dispatch:
@@ -23,7 +23,7 @@ on:
         type: string
         required: false
       leave_out:
-        description: "With a tag: parts to publish without, from windows, macos, linux, android, ios and client. They can never be added later."
+        description: "With a tag: parts to publish without, from windows, macos, linux, android, ios, client and gateway. They can never be added later."
         type: string
         required: false
 

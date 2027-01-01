@@ -145,10 +145,10 @@ in
     boot.initrd.systemd.emergencyAccess = false;
     boot.kernel.sysctl."kernel.sysrq" = lib.mkDefault 0;
 
-    # What tty1 shows instead (`screen` above). Only errors reach the
-    # console: at the default level the kernel's informational messages
-    # (VLAN filters, regulatory database) land on top of it.
+    # What tty1 shows instead (`screen` above). Only errors of the kernel
+    # and of systemd reach the console: the rest landed on top of it.
     boot.consoleLogLevel = lib.mkDefault 3;
+    boot.kernelParams = [ "systemd.show_status=error" ];
     systemd.services.losos-edge-screen = {
       description = "Show the gateway's web UI and key on tty1";
       wantedBy = [ "multi-user.target" ];

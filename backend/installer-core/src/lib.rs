@@ -7,6 +7,7 @@
 extern crate alloc;
 
 pub mod blank;
+pub mod carried;
 pub mod clone;
 pub mod command_line;
 pub mod drive_list;
