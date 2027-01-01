@@ -13,6 +13,7 @@ use std::time::Duration;
 #[fields(build)]
 pub(crate) struct Finished {
     splash: Splash,
+    product: install_screen::Product,
     /// The disk was written, not only planned.
     installed: bool,
     tpm: bool,
@@ -33,7 +34,13 @@ impl Finished {
             install_screen::Offer::None
         };
         let lines: Vec<String> = spikes.iter().map(install::Spike::line).collect();
-        let rows = install_screen::Ending::finished(self.installed, self.tpm, &lines, &offer);
+        let rows = install_screen::Ending::finished(
+            self.product,
+            self.installed,
+            self.tpm,
+            &lines,
+            &offer,
+        );
         if let (Some(target), Some(report), false) = (target, report, self.unattended) {
             offer_report(self.splash, &rows, &target, &report);
         } else {

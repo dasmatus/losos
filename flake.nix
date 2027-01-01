@@ -94,6 +94,7 @@
       });
       # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
       rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
+      edgeInstaller = import ./nix/edge-installer { inherit self nixpkgs system; };
       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
       # keeps the file on the newest tag; see its header.
       version = import ./nix/version.nix;
@@ -141,6 +142,7 @@
         # `build-media discovery`.
         // {
           losos-demo = import ./nix/demo/shared-storage { inherit pkgs; };
+          losos-edge-iso = edgeInstaller.iso-edge-gateway.config.system.build.isoImage;
           losos-disk-discovery-box = self.nixosConfigurations.discovery-box.config.system.build.discoveryBox;
         };
 
@@ -239,6 +241,7 @@
             common.nixosModules.disko
             (
               {
+                config,
                 lib,
                 modulesPath,
                 pkgs,
@@ -274,19 +277,12 @@
                 #
                 # `losos-admin-ui` is a React/Tailwind bundle built with Bun
                 # from a node_modules fetch. Without this, `nixos-install`
-                # realises that derivation on the target, so a repurposed
-                # mini-PC with no shell fetches packages and runs Bun as part
-                # of a first install, over a network it may not have.
-                # storeContents puts the finished output in the live system's
-                # store, and nix copies rather than builds anything it already
-                # has.
-                #
-                # Cheap: one small output, well inside GitHub's 2 GiB release limit.
-                isoImage.storeContents = [
+                # would fetch packages and run Bun on the target, over a
+                # network it may not have. Small, well inside GitHub's 2 GiB
+                # release limit. A medium with a finished system needs neither.
+                isoImage.storeContents = lib.optionals (config.losos.installer.carriedSystem == null) [
                   self.packages.${system}.losos-admin-ui
-                  # Same argument: the handbook is a Docusaurus build, its
-                  # packages and all, and belongs on the medium rather than
-                  # on the target.
+                  # Same argument: the handbook is a Docusaurus build.
                   self.packages.${system}.losos-handbook
                 ];
                 # The default (zstd level 19, cache sized off host RAM) gets
@@ -707,11 +703,8 @@
         modules = [ ./nix/tests/discovery/box.nix ];
       };
 
-      # The edge gateway (handbook/docs/in-depth/edge-federation.md): the edge
-      # module with LAN advertising, open enrolment and a runtime uplink, as a
-      # VM image for a LAN that has no NixOS machine to import nixosModules.edge
-      # on. `nix build .#losos-disk-edge-qcow2` images it
-      # (nix/disk-images.nix); this configuration is what the image boots.
+      # The edge gateway (modules/edge-gateway.nix) as a VM image,
+      # `nix build .#losos-disk-edge-qcow2`.
       nixosConfigurations.edge-gateway = nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
@@ -719,6 +712,9 @@
           ./nix/edge-gateway-vm.nix
         ];
       };
+      # The same gateway on a PC, and its installer, `nix build .#losos-edge-iso`.
+      nixosConfigurations.edge-gateway-pc = edgeInstaller.edge-gateway-pc;
+      nixosConfigurations.iso-edge-gateway = edgeInstaller.iso-edge-gateway;
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
@@ -1051,6 +1047,9 @@
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
         };
+        # The edge gateway's installer, offline, then the disks it wrote.
+        losos-edge-installer = import ./nix/tests/edge-installer.nix { inherit pkgs; iso = self.nixosConfigurations.iso-edge-gateway; };
+        losos-edge-installer-bios = import ./nix/tests/edge-installer.nix { inherit pkgs; iso = self.nixosConfigurations.iso-edge-gateway; bios = true; };
         # The installer ISO as a file on a Ventoy stick, under UEFI and BIOS.
         losos-ventoy = import ./nix/tests/ventoy.nix { inherit pkgs self; };
         # Two edgeless appliances over mDNS: share, then refuse a changed key.

@@ -61,12 +61,13 @@ prüft ihn. Der eigene Bootloader der installierten Box ist nicht signiert,
 deshalb braucht die Box ausgeschaltetes Secure Boot. Siehe
 [Secure Boot und signierte Medien](../start/secure-boot).
 
-## Die drei Medien \{#the-three-media}
+## Die Medien \{#the-media}
 
 | Medium                       | Größe     | Verwendung                                                                                   |
 | ---------------------------- | --------- | -------------------------------------------------------------------------------------------- |
 | **Installer-ISO**            | klein     | Das normale, an jedes Release angehängt. Das Zielsystem lädt das System herunter, das es installiert. |
 | **ISO mit dem vollständigen System** | groß | Trägt das gebaute System, sodass die Installation kopiert statt herunterlädt. Du baust es selbst. |
+| **Installer-ISO des Edge-Gateways** | groß | Installiert statt einer Box ein [Edge-Gateway](company-edge#setting-it-up). Trägt das ganze System und braucht deshalb kein Netz. An jedes Release angehängt. |
 | **Demo-Festplatten-Image** (QCOW2) | groß | Eine vorinstallierte virtuelle Festplatte für QEMU oder virt-manager. Keine Verschlüsselung, kein Installer. Für Vorführungen. |
 
 ## In den Rest der Festplatte wachsen \{#growing-into-the-rest-of-the-disk}

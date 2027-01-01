@@ -38,9 +38,13 @@ in
 
     systemd.services.losos-gateway-tpm = {
       description = "losos gateway: the TPM's endorsement and attestation keys";
-      wantedBy = [ "multi-user.target" ];
+      # Wanted, not required: an old chip fails here, and the registrar then
+      # refuses the passport alone. The gateway itself has to run.
+      wantedBy = [
+        "multi-user.target"
+        "losos-registrar.service"
+      ];
       before = [ "losos-registrar.service" ];
-      requiredBy = [ "losos-registrar.service" ];
       unitConfig.ConditionPathExists = "/dev/tpm0";
       serviceConfig = {
         Type = "oneshot";
@@ -65,8 +69,12 @@ in
           -u "$dir/ak.pub" -n "$dir/ak.name" >/dev/null
         fl
         # The maker's certificate for the RSA endorsement key, at the index
-        # the TCG EK credential profile names.
-        tpm2_nvread 0x01c00002 -o "$dir/ek.der"
+        # the TCG EK credential profile names. Many chips have none there:
+        # such a gateway works, and no box takes it for an official one.
+        if ! tpm2_nvread 0x01c00002 -o "$dir/ek.der" 2>/dev/null; then
+          echo "this TPM holds no RSA certificate from its maker, so this gateway has no passport"
+          exit 0
+        fi
         cp /sys/kernel/security/tpm0/binary_bios_measurements "$dir/eventlog.bin"
       '';
     };

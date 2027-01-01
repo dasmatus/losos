@@ -534,11 +534,8 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
         .done()
         .into_options();
     opts.set_edgeless(args.edgeless);
-    opts.set_host_name(args.host_name.clone().unwrap_or_else(|| {
-        losos_ctl::host_name::HostName::pick(rand::random())
-            .value()
-            .clone()
-    }));
+    let name = args.host_name.clone();
+    opts.set_host_name(name.unwrap_or_else(|| opts.first_name()));
     if let Some(stopped) = countdown::Gate::hold(&mut opts, splash, unattended) {
         return stopped;
     }
@@ -566,6 +563,7 @@ fn install_flow(args: &InstallArgs, unattended: bool) -> ExitCode {
             if let Some(splash) = splash {
                 finished::Finished::build()
                     .splash(splash)
+                    .product(opts.product())
                     .installed(installed)
                     .tpm(opts.tpm())
                     .unattended(unattended)

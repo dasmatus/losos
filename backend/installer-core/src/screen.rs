@@ -6,6 +6,7 @@
 mod countdown;
 mod ending;
 mod offer;
+mod product;
 mod progress;
 mod row;
 mod sending;
@@ -15,6 +16,7 @@ mod text;
 pub use countdown::Countdown;
 pub use ending::Ending;
 pub use offer::Offer;
+pub use product::Product;
 pub use progress::Progress;
 pub use row::Row;
 pub use sending::Sending;

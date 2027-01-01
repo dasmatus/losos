@@ -1,7 +1,7 @@
 //! The panel once the install ended, one way or the other.
 
 use super::text::Text;
-use super::{Offer, Row};
+use super::{Offer, Product, Row};
 use alloc::string::String;
 use alloc::vec::Vec;
 use alloc::{format, vec};
@@ -15,7 +15,13 @@ impl Ending {
     /// `installed` is false for the runs that stop after the disks
     /// (`--disko-script`, `--no-install`).
     #[must_use]
-    pub fn finished(installed: bool, tpm: bool, spikes: &[String], offer: &Offer) -> Vec<Row> {
+    pub fn finished(
+        product: Product,
+        installed: bool,
+        tpm: bool,
+        spikes: &[String],
+        offer: &Offer,
+    ) -> Vec<Row> {
         let any = if *offer == Offer::Report {
             "any other key"
         } else {
@@ -23,10 +29,10 @@ impl Ending {
         };
         let mut rows = if installed {
             vec![
-                Row::Head("LosOS is installed".into()),
+                Row::Head(format!("{} is installed", product.name())),
                 Row::Gap,
                 Row::Strong(format!("Remove the stick, then press {any} to restart.")),
-                Row::Muted("The box shows its address on this screen once it is up.".into()),
+                Row::Muted(product.afterwards().into()),
             ]
         } else {
             vec![

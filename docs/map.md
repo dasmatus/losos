@@ -16,6 +16,8 @@ and which gate checks them.
   makes ends in `POST /api/apply`, which writes Nix and rebuilds.
 - `edge-gateway`: the edge VPS side — the registrar's mesh, the server end of
   the tunnel.
+- `edge-gateway-pc` (and `iso-edge-gateway`, its installer medium): the same
+  gateway on a PC, `nix/edge-installer/`.
 
 The VM tests under `nix/tests/` boot both for real; the flake exports them
 as `checks`, and `devenv shell vm-tests` runs them.
