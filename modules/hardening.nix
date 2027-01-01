@@ -5,7 +5,7 @@
 # LosOS Desktop uses too; this file says what the appliance takes from it.
 # The appliance's own half stays here: the /tmp and /dev/shm mounts,
 # dbus-broker and the unit sandboxes of nginx and lososd, and in
-# modules/hardening/ the clock, setuid programs and a few kernel settings.
+# modules/hardening/ the clock, setuid programs and /var.
 #
 # There is no upstream profile to import instead: `profiles/hardened.nix` was
 # removed in NixOS 26.05 and `linux_hardened` is a `throw`. So the settings
@@ -78,7 +78,6 @@ let
 in
 {
   imports = [
-    ./hardening/kernel.nix
     ./hardening/setuid.nix
     ./hardening/time.nix
     ./hardening/var.nix
@@ -95,6 +94,10 @@ in
           memory = true;
           disableDebugfs = true;
           cpuMitigations = true;
+          # Nothing on the box is a 32-bit program. A container image that is
+          # one stops running; a virtual machine does not.
+          protectProcessMemory = true;
+          disable32Bit = true;
         };
         # A device in a Thunderbolt or ExpressCard port can read memory before
         # the IOMMU is up unless early PCI DMA is shut down; a live risk for
