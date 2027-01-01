@@ -54,12 +54,12 @@ impl Report {
         Report { boxes, stays }
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
-        self.boxes.is_empty()
-    }
-
-    /// The one state the icon shows: what needs the person goes first.
+    /// The one state the icon shows: what needs the person goes first, and
+    /// with nothing synced it is off.
     pub(crate) fn mood(&self) -> Stage {
+        if self.boxes.is_empty() {
+            return Stage::Off;
+        }
         let any = |stage| self.boxes.iter().any(|one| one.status.stage() == stage);
         [Stage::Failed, Stage::Syncing, Stage::Off, Stage::Synced]
             .into_iter()
@@ -108,6 +108,13 @@ impl Report {
 
     pub(crate) fn menu(&self) -> Vec<Row> {
         let press = |choice, said| Row::Press(choice, said);
+        if self.boxes.is_empty() {
+            return vec![
+                press(Choice::Open, tr!("tui.tray.open")),
+                Row::Line,
+                press(Choice::Quit, tr!("tui.tray.leave")),
+            ];
+        }
         let mut rows: Vec<Row> = self.lines().into_iter().map(Row::Says).collect();
         rows.extend(self.trouble().map(Row::Says));
         rows.push(Row::Line);

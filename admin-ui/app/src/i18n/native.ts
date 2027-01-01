@@ -20,7 +20,6 @@ export default defineMessages({
   "native.setup.open": { en: "Open LosOS", sk: "Otvoriť LosOS", de: "LosOS öffnen" },
   "native.setup.terminal": { en: "Use the terminal client", sk: "Použiť terminálového klienta", de: "Terminal-Client verwenden" },
   "native.setup.done": { en: "Done", sk: "Hotovo", de: "Fertig" },
-  "native.here.title": { en: "This computer", sk: "Tento počítač", de: "Dieser Computer" },
   "native.here.button": { en: "Set up this computer", sk: "Nastaviť tento počítač", de: "Diesen Computer einrichten" },
   "native.connect.address": { en: "Box address", sk: "Adresa zariadenia", de: "Adresse der Box" },
   "native.connect.asking": { en: "Asking the box…", sk: "Pýtam sa zariadenia…", de: "Frage die Box …" },
