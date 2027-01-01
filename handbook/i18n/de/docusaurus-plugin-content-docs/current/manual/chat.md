@@ -163,7 +163,9 @@ zuerst; ein Klick öffnet einen, der Pfeil oben führt zurück.
 
 Während jemand schreibt, steht **Eva schreibt…** über den Nachrichten,
 und neben dem Namen der Unterhaltung in der Seitenleiste stehen drei Punkte.
-Beides verschwindet, sobald die Person sendet oder aufhört zu schreiben. Zeig
+Beides verschwindet, sobald die Person sendet oder aufhört zu schreiben. In
+einem Raum stehen daneben die Gesichter der Personen, die schreiben, und eine
+Zahl für alle, die nicht mehr hinpassen. Zeig
 in der Seitenleiste auf eine Unterhaltung, um ihre letzte Nachricht zu lesen.
 
 Bilder, Videos und Dateien hängst du mit der Büroklammer an, durch Einfügen

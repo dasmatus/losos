@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Hint } from "@/components/hint";
-import { PersonAvatar } from "@/components/person";
+import { PeopleGroup } from "@/components/people-group";
 import { ago } from "@/home/load";
 import type { MessageKey } from "@/lib/i18n";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
@@ -91,15 +91,7 @@ function Hanging({ pull }: { pull: ListedPull }) {
     <div className="flex min-h-6 shrink-0 items-center gap-3 text-[12.5px] text-ink">
       {linked > 0 && <Mark name="linked" icon={CircleDot} text={String(linked)} hint={t("gitPulls.linked", { count: linked })} />}
       {comments > 0 && <Mark name="comments" icon={MessageSquare} text={String(comments)} hint={t("gitPulls.comments", { count: comments })} />}
-      {people.length > 0 && (
-        <Hint text={t("gitPulls.assigned", { names: people.map((p) => p.displayName || p.name).join(", ") })}>
-          <span className="flex -space-x-1.5" data-assignees>
-            {people.slice(0, 3).map((p) => (
-              <PersonAvatar key={p.name} person={p} size="xs" />
-            ))}
-          </span>
-        </Hint>
-      )}
+      <PeopleGroup people={people} say={(names) => t("gitPulls.assigned", { names })} />
     </div>
   );
 }

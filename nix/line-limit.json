@@ -53,7 +53,7 @@
     "admin-ui/app/src/chat/model.ts": 318,
     "admin-ui/app/src/chat/security.tsx": 229,
     "admin-ui/app/src/chat/session.ts": 239,
-    "admin-ui/app/src/chat/timeline.tsx": 532,
+    "admin-ui/app/src/chat/timeline.tsx": 522,
     "admin-ui/app/src/ci/app.tsx": 1010,
     "admin-ui/app/src/cloud/collab/page.tsx": 210,
     "admin-ui/app/src/cloud/dialogs.tsx": 385,

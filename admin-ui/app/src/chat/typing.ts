@@ -6,7 +6,7 @@
  * side. Kept apart from React so the throttle and stop rules can be tested
  * without a browser (tests/chat-typing.unit.ts). */
 
-import type { Room } from "matrix-js-sdk";
+import type { Room, RoomMember } from "matrix-js-sdk";
 
 /** What Synapse keeps a typing state for, and how often the composer may
  *  renew it while someone keeps writing. */
@@ -20,20 +20,17 @@ export interface TypingSender {
 
 /** The people whose typing line this page draws: everyone in the room who
  *  is typing except the person reading. */
-export function typingMembers(room: Room, me: string): string[] {
-  return room
-    .getMembers()
-    .filter((member) => member.typing && member.userId !== me)
-    .map((member) => member.name);
+export function typingMembers(room: Room, me: string): RoomMember[] {
+  return room.getMembers().filter((member) => member.typing && member.userId !== me);
 }
 
 /** "Eva is typing…", "Eva, Jan are typing…", or nothing when nobody is. */
 export type TypingTranslator = (key: "chat.typing.one" | "chat.typing.many", vars: { name: string } | { names: string }) => string;
 
-export function typingLabel(typers: readonly string[], t: TypingTranslator): string {
+export function typingLabel(typers: readonly Pick<RoomMember, "name">[], t: TypingTranslator): string {
   if (typers.length === 0) return "";
-  if (typers.length === 1) return t("chat.typing.one", { name: typers[0] ?? "" });
-  return t("chat.typing.many", { names: typers.join(", ") });
+  if (typers.length === 1) return t("chat.typing.one", { name: typers[0]?.name ?? "" });
+  return t("chat.typing.many", { names: typers.map((typer) => typer.name).join(", ") });
 }
 
 /** The composer's half of a typing indicator.

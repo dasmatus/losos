@@ -87,6 +87,10 @@ cyklu a ďalšieho a **Zobrazenie** vyberie, ako sa zoskupuje a zoraďuje.
 pohľad si môžete nechať pre seba alebo ho zdieľať s každým, kto vidí
 projekt.
 
+Tváre nad zoznamom patria ľuďom, ktorí jeho úlohy riešia. V otvorenej úlohe
+sú pri nadpise **Aktivita** tváre všetkých, ktorí sa do nej zapojili. Keď na
+ne ukážete, prečítate si mená.
+
 Keď označíte úlohy zaškrtávacími políčkami alebo klávesom `X`, otvorí sa
 lišta, ktorá zmení stav, prioritu, riešiteľa alebo štítky všetkým naraz.
 

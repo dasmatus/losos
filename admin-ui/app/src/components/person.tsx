@@ -41,6 +41,7 @@ const ROLE_MARKS: Partial<Record<Role, IconComponent>> = {
 };
 
 const SIZES = {
+  "2xs": "size-5 text-[9px]",
   xs: "size-6 text-[10px]",
   sm: "size-8 text-xs",
   md: "size-10 text-sm",
@@ -49,6 +50,11 @@ const SIZES = {
 } as const;
 
 export type AvatarSize = keyof typeof SIZES;
+
+/** How wide an avatar of this size is, in rem: the number in its `size-`. */
+export function avatarRem(size: AvatarSize): number {
+  return Number(/^size-(\d+)/u.exec(SIZES[size])?.[1]) / 4;
+}
 
 /** Up to two letters: the first of the first and last words. */
 export function initials(displayName: string | undefined, name: string | undefined): string {

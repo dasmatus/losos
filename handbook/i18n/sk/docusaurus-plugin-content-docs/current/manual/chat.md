@@ -150,7 +150,8 @@ otvoríte a šípkou hore sa vrátite.
 
 Keď niekto píše, nad správami sa ukáže **Eva píše…** a vedľa názvu
 konverzácie na bočnom paneli tri bodky; oboje zmizne, keď správu pošle
-alebo prestane písať. Ukážte na konverzáciu na bočnom paneli a prečítate si
+alebo prestane písať. V miestnosti sú pri oboch tváre ľudí, ktorí píšu,
+a číslo počíta tých, čo sa nezmestili. Ukážte na konverzáciu na bočnom paneli a prečítate si
 jej poslednú správu.
 
 Obrázky, videá a súbory priložíte kancelárskou sponkou, vložením zo

@@ -86,6 +86,10 @@ picks how it is grouped and sorted. **Save view** keeps the filter and the
 layout under a name in the sidebar; a view can be kept for yourself or
 shared with everyone who may see the project.
 
+The faces at the top of a list belong to the people its issues are given to.
+In an open issue, the faces beside **Activity** are everyone who took part in
+it. Point at either to read the names.
+
 Selecting issues with their check boxes, or with `X`, opens a bar to change
 the status, priority, person or labels of all of them at once.
 

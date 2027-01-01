@@ -149,9 +149,6 @@
       "long-doc-comment": 1,
       "constant": 1
     },
-    "admin-ui/app/src/cloud/collab/faces.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/cloud/entry-menu.tsx": {
       "constant": 1
     },

@@ -92,6 +92,10 @@ gruppiert und sortiert wird. **Ansicht speichern** behält Filter und
 Darstellung unter einem Namen in der Seitenleiste; eine Ansicht behältst du
 für dich oder teilst sie mit allen, die das Projekt sehen.
 
+Die Gesichter über einer Liste gehören den Personen, denen ihre Issues
+zugewiesen sind. In einem offenen Issue stehen neben **Aktivität** die
+Gesichter aller, die daran beteiligt waren. Zeig darauf, um die Namen zu lesen.
+
 Markierst du Issues mit ihren Kästchen oder mit `X`, öffnet sich eine
 Leiste, die Status, Priorität, Person oder Labels aller auf einmal ändert.
 

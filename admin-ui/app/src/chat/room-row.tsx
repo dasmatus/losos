@@ -17,6 +17,7 @@ import type { OpenPlace } from "./route";
 import { isStartNotice } from "./rtc";
 import { ThreadRows } from "./thread-rows";
 import { typingLabel, typingMembers } from "./typing";
+import { TypingFaces } from "./typing-faces";
 import { useTypingTick } from "./use-typing";
 
 /** The last message's line under the room's name. A picture, file or
@@ -79,7 +80,11 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
     const button = (
       <SidebarMenuSubButton isActive={active} {...open}>
         <ChatRowLabel icon={conversationIcon(directPartner(client, room, directRooms(client)))} name={roomName(room)} active={active}>
-          {typers.length > 0 && <span role="img" aria-label={shown} data-typing="">…</span>}
+          {typers.length > 0 && (
+            <span role="img" aria-label={shown} data-typing="" className="inline-flex shrink-0 items-center gap-1">
+              <TypingFaces client={client} room={room} typers={typers} max={2} />…
+            </span>
+          )}
           <Unread counts={counts} />
         </ChatRowLabel>
       </SidebarMenuSubButton>
@@ -98,8 +103,9 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13.5px]", counts.total > 0 ? "font-semibold" : "font-medium")}>{roomName(room)}</span>
           {shown !== "" && (
-            <span className={cn("block truncate text-[12px]", typers.length > 0 ? "text-accent" : "text-ink")}>
-              {typers.length > 0 ? shown : <PreviewLine text={shown} />}
+            <span className={cn("flex items-center gap-1.5 text-[12px]", typers.length > 0 ? "text-accent" : "text-ink")}>
+              <TypingFaces client={client} room={room} typers={typers} max={3} />
+              <span className="min-w-0 truncate">{typers.length > 0 ? shown : <PreviewLine text={shown} />}</span>
             </span>
           )}
         </span>

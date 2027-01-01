@@ -69,7 +69,8 @@ s názvom ich boxu. Vyberte človeka, zvoľte, čo môže, a stlačte **Pridať*
 - **Spravovať**: aj meniť nastavenia. Len pre ľudí z tohto boxu.
 
 Zoznam pod poľom ukazuje všetkých, ktorých ste pridali. Dá sa v ňom zmeniť, čo
-kto môže, alebo človeka odobrať. Adresu v chate z boxu, ktorý nie je spárovaný,
+kto môže, alebo človeka odobrať. Ich tváre sú aj vedľa názvu repozitára, pre
+každého, kto doň smie pushovať; ukážte na ne a prečítate si mená. Adresu v chate z boxu, ktorý nie je spárovaný,
 napríklad `eva@kitchenbox.local`, môžete napísať celú. Ako sa potom taký človek
 prihlási, je v časti [Ľudia z iných boxov](#people-of-other-boxes).
 
