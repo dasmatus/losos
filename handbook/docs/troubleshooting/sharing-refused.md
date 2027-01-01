@@ -32,7 +32,9 @@ change with a reason.
 :::note[Only turning on is refused]
 The box only ever refuses *turning on*. A box whose edge no longer answers
 keeps the sharing it already had, can still change every other setting, and
-can turn sharing off at any time.
+can turn sharing off at any time. The one exception is
+[apps whose files are on other boxes](../in-depth/docker-volumes.md#apps): the
+box copies the files back first and refuses to turn sharing off while it cannot.
 :::
 
 ## What sharing never does

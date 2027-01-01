@@ -125,7 +125,9 @@ An app in the LosOS app format ([The app format](../in-depth/app-format))
 runs as `notshared`, the owner's side of the disk.
 
 - It gets no extra privileges and no access to the mesh.
-- Its storage is folders under `/home/<user>/data/apps/<name>`.
+- Its storage is folders under `/home/<user>/data/apps/<name>`. When at least
+  three boxes share their storage, those folders are
+  [kept on three boxes](../in-depth/docker-volumes.md#apps), encrypted by yours.
 - It gets one port of its own from `losos.apps.ports`, 30000 to 30099 by
   default, and only your local network can reach it. The port opens as
   soon as the app runs and closes when it stops.

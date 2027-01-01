@@ -39,6 +39,7 @@ pkgs.writeShellApplication {
     pkgs.util-linux
     pkg
     deploy
+    config.lososInternal.appPool.tool
   ];
   text = ''
     action=''${1:?install or remove}
@@ -66,6 +67,8 @@ pkgs.writeShellApplication {
     }
 
     ${repoFunctions}
+
+    ${config.lososInternal.appPool.hold "app-$release"}
 
     # The LAN port opens once Traefik has read the app's route file. A
     # minute without it is a failure.
@@ -103,6 +106,14 @@ pkgs.writeShellApplication {
         echo "losos-apps: making $release from its compose file ($run_as)"
         rm -f "$report"
         mkdir -p "$dir/source/files"
+        if [[ "$run_as" == notshared ]]; then
+          if ! losos-app-pool prepare "app-$release"; then
+            set_phase failed "The app's files are on boxes that do not answer. Switch them on and try again."
+            exit 1
+          fi
+        else
+          losos-app-pool rest "app-$release"
+        fi
         if ! losos-app-shape --release="$release" --run-as="$run_as" --reserved="${reservedArg}" \
             --taken="$taken" --report="$report" --daemon-uid="$(id -u "docker-$run_as")" \
             --source "$dir/source/files" < "$dir/source/compose.yaml" 2> "$dir/shape.err"; then
@@ -138,6 +149,7 @@ pkgs.writeShellApplication {
           set_phase failed "The app did not stop. Try again."
           exit 1
         fi
+        losos-app-pool rest "app-$release" || true
         rm -f "$route_file"
         if [[ -d ${appsRepo}/$release ]]; then
           as_owner rm -rf "${appsRepo}/$release"

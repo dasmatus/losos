@@ -12,6 +12,7 @@
 #   from-podman.nix  apps from before they ran on Docker, moved at boot.
 #   traefik.nix      the LAN ports of the apps.
 #   builtin.nix      the box's own apps.
+#   pool.nix         their files in the pool, when paired boxes make one up.
 #
 # WHY THE SHAPING. backend/apps-core puts every service on the host
 # network of the account's Docker, under a uid of the container's own, with
@@ -59,6 +60,7 @@ in
     ./traefik.nix
     ./builtin.nix
     ./builtin-gone.nix
+    ./pool.nix
   ];
 
   config = lib.mkMerge [

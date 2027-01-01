@@ -15,6 +15,7 @@ use crate::nbd::Disk;
 use crate::placing::Places;
 use crate::record::Record;
 use crate::relay::Relay;
+use crate::sealing::Key;
 use crate::writer::Writer;
 
 impl Mounts {
@@ -68,9 +69,10 @@ impl Mounts {
         });
         let first = writer.read(&[0]).await.ok().context("the volume is lost")?;
         let first = first.into_iter().next().unwrap_or_default();
-        let formatted = Ext4::is_on(&first)?;
+        let key = record.sealed().then(|| Key::of(&record, self.code()));
+        let key = key.transpose()?;
 
-        let device = {
+        let mut device = {
             let _picking = self.picking().lock().await;
             let socket = self.run().join("disk.sock");
             let _ = std::fs::remove_file(&socket);
@@ -90,10 +92,18 @@ impl Mounts {
             connected.inspect_err(|_| serving.abort())?
         };
         let ready = async {
+            let formatted = match &key {
+                Some(key) => {
+                    device.unseal(&record, key).await?;
+                    !first.is_empty() && Ext4::is_in(&device.first_block().await?)?
+                }
+                None => Ext4::is_on(&first)?,
+            };
+            account.trusts(&record, formatted)?;
             if !formatted {
                 device.format(self.run()).await?;
             }
-            device.mount(&at, account).await
+            device.mount(&at, account, &record).await
         };
         if let Err(error) = ready.await {
             device.disconnect().await?;

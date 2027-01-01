@@ -39,6 +39,15 @@ assert must (
 assert must (
   off.system.preSwitchChecks ? losos-swarm-off && !(on.system.preSwitchChecks ? losos-swarm-off)
 ) "turning sharing off does not leave the Swarm before the switch";
+assert must (
+  runs on "losos-app-pool" && runs on "losos-app-pool-tend" && !(runs off "losos-app-pool")
+) "the apps' files are not kept in the pool exactly while the box shares";
+# Checks run in the order of their names, so the files come home first.
+assert must (
+  off.system.preSwitchChecks ? losos-app-pool
+  && !(on.system.preSwitchChecks ? losos-app-pool)
+  && "losos-app-pool" < "losos-swarm-off"
+) "turning sharing off does not bring the apps' files home before it leaves the Swarm";
 assert must (runs on "losos-swarm-gateway") "a sharing box does not look for its gateway's Swarm";
 assert must (runs on "losos-swarm-drain") "a sharing box does not leave its Swarm when it stops";
 assert must (

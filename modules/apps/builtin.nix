@@ -35,11 +35,14 @@ in
           "network-online.target"
           "losos-docker-notshared.service"
         ];
+        path = [ pkgs.util-linux ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
         };
         script = ''
+          ${config.lososInternal.appPool.hold "app-${name}"}
+          ${lib.getExe config.lososInternal.appPool.tool} prepare app-${name}
           report=$(mktemp)
           ${pkg}/bin/losos-app-shape \
             --release=${name} --run-as=notshared \

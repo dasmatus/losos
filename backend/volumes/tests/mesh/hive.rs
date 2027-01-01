@@ -55,10 +55,12 @@ impl Hive {
                 ));
             }
         });
+        std::fs::write(run.join("code"), "ABCDE-FGHJK").expect("a recovery code");
         let mounts = Arc::new(Mounts::new(
             run.join("hive.sock"),
             run.clone(),
             run.join("root"),
+            run.join("code"),
         ));
         for name in ["notshared", "mesh"] {
             let account = Account::build()

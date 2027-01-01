@@ -15,7 +15,9 @@ refuse() {
 take_down() {
   [[ "$dry" == 1 ]] && return 0
   systemctl stop "losos-store-stack@${1#store-}.service" || true
+  hold_files "$1"
   losos-stack down "$(< "$stacks/$1/account")" "$1" || log "$1 did not stop"
+  losos-app-pool rest "$1" || true
 }
 
 # A record is trusted only while root owns it and neither its group nor

@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 mod labels;
 mod shares;
+mod volumes;
 
 fn ctx() -> ShapeCtx {
     ShapeCtx::build()

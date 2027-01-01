@@ -86,7 +86,7 @@ impl<Way: Reach> Places<Way> {
     /// and takes its own back, which is a [`Clash`].
     async fn claim(&self, full: &str, options: &Options) -> anyhow::Result<Record> {
         let (blocks, copies) = (options.new_blocks(), options.new_copies());
-        let made = self.create(full, blocks, copies, false).await?;
+        let made = self.create(full, blocks, copies, options.sealed()).await?;
         let alone = match self.find(full).await {
             Ok((there, _)) => there.is_some_and(|there| *there.id() == *made.id()),
             Err(_) => false,

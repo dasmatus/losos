@@ -80,7 +80,10 @@ in
   };
 
   config = lib.mkIf live {
-    boot.kernelModules = [ "nbd" ];
+    boot.kernelModules = [
+      "nbd"
+      "dm_crypt"
+    ];
     # Read again while losos-volumes runs, which a rebuild does not restart:
     # an account that gets a Docker later gets its socket within seconds.
     environment.etc."losos/volume-accounts".text = lib.concatLines (
@@ -109,6 +112,7 @@ in
         # version starts with the nightly reboot.
         restartIfChanged = false;
         path = [
+          pkgs.cryptsetup
           pkgs.nbd
           pkgs.e2fsprogs
           pkgs.util-linux
@@ -118,6 +122,8 @@ in
           LOSOS_VOLUMES_RUN = "/run/losos-volumes";
           LOSOS_VOLUMES_ROOT = "/var/lib/losos-volumes";
           LOSOS_VOLUMES_ACCOUNTS = "/etc/losos/volume-accounts";
+          # What the volumes of this box alone are encrypted with.
+          LOSOS_RECOVERY_FILE = "/var/secrets/losos-recovery-code";
         };
         serviceConfig = {
           ExecStart = lib.getExe package;
@@ -144,6 +150,8 @@ in
             # Writing the id map a volume is mounted with.
             "CAP_SETUID"
             "CAP_SETGID"
+            # cryptsetup keeps a volume's key out of swap.
+            "CAP_IPC_LOCK"
           ];
           RestrictAddressFamilies = [
             "AF_UNIX"

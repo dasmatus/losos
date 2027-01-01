@@ -132,7 +132,10 @@ die vorherige Version zurück. Eine App im LosOS-App-Format
 Seite der Platte, die dem Besitzer gehört.
 
 - Sie bekommt keine zusätzlichen Rechte und keinen Zugriff auf einen Cluster.
-- Ihr Speicher sind Ordner unter `/home/<user>/data/apps/<name>`.
+- Ihr Speicher sind Ordner unter `/home/<user>/data/apps/<name>`. Teilen
+  mindestens drei Boxen ihren Speicher, liegen diese Ordner
+  [auf drei Boxen](../in-depth/docker-volumes.md#apps), von deiner
+  verschlüsselt.
 - Sie bekommt einen eigenen Port aus `losos.apps.ports`, standardmäßig
   30000 bis 30099, und nur dein lokales Netz erreicht ihn. Der Port öffnet
   sich, sobald die App läuft, und schließt sich, wenn sie stoppt.
