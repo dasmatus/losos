@@ -520,7 +520,7 @@ await check('History says when the box kept an edit instead of updating, and whe
 await check('History picks the release channel, Apply writes its line, and a slower channel says it waits', async () => {
   const { page, applies, errors } = await open({ path: '/settings/history' });
   const picker = main(page).getByLabel('Release channel', { exact: true });
-  const usual = String(DOC.options.find((option) => option.name === 'updates.channel')!.default); // weekly from v1.0.0 on
+  const usual = String(DOC.options.find((option) => option.name === 'updates.channel')!.default);
   assert.equal(await picker.inputValue(), usual);
   await picker.selectOption('monthly');
   await applyButton(page).waitFor();

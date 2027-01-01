@@ -20,7 +20,7 @@ export function AppWindowSpace({ strip = false }: { strip?: boolean }) {
   return <div data-losos-app-space="" data-strip={strip ? "" : undefined} />;
 }
 
-/** Where the app's own actions go, on the Overview. */
+/** Where the app's own actions go: the Overview and Settings › Your account. */
 export function AppActionsSlot() {
   return <div data-losos-app-slot="actions" className="lg:col-span-2" />;
 }

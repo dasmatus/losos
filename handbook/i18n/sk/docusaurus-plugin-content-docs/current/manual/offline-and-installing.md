@@ -135,8 +135,8 @@ pre ne zatiaľ nie je.
 
 ### Súbory v tomto zariadení \{#sync-with-the-app}
 
-V aplikácii otvorte **Nastavenia** > **Váš účet** > **Súbory v tomto
-zariadení** a zvoľte **Synchronizovať súbory do tohto zariadenia**. Aplikácia
+V aplikácii otvorte **Nastavenia** > **Váš účet**. Možnosti aplikácie sú tam
+prvé, v časti **Aplikácia LosOS**. Zvoľte **Synchronizovať súbory do tohto zariadenia**. Aplikácia
 bude udržiavať priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
 súbory v LosOS Cloud, oboma smermi. Funguje v Linuxe, vo Windowse aj na Macu,
 spustí sa znova po prihlásení do počítača a pokračuje aj so zatvoreným oknom.
@@ -144,15 +144,17 @@ Flatpak namiesto neho používa `LosOS boxes`. To isté miesto ukazuje stav
 synchronizácie, kliknutie naň otvorí priečinok a **Zastaviť synchronizáciu** ju
 ukončí a súbory nechá na mieste.
 
-Kým je synchronizácia zapnutá, aplikácia má ikonu v oznamovacej oblasti, na
-Macu v lište s ponukami: aktuálne, synchronizuje sa, pozastavené alebo
-zastavené chybou. Jej ponuka hovorí, ako je na tom každé zariadenie, a otvorí
-aplikáciu alebo synchronizovaný priečinok. Môžete v nej aj:
+Aplikácia má ikonu v oznamovacej oblasti, na Macu v lište s ponukami. Kým je
+synchronizácia vypnutá, jej ponuka aplikáciu otvorí a ukončí, a aplikáciu
+ukončí aj zatvorenie okna. Kým je synchronizácia zapnutá, ikona ukazuje jej
+stav: aktuálne, synchronizuje sa, pozastavené alebo zastavené chybou. Jej
+ponuka vtedy hovorí, ako je na tom každé zariadenie, a otvorí aplikáciu alebo
+synchronizovaný priečinok. Môžete v nej aj:
 
 - **Pozastaviť synchronizáciu** a **Pokračovať v synchronizácii**, naraz pre
   všetky zariadenia.
-- Vypnúť **Synchronizovať aj po zatvorení okna**, čo je aj v časti **Súbory v
-  tomto zariadení**. Synchronizácia potom skončí s oknom a aplikácia sa už
+- Vypnúť **Synchronizovať aj po zatvorení okna**, čo je aj v časti **Aplikácia
+  LosOS**. Synchronizácia potom skončí s oknom a aplikácia sa už
   nespustí po prihlásení.
 - **Ukončiť a zastaviť synchronizáciu**, kým aplikáciu znova neotvoríte alebo
   sa znova neprihlásite do počítača.
@@ -179,7 +181,7 @@ Každé zariadenie má v LosOS Cloud v časti **Zariadenia** jeden záznam a jeh
 zmazaním sa synchronizácia skončí. To isté urobí z terminálu
 [`losos sync`](terminal#keep-a-folder-in-sync).
 
-![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a stav synchronizácie v časti Súbory v tomto zariadení v Nastaveniach.](@site/docs/img/app-sync.png)
+![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a možnosti aplikácie so stavom synchronizácie navrchu časti Váš účet v Nastaveniach.](@site/docs/img/app-sync.png)
 
 ### Okno aplikácie \{#the-apps-window}
 

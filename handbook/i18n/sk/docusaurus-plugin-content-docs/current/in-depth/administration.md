@@ -499,8 +499,8 @@ História, Kanál vydaní (`losos.updates.channel`):
 
 Každý posun vezme najnovší commit vetvy `main`, ktorého beh CI prešiel aj s
 nahraním do binárnej cache, takže zariadenie nikdy nezostavuje verziu, ktorá
-neprešla kontrolami, a nekompiluje to, čo CI už zostavilo. Pred LosOS 1.0.0
-zariadenie sleduje denný kanál, potom týždenný. „Každá zmena“ (`main`)
+neprešla kontrolami, a nekompiluje to, čo CI už zostavilo. Zariadenie
+sleduje týždenný kanál, kým majiteľ nevyberie iný. „Každá zmena“ (`main`)
 sleduje samotnú vetvu `main`, skontrolovanú alebo nie, a slúži na testovanie
 LosOS.
 
