@@ -32,8 +32,9 @@ test("a change too large to review is refused", () => {
   expect(PatchGuard.problems(many.map((path) => raw(path)).join(""), many.map((path) => count(path)).join(""))).toHaveLength(1);
 });
 
-test("a change about SSH is refused, taking it away is not", () => {
-  expect(PatchGuard.sshIn("+  programs.ssh.package = pkgs.openssh;")).toHaveLength(1);
+test("an SSH server is refused, a newer client is not", () => {
   expect(PatchGuard.sshIn("+  services.openssh.enable = true;")).toHaveLength(1);
-  expect(PatchGuard.sshIn("-    pkgs.openssh\n+    pkgs.procps\n")).toEqual([]);
+  expect(PatchGuard.sshIn("+  services.openssh = {\n+    enable = true;")).toHaveLength(1);
+  expect(PatchGuard.sshIn("+  users.users.root.openssh.authorizedKeys.keys = [ ];")).toHaveLength(1);
+  expect(PatchGuard.sshIn("+  programs.ssh.package = new;\n+  services.openssh.package = new;\n-  systemd.services.sshd = { };")).toEqual([]);
 });

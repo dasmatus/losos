@@ -280,11 +280,13 @@ comment names the files OpenCode wrote, for the reviewer. The label
 Anyone can open an issue here, so nobody else's issue is read, even with the
 label, and comments never are. OpenCode changes a checkout of `main`, and
 `fix.sh` runs the code rules, `nix/check-flake.ts` and the builds the change
-needs; what fails goes back to OpenCode, three tries in all. That job's token
-only reads. A second job, which runs none of the changed code, pushes
+needs; what fails goes back to OpenCode, three tries in all. Both run as an account of their own on the runner
+(`.github/scripts/opencode/guest.sh`), since a job on `main` may write the
+build cache that `main` reads. That job's token only reads. A second job, which runs none of the changed code, pushes
 `bot/issue-<issue>-<run>` with `LOCKFILE_UPDATE_TOKEN` and opens the pull
 request. It refuses a change to a workflow, a gate, a lock file or the agents'
-instructions (`.github/scripts/opencode/patch-guard.ts`). A comment on the
+instructions, and one that sets up an SSH server
+(`.github/scripts/opencode/patch-guard.ts`). A comment on the
 issue says what came of it, and the issue is not taken again until the report
 names other releases. To have one taken again, run the workflow by hand with
 its number; with `publish` off it only tries.

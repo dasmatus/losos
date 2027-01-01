@@ -58,10 +58,10 @@ export class PatchGuard {
     return problems;
   }
 
-  /** SSH on a box is a person's decision, a newer OpenSSH included. */
+  /** No SSH server on a box or the installer. A newer `ssh` client is fine. */
   static sshIn(patch: string): string[] {
-    const added = patch.split("\n").filter((line) => line.startsWith("+") && /openssh|\bsshd\b|programs\.ssh/i.test(line));
-    return added.length === 0 ? [] : ["SSH is not OpenCode's to change: take every line about OpenSSH out again"];
+    const added = patch.split("\n").filter((line) => line.startsWith("+") && /services\.openssh(?!\.package)|\bsshd\b|authorizedKeys/i.test(line));
+    return added.length === 0 ? [] : ["An SSH server is not OpenCode's to set up: take those lines out again"];
   }
 
   static async ofCheckout(directory: string): Promise<string[]> {

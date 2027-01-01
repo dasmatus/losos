@@ -1,8 +1,8 @@
 This report lists system packages whose nixpkgs version is behind upstream. Each row names the nixpkgs attribute, the version the pin carries and the newest upstream release.
 
 Carry a targeted override for each package marked **behind**, in one new file `modules/fresh-packages.nix`, imported from `modules/defaults.nix` (if the file is there already, change that one). Leave flake.nix alone: it is over the line limit and may not grow.
-- Replace only the package the system itself uses, through the NixOS option that names it: `systemd.package`, `hardware.firmware` and the like. Never add a nixpkgs overlay: it would compile most of the system again on a small computer.
-- Leave OpenSSH out, always: SSH on a box is a person's decision, and a change about it is refused.
+- Replace only the package the system itself uses, through the NixOS option that names it: `systemd.package`, `programs.ssh.package`, `hardware.firmware` and the like. Never add a nixpkgs overlay: it would compile most of the system again on a small computer.
+- The box has the `ssh` client and no SSH server. Override the client alone, and never set anything else of `services.openssh`.
 - Leave a package out when no such option exists, or when an option would swap it for only part of the system, and say so under After.
 - Take the new version with `overrideAttrs` (version and src). Write it so that it ends by itself: `if lib.versionOlder pkgs.NAME.version "NEW" then pkgs.NAME.overrideAttrs (...) else pkgs.NAME`.
 - The end of this prompt shows how nixpkgs fetches each package. Use the same fetcher and keep its patches unless the new release holds them. You cannot know the new hash: write `sha256-1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=` for the first one, `sha256-2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=` for the second and so on. The script puts the real ones in.
