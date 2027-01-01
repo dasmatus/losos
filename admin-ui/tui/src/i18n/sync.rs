@@ -146,6 +146,12 @@ impl Sync {
                     "Beenden und Abgleich stoppen",
                 ),
                 Sync::says(
+                    "tui.tray.leave",
+                    "Quit LosOS",
+                    "Ukončiť LosOS",
+                    "LosOS beenden",
+                ),
+                Sync::says(
                     "tui.tray.why",
                     "Keep your files in sync while the window is closed",
                     "Synchronizovať súbory, aj keď je okno zatvorené",

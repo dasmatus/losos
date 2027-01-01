@@ -138,8 +138,8 @@ dafür gibt es noch kein `losos`.
 
 ### Deine Dateien auf diesem Gerät \{#sync-with-the-app}
 
-Öffne in der App **Einstellungen** > **Dein Konto** > **Dateien auf diesem
-Gerät** und wähle **Dateien mit diesem Gerät abgleichen**. Die App hält dann
+Öffne in der App **Einstellungen** > **Dein Konto**. Die Optionen der App
+stehen dort zuerst, unter **LosOS-App**. Wähle **Dateien mit diesem Gerät abgleichen**. Die App hält dann
 den Ordner `LosOS` in deinem Benutzerordner mit deinen Dateien in LosOS Cloud
 gleich, in beide Richtungen. Das geht unter Linux, Windows und auf dem Mac,
 beginnt nach jeder Anmeldung am Computer von selbst und läuft auch bei
@@ -147,14 +147,16 @@ geschlossenem Fenster weiter. Das Flatpak nimmt stattdessen `LosOS boxes`.
 Dieselbe Stelle zeigt den Stand, ein Klick darauf öffnet den Ordner, und
 **Abgleich beenden** hört auf und lässt die Dateien liegen.
 
-Solange der Abgleich an ist, hat die App ein Symbol im Infobereich, auf dem Mac
-in der Menüleiste: aktuell, beim Abgleichen, angehalten oder durch einen Fehler
-gestoppt. Das Menü sagt, wie es um jede Box steht, und öffnet die App oder den
-abgeglichenen Ordner. Dort kannst du auch:
+Die App hat ein Symbol im Infobereich, auf dem Mac in der Menüleiste. Solange
+der Abgleich aus ist, öffnet und beendet das Menü die App, und auch das
+Schließen des Fensters beendet sie. Solange der Abgleich an ist, zeigt das
+Symbol den Stand: aktuell, beim Abgleichen, angehalten oder durch einen Fehler
+gestoppt. Das Menü sagt dann, wie es um jede Box steht, und öffnet die App oder
+den abgeglichenen Ordner. Dort kannst du auch:
 
 - **Abgleich anhalten** und **Abgleich fortsetzen**, für alle Boxen zugleich.
 - **Nach dem Schließen des Fensters weiter abgleichen** ausschalten, was auch
-  unter **Dateien auf diesem Gerät** steht. Der Abgleich endet dann mit dem
+  unter **LosOS-App** steht. Der Abgleich endet dann mit dem
   Fenster, und die App startet nicht mehr bei der Anmeldung.
 - **Beenden und Abgleich stoppen**, bis du die App öffnest oder dich wieder am
   Computer anmeldest.
@@ -183,7 +185,7 @@ Jedes Gerät hat in LosOS Cloud unter **Geräte** einen Eintrag; wer ihn dort
 löscht, beendet den Abgleich. Dasselbe macht
 [`losos sync`](terminal#keep-a-folder-in-sync) im Terminal.
 
-![Die LosOS-App: die Fensterknöpfe oben rechts, der Stand des Abgleichs unter Dateien auf diesem Gerät in den Einstellungen.](@site/docs/img/app-sync.png)
+![Die LosOS-App: die Fensterknöpfe oben rechts, die Optionen der App mit dem Stand des Abgleichs oben in Dein Konto in den Einstellungen.](@site/docs/img/app-sync.png)
 
 ### Das Fenster der App \{#the-apps-window}
 
