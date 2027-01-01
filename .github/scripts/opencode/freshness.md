@@ -1,6 +1,6 @@
 This report lists system packages whose nixpkgs version is behind upstream. Each row names the nixpkgs attribute, the version the pin carries and the newest upstream release.
 
-Carry a targeted override for each package marked **behind**, in one new file `modules/fresh-packages.nix` imported where the other modules of the `install` system are in flake.nix (if the file is there already, change that one):
+Carry a targeted override for each package marked **behind**, in one new file `modules/fresh-packages.nix`, imported from `modules/defaults.nix` (if the file is there already, change that one). Leave flake.nix alone: it is over the line limit and may not grow.
 - Replace only the package the system itself uses, through the NixOS option that names it: `systemd.package`, `programs.ssh.package` and `services.openssh.package`, `hardware.firmware` and the like. Never add a nixpkgs overlay: it would compile most of the system again on a small computer.
 - Leave a package out when no such option exists, or when an option would swap it for only part of the system, and say so under After.
 - Take the new version with `overrideAttrs` (version and src). Write it so that it ends by itself: `if lib.versionOlder pkgs.NAME.version "NEW" then pkgs.NAME.overrideAttrs (...) else pkgs.NAME`.
