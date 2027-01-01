@@ -114,3 +114,13 @@ fn a_start_is_over_only_when_its_file_says_so() {
         (Job::Busy, Job::Busy)
     );
 }
+
+#[test]
+fn a_project_s_file_says_where_it_is_from() {
+    let compose = json!({ "services": { "web": { "image": "a/b", "command": "x: # y" } } });
+    let page = "https://example.org/a\nservices: {}".to_string();
+    let file = losos_repair_core::ProjectFile::new(page, compose.clone());
+    let text = OnBox::written(&file).unwrap();
+    assert!(text.starts_with("# From https://example.org/aservices:{}\n# "));
+    assert_eq!(OnBox::read(&text).unwrap(), compose);
+}

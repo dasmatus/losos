@@ -5,9 +5,9 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "repairs.title": { en: "Repairs", sk: "Opravy", de: "Reparaturen" },
   "repairs.hint": {
-    en: "OpenCode looks for the reason and suggests settings. The box checks each one, tries it, and puts the old settings back if the service still does not work.",
-    sk: "OpenCode hľadá príčinu a navrhuje nastavenia. Zariadenie každé skontroluje, vyskúša a vráti pôvodné nastavenia, ak služba ani potom nefunguje.",
-    de: "OpenCode sucht den Grund und schlägt Einstellungen vor. Die Box prüft jede, probiert sie aus und stellt die alten wieder her, wenn der Dienst weiterhin nicht funktioniert.",
+    en: "The box first tries the Compose file the project itself gives out. If that does not help, OpenCode looks for the reason and suggests settings. The box checks each one, tries it, and puts the old settings back if the service still does not work.",
+    sk: "Zariadenie najprv vyskúša súbor Compose, ktorý zverejnil samotný projekt. Ak nepomôže, OpenCode hľadá príčinu a navrhuje nastavenia. Zariadenie každé skontroluje, vyskúša a vráti pôvodné nastavenia, ak služba ani potom nefunguje.",
+    de: "Die Box probiert zuerst die Compose-Datei aus, die das Projekt selbst veröffentlicht. Hilft sie nicht, sucht OpenCode den Grund und schlägt Einstellungen vor. Die Box prüft jede, probiert sie aus und stellt die alten wieder her, wenn der Dienst weiterhin nicht funktioniert.",
   },
   "repairs.repair": { en: "Repair", sk: "Opraviť", de: "Reparieren" },
   "repairs.repairing": { en: "Repairing…", sk: "Opravuje sa…", de: "Wird repariert…" },
@@ -35,15 +35,25 @@ export default defineMessages({
   "repairs.state.failed": { en: "Not repaired", sk: "Neopravené", de: "Nicht repariert" },
   "repairs.state.refused": { en: "Not allowed", sk: "Nedovolené", de: "Nicht erlaubt" },
   "repairs.code.running": {
-    en: "OpenCode is looking for the reason, or the box is trying what it suggested.",
-    sk: "OpenCode hľadá príčinu alebo zariadenie skúša, čo navrhol.",
-    de: "OpenCode sucht den Grund, oder die Box probiert den Vorschlag aus.",
+    en: "The box is trying the project's own file, or OpenCode is looking for the reason.",
+    sk: "Zariadenie skúša súbor od projektu alebo OpenCode hľadá príčinu.",
+    de: "Die Box probiert die Datei des Projekts aus, oder OpenCode sucht den Grund.",
   },
   "repairs.code.repaired": { en: "It works with the new settings.", sk: "S novými nastaveniami funguje.", de: "Mit den neuen Einstellungen funktioniert er." },
   "repairs.code.noHelp": {
     en: "The new settings did not help, so the old ones are back.",
     sk: "Nové nastavenia nepomohli, preto sú späť pôvodné.",
     de: "Die neuen Einstellungen haben nicht geholfen, deshalb gelten wieder die alten.",
+  },
+  "repairs.code.projectFile": {
+    en: "It works with the project's own Compose file, changed to fit this box. Your passwords and data are as they were.",
+    sk: "Funguje so súborom Compose od projektu, upraveným pre toto zariadenie. Vaše heslá a dáta zostali, ako boli.",
+    de: "Mit der Compose-Datei des Projekts, angepasst an diese Box, funktioniert er. Deine Passwörter und Daten sind geblieben.",
+  },
+  "repairs.code.projectNoHelp": {
+    en: "The project's own Compose file did not help, so the old settings are back. OpenCode is asked next, unless a limit is reached.",
+    sk: "Súbor Compose od projektu nepomohol, preto sú späť pôvodné nastavenia. Ďalej sa zariadenie opýta OpenCode, ak nie je dosiahnutý limit.",
+    de: "Die Compose-Datei des Projekts hat nicht geholfen, deshalb gelten wieder die alten Einstellungen. Als Nächstes wird OpenCode gefragt, wenn kein Limit erreicht ist.",
   },
   "repairs.code.notSaved": {
     en: "The new settings could not be saved. Nothing changed.",
@@ -113,9 +123,9 @@ export default defineMessages({
   "repairs.again": { en: "The box asks again on {when}.", sk: "Zariadenie sa opýta znova {when}.", de: "Die Box fragt wieder am {when}." },
   "repairs.settings.group": { en: "Repairs", sk: "Opravy", de: "Reparaturen" },
   "repairs.settings.hint": {
-    en: "OpenCode runs in a container of its own and only reads the web. It gets the settings and the error lines of the broken service, with passwords, names and addresses taken out. It never hears of a service with a private image.",
-    sk: "OpenCode beží vo vlastnom kontajneri a iba číta web. Dostane nastavenia a chybové riadky nefunkčnej služby bez hesiel, mien a adries. O službe so súkromným obrazom sa nikdy nedozvie.",
-    de: "OpenCode läuft in einem eigenen Container und liest nur im Web. Es bekommt die Einstellungen und Fehlerzeilen des defekten Dienstes, ohne Passwörter, Namen und Adressen. Von einem Dienst mit privatem Image erfährt es nie.",
+    en: "The box first looks for the project's own Compose file on Docker Hub and GitHub, which learn the name of the image. OpenCode runs in a container of its own and only reads the web. It gets the settings and the error lines of the broken service, with passwords, names and addresses taken out. It never hears of a service with a private image.",
+    sk: "Zariadenie najprv hľadá súbor Compose od projektu na Docker Hube a GitHube, ktoré sa dozvedia názov obrazu. OpenCode beží vo vlastnom kontajneri a iba číta web. Dostane nastavenia a chybové riadky nefunkčnej služby bez hesiel, mien a adries. O službe so súkromným obrazom sa nikdy nedozvie.",
+    de: "Die Box sucht zuerst die Compose-Datei des Projekts auf Docker Hub und GitHub, die dabei den Namen des Images erfahren. OpenCode läuft in einem eigenen Container und liest nur im Web. Es bekommt die Einstellungen und Fehlerzeilen des defekten Dienstes, ohne Passwörter, Namen und Adressen. Von einem Dienst mit privatem Image erfährt es nie.",
   },
   "repairs.settings.help": { en: "What is sent, and what never is", sk: "Čo sa odosiela a čo nikdy", de: "Was gesendet wird und was nie" },
   "repairs.settings.enable.title": { en: "Repair broken services with OpenCode", sk: "Opravovať nefunkčné služby pomocou OpenCode", de: "Defekte Dienste mit OpenCode reparieren" },

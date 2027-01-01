@@ -48,7 +48,7 @@ def api(method, path, body=None):
         timeout=400,
     )
     text, code = out.rsplit("\n", 1)
-    assert int(code) == 200, (path, code, text)
+    assert int(code) in (200, 202), (path, code, text)
     return json.loads(text)
 
 

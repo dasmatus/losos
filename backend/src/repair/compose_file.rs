@@ -13,7 +13,7 @@ use crate::apps::{AppEditor, AppKind, ComposeRequest, Record};
 use crate::losos::Losos;
 
 impl OnBox {
-    fn source(id: &str) -> PathBuf {
+    pub(super) fn source(id: &str) -> PathBuf {
         crate::io_backend::apps_dir().join(id).join("source")
     }
 
@@ -57,9 +57,14 @@ impl OnBox {
         id: &str,
         proposal: &Proposal,
     ) -> anyhow::Result<(Value, Value)> {
+        let text = std::fs::read_to_string(Self::source(id).join("compose.yaml"))?;
+        self.app_swap(id, &Self::edited(&text, proposal)?)
+    }
+
+    /// The same with the whole file replaced by `changed`.
+    pub(super) fn app_swap(&self, id: &str, changed: &str) -> anyhow::Result<(Value, Value)> {
         let record = self.record(id)?.context("the app is gone")?;
         let text = std::fs::read_to_string(Self::source(id).join("compose.yaml"))?;
-        let changed = Self::edited(&text, proposal)?;
         let files = Self::files(&Self::source(id).join("files"), Path::new(""))?;
         let sent = |compose: &str| {
             json!({
@@ -69,7 +74,7 @@ impl OnBox {
                 "files": files,
             })
         };
-        let (mut before, mut after) = (sent(&text), sent(&changed));
+        let (mut before, mut after) = (sent(&text), sent(changed));
         // Each is saved only over the other, never over what a person wrote
         // in the meantime.
         let revision = |one: &Value| anyhow::Ok(ComposeRequest::parse(one)?.source().revision());
@@ -80,7 +85,10 @@ impl OnBox {
     }
 
     /// The files beside it, by their path from it.
-    fn files(dir: &Path, below: &Path) -> anyhow::Result<serde_json::Map<String, Value>> {
+    pub(super) fn files(
+        dir: &Path,
+        below: &Path,
+    ) -> anyhow::Result<serde_json::Map<String, Value>> {
         let mut found = serde_json::Map::new();
         let here = dir.join(below);
         if !here.exists() {
