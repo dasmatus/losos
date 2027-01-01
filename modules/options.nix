@@ -25,13 +25,6 @@ let
   secretPath = lib.types.coercedTo storePathLike toString lib.types.str;
 
   inNixStore = p: lib.hasPrefix builtins.storeDir (toString p);
-
-  # The release this tree is (nix/version.nix). A box follows the daily
-  # channel until LosOS is at 1.0.0 or later, without a pre-release suffix,
-  # and the weekly one from then on; version.yml moving the tag is what
-  # flips it.
-  release = lib.removePrefix "v" (import ../nix/version.nix);
-  stableRelease = !(lib.hasInfix "-" release) && lib.versionAtLeast release "1.0.0";
 in
 {
   # An older overrides.nix may still name some settings by an old prefix,
@@ -2500,8 +2493,7 @@ in
         "monthly"
         "main"
       ];
-      default = if stableRelease then "weekly" else "daily";
-      defaultText = lib.literalExpression ''"daily" before LosOS 1.0.0, "weekly" from then on'';
+      default = "weekly";
       description = ''
         How often this box takes a new version. "daily" takes the newest
         version that passed every check, at most a day after it was made.

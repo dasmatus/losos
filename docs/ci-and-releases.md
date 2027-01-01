@@ -177,9 +177,8 @@ lists each one. Run it by hand from the Actions tab for a dry run, or untick
 
 ## Release channels
 
-Boxes follow `channel/daily`, `channel/weekly` or `channel/monthly`
-(`losos.updates.channel`), never `main` unless the owner picks "Every
-change". `channels.yml` moves them and `.github/scripts/channels.py` contains
+Boxes follow `channel/weekly` by default. The owner can pick `channel/daily`,
+`channel/monthly` or, as "Every change", `main` (`losos.updates.channel`). `channels.yml` moves them and `.github/scripts/channels.py` contains
 the logic; its header describes this section in more detail, and the handbook's
 Administration page is for the owner.
 
