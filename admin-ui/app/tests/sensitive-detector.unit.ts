@@ -51,6 +51,14 @@ for (const [lang, samples] of Object.entries(NEGATIVES)) {
   for (const text of samples) assert.equal(ruleMatch(text), null, `${lang} negative: ${text}`);
 }
 
+/* Talk about a password gives none away. */
+for (const text of ["My password is not working.", "The password is wrong.", "The API key is missing.", "Heslo je zlé.", "Heslo bolo zmenené.", "Das Passwort ist abgelaufen."]) {
+  assert.equal(ruleMatch(text), null, text);
+}
+for (const text of ["the password is wrongway7", "login: root / toor", "heslo na wifi je modrymedved", "prihlásenie: matus / Kocur123", "Das Passwort ist Erdbeere"]) {
+  assert.equal(ruleMatch(text), "credentials", text);
+}
+
 /* A word inside another word does not match. */
 assert.equal(ruleMatch("Our passwords are rotated monthly."), null); // no value given
 assert.equal(ruleMatch("taxidermy return audit"), null);
@@ -85,12 +93,16 @@ assert.equal(await rulesOnly.detect(""), null);
 
 /* When allowed: a strong signal decides without the model, else the model. */
 const saysHealth = combinedDetector({ modelAllowed: () => true, model: { detect: () => Promise.resolve("health") } });
-assert.equal(await saysHealth.detect("hello"), "health");
+assert.equal(await saysHealth.detect("hello over there"), "health");
+// A picked name, a link or a word or two are no prose: the model is not asked.
+for (const text of ["hello", "@tag-losos-tag:minty-losos.local ", "@tag-losos-tag:minty-losos.local yo", "https://example.org/a b"]) {
+  assert.equal(await saysHealth.detect(text), null, text);
+}
 assert.equal(await saysHealth.detect("My PIN is 4411."), "credentials");
 const saysNone = combinedDetector({ modelAllowed: () => true, model: { detect: () => Promise.resolve(null) } });
 assert.equal(await saysNone.detect("I need to file my tax return."), "tax");
-assert.equal(await saysNone.detect("hello"), null);
+assert.equal(await saysNone.detect("hello over there"), null);
 const modelBroken = combinedDetector({ modelAllowed: () => true, model: { detect: () => Promise.reject(new Error("no")) } });
-assert.equal(await modelBroken.detect("hello"), null);
+assert.equal(await modelBroken.detect("hello over there"), null);
 
 console.log('sensitive-detector: ok');

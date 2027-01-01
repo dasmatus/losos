@@ -38,7 +38,7 @@ use std::sync::{Mutex, PoisonError};
 use serde_json::{json, Value};
 
 pub use losos_ai_core::tag::model::{Capabilities, Reply, ToolCall};
-use losos_ai_core::tag::model::{ChatRequest, Endpoint, ModelStream, Progress};
+use losos_ai_core::tag::model::{ChatRequest, Endpoint, Manner, ModelStream, Progress};
 
 use super::post_json::PostJson;
 
@@ -46,14 +46,13 @@ mod offered;
 
 /// The box's Ollama as an OpenAI-compatible endpoint. Loopback only; no key.
 #[derive(Debug, Clone, losos_fields::Fields)]
-#[fields(get(at), set(steady))]
+#[fields(get(at), set(manner))]
 pub struct Unsloth {
     at: Endpoint,
     /// Whether to send `tools` at all. A model without native tool
     /// calling must never receive a tool schema it cannot honour.
     tools: bool,
-    /// Whether the answer has to keep to steps it was given.
-    steady: bool,
+    manner: Manner,
 }
 
 impl Unsloth {
@@ -66,7 +65,7 @@ impl Unsloth {
         Self {
             at,
             tools: true,
-            steady: false,
+            manner: Manner::default(),
         }
     }
 
@@ -188,7 +187,7 @@ impl Unsloth {
                 &[]
             })
             .can(caps)
-            .steady(self.steady)
+            .manner(self.manner)
             .done()
             .body();
         let url = format!("{}/v1/chat/completions", self.at.base_url());

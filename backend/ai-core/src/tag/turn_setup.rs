@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::job::Job;
 use super::runner::Runner;
+use super::small_talk::SmallTalk;
 use super::{Assistant, Skill, State, SystemPrompt, TagName};
 
 /// A turn's own setup.
@@ -58,15 +59,19 @@ impl TurnSetup {
         })
     }
 
-    /// The system prompt, in the page's language `lang`.
+    /// The system prompt for `question`, in the page's language `lang`.
     #[must_use]
-    pub fn system_prompt(&self, lang: &str) -> String {
-        SystemPrompt::build()
+    pub fn system_prompt(&self, question: &str, lang: &str) -> String {
+        let prompt = SystemPrompt::build()
             .assistant(self.assistant.as_ref())
             .skills(&self.skills)
             .lang(lang)
-            .done()
-            .text()
+            .done();
+        if SmallTalk::is(question) {
+            prompt.small_talk()
+        } else {
+            prompt.text()
+        }
     }
 
     /// The assistant's own model, else the box's.

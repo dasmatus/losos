@@ -4,6 +4,7 @@
  * signals first, then the model's answer when it is allowed and loaded. */
 
 import { CATEGORY_NAMES, type Category } from "./grounds";
+import { Prose } from "./prose";
 import { ruleMatch } from "./rules";
 
 export { CATEGORY_NAMES, type Category };
@@ -24,8 +25,6 @@ export type SensitiveIn =
   | { type: "init" }
   | { type: "classify"; id: number; text: string };
 export type SensitiveOut = { type: "answer"; id: number; label: SensitiveLabel };
-
-
 
 function isCategory(value: unknown): value is Category {
   return typeof value === "string" && (CATEGORY_NAMES as readonly string[]).includes(value);
@@ -86,8 +85,10 @@ export function combinedDetector(opts: { modelAllowed: () => boolean; model?: De
     async detect(text: string): Promise<Category | null> {
       const ruled = ruleMatch(text);
       if (ruled !== null || !opts.modelAllowed()) return ruled;
+      const prose = Prose.of(text);
+      if (prose === "") return null;
       try {
-        return await model.detect(text);
+        return await model.detect(prose);
       } catch {
         return null;
       }

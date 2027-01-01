@@ -7,6 +7,7 @@
  * from an address in the message: GIPHY's terms forbid copies on the box. */
 
 import { useT } from "@/lib/i18n-react";
+import { boxNames } from "../model";
 import { MarkdownText } from "../markdown-body";
 import { useChatGifs } from "./config";
 import { gifOf, giphyPicture, type GifContent } from "./giphy";
@@ -49,5 +50,5 @@ export function GifOrText({ content, text, me }: { content: Record<string, unkno
   if (giphy !== null && gifs.giphy !== null) return <GiphyPicture gif={giphy} />;
   const tenor = tenorIdOf(text);
   if (tenor !== null && gifs.tenor && tenorFramable()) return <TenorFrame id={tenor} />;
-  return <MarkdownText text={text} me={me} />;
+  return <MarkdownText text={text} me={me} names={boxNames} />;
 }
