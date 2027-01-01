@@ -3,7 +3,6 @@
 
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import * as path from "node:path";
-import { hookRecords } from "./records.ts";
 import { hookLogsBase, hookPassedBase } from "./state.ts";
 
 let hookName = "";
@@ -54,7 +53,6 @@ export function hookStart(name: string): void {
   hookPassed.length = 0;
   hookFailed.length = 0;
   hookSkipped.length = 0;
-  hookRecords.length = 0;
   hookT0 = nowSec();
   console.log(`losos ${name}: logs in ${hookLogDir}`);
 }

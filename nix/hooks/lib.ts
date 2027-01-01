@@ -5,7 +5,7 @@
 // made it.
 //
 // What each hook runs is in its own header. This module re-exports the
-// plumbing from the focused modules beside it: state, env, records, spawn,
+// plumbing from the focused modules beside it: state, env, spawn,
 // summary, run, crates, messages, lanes, tools, nix and gates.
 //
 //   LOSOS_HOOKS_SKIP=name,name   skip these checks, by the names the hook
@@ -23,7 +23,6 @@
 
 export { hookRoot, setHookRoot, setHookTree, hookFlake } from "./state.ts";
 export { hookGitEnv, unexportGit } from "./env.ts";
-export { type HookRecord, hookRecords } from "./records.ts";
 export {
   addSkipped,
   hookFinish,
@@ -36,7 +35,7 @@ export { type CheckFn, run, runParallel } from "./run.ts";
 export { captureForCheck, logLine, spawnForCheck } from "./spawn.ts";
 export { hookCrates, hookCratesFor } from "./crates.ts";
 export { attributionLine, conventionalSubject } from "./messages.ts";
-export { hookLanes, laneOn, lanes } from "./lanes.ts";
+export { hookLanes, laneOn } from "./lanes.ts";
 export {
   hookBun,
   hookCargo,
