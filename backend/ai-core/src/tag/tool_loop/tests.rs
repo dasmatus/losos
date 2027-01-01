@@ -28,14 +28,18 @@ fn results_go_back_after_the_call_that_asked_for_them() {
         _ => Err("no".to_string()),
     };
     let seen = RefCell::new(Vec::new());
-    let reply = rounds.run(ToolLoop::opening("hi"), run_tool, |messages, _, _| {
-        seen.borrow_mut().push(messages.to_vec());
-        Ok(match messages.len() {
-            2 => asking(&["bad", "good"]),
-            5 => asking(&["long", "good"]),
-            _ => Reply::default().with_answer("done".into()),
-        })
-    });
+    let reply = rounds.run(
+        ToolLoop::opening("rules", "hi", &[]),
+        run_tool,
+        |messages, _, _| {
+            seen.borrow_mut().push(messages.to_vec());
+            Ok(match messages.len() {
+                2 => asking(&["bad", "good"]),
+                5 => asking(&["long", "good"]),
+                _ => Reply::default().with_answer("done".into()),
+            })
+        },
+    );
     let reply = reply.unwrap();
     assert_eq!((&**reply.answer(), &**reply.thinking()), ("done", "hmhm"));
     assert!(reply.used_tools() && reply.tool_calls().is_empty());
@@ -67,4 +71,21 @@ fn the_last_round_has_no_tools() {
     assert_eq!(*reply.unwrap().tool_calls(), [] as [ToolCall; 0]);
     assert_eq!(*offered.borrow(), [1, 1, 0]);
     assert_eq!(*said.borrow(), ["is finishing without more tools"]);
+}
+
+#[test]
+fn the_rules_are_a_message_of_their_own() {
+    let messages = ToolLoop::opening("You are LosOS Tag.\n", "Question: yo", &[json!({})]);
+    assert_eq!(messages[0]["role"], "system");
+    let rules = messages[0]["content"].as_str().unwrap();
+    assert!(rules.starts_with("You are LosOS Tag.\nCall a tool"));
+    assert_eq!(
+        messages[1],
+        json!({ "role": "user", "content": "Question: yo" })
+    );
+    let without = ToolLoop::opening("You are LosOS Tag.\n", "yo", &[]);
+    assert!(!without[0]["content"]
+        .as_str()
+        .unwrap()
+        .contains("Call a tool"));
 }

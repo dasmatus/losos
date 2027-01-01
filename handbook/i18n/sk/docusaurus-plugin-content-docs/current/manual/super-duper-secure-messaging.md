@@ -75,11 +75,20 @@ nedokážu čítať správy; skupiny sú len textové.
 
 Keď sa v konverzácii v Matrixe (priama správa alebo miestnosť) objaví niečo, čo
 zákon vyžaduje udržať v dôvernosti, nad poľom správy sa zobrazí upozornenie.
-Písať môžete ďalej, no **Odoslať**, priloženie súboru a nahratie hlasovej
-správy zostanú v tejto konverzácii vypnuté, kým ju neprepnete do SDSMM. Jeho
-nadpis znie „Zákon vyžaduje, aby to zostalo dôverné“ a pod ním je dôvod a
-zákon, ktorý ho určuje. Ponúka jediné tlačidlo, **Prepnúť na SDSMM**. Nedá sa
-zavrieť, iba prepnúť. Vypnúť sa dá jedine voľbou
+Jeho nadpis znie „Zákon vyžaduje, aby to zostalo dôverné“ a pod ním je dôvod a
+zákon, ktorý ho určuje. Písať môžete ďalej, no **Odoslať**, priloženie súboru a
+nahratie hlasovej správy zostanú vypnuté, kým neurobíte jedno z tohto:
+
+- **Prepnúť na SDSMM** presunie konverzáciu tam.
+- **Toto nie je dôverné** odomkne pole správy pre text, ktorý upozornenie
+  vyvolal. Ďalší text sa znova skontroluje.
+- Preformulujte alebo vymažte text v poli správy a upozornenie zmizne.
+
+Asistenti LosOS Tag o kontrole vedia a poznajú, čo hľadá. Majú pokyn takéto
+údaje neuvádzať v odpovediach ani vo svojom uvažovaní. To, čo napíše asistent,
+upozornenie nevyvolá.
+
+Upozornenie sa vypína voľbou
 `losos.superDuperSecureMessaging.suggestions.enable` v **Nastavenia** >
 **Funkcie** alebo **Nastavenia** > **Rozšírené**.
 
@@ -111,13 +120,14 @@ Dôvody, ktoré rozpoznáva, a zákon, ktorý uvádza na Slovensku:
 Rozhoduje sa vo vašom prehliadači, nikdy na zariadení; čo píšete alebo
 dostávate, sa nikam neposiela na kontrolu. Najprv prebehnú presné kontroly:
 číslo karty alebo IBAN s platnými kontrolnými číslicami, platné rodné
-číslo, heslo uvedené aj s hodnotou, pomenovaná NDA. Všetko ostatné posúdi
+číslo, heslo uvedené aj s hodnotou, pomenovaná NDA. Každý iný text od troch slov,
+bez mien za @ a odkazov, posúdi
 malý viacjazyčný model **multilingual-e5-small** (licencia MIT, 118 MB),
 ktorý si prehliadač raz stiahne zo zariadenia a ponechá. Porovná správu s
 označenými príkladmi v angličtine, nemčine a slovenčine a upozornenie zobrazí,
 iba keď je správa zjavne podobnejšia príkladom niektorého dôvodu než bežnému
 rozhovoru. Na dvoch jadrách mu to trvá asi 20 ms na správu. Na testovacej sade
-projektu rozpoznal 98 zo 108 správ s dôvodom a označil 1 z 33 bežných. Keď je
+projektu rozpoznal 95 zo 108 správ s dôvodom a označil 2 zo 104 bežných. Keď je
 AI na zariadení vypnutá, prebehnú iba presné kontroly.
 
 Prepnutie nastane len kliknutím. Kliknutie pošle do konverzácie Matrix

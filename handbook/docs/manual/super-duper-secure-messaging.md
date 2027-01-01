@@ -75,11 +75,21 @@ groups are text only.
 
 When a Matrix conversation (a direct message or a room) contains something
 the law requires kept confidential, a notice appears above the
-message box. You can still type, but **Send**, attaching a
-file and recording a voice note stay disabled in that conversation until you switch it to SDSMM. Its title says
+message box. Its title says
 "The law requires this to stay confidential", and below it the ground and the
-law that requires it. One button, **Switch to SDSMM**, is all it offers. It
-cannot be dismissed, only switched. The only way to turn it off is
+law that requires it. You can still type, but **Send**, attaching a
+file and recording a voice note stay disabled until you do one of these:
+
+- **Switch to SDSMM** moves the conversation there.
+- **This isn't confidential** unlocks the message box for the text that caused
+  the notice. The next text is checked again.
+- Reword or delete the text in the message box, and the notice goes with it.
+
+LosOS Tag's assistants know of the check and what it looks for, and are told to
+keep such details out of their replies and their reasoning. What an assistant
+writes does not set off the notice.
+
+To turn the notice off, use
 `losos.superDuperSecureMessaging.suggestions.enable`, under **Settings** >
 **Features** or **Settings** > **Advanced**.
 
@@ -110,13 +120,14 @@ The grounds it recognises, and the law it names in Slovakia:
 The decision runs in your browser, never on the box; what you type or
 receive is not sent anywhere to check it. Exact checks run first: a
 card number or IBAN that passes its check digits, a valid birth number, a
-password given with its value, a named NDA. Anything else goes to a small
+password given with its value, a named NDA. Any other text of three words or
+more, names after an @ and links aside, goes to a small
 multilingual model, **multilingual-e5-small** (MIT licence, 118 MB),
 fetched once from the box and kept by the browser. It compares the message
 with labelled examples in English, German and Slovak and shows no notice
 unless the message is clearly more similar to the examples of a ground than to
 everyday chat. On two cores it takes about 20 ms a message. On the project's
-test set it recognised 98 of 108 messages with a ground and flagged 1 of 33
+test set it recognised 95 of 108 messages with a ground and flagged 2 of 104
 everyday ones. With AI switched off on the box, only the exact checks run.
 
 Switching happens only when you click. Clicking posts one message into
