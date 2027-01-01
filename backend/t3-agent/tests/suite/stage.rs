@@ -1,5 +1,6 @@
 //! One edge and one box in a temporary folder.
 
+use std::ffi::OsString;
 use std::fs::{self, Permissions};
 use std::io::{BufRead as _, BufReader};
 use std::net::{Ipv4Addr, SocketAddr};
@@ -80,13 +81,21 @@ impl Stage {
         }
     }
 
+    /// The stand-in agents first, and no folder with a real one: a test that
+    /// takes a stand-in away must not find the computer's own.
+    fn path(folder: &Path) -> OsString {
+        let host = std::env::var_os("PATH").unwrap();
+        let rest = std::env::split_paths(&host).filter(|dir| {
+            ["codex", "claude", "opencode"]
+                .iter()
+                .all(|agent| !dir.join(agent).exists())
+        });
+        std::env::join_paths(std::iter::once(folder.join("agents")).chain(rest)).unwrap()
+    }
+
     fn worker(folder: &Path, user: Option<&str>) -> (Child, SocketAddr) {
-        let path = std::env::var("PATH").unwrap();
         let mut worker = Command::new(env!("CARGO_BIN_EXE_losos-t3-worker"))
-            .env(
-                "PATH",
-                format!("{}:{path}", folder.join("agents").display()),
-            )
+            .env("PATH", Self::path(folder))
             .env("LOSOS_T3_LISTEN", "127.0.0.1:0")
             .env("LOSOS_T3_LOOPBACK", Self::loopback().to_string())
             .env("LOSOS_T3_SECRET_FILE", folder.join("secret"))
