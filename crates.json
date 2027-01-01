@@ -400,12 +400,6 @@
       "why": "What losos-volumes decides, with no I/O: the messages about a volume's copies, when a write is safe, who may take a volume over, where a new one goes and the disk protocol's bytes. no_std + alloc."
     },
     {
-      "path": "backend/wit-bindgen",
-      "fmt": true,
-      "test": true,
-      "why": "wit-bindgen's generate! for the plugin SDK and pm-ci-wit, with lifted lists rebuilt through a boxed slice so the generated code passes clippy's pedantic set. A proc macro, so host only."
-    },
-    {
       "path": "backend/tear",
       "fmt": true,
       "test": true,

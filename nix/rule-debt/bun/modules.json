@@ -56,9 +56,6 @@
   "modules/recovery.nix": {
     "em-dash": 9
   },
-  "modules/secure-boot.nix": {
-    "em-dash": 4
-  },
   "modules/services.nix": {
     "em-dash": 1
   },

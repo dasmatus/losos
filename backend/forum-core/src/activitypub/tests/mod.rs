@@ -1,4 +1,4 @@
-use super::{Actor, Addresses, Call, Keys, Remote, Signatures, WebFinger};
+use super::{Actor, Call, Keys, Remote, Signatures, WebFinger};
 use crate::records::Article;
 use alloc::{string::String, vec::Vec};
 use core::convert::Infallible;
@@ -117,6 +117,12 @@ fn a_signed_post_verifies_and_a_changed_one_does_not() {
     );
 }
 
+/// Whether a stranger's server at `ip` is called.
+fn reachable(ip: &str) -> bool {
+    let call = Call::to("https://example.com/", false).unwrap();
+    call.pick([ip.parse().unwrap()].into_iter()).is_ok()
+}
+
 #[test]
 fn strangers_cannot_point_the_box_at_its_lan() {
     for ip in [
@@ -131,11 +137,14 @@ fn strangers_cannot_point_the_box_at_its_lan() {
         "fe80::1",
         "::ffff:10.0.0.1",
         "0.0.0.0",
+        // A private address inside NAT64 and 6to4.
+        "64:ff9b::a00:1",
+        "2002:a00:1::1",
     ] {
-        assert!(!Addresses::public_ip(ip.parse().unwrap()), "{ip}");
+        assert!(!reachable(ip), "{ip}");
     }
     for ip in ["1.1.1.1", "2a00:1450::1"] {
-        assert!(Addresses::public_ip(ip.parse().unwrap()), "{ip}");
+        assert!(reachable(ip), "{ip}");
     }
     assert!(Call::to("http://example.com/", false).is_err());
     let lan = Call::to("https://127.0.0.1/", false).unwrap();
