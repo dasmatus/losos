@@ -36,6 +36,8 @@ as_guest() {
 as_guest bash -euo pipefail -c '
   git clone -q "https://github.com/$REPO" work
   cd work
+  # By its id: history-scrub.yml may have rewritten the branch it was on.
+  git fetch -q origin "$COMMIT"
   git checkout -q --detach "$COMMIT"
   bash "$TOOLS/.github/scripts/opencode/fix.sh" "$TOOLS/prompt.md" "$HOME/result"
 '

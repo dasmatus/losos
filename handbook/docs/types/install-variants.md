@@ -56,18 +56,19 @@ firmware with the LosOS certificate enrolled verifies it. The installed box's ow
 Secure Boot off. See
 [Secure Boot and signed media](../start/secure-boot).
 
-## The three media
+## The media
 
 | Medium                       | Size      | Use                                                                                          |
 | ---------------------------- | --------- | -------------------------------------------------------------------------------------------- |
 | **Installer ISO**            | small     | The normal one, attached to every release. The target downloads the system it installs.      |
 | **ISO with the full system** | large     | Carries the built system, so the install copies instead of downloads. Build it yourself.     |
 | **Edge installer ISO**       | small     | The installer ISO prefilled for one edge. It installs by itself, and the disk unlocks with the TPM and that edge. |
+| **Edge gateway installer ISO** | large   | Installs an [edge gateway](company-edge#setting-it-up) instead of a box. Carries the whole system, so it needs no network. Attached to every release. |
 | **Demo disk image** (QCOW2)  | large     | A preinstalled virtual disk for QEMU or virt-manager. No encryption, no installer. For demos. |
 
 ### The edge installer ISO
 
-The edge installer is the installer ISO with the disk
+The edge installer installs a box, not an edge. It is the installer ISO with the disk
 [opened through the edge as a key server](../reference/tpm#opening-the-disk-with-the-edge).
 The edge address is fixed when the ISO is built. Boot it and leave it. The
 install starts by itself, seals the disk key

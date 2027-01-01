@@ -122,7 +122,7 @@ async fn keeps_a_preshared_key_for_root_alone_and_forgets_it() {
 #[test]
 fn lets_out_only_to_the_internet() {
     for ok in ["1.1.1.1", "93.184.215.14", "2606:4700::1111"] {
-        assert!(public_destination(ok.parse().unwrap()), "{ok}");
+        assert!(Internet::contains(ok.parse().unwrap()), "{ok}");
     }
     for no in [
         "127.0.0.1",
@@ -138,8 +138,10 @@ fn lets_out_only_to_the_internet() {
         "fd00::1",
         "::ffff:127.0.0.1",
         "::ffff:10.0.0.1",
+        "64:ff9b::a00:1",
+        "2002:a00:1::1",
     ] {
-        assert!(!public_destination(no.parse().unwrap()), "{no}");
+        assert!(!Internet::contains(no.parse().unwrap()), "{no}");
     }
 }
 

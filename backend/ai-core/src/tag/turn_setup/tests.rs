@@ -17,8 +17,11 @@ fn a_turn_takes_the_assistants_own_setup() {
     assert_eq!(setup.clearance, Visibility::Public);
     assert_eq!(setup.model(&runner).as_deref(), Some("gemma3:1b"));
     assert!(setup
-        .system_prompt("en")
+        .system_prompt("What is planned?", "en")
         .contains("<skill title=\"Plan it\">"));
+
+    let greeting = setup.system_prompt("hi", "en");
+    assert!(greeting.starts_with("You are Gardener,") && !greeting.contains("<skill"));
 
     ask.set_assistant("tag-losos-tag".into());
     let setup = TurnSetup::of(&state, &ask).unwrap();

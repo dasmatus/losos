@@ -14,7 +14,8 @@ fn the_prompt_carries_the_nogos_and_the_skills() {
     assert!(out.contains("Never call sudo"));
     assert!(out.contains("Never buy, sell"));
     assert!(out.contains("notshared"));
-    assert!(out.contains("Write in Slovak.- never call sudo"));
+    assert!(out.contains("Write in Slovak.\n"));
+    assert!(out.contains("\n- never call sudo"));
     assert!(out.contains("<skill title=\"Find where I wrote it\">"));
 }
 
@@ -34,4 +35,28 @@ fn a_persona_comes_last_and_an_unnamed_ask_is_the_builtins() {
     assert!(plain.contains("LosOS Tag is the assistant"));
     // A call's question has no material: the model answers what it knows.
     assert!(plain.contains("any other question from what you know"));
+}
+
+#[test]
+fn every_assistant_knows_what_the_confidentiality_check_flags() {
+    let out = SystemPrompt {
+        assistant: None,
+        skills: &[],
+        lang: "en",
+    }
+    .text();
+    for ground in [
+        "health",
+        "religion",
+        "criminal records",
+        "birth numbers",
+        "bank account",
+        "tax matters",
+        "NDA secrets",
+        "inside information",
+        "passwords",
+    ] {
+        assert!(out.contains(ground), "{ground}");
+    }
+    assert!(out.contains("your reasoning as well as your reply"));
 }

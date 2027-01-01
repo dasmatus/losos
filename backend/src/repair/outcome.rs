@@ -21,6 +21,17 @@ enum Look {
 }
 
 impl OnBox {
+    /// Waits until the start with the old settings is over.
+    pub(super) fn is_settled(&self, kind: Kind, id: &str) -> bool {
+        (0..Look::Most as u32).any(|_| {
+            let is_over = self.job(kind, id) != Job::Busy;
+            if !is_over {
+                std::thread::sleep(Duration::from_secs(Look::Every as u64));
+            }
+            is_over
+        })
+    }
+
     pub(super) fn has_worked(&self, kind: Kind, id: &str) -> bool {
         let mut good = 0;
         for _ in 0..Look::Most as u32 {

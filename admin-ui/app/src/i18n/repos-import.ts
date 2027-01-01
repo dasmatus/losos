@@ -3,7 +3,7 @@ import { defineMessages } from "./define";
 /* Bringing a repository over from GitHub (src/repos/import-*.tsx). */
 
 export default defineMessages({
-  "gitImport.open": { en: "Import from GitHub", sk: "Importovať z GitHubu", de: "Von GitHub importieren" },
+  "gitImport.open": { en: "Import from VCS", sk: "Importovať z VCS", de: "Aus VCS importieren" },
   "gitImport.address": { en: "Address on GitHub", sk: "Adresa na GitHube", de: "Adresse auf GitHub" },
   "gitImport.what": {
     en: "Brings the code, issues, pull requests, comments, labels and the checks of open pull requests. Numbers, authors and dates stay the same. GitHub is not changed.",

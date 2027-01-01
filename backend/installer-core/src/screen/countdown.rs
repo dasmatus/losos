@@ -1,23 +1,28 @@
 //! The countdown before the installer erases the disks, and the screen after
 //! somebody cancelled it.
 
-use super::Row;
+use super::{Product, Row};
 use alloc::string::String;
 use alloc::vec::Vec;
 use alloc::{format, vec};
 use core::time::Duration;
 
 /// The wait before the disks in it are erased. It needs no answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(with(product))]
 pub struct Countdown {
     drives: Vec<String>,
+    product: Product,
 }
 
 impl Countdown {
     /// A countdown before erasing `drives`.
     #[must_use]
     pub fn new(drives: Vec<String>) -> Self {
-        Self { drives }
+        Self {
+            drives,
+            product: Product::Box,
+        }
     }
 
     /// How long it waits.
@@ -37,7 +42,11 @@ impl Countdown {
     #[must_use]
     pub fn rows(&self, left: Duration) -> Vec<Row> {
         vec![
-            Row::Head(format!("LosOS installs in {} s", Self::seconds(left))),
+            Row::Head(format!(
+                "{} installs in {} s",
+                self.product.name(),
+                Self::seconds(left)
+            )),
             Row::Gap,
             Row::Warn(format!("This erases {}", self.drives.join(", "))),
             Row::Gap,

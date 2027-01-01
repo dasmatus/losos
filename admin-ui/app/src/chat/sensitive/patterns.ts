@@ -7,6 +7,13 @@ import type { Category } from "./grounds";
 
 type Language = "en" | "de" | "sk";
 
+/** What is said of a password without giving it: "is wrong", "bolo zmenené". */
+enum Said {
+  En = "not|no|wrong|incorrect|invalid|expired|required|missing|needed|empty|set|reset|changed|too|the|a|an|in|on|at|only|still|never|always|being|now|it|what|where",
+  De = "nicht|kein|falsch|ungultig|abgelaufen|erforderlich|leer|zu|gesetzt|geandert|zuruckgesetzt|noch|immer|nur|das|der|die|ein|eine|im|in|auf|jetzt",
+  Sk = "nespravne|nespravny|zle|zly|neplatne|expirovane|potrebne|povinne|prazdne|prilis|nastavene|zmenene|obnovene|stale|uz|len|iba|to|na|v|vo|teraz|ten",
+}
+
 export const PATTERNS: Record<Category, Record<Language, string[]>> = {
   health: {
     en: ["diagnosed\\s+with", "my\\s+diagnosis", "medical\\s+records?", "blood\\s+test\\s+results?", "on\\s+antidepressants", "hiv\\s+positive"],
@@ -49,8 +56,8 @@ export const PATTERNS: Record<Category, Record<Language, string[]>> = {
     sk: ["(?:akvizicia|fuzia)\\s+(?:este\\s+)?nie\\s+je\\s+verejn\\w*", "pred\\s+zverejnenim\\s+vysledkov", "dovern\\w*\\s+informaci\\w*\\s+o\\s+akciach"],
   },
   credentials: {
-    en: ["password\\s*(?:is|was|:|=)\\s*\\S+", "pin\\s*(?:is|was|:|=)\\s*\\d+", "api[ -]?key\\s*(?:is|was|:|=)\\s*\\S+", "(?:seed|recovery)\\s+phrase"],
-    de: ["passwort\\s*(?:lautet|ist|war|:|=)\\s*\\S+", "pin\\s*(?:lautet|ist|war|:|=)\\s*\\d+", "zugangsdaten\\s*(?:lauten|sind|:|=)"],
-    sk: ["heslo\\s*(?:je|bol|bolo|:|=)\\s*\\S+", "pin\\s*(?:je|bol|:|=)\\s*\\d+", "prihlasovacie\\s+udaje\\s*(?:su|:|=)"],
+    en: [`password\\s*(?:[:=]|(?:is|was)\\s+(?!(?:${Said.En})(?![\\p{L}\\p{N}])))\\s*\\S+`, "(?:login|log[- ]in)\\s*[:=]\\s*\\S+\\s*/\\s*\\S+", "pin\\s*(?:is|was|:|=)\\s*\\d+", `api[ -]?key\\s*(?:[:=]|(?:is|was)\\s+(?!(?:${Said.En})(?![\\p{L}\\p{N}])))\\s*\\S+`, "(?:seed|recovery)\\s+phrase"],
+    de: [`passwort\\s*(?:[:=]|(?:lautet|ist|war)\\s+(?!(?:${Said.De})(?![\\p{L}\\p{N}])))\\s*\\S+`, "pin\\s*(?:lautet|ist|war|:|=)\\s*\\d+", "zugangsdaten\\s*(?:lauten|sind|:|=)"],
+    sk: [`heslo(?:\\s+(?:na|k|ku|od|do|pre)\\s+\\S+)?\\s*(?:[:=]|(?:je|bolo)\\s+(?!(?:${Said.Sk})(?![\\p{L}\\p{N}])))\\s*\\S+`, "pin\\s*(?:je|bol|:|=)\\s*\\d+", "prihlasovacie\\s+udaje\\s*(?:su|:|=)", "prihlasenie\\s*[:=]\\s*\\S+\\s*/\\s*\\S+"],
   },
 };

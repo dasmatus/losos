@@ -1,9 +1,10 @@
-use super::{Progress, Row, Step};
+use super::{Product, Progress, Row, Step};
 use alloc::vec;
 
 #[test]
 fn progress_marks_done_current_and_waiting_steps() {
     let rows = Progress {
+        product: Product::Box,
         steps: vec![Step::download(), Step::disks(), Step::seal()],
         current: 1,
         drives: vec!["/dev/vdb".into(), "/dev/vdc".into()],
@@ -34,6 +35,7 @@ fn progress_marks_done_current_and_waiting_steps() {
 #[test]
 fn progress_says_when_it_waits_for_a_network_and_when_there_is_no_tpm() {
     let rows = Progress {
+        product: Product::Box,
         steps: vec![Step::download()],
         current: 0,
         drives: vec!["/dev/sda".into()],

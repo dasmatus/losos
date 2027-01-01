@@ -372,6 +372,13 @@ ahead of them, so CI catches up:
 - `cli-release.yml` builds the terminal client (`.#losos-static`) with the
   tag stamped in and attaches it the same way, as
   `losos-linux-x86_64-<tag>` with its `.sha256`.
+- `edge-installer.yml` builds the installer of the edge gateway
+  (`.#losos-edge-iso`, `nix/edge-installer/`), signs its UEFI loader with
+  `SECURE_BOOT_DB_KEY` and attaches it the same way, as
+  `losos-edge-gateway-installer-<tag>.iso` with its `.sha256`. It fails where
+  the key is missing. For an older tag it applies
+  `.github/release-fixes/<tag>/` first. *Run workflow* with `dry_run` only
+  builds.
 
 The release job:
 

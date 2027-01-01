@@ -72,12 +72,12 @@ def answers(room, bot):
 
 
 def asked():
-    """Every prompt the model was given, each after the rule on wording."""
+    """Every prompt the model was given: its rules, which end with the one on wording, and the question."""
     lines = box.succeed(f"cat {MODEL_LOG} 2>/dev/null || true").splitlines()
     turns = [json.loads(line)["messages"] for line in lines if line]
     for turn in turns:
         assert "Slop Sans" in turn[0]["content"], turn[0]
-    return [turn[-1]["content"] for turn in turns]
+    return [f"{turn[0]['content']}\n{turn[-1]['content']}" for turn in turns]
 
 
 def lososd(token, method, path, body=None, who="matus"):

@@ -7,9 +7,8 @@
 # `--disko-script …`, `--tpm` / `--no-tpm`, `--drives …`, `--no-install`.
 #
 # It stays free of any flake coupling (no `self`) so the VM test can import it:
-# the losos-ctl derivation is supplied via the `losos.installer.package` option
-# (the flake's iso system sets it to self.packages.<system>.losos-ctl; the test
-# sets it via nix/packages.nix). The flake the installer builds from is
+# losos-ctl comes in as `losos.installer.package` (the flake's iso system sets
+# it, the test does through nix/packages.nix). The flake the installer builds from is
 # cloned at run time (LOSOS_FLAKE_URL, default the public GitHub repo). The
 # plain ISO needs network for that clone and for flake evaluation; the
 # closure-carrying medium (`losos.installer.bundledFlakeUrl`) carries this
@@ -35,11 +34,9 @@
 # Unset on a stock medium too: the installed box discovers its edge over
 # mDNS. Never bake a discovery host into the default.
 #
-# With `losos.autoprovision.medium` too (the netboot medium,
-# nixosConfigurations.netboot), the autorun unit runs `losos-autoprovision`
-# (`losos-ctl provision`) instead of the stock install: it takes the settings
-# from the edge that booted the PC, whose address is on the kernel's command
-# line, and installs only on empty disks or once an admin accepted the PC.
+# With `losos.autoprovision.medium` too (the netboot medium), the autorun runs
+# `losos-ctl provision`: settings from the edge that booted the PC, and only
+# empty disks or a PC an admin accepted.
 {
   pkgs,
   lib,
@@ -151,7 +148,10 @@ let
   # The medium's presets (options-installer.nix): nothing for `auto`, so the
   # installer decides by itself. A flag typed on the CLI outranks them.
   presetEnv =
-    lib.optionals (config.losos.installer.firmware != "auto") [
+    lib.optionals (config.losos.installer.carriedSystem != null) [
+      "--set LOSOS_CARRIED_SYSTEM ${config.losos.installer.carriedSystem}"
+    ]
+    ++ lib.optionals (config.losos.installer.firmware != "auto") [
       "--set-default LOSOS_FIRMWARE ${config.losos.installer.firmware}"
     ]
     ++ lib.optionals (config.losos.installer.unlock != "auto") [

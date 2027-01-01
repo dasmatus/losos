@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use losos_ai_core::tag::model::Manner;
 use losos_ai_core::tag::turn_setup::TurnSetup;
 
 use super::handbook::TagHandbook;
@@ -86,7 +87,7 @@ pub fn turn(
         .done();
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());
     let handbook = TagHandbook::for_question(job.question(), &lang);
-    let system = handbook.under(&setup.system_prompt(&lang));
+    let system = handbook.under(&setup.system_prompt(job.question(), &lang));
     let prompts = tag.prompts(job, &system, setup.clearance());
     if prompts.has_material() || !handbook.is_empty() {
         say("is reading what it found");
@@ -94,10 +95,10 @@ pub fn turn(
     say("is writing");
     let model = setup.model(config);
     let mut unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
-    unsloth.set_steady(!handbook.is_empty());
+    unsloth.set_manner(Manner::of(prompts.small_talk(), !handbook.is_empty()));
     match unsloth
         .ensure_model(say)
-        .and_then(|()| unsloth_turn(&unsloth, prompts.local(), say, &dispatch))
+        .and_then(|()| unsloth_turn(&unsloth, &prompts, say, &dispatch))
     {
         // Our built-in dispatcher consumes model tool calls internally
         // (bounded, local-only); chat-facing `tool_calls` stays empty

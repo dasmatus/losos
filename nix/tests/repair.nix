@@ -2,12 +2,15 @@
 # backend/src/repair/): the real OpenCode in its own container, a stand-in
 # for its models and for three registries, and apps that do not start.
 #
+#   0. a Store service is repaired from its project's own Compose file on
+#      GitHub; the one in the README, which wants Docker's socket, is not
+#      used, and no model is asked (repair/project.py);
 #   1. with the button, an app whose image is public is repaired: the first
 #      model is at its limit, the next one answers, and the app runs with
 #      its file's comments and its password as they were;
 #   2. nothing private is in what the models were asked;
-#   3. by itself, the box tries another app; that change does not help, and
-#      the file is the old one again;
+#   3. by itself, the box tries another app; its project's file does not
+#      help, nor does a model, and the file is the old one again;
 #   4. an app with a private image is never sent: OpenCode does not start;
 #   5. the container's user reaches neither the box nor the LAN;
 #   6. with the AI switch off there is no container, no button and no repair.
@@ -18,6 +21,8 @@
   pkgs,
   tree ? ../..,
   after ? true,
+  # False on a tree from before repairs read the project's file.
+  project ? after,
   lososPkgs ? import (tree + "/nix/packages.nix") { inherit pkgs; },
 }:
 
@@ -86,6 +91,7 @@ pkgs.testers.nixosTest {
       };
       systemd.tmpfiles.rules = [ "d /home/notshared/data 0700 notshared notshared -" ];
       environment.etc."losos-test/notes.tar.gz".source = images.notes;
+      environment.etc."losos-test/money.tar.gz".source = images.money;
       environment.etc."losos-test/wiki.tar.gz".source = images.wiki;
       virtualisation = {
         memorySize = 3584;
@@ -116,5 +122,8 @@ pkgs.testers.nixosTest {
     + "KEPT = '${internet.kept}'\n"
     + builtins.readFile ./patient-boot.py
     + builtins.readFile ./deployed/box.py
-    + builtins.readFile ./repair/script.py;
+    + "PROJECT = ${if project then "True" else "False"}\n"
+    + builtins.readFile ./repair/helpers.py
+    + lib.optionalString after (builtins.readFile ./repair/project.py)
+    + lib.optionalString (project || !after) (builtins.readFile ./repair/script.py);
 }

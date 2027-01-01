@@ -1,4 +1,4 @@
-use super::{Addresses, Document, Vocabulary};
+use super::{Document, Vocabulary};
 use crate::error::{Error, Result};
 use alloc::{
     format,
@@ -7,6 +7,7 @@ use alloc::{
     vec::Vec,
 };
 use core::net::IpAddr;
+use losos_public_address::Internet;
 use serde_json::Value;
 use url::Url;
 
@@ -59,7 +60,7 @@ impl Call {
     pub fn pick(&self, addresses: impl Iterator<Item = IpAddr>) -> Result<IpAddr> {
         let mut addresses = addresses;
         addresses
-            .find(|ip| self.allow_private || Addresses::public_ip(*ip))
+            .find(|ip| self.allow_private || Internet::contains(*ip))
             .ok_or_else(|| Error::Invalid(format!("{} is not a public address", self.host)))
     }
 

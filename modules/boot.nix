@@ -122,5 +122,6 @@ in
   # impermanence bind-mounts from /persist, so /persist must be mounted before
   # the sysroot is populated. losos.common.impermanence marks it too; this
   # line keeps it for the tests that import boot.nix without impermanence.
-  fileSystems."/persist".neededForBoot = true;
+  # The edge gateway on a PC has its root there (nix/edge-installer/).
+  fileSystems.${config.losos.common.disko.persist.mountpoint}.neededForBoot = true;
 }

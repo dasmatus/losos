@@ -12,6 +12,8 @@ enum Name {
   Tunnel = 'edgeGateway.tunnel.enable',
   T3Code = 't3code.enable',
   Sharing = 'sharingMyStorage',
+  Giphy = 'chat.gifs.giphy.enable',
+  GiphyKey = 'chat.gifs.giphy.key',
 }
 
 const { origin, close: closeServer } = await serve({ csp: true });
@@ -123,6 +125,30 @@ await check('T3 Code that is on can be turned off with no edge in reach', async 
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   for (let tries = 0; applies.length === 0 && tries < 100; tries++) await page.waitForTimeout(50);
   assert.ok(applies.length === 1 && !applies[0]?.includes(`losos.${Name.T3Code} = true;`), applies[0] ?? 'nothing was applied');
+  await page.close();
+});
+
+const giphy = (page: Page) => page.locator(`[data-option="${Name.Giphy}"]`);
+
+await check('GIPHY waits for its key, and names it', async () => {
+  const { page } = await open(true);
+  await giphy(page).waitFor();
+  assert.equal(await giphy(page).locator('input[role="switch"]').isDisabled(), true);
+  const text = await giphy(page).innerText();
+  assert.ok(text.includes(`Needs losos.${Name.GiphyKey}, which is empty.`), text);
+  await page.close();
+  const keyed = await open(true, false, {}, { [Name.GiphyKey]: '"abc123"' });
+  await giphy(keyed.page).waitFor();
+  assert.equal(await giphy(keyed.page).locator('input[role="switch"]').isDisabled(), false);
+  await keyed.page.close();
+});
+
+await check('GIPHY that is on without a key can be turned off', async () => {
+  const { page, applies } = await open(true, false, {}, { [Name.Giphy]: 'true' });
+  await giphy(page).locator('[data-slot="switch"]').click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  for (let tries = 0; applies.length === 0 && tries < 100; tries++) await page.waitForTimeout(50);
+  assert.ok(applies.length === 1 && !applies[0]?.includes(`losos.${Name.Giphy} = true;`), applies[0] ?? 'nothing was applied');
   await page.close();
 });
 

@@ -22,7 +22,7 @@ import { saveAttachment, useCloud, useSaved } from "./cloud";
 import { OfficeComment } from "./office-comment";
 import { download } from "./media";
 import { fileNameOf, formatSize, infoOf, sourceOf } from "./media-content";
-import { OFFICE_COMMENT_EVENT } from "./model";
+import { boxNames, OFFICE_COMMENT_EVENT } from "./model";
 import { LockedMessage } from "./keys/locked-message";
 import { MentionChip } from "@/components/mention-chip";
 import { Button } from "@/components/ui/button";
@@ -334,11 +334,11 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
       case "m.emote":
         return (
           <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap italic">
-            * {event.sender?.name ?? event.getSender()} <RichText text={body} me={me} />
+            * {event.sender?.name ?? event.getSender()} <RichText text={body} me={me} names={boxNames} />
           </p>
         );
       case "m.notice":
-        return <MarkdownText text={body} me={me} className="text-ink" />;
+        return <MarkdownText text={body} me={me} names={boxNames} className="text-ink" />;
       case "m.location": {
         const geo = typeof content["geo_uri"] === "string" ? content["geo_uri"] : "";
         const [lat, lon] = geo.replace(/^geo:/, "").split(/[,;]/);

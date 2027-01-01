@@ -80,7 +80,8 @@ export default defineMessages({
     de: "Keine Nutzerkennungen; Kontakte kommen nur per Einmal-Einladung dazu. Ende-zu-Ende-Verschlüsselung mit Double Ratchet und Post-Quantum-KEM; Relays können nicht mitlesen. Tor ist standardmäßig an, .onion-Relays werden bevorzugt, damit kein Relay die IP der Box sieht; private Routing ist immer an. Datenbank im Ruhezustand verschlüsselt. Nachrichten berühren nie Matrix/Synapse; nichts verlässt die Box außer verschlüsselt zu SimpleX-Relays; keine Nachrichteninhalte werden protokolliert.",
   },
   "superDuperSecureMessaging.switch": { en: "Switch to SDSMM", sk: "Prepnúť na SDSMM", de: "Zu SDSMM wechseln" },
-  "superDuperSecureMessaging.sendLocked": { en: "Switch to SDSMM to send this", sk: "Na odoslanie prepnite do SDSMM", de: "Wechsle zu SDSMM, um das zu senden" },
+  "superDuperSecureMessaging.notConfidential": { en: "This isn't confidential", sk: "Toto nie je dôverné", de: "Das ist nicht vertraulich" },
+  "superDuperSecureMessaging.sendLocked": { en: "Answer the notice above to send this", sk: "Na odoslanie odpovedzte na upozornenie vyššie", de: "Beantworte den Hinweis oben, um das zu senden" },
   "superDuperSecureMessaging.switchFailed": { en: "The switch did not work. Try again.", sk: "Prepnutie sa nepodarilo. Skúste to znova.", de: "Der Wechsel hat nicht funktioniert. Versuch es noch einmal." },
   "superDuperSecureMessaging.switched": {
     en: "This conversation continues in SDSMM",

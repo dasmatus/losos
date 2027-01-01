@@ -87,16 +87,22 @@ with subtest("after: the mode in LosOS Chat"):
             {"waitFor": {"selector": "button[data-send-locked]:disabled"}},
             {"waitFor": {"selector": "button[data-attach-locked]:disabled"}}, {"sleep": 800}]}],
             variants=[{"suffix": suffix, "timezoneId": zone}])
-    # Everyday lines raise no notice. The worker answers in order and a room
-    # keeps its first ground, so a notice naming health for the last line
-    # (which only the model catches) shows each line before it was read as none.
+    # Everyday lines raise no notice, nor does the address an assistant picked
+    # from the @ list leaves there. "This isn't confidential" lets a flagged text go, emptying the
+    # message box takes the notice away, and the next text is checked again.
     CLEAR = [{"press": "Control+A"}, {"press": "Backspace"}]
     HARMLESS = ["Hi Eva, chat is up on the box.", "It's end to end encrypted, and nobody needs a chat password.",
                 "Nice. Can we plan the holiday here?", "Yes, I'll make a room for it tonight.", "Somewhere with a lake."]
-    typed = [step for line in HARMLESS for step in CLEAR + [{"type": line}, {"sleep": 1500}]]
+    typed = [step for line in HARMLESS for step in CLEAR + [{"type": line}, {"sleep": 2500}, {"absent": {"selector": "[data-law-notice]"}}]]
     capture("after", [{"live": True, "name": "law-notice-harmless", "path": "/chat/", "waitFor": ROOMS, "steps": [
         {"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}},
         {"type": "Holiday"}, {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER},
-        {"click": COMPOSER}, *typed, {"absent": {"selector": "[data-super-duper-secure-suggestion]"}},
-        *CLEAR, {"type": "The biopsy came back malignant."},
-        {"waitFor": {"selector": "[data-law-notice=health]"}, "timeout": 300000}]}])
+        {"click": COMPOSER}, *typed, *CLEAR, {"type": "@tag-losos-tag:mattbox.local "}, {"sleep": 4000},
+        {"absent": {"selector": "[data-law-notice]"}}, *CLEAR, {"type": "The biopsy came back malignant."},
+        {"waitFor": {"selector": "[data-law-notice=health]"}, "timeout": 300000},
+        *CLEAR, {"gone": {"selector": "[data-law-notice]"}},
+        {"type": "The biopsy came back malignant."}, {"waitFor": {"selector": "[data-law-notice=health]"}, "timeout": 300000},
+        {"click": {"role": "button", "name": "This isn't confidential"}}, {"gone": {"selector": "[data-law-notice]"}},
+        {"gone": {"selector": "button[data-send-locked]"}}, {"click": COMPOSER}, {"press": "Enter"},
+        {"waitFor": {"selector": "[role=log] :text('biopsy')"}, "timeout": 60000},
+        {"type": "My password is hunter2."}, {"waitFor": {"selector": "[data-law-notice=credentials]"}, "timeout": 60000}]}])

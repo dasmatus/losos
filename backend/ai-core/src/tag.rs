@@ -5,6 +5,7 @@
 pub mod area;
 pub mod asks;
 pub mod assistant;
+mod confidentiality;
 mod edits;
 pub mod grant;
 pub mod handoff;
@@ -33,6 +34,7 @@ mod seeds;
 pub mod skill;
 mod skill_owner;
 mod slug;
+pub mod small_talk;
 mod state;
 mod system_prompt;
 pub mod tool_loop;
