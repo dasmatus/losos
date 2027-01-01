@@ -184,9 +184,9 @@ assert import ./invariants/machines.nix { inherit lib mesh must self; };
 assert import ./invariants/storage.nix { inherit lib mesh must; };
 assert import ./invariants/udev-rules.nix { inherit lib config must; };
 assert import ./invariants/ci-image.nix { inherit lib must self; };
+assert import ./invariants/installer-ssh.nix { inherit lib must self; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
-# off; asserting it here would read the module's default. nix/tests/install.nix
-# boots the BIOS path and is where that half is exercised.
+# off. nix/tests/install.nix boots the BIOS path and checks that half.
 
 pkgs.runCommand "losos-invariants" { } ''
   echo "install configuration invariants hold" > $out

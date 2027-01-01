@@ -26,6 +26,7 @@ import { readLast } from "./files";
 import { Ops, ops, setOps } from "./ops";
 import { showAddress } from "./ops/address";
 import { readOrdering } from "./order";
+import { useFixedPageSize } from "./page-size";
 import { Layers } from "./panels/layers";
 import { Properties } from "./panels/properties";
 import { ToolBar } from "./panels/tools";
@@ -117,6 +118,7 @@ export default function DiagramsScreen() {
   const { key, search } = useLocation();
   const { value: failed } = useKept(`diagrams visit ${key}`, () => Boot.visit(key, search));
   const tr = useT();
+  useFixedPageSize();
   React.useEffect(() => {
     const before = document.title;
     document.title = "LosOS Diagrams";
