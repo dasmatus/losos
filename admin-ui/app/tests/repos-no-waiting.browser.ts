@@ -74,6 +74,7 @@ const working: Step[] = [
   ['another issue', (page) => page.locator('[data-issue-list] [data-issue-key="BT-3"]').click(), '[data-reader="BT-3"]'],
   ['the backlog', (page) => page.getByRole('button', { name: 'Backlog' }).first().click(), '[data-tracker-scope=project]'],
   ['the inbox', link('Inbox', 'nav'), '[data-inbox-item]'],
+  ['the invitations', link('Invited', 'nav'), '[data-invited]'],
   ['the list', link('Repositories', 'nav'), '[data-repos]'],
 ];
 
@@ -121,6 +122,7 @@ await check('opening LosOS Repos leaves the sidebar as it is, and the page befor
 /* What each address asks for before the box has said anything. */
 const together: [string, string[]][] = [
   ['/repos', ['/user', '/user/repos']],
+  ['/repos/invited', ['/user', '/user/repos']],
   ['/repos/notshared/notes', ['/user', ...['', '/branches', '/contents', '/readme'].map((part) => `/repos/notshared/notes${part}`)]],
   ['/repos/notshared/notes/pulls/3', ['/repos/notshared/notes', '/repos/notshared/notes/issues/3/comments', '/repos/notshared/notes/pulls/3', '/repos/notshared/notes/pulls/3/reviews']],
   ['/repos/issues/p/BT?open=BT-1', ['/tracker', '/tracker/issues', '/tracker/issues/BT-1']],

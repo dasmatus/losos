@@ -24,6 +24,10 @@ und die, die alle auf der Box lesen können. **Neues Repository** legt eins
 an und fragt, wer es sieht. Ein leeres Repository zeigt die Befehle, mit
 denen du einen ersten Branch hineinpushst.
 
+**Eingeladen** in der Seitenleiste unter **Repos** zeigt nur die privaten
+Repositorys, [zu denen andere dich hinzugefügt haben](#choose-who-works-on-it).
+In der Liste der ersten Seite stehen sie weiterhin.
+
 Die Seiten eines Repositorys stehen in der Seitenleiste:
 
 - **Code** zeigt die Dateien eines Branches und darunter das README. Oben

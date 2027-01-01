@@ -21,6 +21,7 @@ export function startReading(address: string): void {
   const parts = reposPathname(pathname).split("/").filter((part) => part !== "").map(decoded);
   const [first, second, ...rest] = parts;
   if (first === undefined) list();
+  else if (first === "invited" && second === undefined) invited();
   else if (first === "issues") issues(parts.slice(1), searchParams);
   else if (second !== undefined) new RepoPages(first, second, searchParams).start(rest);
 }
@@ -40,6 +41,10 @@ function someone(): boolean {
 
 function list(): void {
   start(someone() ? ask.mine() : ask.open());
+}
+
+function invited(): void {
+  if (someone()) start(ask.mine());
 }
 
 function issues([first, second, third]: string[], params: URLSearchParams): void {

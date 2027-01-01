@@ -11,7 +11,10 @@
 #   3. Jana, added after the box started and never signed in to LosOS Repos,
 #      can be given a repository all the same;
 #   4. in the browser, Matus types a part of Eva's name, picks her and adds
-#      her, and she has the repository under eva@kitchenbox.local.
+#      her, and she has the repository under eva@kitchenbox.local;
+#   5. Jana's Invited page (admin-ui/app/src/repos/invited.tsx) lists the
+#      private repository Matus gave her, and neither her own nor the one
+#      everyone on the box can read.
 #
 # With LOSOS_REPOS_OLD_UI (a losos-admin-ui from before), the same page before
 # this change is pictured first.

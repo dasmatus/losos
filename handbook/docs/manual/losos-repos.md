@@ -23,6 +23,10 @@ ones everyone on the box can read. **New repository** makes one and asks
 who can see it. An empty repository shows the commands that push a first
 branch to it.
 
+**Invited**, under **Repos** in the sidebar, lists only the private
+repositories other people [added you to](#choose-who-works-on-it). They stay
+in the first page's list too.
+
 A repository's pages are in the sidebar:
 
 - **Code** shows the files of a branch, with the README under them. Pick
