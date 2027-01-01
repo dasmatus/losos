@@ -1,69 +1,4 @@
-# The test script of nix/tests/repair.nix, after deployed/box.py.
-import time
-
-SECRET = "correct-staple-battery-42"
-NOTES = f"""# Mine, by hand.
-x-losos:
-  port: 8091
-services:
-  web:
-    image: notes-site:latest # built last week
-    environment:
-      SITE_DIR: /site
-      NOTES_PASSWORD: {SECRET}
-      OWNER_MAIL: matus@home.example
-"""
-WIKI = "x-losos:\n  port: 8092\nservices:\n  web:\n    image: wiki-site:latest\n"
-VAULT = "x-losos:\n  port: 8093\nservices:\n  web:\n    image: ghcr.io/example/vault:1\n"
-SOURCE = "/var/lib/losos/apps/{}/source/compose.yaml"
-
-
-def install_app(release, title, compose):
-    api("POST", "/api/apps/compose", {"release": release, "title": title, "compose": compose})
-
-
-def state(name):
-    rows = api("GET", "/api/services")["services"]
-    return next((row["state"] for row in rows if row["name"] == name), None)
-
-
-def until(what, question, minutes=30):
-    for _ in range(minutes * 6):
-        answer = question()
-        if answer:
-            return answer
-        time.sleep(10)
-    raise AssertionError(f"{what} did not happen; the repairs: {api('GET', '/api/repairs')}")
-
-
-def ended(name):
-    """The newest attempt at this app, once it is over."""
-    attempts = [one for one in api("GET", "/api/repairs")["attempts"] if one["name"] == name]
-    return attempts[0] if attempts and attempts[0]["state"] != "running" else None
-
-
-def restart(setting):
-    """lososd again, with one more variable than modules/repair.nix gave it."""
-    unit = "/run/systemd/system/lososd.service.d"
-    box.succeed(
-        f"mkdir -p {unit} && printf '[Service]\\nEnvironment={setting}\\n' > {unit}/{setting}.conf && "
-        "systemctl daemon-reload && systemctl restart lososd"
-    )
-    box.wait_for_open_port(8082)
-
-
-def asked():
-    lines = internet.succeed(f"cat {KEPT} 2>/dev/null || true").splitlines()
-    return [json.loads(line)["asked"] for line in lines]
-
-
-# The switches as the pages read them; the box itself runs with them already.
-SWITCHES = "  losos.ai.disable = false;\\n" + ("  losos.repair.enable = true;\\n" if AFTER else "")
-box.succeed(
-    "mkdir -p /etc/nixos/modules && "
-    f"printf '{{ ... }}:\\n{{\\n{SWITCHES}}}\\n' > /etc/nixos/modules/overrides.nix"
-)
-
+# Repairs by OpenCode's models, after project.py.
 with subtest("an app that misses a setting does not start"):
     box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
     for image in ["notes", "wiki"]:
@@ -113,17 +48,21 @@ if AFTER:
 
     with subtest("a private image never reaches OpenCode, and no one has to press anything"):
         before = len(asked())
+        looked = len(pages())
         restart("LOSOS_REPAIR_AUTOMATIC=1")
         install_app("vault", "Vault", VAULT)
         vault = until("the look at Vault", lambda: ended("Vault"), 60)
         assert (vault["state"], vault["code"], vault["byHand"]) == ("refused", "needsAccount", False), vault
         assert vault["image"] == "ghcr.io/example/vault" and vault["model"] == "", vault
         assert len(asked()) == before
+        assert len(pages()) == looked, pages()
 
     with subtest("a change that does not help is taken back"):
         install_app("wiki", "Wiki", WIKI)
-        wiki = until("the repair of Wiki", lambda: ended("Wiki"), 60)
-        assert (wiki["code"], wiki["changes"][0]["name"]) == ("noHelp", "WIKI_MODE"), wiki
+        # Its project's file first, then, with nobody asking, a model.
+        until("the file of Wiki's project", lambda: ended("Wiki", "projectNoHelp"), 60)
+        wiki = until("the repair of Wiki", lambda: ended("Wiki", "noHelp"), 60)
+        assert wiki["changes"][0]["name"] == "WIKI_MODE", wiki
         until("the old file", lambda: box.succeed(f"cat {SOURCE.format('wiki')}") == WIKI, 5)
 
     with subtest("a person's edit during a repair stays"):

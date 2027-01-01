@@ -10,14 +10,17 @@ use std::time::Duration;
 use losos_repair_core::{Hands as _, Kind, Model, Repair};
 use serde_json::{json, Value};
 
+mod change;
 mod compose_file;
 mod fetch;
 mod job;
 mod logs;
+mod not_started;
 mod on_box;
 mod opencode;
 mod outcome;
 mod own_api;
+mod project_file;
 mod settings;
 mod shelf;
 mod store_record;
@@ -25,6 +28,7 @@ mod store_record;
 mod tests;
 mod undo;
 
+pub(crate) use not_started::NotStarted;
 pub(crate) use on_box::OnBox;
 pub(crate) use own_api::OwnApi;
 use settings::Settings;
@@ -35,22 +39,6 @@ enum Pace {
     Look = 300,
     /// Attempts the page is sent.
     Shown = 30,
-}
-
-/// Why a repair was not started.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub(crate) enum NotStarted {
-    #[error("Repairs with OpenCode are off. Turn them on in Settings, under AI.")]
-    Off,
-    #[error("The box is repairing a service already.")]
-    Busy,
-    #[error("This service is still starting. Wait for it to finish, then try again.")]
-    Starting,
-    #[error("There is no such service, or its settings are a file only a person changes.")]
-    Unknown,
-    /// Until this unix time.
-    #[error("The limit for repairs is reached.")]
-    Paused(&'static str, u64),
 }
 
 /// One service somebody asked to have repaired.
@@ -134,7 +122,12 @@ impl Repairs {
 
     fn repair(&self, kind: Kind, id: &str, by_hand: bool) {
         self.set_current(Some((kind, id.to_string())));
-        Repair::new(&*self.hands).run(kind, id, by_hand);
+        let repair = Repair::new(&*self.hands);
+        // The project's own file goes first. When it did not help, the
+        // models are asked as soon as the old settings are in place.
+        if repair.run(kind, id, by_hand) && self.hands.is_settled(kind, id) {
+            let _ = repair.run(kind, id, by_hand);
+        }
         self.set_current(None);
     }
 
@@ -147,12 +140,16 @@ impl Repairs {
         if self.settings.is_none() {
             return Err(NotStarted::Off);
         }
-        self.hands.service(kind, id).ok_or(NotStarted::Unknown)?;
+        let service = self.hands.service(kind, id).ok_or(NotStarted::Unknown)?;
         if self.hands.is_starting(kind, id) {
             return Err(NotStarted::Starting);
         }
         let now = self.hands.now();
-        if let Some(pause) = self.hands.book(|book| book.paused_for(kind, id, now)) {
+        let pause = self.hands.book(|book| {
+            let may_look = book.may_look(&service, now);
+            book.paused_for(kind, id, now).filter(|_| !may_look)
+        });
+        if let Some(pause) = pause {
             return Err(NotStarted::Paused(pause.code(), pause.until()));
         }
         let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);

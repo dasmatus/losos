@@ -16,8 +16,8 @@ use super::Kind;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
 #[fields(
     get(id, name, mark, at, cause, code),
-    copy(state),
-    set(cause, changes, sources, model)
+    copy(state, looked),
+    set(cause, changes, sources, model, looked)
 )]
 pub struct Attempt {
     kind: String,
@@ -38,6 +38,9 @@ pub struct Attempt {
     /// The image the reason is about.
     #[serde(default)]
     image: Option<String>,
+    /// Whether the project's own Compose file was looked for.
+    #[serde(default)]
+    looked: bool,
     #[serde(default)]
     model: String,
     #[serde(default)]
@@ -61,6 +64,7 @@ impl Attempt {
             state: State::Running,
             code: String::new(),
             image: None,
+            looked: false,
             model: String::new(),
             cause: String::new(),
             changes: Vec::new(),
@@ -89,6 +93,12 @@ impl Attempt {
     /// Whether it ended for want of an answer, from a registry or a model.
     pub(crate) fn may_pass(&self) -> bool {
         self.state == State::Waiting || matches!(self.code.as_str(), "unproven" | "interrupted")
+    }
+
+    /// Whether the project's own file was tried and did not help, which
+    /// leaves the models to ask.
+    pub(crate) fn is_for_models(&self) -> bool {
+        self.code == "projectNoHelp"
     }
 
     /// Whether a model was asked.

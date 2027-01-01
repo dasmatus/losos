@@ -7,8 +7,9 @@ slug: /manual/repairs
 # Reparaturen mit OpenCode
 
 Wenn eine App oder ein Dienst aus dem Store nicht startet, kann die Box
-[OpenCode](https://opencode.ai) fragen, was an den Einstellungen falsch ist,
-sie ändern und es noch einmal versuchen. OpenCode ist ein Programm, das ein
+die Compose-Datei ausprobieren, die sein Projekt veröffentlicht. Hilft sie
+nicht, kann sie [OpenCode](https://opencode.ai) fragen, was an den
+Einstellungen falsch ist, sie ändern und es noch einmal versuchen. OpenCode ist ein Programm, das ein
 Sprachmodell fragt. Eine andere Aufgabe hat es in LosOS nicht.
 
 Das ist **aus**, bis ein Administrator es einschaltet, und zwar aus einem
@@ -37,9 +38,35 @@ losos options set repair.automatic false   # nur wenn ich auf Reparieren drücke
 Das Edge-Gateway einer Firma kann Reparaturen auf einer Box nicht einschalten.
 Das können nur die eigenen Administratoren der Box.
 
+## Zuerst die Datei des Projekts \{#the-projects-own-file-comes-first}
+
+Die meisten Projekte veröffentlichen eine Compose-Datei. Bevor ein Modell
+gefragt wird, sucht die Box sie in der Beschreibung des Images auf Docker Hub
+und dann im Repository des Projekts auf GitHub. Beide erfahren den Namen des
+Images und sonst nichts.
+
+Die Box führt so eine Datei nie aus, wie sie ist. Sie liest sie zuerst ganz
+und lässt sie liegen, wenn etwas darin den Schutz der Box umgehen würde: mehr
+Rechte, ein Gerät, Prozesse oder Ordner des Hosts, der Socket von Docker, ein
+Befehl, der nach dem Host greift, oder eine Einstellung von Compose, die die
+Box nicht kennt. Auch eine Datei, die andere Dateien neben sich braucht, bleibt
+liegen.
+
+Aus einer Datei, die das besteht, übernimmt die Box, wie das Programm
+eingerichtet wird. Deine Passwörter, Adressen, Daten und Version behält sie.
+Für Beispielpasswörter erzeugt sie neue, und Einstellungen, die das Anmelden
+ausschalten, lässt sie weg. Das Ergebnis geht durch dieselbe Prüfung wie eine
+Datei, die du im Editor schreibst.
+
+Funktioniert der Dienst danach, läuft er nach dieser Datei, und die Liste
+**Reparaturen** verlinkt die Seite, von der sie ist. Wenn nicht, gelten wieder
+die alten Einstellungen, und als Nächstes wird OpenCode gefragt. Diese Suche
+fragt kein Modell, deshalb halten die Limits unten sie nicht auf. Für dieselben
+Einstellungen läuft sie einmal am Tag.
+
 ## Private Images werden nie gesendet \{#private-images-are-never-sent}
 
-Bevor OpenCode startet, sieht sich die Box jedes Image an, das der Dienst
+Bevor irgendetwas davon beginnt, sieht sich die Box jedes Image an, das der Dienst
 benutzt. Sie fragt dessen Registry ohne Konto danach, wie ein Fremder. Die
 Reparatur geht nur weiter, wenn die Registry eine der öffentlichen hier unten
 ist **und** sie einem Fremden antwortet:
@@ -49,8 +76,9 @@ Amazon, Google, Kubernetes, LinuxServer.io und Codeberg.
 
 Als privat gilt ein Image aus jeder anderen Registry, eines, das ein Konto
 braucht, eines, das auf der Box gebaut wurde, und eines, zu dem die Registry
-keine klare Antwort gab. OpenCode startet dann gar nicht und erfährt nichts
-über den Dienst, nicht einmal seinen Namen. Kein Schalter ändert das.
+keine klare Antwort gab. Die Datei des Projekts wird dann nicht gesucht, und
+OpenCode startet nicht und erfährt nichts über den Dienst, nicht einmal seinen
+Namen. Kein Schalter ändert das.
 
 ## Was OpenCode bekommt \{#what-opencode-gets}
 
@@ -102,5 +130,7 @@ Dienst nicht reparieren, sagt der Grund oft, was von Hand zu ändern ist.
 **Bearbeiten** neben dem Dienst und unter einem Versuch, der nicht half,
 öffnet seine [Compose-Datei](apps#edit-a-compose-file). Speicherst du die
 Datei einer App, während eine Reparatur läuft, bleibt deine Version, und die
-Box stellt die alte nicht wieder her. Einen Store-Dienst, der nach deiner
-eigenen Datei läuft, repariert die Box nicht.
+Box stellt die alte nicht wieder her. Einen Store-Dienst, der nach einer
+eigenen Datei läuft, repariert die Box nicht, egal ob du sie geschrieben hast
+oder eine Reparatur sie vom Projekt übernommen hat. Der Editor kann zu den
+Einstellungen des Stores zurückgehen.

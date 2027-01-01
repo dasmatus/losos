@@ -7,8 +7,11 @@
       type = lib.types.bool;
       default = false;
       description = ''
-        Let the box repair an app or a Store service that does not start,
-        with OpenCode, a program that asks a language model. The model runs
+        Let the box repair an app or a Store service that does not start.
+        It first tries the Compose file the project gives out on Docker Hub
+        or GitHub, changed to fit the box and checked for anything that gets
+        around its protections. If that does not help it uses OpenCode, a
+        program that asks a language model. The model runs
         at OpenCode, not on this box: OpenCode gets the service's settings
         and the error lines of its log with every password, name and address
         taken out, and searches the web for how the software is set up. A

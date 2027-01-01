@@ -6,8 +6,9 @@ slug: /manual/repairs
 
 # Repairs with OpenCode
 
-When an app or a Store service does not start, the box can ask
-[OpenCode](https://opencode.ai) what is wrong with its settings, change them
+When an app or a Store service does not start, the box can try the Compose
+file its project gives out. If that does not help, it can ask
+[OpenCode](https://opencode.ai) what is wrong with the settings, change them
 and try again. OpenCode is a program that asks a language model. It has no
 other job on LosOS.
 
@@ -36,9 +37,31 @@ losos options set repair.automatic false   # only when I press Repair
 A company's edge gateway cannot turn repairs on for a box. Only the box's own
 administrators can.
 
+## The project's own file comes first
+
+Most projects publish a Compose file. Before any model is asked, the box
+looks for it in the image's description on Docker Hub, then in the project's
+repository on GitHub. Both learn the name of the image and nothing else.
+
+The box never runs such a file as it is. It reads the whole file first and
+leaves it alone if anything in it would get around the box's protections:
+more rights, a device, the host's processes or folders, Docker's socket, a
+command that reaches for the host, or a setting of Compose the box does not
+know. A file that needs other files beside it is left alone too.
+
+From a file that passes, the box takes how the program is set up. It keeps
+your passwords, addresses, data and version, makes new passwords where the
+file has example ones, and leaves out settings that turn signing in off. The
+result goes through the same check as a file you write in the editor.
+
+If the service then works, it runs from that file, and the **Repairs** list
+links to the page it is from. If not, the old settings come back and OpenCode
+is asked next. This looking asks no model, so the limits below do not hold it
+back. It happens once a day for the same settings.
+
 ## Private images are never sent
 
-Before OpenCode starts, the box looks at every image the service uses. It
+Before any of this, the box looks at every image the service uses. It
 asks the image's registry for it with no account, as a stranger would. Only
 when the registry is one of the public ones below **and** it answers a
 stranger does the repair go on:
@@ -48,8 +71,8 @@ Kubernetes, LinuxServer.io and Codeberg.
 
 An image from any other registry, one that needs an account, one built on the
 box, and one the registry gave no clear answer about all count as private.
-OpenCode is then not started at all and hears nothing about the service, not
-even its name. No switch changes that.
+The project's file is then not looked for, and OpenCode is not started and
+hears nothing about the service, not even its name. No switch changes that.
 
 ## What OpenCode gets
 
@@ -100,5 +123,6 @@ a service, the reason often says what to change by hand.
 **Edit** beside the service, and below an attempt that did not help, opens
 its [Compose file](apps#edit-a-compose-file). When you save an app's file
 while a repair is running, your version stays and the box does not put the
-old one back. The box does not repair a Store service that runs from a file
-you wrote.
+old one back. The box does not repair a Store service that runs from its own
+file, whether you wrote it or a repair took it from the project. The editor
+can go back to the Store's settings.

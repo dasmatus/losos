@@ -19,6 +19,13 @@ pub struct Ask {
     token: Option<String>,
 }
 
+impl Ask {
+    /// A page anyone can open.
+    pub(crate) fn open(url: String) -> Self {
+        Self { url, token: None }
+    }
+}
+
 /// What came back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
 #[fields(new)]
@@ -27,6 +34,17 @@ pub struct Reply {
     status: u16,
     /// The `WWW-Authenticate` header, empty without one.
     challenge: String,
+}
+
+impl Reply {
+    /// Whether anything answered at all.
+    pub(crate) fn is_heard(&self) -> bool {
+        self.status != 0
+    }
+
+    pub(crate) fn is_found(&self) -> bool {
+        self.status == 200
+    }
 }
 
 /// The questions about one image.

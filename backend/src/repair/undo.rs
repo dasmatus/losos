@@ -11,11 +11,15 @@ use serde_json::Value;
 /// The settings before the change: an app's `{title, compose, files}`, or a
 /// Store service's values.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
-#[fields(get(id, before), new)]
+#[fields(get(id, before, project), new)]
 pub(super) struct Undo {
     kind: String,
     id: String,
     before: Value,
+    /// A Store service that ran from a project's file for the try: which
+    /// one, so that a person's own is never taken away.
+    #[serde(default)]
+    project: Option<String>,
 }
 
 impl Undo {
