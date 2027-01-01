@@ -2,14 +2,15 @@
  * hands: an armed tool puts its card down; a handle on a card's side draws
  * an arrow, one at a corner or an edge resizes it; a card is picked and
  * dragged; empty canvas draws a selection rectangle, or pans with the hand,
- * Space, the middle button or a finger. A double click types into a card
- * or adds one. */
+ * Space, the middle button or a finger. Two fingers zoom (fingers.ts). A
+ * double click types into a card or adds one. */
 
 import type { CardNode, Side } from "../core";
 import { live } from "../live/session";
 import { ops } from "../ops";
 import type { DiagramStore } from "../store";
 import { box, type Drag, DragSteps, type Overlay, type Point } from "./drags";
+import { Fingers } from "./fingers";
 
 export function sidePoint(n: CardNode, side: Side): Point {
   if (side === "top") return { x: n.x + n.width / 2, y: n.y };
@@ -33,6 +34,9 @@ export class Gestures {
   #space = false;
   get space() { return this.#space; }
   set space(value: boolean) { this.#space = value; }
+  readonly #fingers = new Fingers();
+  /** Whether a finger is on the canvas. */
+  get touched() { return this.#fingers.touching; }
   private readonly steps: DragSteps;
 
   constructor(
@@ -43,9 +47,21 @@ export class Gestures {
     this.steps = new DragSteps(s, show);
   }
 
-  toCanvas(ev: { clientX: number; clientY: number }): Point {
+  private onStage(ev: { clientX: number; clientY: number }): Point {
     const r = this.svg()!.getBoundingClientRect();
-    return this.s.camera.toCanvas(ev.clientX - r.left, ev.clientY - r.top);
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+
+  toCanvas(ev: { clientX: number; clientY: number }): Point {
+    const p = this.onStage(ev);
+    return this.s.camera.toCanvas(p.x, p.y);
+  }
+
+  private stop(): Drag | null {
+    const d = this.#drag;
+    this.#drag = null;
+    this.show({ marquee: null, wire: null, guides: [] });
+    return d;
   }
 
   private start(ev: PointerEvent, drag: Drag): void {
@@ -54,6 +70,12 @@ export class Gestures {
   }
 
   down(ev: PointerEvent): void {
+    // A second finger ends what the first one began.
+    if (ev.pointerType === "touch" && this.#fingers.put(ev.pointerId, this.onStage(ev))) {
+      this.svg()?.setPointerCapture(ev.pointerId);
+      this.stop();
+      return;
+    }
     const target = ev.target as Element;
     if (target.closest(".dg-editor, a[data-md-link]") || ev.button === 2) return;
     const s = this.s;
@@ -120,6 +142,7 @@ export class Gestures {
   }
 
   move(ev: PointerEvent): void {
+    if (this.#fingers.move(ev.pointerId, this.onStage(ev), this.s.camera)) return;
     const w = this.toCanvas(ev);
     live()?.point(w);
     const d = this.#drag;
@@ -139,9 +162,8 @@ export class Gestures {
   }
 
   up(ev: PointerEvent): void {
-    const d = this.#drag;
-    this.#drag = null;
-    this.show({ marquee: null, wire: null, guides: [] });
+    if (this.#fingers.lift(ev.pointerId)) return;
+    const d = this.stop();
     if (!d) return;
     if ((d.kind === "pan" && !d.moved && this.s.ui.tool === "select" && !this.#space) || (d.kind === "marquee" && !d.moved && d.keep.nodes.length + d.keep.edges.length === 0)) {
       ops().cards.clear();
