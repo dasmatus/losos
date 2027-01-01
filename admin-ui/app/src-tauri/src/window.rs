@@ -3,6 +3,8 @@
 
 #[cfg(target_os = "macos")]
 pub(crate) mod glass;
+#[cfg(target_os = "linux")]
+pub(crate) mod pinch;
 pub(crate) mod scale;
 
 use tauri::utils::config::WindowConfig;
