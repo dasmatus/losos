@@ -199,9 +199,10 @@ Both are off until then, because a GIF is a picture from a company outside
 the box, and that company sees who looks at it.
 
 **GIPHY.** Get an API key on GIPHY's developer dashboard, then on
-Settings › Advanced set `chat.gifs.giphy.key` to it, turn on
-`chat.gifs.giphy.enable`, and pick the strongest rating searches may show
-with `chat.gifs.giphy.rating` (`g` unless you change it). The GIF button
+Settings › Advanced set `chat.gifs.giphy.key` to it, and pick the strongest
+rating searches may show with `chat.gifs.giphy.rating` (`g` unless you
+change it). Then turn GIPHY on under Settings › Features; its switch waits
+until there is a key, and without one GIPHY stays off. The GIF button
 beside the emoji button in the composer then searches GIPHY, or shows what
 is trending, and a click sends the GIF. GIPHY's terms require the search and
 every picture to go straight from each browser to GIPHY, never through the

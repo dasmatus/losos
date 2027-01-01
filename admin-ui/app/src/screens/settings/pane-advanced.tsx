@@ -19,7 +19,7 @@ import { paneHref } from "@/lib/routes";
 import { AdvancedText } from "./advanced-text";
 import { AdvancedToolbar, type AdvancedView } from "./advanced-toolbar";
 import { DangerDialog } from "./danger-dialog";
-import { firstOff } from "./needs";
+import { firstOff, needsText } from "./needs";
 import { ValueEditor } from "./option-editor";
 import { fold, matches } from "./option-search";
 import { paneById } from "./panes";
@@ -279,7 +279,7 @@ function OptionRow({
       </span>
       {off !== null && (
         <span className="mt-1 block text-[12.5px] text-warn" data-testid="option-needs">
-          {t("advanced.needs", { name: off })}
+          {t(needsText(form, off), { name: off })}
         </span>
       )}
       {badges}

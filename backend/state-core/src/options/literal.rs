@@ -51,6 +51,12 @@ impl Literal<'_> {
         Some(items)
     }
 
+    /// Whether it is something other than `false`, `null`, `""` and `[ ]`.
+    pub(super) fn holds(self) -> bool {
+        !matches!(self.0, "false" | "null" | "\"\"")
+            && self.string_list().is_none_or(|items| !items.is_empty())
+    }
+
     /// Where the string this starts with ends, escaped quotes skipped.
     fn first_string_end(self) -> Option<usize> {
         let bytes = self.0.strip_prefix('"')?.as_bytes();

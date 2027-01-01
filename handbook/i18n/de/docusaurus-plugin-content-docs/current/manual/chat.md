@@ -219,9 +219,11 @@ ist ein Bild einer Firma außerhalb der Box, und diese Firma sieht, wer es
 anschaut.
 
 **GIPHY.** Hol dir einen API-Schlüssel im Entwickler-Dashboard von GIPHY,
-setz dann unter Einstellungen › Erweitert `chat.gifs.giphy.key` darauf,
-schalte `chat.gifs.giphy.enable` ein und wähl mit `chat.gifs.giphy.rating`
-die stärkste Altersfreigabe, die eine Suche zeigen darf (ohne Änderung `g`).
+setz dann unter Einstellungen › Erweitert `chat.gifs.giphy.key` darauf und
+wähl mit `chat.gifs.giphy.rating` die stärkste Altersfreigabe, die eine Suche
+zeigen darf (ohne Änderung `g`). Schalte GIPHY danach unter Einstellungen ›
+Funktionen ein; der Schalter wartet auf den Schlüssel, und ohne ihn bleibt
+GIPHY aus.
 Die GIF-Taste neben der Emoji-Taste im Eingabefeld sucht dann auf GIPHY
 oder zeigt, was gerade beliebt ist, und ein Klick sendet das GIF. Die
 Bedingungen von GIPHY verlangen, dass die Suche und jedes Bild direkt vom

@@ -200,9 +200,10 @@ Dovtedy sú oba vypnuté, pretože GIF je obrázok od firmy mimo boxu a tá firm
 vidí, kto si ho pozerá.
 
 **GIPHY.** Získajte kľúč API na vývojárskom paneli GIPHY, potom v
-Nastavenia › Rozšírené nastavte naň `chat.gifs.giphy.key`, zapnite
-`chat.gifs.giphy.enable` a v `chat.gifs.giphy.rating` vyberte najsilnejšie
-hodnotenie, ktoré môže vyhľadávanie ukázať (predvolene `g`). Tlačidlo GIF
+Nastavenia › Rozšírené nastavte naň `chat.gifs.giphy.key` a v
+`chat.gifs.giphy.rating` vyberte najsilnejšie hodnotenie, ktoré môže
+vyhľadávanie ukázať (predvolene `g`). Potom GIPHY zapnite v Nastavenia ›
+Funkcie; prepínač čaká na kľúč a bez neho ostáva GIPHY vypnuté. Tlačidlo GIF
 vedľa tlačidla emoji v poli na písanie potom hľadá na GIPHY alebo ukáže, čo
 je práve populárne, a kliknutím GIF pošlete. Podmienky GIPHY vyžadujú, aby
 vyhľadávanie aj každý obrázok išli z prehliadača priamo do GIPHY, nikdy cez
