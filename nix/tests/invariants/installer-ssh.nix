@@ -7,6 +7,7 @@ let
   media = [
     "iso"
     "iso-edge"
+    "iso-edge-gateway"
     "iso-edgeless"
     "iso-demo"
     "netboot"
