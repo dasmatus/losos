@@ -29,16 +29,27 @@ finish() {
   exit 0
 }
 
+# The hashes Nix found wrong in $log, as `specified got` pairs, for the
+# placeholders alone: a hash that is really wrong is a failure.
+placeholders() {
+  grep -oE '(specified|got): +sha256-[A-Za-z0-9+/]{43}=' "$log" |
+    awk '$1 == "specified:" { want = $2 } $1 == "got:" && want != "" { print want, $2; want = "" }' |
+    grep -E '^sha256-[1-9]A{42}= ' | sort -u
+}
+
 # Build flake outputs. A hash OpenCode could not know is a placeholder that
-# Nix names in its error beside the real one; put that in and build again.
+# Nix names in its error beside the real one; put those in and build again.
+# All of one round go in together: every round downloads the sources anew,
+# and servers limit that.
 build() {
-  local wanted got
-  for _ in 1 2 3 4 5 6 7 8; do
-    nix build --no-link --print-build-logs --keep-going "$@" >"$log" 2>&1 && return 0
-    wanted="$(grep -oE 'specified: +sha256-[1-9]A{42}=' "$log" | head -n1 | grep -oE 'sha256-.*')"
-    got="$(grep -F -A1 -- "$wanted" "$log" | grep -oE 'got: +sha256-[A-Za-z0-9+/]{43}=' | head -n1 | grep -oE 'sha256-.*')"
-    if [ -z "$wanted" ] || [ -z "$got" ]; then return 1; fi
-    grep -rlF --exclude-dir=.git -- "$wanted" . | xargs -r sed -i "s|$wanted|$got|g"
+  local wanted got found
+  for _ in 1 2 3 4; do
+    timeout 150m nix build --no-link --print-build-logs --keep-going "$@" >"$log" 2>&1 && return 0
+    found="$(placeholders)"
+    [ -n "$found" ] || return 1
+    while read -r wanted got; do
+      grep -rlF --exclude-dir=.git -- "$wanted" . | xargs -r sed -i "s|$wanted|$got|g"
+    done <<<"$found"
     git add -A
   done
   return 1
