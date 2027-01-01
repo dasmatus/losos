@@ -131,15 +131,22 @@ signed commits only.
 (`flake.lock`), devenv, Cargo, Bun and Foundry (`edge/contracts/foundry.lock`).
 npm packages have to be three days old, as for Dependabot. It writes the next
 minor version into the tree with the refresh (`.github/scripts/next-minor.ts`),
-opens one pull request from `bot/lockfile-updates` and turns auto-merge on.
-The next day's refresh replaces a pull request that failed its checks. It
-leaves one alone while CI still runs on it, or once a person has added a commit
-to it. A new package manager needs its line in that workflow, and a new
+runs the Git hooks on the result, without the VM tests, and pushes it straight
+to `main` with `[skip ci]`. When a check fails, OpenCode on its free tier changes
+the code that uses the newer libraries, as a commit of its own, and the hooks run
+again. It gets two tries. `.github/scripts/refresh-fix.ts` keeps it off the
+workflows, the hooks, the gates and the lock files, and refuses a change that
+drops or skips a test. If the hooks still fail, nothing is pushed that day.
+Started by hand with `push` off, the workflow runs all of this and pushes
+nothing. A new package manager needs its line in that workflow, and a new
 Foundry library its repository in `.github/scripts/foundry-lock.ts`.
 
-`minor-release.yml` then releases that version by starting `release.yml`. It
-waits until the newest finished CI run on `main` is green as a whole, advisory
-jobs included, and the release before it is complete, with every file. Run it
+`minor-release.yml` releases that version by starting `release.yml`, once a
+week from Monday 00:00 UTC on. The refreshes between two releases share one
+version. While the release of the week is still to come, the refresh is pushed
+without `[skip ci]`, because only a commit that passed CI on `main` is released. It waits until the newest finished CI run on `main` is green as a whole, advisory
+jobs included, and the release before it is complete, with every file, so a
+release that could not go out on Monday follows later in the week. Run it
 by hand from the Actions tab to read what the next release waits for, or
 locally:
 

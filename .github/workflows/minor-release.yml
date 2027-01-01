@@ -1,18 +1,22 @@
 name: Minor release
 
-# A lockfile refresh (lockfile-updates.yml) that reached main becomes the next
-# minor release: 1.0.0, 1.1.0, 1.2.0. This starts release.yml for it once
+# The lockfile refreshes (lockfile-updates.yml) that reached main in a week become
+# the next minor release: 1.0.0, 1.1.0, 1.2.0. This starts release.yml once
 #
+#   - a Monday (00:00 UTC) has passed since the newest release;
 #   - the newest finished CI run on main passed, with the refresh in it;
 #   - the newest release is complete: published, with every file;
 #   - no other release is being started.
 #
 # A published release cannot be taken back, so CI has to be green as a whole,
-# advisory jobs included. What does not hold today is looked at again when the
-# next run named below ends. Run it by hand with `check` to see what the next
+# advisory jobs included. What does not hold on Monday is looked at again when
+# the next run named below ends, so a red Monday releases later in the week. Run it by hand with `check` to see what the next
 # release waits for.
 
 on:
+  schedule:
+    # Mondays, for a week in which nothing is merged after midnight.
+    - cron: "7 7 * * 1"
   workflow_run:
     workflows: [ci, Publish release]
     types: [completed]
@@ -33,8 +37,8 @@ permissions:
 
 jobs:
   release:
-    name: "release: the next minor after a lockfile refresh"
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    name: "release: the next minor, once a week"
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       # Drafts are only listed for a token that can write.

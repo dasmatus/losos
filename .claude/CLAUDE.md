@@ -806,9 +806,12 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `FollowPlan::decide` holds a box that moved to a slower channel
   until the channel passes it. The installer clones the channel.
 - `lockfile-updates.yml` (daily, 04:17 UTC) refreshes Nix, devenv, Cargo, Bun
-  and Foundry locks in one self-merging pull request that also moves the tree
-  to the next minor version (`next-minor.ts`). `minor-release.yml` releases it
-  once main's CI is green and the last release has every file.
+  and Foundry locks, moves the tree to the next minor version
+  (`next-minor.ts`), runs the Git hooks (`refresh-checks.ts`), has OpenCode fix
+  what fails within `refresh-fix.ts`, and pushes to main with `[skip ci]`,
+  which it leaves out while the week's release is still due.
+  `minor-release.yml` releases once a week, from Monday on, when main's CI is
+  green and the last release has every file.
 - `logs.nix` (install and edge) caps every log: the journal at
   `losos.logs.journalMaxUse` and a month, container logs by the
   daemon that writes them, logrotate for lososd's `audit.log`

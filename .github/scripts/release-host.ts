@@ -12,6 +12,7 @@ export interface Release {
   tag_name: string;
   draft: boolean;
   immutable?: boolean;
+  published_at?: string | null;
   assets: ReleaseAsset[];
 }
 
