@@ -6,7 +6,6 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/compon
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useT } from "@/lib/i18n-react";
 import { RetryAlert } from "../catalogue-state";
-import { TableSkeleton } from "../catalogue-table";
 import type { StoreShareMode } from "../types";
 import { configKinds, expiries, isGitAddress, type Expiry } from "./configs";
 import type { Configs } from "./use-configs";
@@ -42,7 +41,7 @@ export function ShareForm({
   if (configs.failed) {
     return <RetryAlert variant="crit" text={t("storeSharing.config.failed")} onRetry={configs.retry} testId="store-share-configs-failed" />;
   }
-  if (options === null) return <TableSkeleton rows={3} />;
+  if (options === null) return null;
   if (options.length === 0) {
     return (
       <Empty data-testid="store-share-empty">

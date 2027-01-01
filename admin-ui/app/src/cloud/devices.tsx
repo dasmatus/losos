@@ -11,14 +11,17 @@ import {
   CodeBlockCopyButton,
   CodeBlockHeader,
 } from "@/components/ui/code-block";
-import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
+import { inLososApp } from "@/lib/desktop-app";
 import { useT } from "@/lib/i18n-react";
-import { cloud, isAbort, type Device } from "./api";
+import { cloud, type Device } from "./api";
 import { ConfirmDialog, explain, failed } from "./dialogs";
 import { formatFull, formatWhen } from "./format";
-import { bump, useRevision } from "./store";
+import { devices as devicesAsked } from "./questions";
+import { useRead } from "./reading";
+import { bump } from "./store";
 import { Laptop, Smartphone } from "@keyline-icons/react";
+import { GetApp } from "@/components/get-app";
 import { Hint } from "@/components/hint";
 import { SetUpHere } from "@/components/set-up-here";
 import { ViewHeader } from "./view-header";
@@ -30,7 +33,7 @@ function phoneLike(name: string): boolean {
 function Address({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className="text-[12.5px] text-ink">{label}</span>
       <CodeBlock size="sm" className="w-full">
         <CodeBlockHeader>
           <CodeBlockActions>
@@ -46,22 +49,9 @@ function Address({ label, value }: { label: string; value: string }) {
 /** The computers and phones that sync, and how to add one. */
 export function DevicesView() {
   const t = useT();
-  const revision = useRevision();
-  const [devices, setDevices] = React.useState<Device[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const { value: devices, error } = useRead(devicesAsked);
   const [revoking, setRevoking] = React.useState<Device | null>(null);
   const origin = window.location.origin;
-
-  React.useEffect(() => {
-    const ctl = new AbortController();
-    cloud.devices(ctl.signal).then(
-      (r) => setDevices([...r.devices].sort((a, b) => b.lastUsed - a.lastUsed || b.created - a.created)),
-      (err: unknown) => {
-        if (!isAbort(err)) setError(explain(err));
-      },
-    );
-    return () => ctl.abort();
-  }, [revision]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -80,18 +70,25 @@ export function DevicesView() {
         <SetUpHere />
       </section>
 
+      {!inLososApp() && (
+        <section className="mt-2 flex flex-col gap-3" aria-labelledby="cloud-get-app-title">
+          <h2 id="cloud-get-app-title" className="text-sm font-semibold">
+            {t("getApp.title")}
+          </h2>
+          <GetApp />
+        </section>
+      )}
+
       <section className="mt-2 flex flex-col gap-3" aria-labelledby="cloud-devices-title">
         <h2 id="cloud-devices-title" className="text-sm font-semibold">
           {t("cloud.devices.listTitle")}
         </h2>
-        {error !== null ? (
+        {devices === null ? (
           <Alert variant="crit">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{explain(error)}</AlertDescription>
           </Alert>
-        ) : devices === null ? (
-          <Spinner />
         ) : devices.length === 0 ? (
-          <p className="rounded-card border border-dashed border-line p-6 text-center text-[13px] text-muted">{t("cloud.devices.none")}</p>
+          <p className="rounded-card border border-dashed border-line p-6 text-center text-[13px] text-ink">{t("cloud.devices.none")}</p>
         ) : (
           <Table data-devices>
             <TableHeader>
@@ -119,7 +116,7 @@ export function DevicesView() {
                       <span className="truncate font-medium">{d.name}</span>
                     </span>
                   </TableCell>
-                  <TableCell className="text-muted max-sm:hidden" title={formatFull(d.created)}>
+                  <TableCell className="text-ink max-sm:hidden" title={formatFull(d.created)}>
                     {d.lastUsed > 0 ? formatWhen(d.lastUsed) : t("cloud.devices.added", { when: formatWhen(d.created) })}
                   </TableCell>
                   <TableCell>

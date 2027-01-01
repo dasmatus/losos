@@ -23,7 +23,7 @@ export function Playable({ client, content, video }: { client: MatrixClient; con
   const small = size !== undefined && size <= Unasked.MaxBytes;
   const source = asked || small ? sourceOf(content) : null;
   const { url, failed, tooBig } = useMedia(client, source, mimetype, asked ? {} : { atMost: Unasked.MaxBytes });
-  if (failed) return <p className="text-[13px] text-muted">{t("chat.media.failed")}</p>;
+  if (failed) return <p className="text-[13px] text-ink">{t("chat.media.failed")}</p>;
   if (source === null || tooBig) {
     const name = fileNameOf(content);
     // A size that turned out wrong is not repeated.
@@ -51,7 +51,7 @@ function Waiting({ name, detail, onPlay }: { name: string; detail: string; onPla
       <KeylineIcon icon={Play} className="size-5 text-muted" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-medium">{name}</span>
-        <span className="block text-[12px] text-muted">{detail}</span>
+        <span className="block text-[12px] text-ink">{detail}</span>
       </span>
     </button>
   );

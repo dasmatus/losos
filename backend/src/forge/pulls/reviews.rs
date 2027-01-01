@@ -49,6 +49,7 @@ impl Reviews {
             &lines,
         )?;
         pulls.notify("reviewed", pull, user.login());
+        pulls.try_auto_merge(pull);
         Ok(HttpResponse::Created().json(Pulls::views().review(&review)))
     }
 }

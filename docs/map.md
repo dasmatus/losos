@@ -53,6 +53,10 @@ list in `ci.yml`.
 | `backend/market-core` | the box's half of the market, `no_std`: the operations, their checks, its escrow and coin keys | `backend` |
 | `backend/mesh-core` | what boxes sign for each other, `no_std`: the mesh's configuration, vouched people | `backend` |
 | `backend/agents-core` | the API as MCP tools, `no_std`: the catalogue and the grants | `backend` |
+| `backend/wire-core` | what the web API reads out of a request and says when it refuses, `no_std` | `backend`, `backend/admission-core` |
+| `backend/gateway-core` | the edge gateway's administrators and the people it keeps for its boxes, `no_std` | `edge/registrar` |
+| `backend/admission-core` | who may call which route, wrong tries, the audit line, `no_std` | `backend` |
+| `backend/host-core` | arguments and output of git, curl, disk and systemd-run commands, `no_std` | `backend` |
 | `backend/owner-core` | schizo mode's wipe orders and the claim's receipt, `no_std` | `backend` |
 | `backend/password-rules-core` | the language of an administrator's password rules on Rhai, `no_std` | `backend`, `admin-ui/tui`, and the web UI as wasm |
 | `backend/editor-core` | what a code editor asks of a language and is told, `no_std` | `backend/{password-rules,code-help,settings-help,formula-help,lsp}-core`, `admin-ui/tui` |

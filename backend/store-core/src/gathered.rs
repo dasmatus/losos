@@ -5,8 +5,8 @@
 use alloc::{collections::BTreeSet, string::String, vec::Vec};
 
 use crate::{
-    CuratedMcp, CuratedService, CuratedSkill, Launch, LocalOnly, ServiceQuery, Shelf, Shown,
-    StoreItem, StoreKind, StoreList, Taken,
+    CuratedMcp, CuratedSkill, Launch, ListedService, LocalOnly, Shelf, Shown, StoreItem, StoreKind,
+    StoreList, Taken,
 };
 
 /// A list being put together, one shelf at a time.
@@ -19,12 +19,6 @@ pub struct Gathered {
 }
 
 impl Gathered {
-    /// The shelves of the services catalogue.
-    #[must_use]
-    pub fn service_shelves() -> [Shelf; 12] {
-        ServiceQuery::every().map(Shelf::Services)
-    }
-
     /// The shelves of the skills catalogue: the default repositories and
     /// those in `added`, a comma or space separated list.
     #[must_use]
@@ -63,14 +57,14 @@ impl Gathered {
         self.finish(StoreKind::Mcp, 200)
     }
 
-    /// The services list: Docker Hub's, or the checked-in services while it
-    /// does not answer.
+    /// The services list, which is checked in with the box.
     #[must_use]
-    pub fn services<Gate>(mut self) -> StoreList<Gate> {
-        if self.is_bare() {
-            self.items = CuratedService::items();
-        }
-        self.finish(StoreKind::Service, 80)
+    pub fn services<Gate>() -> StoreList<Gate> {
+        let list = Self {
+            items: ListedService::items(),
+            ..Self::default()
+        };
+        list.finish(StoreKind::Service, 200)
     }
 
     /// The skills list: the repositories', or the checked-in skills while

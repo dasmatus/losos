@@ -9,7 +9,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { PersonAvatar } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Badge, BadgeRemove } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -28,6 +28,7 @@ import {
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
+import { LabelledInput } from "./labelled-input";
 import { PeopleField } from "./suggest";
 import { Camera, Delete, Plus, X } from "@keyline-icons/react";
 
@@ -66,14 +67,14 @@ function Rows({
   rows,
   onChange,
   type,
-  phone,
+  owner,
 }: {
   id: string;
   label: string;
   rows: ContactLabelled[];
   onChange: (rows: ContactLabelled[]) => void;
   type: "email" | "tel" | "url";
-  phone?: boolean;
+  owner?: string;
 }) {
   const t = useT();
   const shown = rows.length > 0 ? rows : [{ value: "", label: "" }];
@@ -83,15 +84,8 @@ function Rows({
       <legend className="mb-1.5 text-[13px] font-medium">{label}</legend>
       {shown.map((row, i) => (
         <div key={i} className="flex items-center gap-2">
-          <Input
-            id={i === 0 ? id : `${id}-${i}`}
-            aria-label={label}
-            type={type}
-            value={row.value}
-            onChange={(event) => set(i, { ...row, value: event.target.value })}
-            className="min-w-0 flex-1"
-          />
-          <LabelSelect value={row.label} onChange={(l) => set(i, { ...row, label: l })} phone={phone ?? false} />
+          <LabelledInput id={i === 0 ? id : `${id}-${i}`} label={label} type={type} value={row.value} owner={owner} onChange={(value) => set(i, { ...row, value })} />
+          <LabelSelect value={row.label} onChange={(l) => set(i, { ...row, label: l })} phone={owner !== undefined} />
           <Button
             type="button"
             variant="ghost"
@@ -155,16 +149,12 @@ function TagsField({ tags, onChange }: { tags: string[]; onChange: (tags: string
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {tags.map((tag) => (
-            <Badge key={tag} variant="secondary" className="gap-1 pr-1">
+            <Badge key={tag} variant="secondary" className="gap-1">
               {tag}
-              <button
-                type="button"
+              <BadgeRemove
                 aria-label={t("contacts.tags.remove", { tag })}
-                className="rounded-full p-0.5 text-muted hover:bg-sunk hover:text-ink"
                 onClick={() => onChange(tags.filter((existing) => existing !== tag))}
-              >
-                <KeylineIcon icon={X} size={12} strokeWidth={1.5} aria-hidden="true" />
-              </button>
+              />
             </Badge>
           ))}
         </div>
@@ -317,7 +307,7 @@ export function ContactEditor({
             rows={fields.phones ?? []}
             onChange={(phones) => set({ phones })}
             type="tel"
-            phone
+            owner={fields.name ?? ""}
           />
           <Field>
             <FieldLabel htmlFor="contact-matrix">{t("contacts.field.matrix")}</FieldLabel>

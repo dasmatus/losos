@@ -3,18 +3,13 @@ import {
   ApiError,
   buildOverridesNix,
   createStatusPoller,
-  getOptions,
-  getSettings,
   getStatus,
-  hasToken,
-  isAbort,
   isUnauthorized,
   isValidHostName,
   isValidTime,
   postApply,
   postConfigUpdate,
   postFactoryReset,
-  subscribeAuth,
   STATUS_PERIOD_MS,
   type ConfigUpdateResponse,
   type OptionsResponse,
@@ -25,7 +20,12 @@ import { toast } from "@/components/ui/toast";
 import type { HandbookEntry } from "@/lib/handbook";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n-react";
+import { askAgain, lastKept } from "@/kept/use-kept";
+import { useGateway } from "@/lib/managed";
 import { fits, OWNED, type Misfit } from "@/lib/option-value";
+import { usePageRead } from "./box-read";
+import { Default, describe, settingsRead, type BoxSettings, type Msg } from "./settings-read";
+import { useSignedIn } from "./signed-in";
 
 /* The one status the form raises: it names the rebuild so the outcome can
  * dismiss it, and a second apply replaces rather than stacks it. */
@@ -39,19 +39,7 @@ const REBUILD_STATUS = "rebuild";
  * a key nobody touched still round-trips through buildOverridesNix unchanged.
  * A pane that posted only its own slice would silently reset the other
  * eleven to their defaults — on a box with no shell to fix it from.
- *
- * This mirrors admin-ui/settings/app.js, which is the contract of record: the
- * same substitution of defaults for unusable values at generate time, the
- * same "dirty AND valid" arming of Apply, the same resume-if-building on
- * load, and the same stale-terminal guard on the status poll.
  */
-
-/** What lososd falls back to, and what an unusable field is replaced with. */
-export const DEFAULTS = {
-  hostName: "losos",
-  windowStart: "23:00",
-  windowEnd: "07:00",
-} as const;
 
 /* How long a freshly started rebuild may go without ever reporting
  * `building` before a terminal status is believed anyway.
@@ -86,6 +74,8 @@ export interface SettingsForm {
   locked: boolean;
   /** The draft holds real values rather than placeholders. */
   ready: boolean;
+  /** The edge gateway this box joined sets its options (lib/managed.ts). */
+  fixed: boolean;
   loadError: string | null;
   saved: SettingsResponse | null;
   draft: SettingsResponse | null;
@@ -102,8 +92,8 @@ export interface SettingsForm {
   changedExtra: readonly string[];
   /** Pending edits, the thirteen keys and the extras together. */
   changeCount: number;
-  /** Every option this box declares, or null while loading. `available`
-   *  false when the box serves no document (an older lososd). */
+  /** Every option this box declares, or null when it never answered.
+   *  `available` false when the box serves no document (an older lososd). */
   options: OptionsResponse | null;
   problems: FormProblems;
   /** Extras whose literal does not fit, by name, with the sentence. */
@@ -170,6 +160,14 @@ function extrasOf(options: OptionsResponse | null): Record<string, string> {
   return extra;
 }
 
+function withEdits(
+  saved: Readonly<Record<string, string>>,
+  edits: Readonly<Record<string, string | null>>,
+): Record<string, string> {
+  const kept = Object.entries({ ...saved, ...edits }).filter((line): line is [string, string] => line[1] !== null);
+  return Object.fromEntries(kept);
+}
+
 function changedExtraOf(
   saved: Readonly<Record<string, string>>,
   draft: Readonly<Record<string, string>>,
@@ -198,12 +196,9 @@ function extraProblemsOf(
   return problems;
 }
 
-/* Text held in state is held as a message key, or as the box's own words
- * when it sent some, and only turned into a sentence when the hook returns.
- * A string resolved when the event happened would stay in whichever language
- * was on screen then. */
-type Msg = { key: MessageKey } | { raw: string };
-
+/* Held text (settings-read.ts) only turns into a sentence when the hook
+ * returns: one resolved when the event happened would stay in whichever
+ * language was on screen then. */
 function say(msg: Msg): string {
   return "raw" in msg ? msg.raw : t(msg.key);
 }
@@ -249,47 +244,34 @@ function problemsOf(draft: SettingsResponse | null): ProblemKeys {
 function sanitize(draft: SettingsResponse): SettingsResponse {
   return {
     ...draft,
-    hostName: isValidHostName(draft.hostName) ? draft.hostName : DEFAULTS.hostName,
+    hostName: isValidHostName(draft.hostName) ? draft.hostName : Default.HostName,
     computeWindowStart: isValidTime(draft.computeWindowStart)
       ? draft.computeWindowStart
-      : DEFAULTS.windowStart,
+      : Default.WindowStart,
     computeWindowEnd: isValidTime(draft.computeWindowEnd)
       ? draft.computeWindowEnd
-      : DEFAULTS.windowEnd,
+      : Default.WindowEnd,
   };
-}
-
-/* An <input type="time"> silently drops anything that is not HH:MM, so a
- * malformed stored window cannot be shown back the way a malformed name is —
- * the field would simply read empty. Substitute the default, which is what
- * the daemon falls back to as well, and take `saved` from the substituted
- * document so the substitution is not counted as a pending edit. */
-function normalize(settings: SettingsResponse): SettingsResponse {
-  return {
-    ...settings,
-    computeWindowStart: isValidTime(settings.computeWindowStart)
-      ? settings.computeWindowStart
-      : DEFAULTS.windowStart,
-    computeWindowEnd: isValidTime(settings.computeWindowEnd)
-      ? settings.computeWindowEnd
-      : DEFAULTS.windowEnd,
-  };
-}
-
-function describe(error: unknown): Msg {
-  if (error instanceof Error && error.message.length > 0) return { raw: error.message };
-  return { key: "settings.form.noAnswer" };
 }
 
 export function useSettingsForm(): SettingsForm {
-  const signedIn = React.useSyncExternalStore(subscribeAuth, hasToken, () => false);
+  const signedIn = useSignedIn();
+  const gateway = useGateway();
+  const { state: held } = usePageRead(settingsRead);
+  const { saved, options, error: heldLoadError } = held;
+  const savedExtra = React.useMemo(() => extrasOf(options), [options]);
 
-  const [saved, setSaved] = React.useState<SettingsResponse | null>(null);
-  const [draft, setDraft] = React.useState<SettingsResponse | null>(null);
-  const [options, setOptions] = React.useState<OptionsResponse | null>(null);
-  const [savedExtra, setSavedExtra] = React.useState<Record<string, string>>({});
-  const [extra, setExtra_] = React.useState<Record<string, string>>({});
-  const [heldLoadError, setLoadError] = React.useState<Msg | null>(null);
+  /* What the owner changed, laid over what the box said last, so the box can
+   * be asked again without losing it. A null extra is a line taken out. */
+  const [edits, setEdits] = React.useState<Partial<SettingsResponse>>({});
+  const [extraEdits, setExtraEdits] = React.useState<Readonly<Record<string, string | null>>>({});
+  const draft = React.useMemo(() => (saved === null ? null : { ...saved, ...edits }), [saved, edits]);
+  const extra = React.useMemo(() => withEdits(savedExtra, extraEdits), [savedExtra, extraEdits]);
+  const discard = React.useCallback(() => {
+    setEdits({});
+    setExtraEdits({});
+  }, []);
+
   const [applying, setApplying] = React.useState(false);
   const [heldRebuild, setRebuild] = React.useState<HeldBanner | null>(null);
   const locale = useLocale();
@@ -337,34 +319,11 @@ export function useSettingsForm(): SettingsForm {
     setApplying(value);
   }, []);
 
-  const load = React.useCallback(async (signal?: AbortSignal): Promise<void> => {
-    const request = signal === undefined ? {} : { signal };
-    const fresh = normalize(await getSettings(request));
-    /* The option document rides along with the settings: the Advanced pane
-     * needs it, and the extras it carries are part of the same draft. A box
-     * without the route (an older lososd) still gets its settings — the
-     * pane then says the document is not served, and Apply writes the
-     * thirteen lines as before. */
-    let doc: OptionsResponse | null = null;
-    try {
-      doc = await getOptions(request);
-    } catch (error) {
-      if (isAbort(error) || isUnauthorized(error)) throw error;
-      doc = null;
-    }
-    // An answer that is not the document (a proxy's page, an older daemon's
-    // empty object) counts as no document, not as a broken form.
-    if (doc === null || !Array.isArray(doc.options) || !Array.isArray(doc.stray)) {
-      doc = { available: false, version: 0, options: [], stray: [], excluded: {} };
-    }
-    const lines = extrasOf(doc);
-    setSaved(fresh);
-    setDraft(fresh);
-    setOptions(doc);
-    setSavedExtra(lines);
-    setExtra_(lines);
-    setLoadError(null);
-  }, []);
+  /* The box's settings after a rebuild are the ones just applied. */
+  const reload = React.useCallback(async (): Promise<void> => {
+    await askAgain(settingsRead.key);
+    if (lastKept<BoxSettings>(settingsRead.key)?.error === null) discard();
+  }, [discard]);
 
   const handleStatus = React.useCallback(
     (status: StatusResponse) => {
@@ -404,7 +363,7 @@ export function useSettingsForm(): SettingsForm {
           say(statusMsg(status.message, "settings.form.doneMessage")),
           { settles: REBUILD_STATUS, keep: true },
         );
-        void load().catch((error: unknown) => setLoadError(describe(error)));
+        void reload();
         return;
       }
 
@@ -420,7 +379,7 @@ export function useSettingsForm(): SettingsForm {
 
       // idle: nothing is running, and nothing of ours ever was.
     },
-    [poller, load, setApplyingBoth],
+    [poller, reload, setApplyingBoth],
   );
 
   const handleUnauthorized = React.useCallback(() => {
@@ -440,35 +399,11 @@ export function useSettingsForm(): SettingsForm {
 
   React.useEffect(() => () => poller.stop(), [poller]);
 
-  /* First load, and the reload after a re-prompt. Gated on the token: with
-   * none, the shell has its unlock dialog up and a fetch would only be a 401
-   * against a box that is answering perfectly well. */
   React.useEffect(() => {
-    if (!signedIn) {
-      poller.stop();
-      setSaved(null);
-      setDraft(null);
-      setOptions(null);
-      setSavedExtra({});
-      setExtra_({});
-      setLoadError(null);
-      setApplyingBoth(false);
-      setRebuild(null);
-      return;
-    }
-
     const controller = new AbortController();
     let cancelled = false;
 
     void (async () => {
-      try {
-        await load(controller.signal);
-      } catch (error) {
-        if (cancelled || isAbort(error) || isUnauthorized(error)) return;
-        setLoadError(describe(error));
-        return;
-      }
-
       /* Pick up a rebuild that was already running when this page loaded.
        * Without it a reload mid-rebuild comes back as an idle form with
        * Apply live, and a second /api/apply can be fired on top of the one
@@ -507,7 +442,7 @@ export function useSettingsForm(): SettingsForm {
       cancelled = true;
       controller.abort();
     };
-  }, [signedIn, load, poller, setApplyingBoth]);
+  }, [poller, setApplyingBoth]);
 
   const runRebuild = React.useCallback(
     async (
@@ -551,26 +486,14 @@ export function useSettingsForm(): SettingsForm {
 
   const set = React.useCallback(
     <K extends keyof SettingsResponse>(key: K, value: SettingsResponse[K]) => {
-      setDraft((current) => (current === null ? current : { ...current, [key]: value }));
+      setEdits((current) => ({ ...current, [key]: value }));
     },
     [],
   );
 
   const setExtra = React.useCallback((name: string, raw: string | null) => {
-    setExtra_((current) => {
-      if (raw === null) {
-        if (!(name in current)) return current;
-        const { [name]: _dropped, ...rest } = current;
-        return rest;
-      }
-      return current[name] === raw ? current : { ...current, [name]: raw };
-    });
+    setExtraEdits((current) => ({ ...current, [name]: raw }));
   }, []);
-
-  const discard = React.useCallback(() => {
-    setDraft(saved);
-    setExtra_(savedExtra);
-  }, [saved, savedExtra]);
 
   const apply = React.useCallback(() => {
     const current = draftRef.current;
@@ -654,6 +577,7 @@ export function useSettingsForm(): SettingsForm {
   return {
     locked: !signedIn,
     ready: draft !== null,
+    fixed: gateway !== null,
     loadError,
     saved,
     draft,

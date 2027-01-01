@@ -14,6 +14,7 @@ use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
 mod coins;
 mod join;
 mod machines;
+mod manage;
 mod ranges;
 mod serve;
 mod serve_links;
@@ -23,6 +24,7 @@ mod t3code;
 mod usdc;
 mod usdc_chain;
 
+pub use manage::ManageOpts;
 pub use serve_links::EchOpts;
 pub use t3code::T3SecretOpts;
 
@@ -99,11 +101,8 @@ pub struct RoutesOpts {
 /// needed), so there is no tunnel handle here.
 ///
 /// The `mesh_*` fields are the `/cluster/join` half and are all
-/// optional. `modules/edge.nix` only appends their flags under
-/// `lib.optionals cfg.cluster.enable`, so an edge with
-/// `losos.edgeGateway.cluster.enable = false` parses exactly the arguments it always
-/// did and the join route answers 503 — the master-proxy half is untouched by
-/// the mesh existing.
+/// optional: without `losos.edgeGateway.cluster.enable` the edge gets none
+/// of their flags and the join route answers 503.
 #[derive(Debug, Clone, losos_fields::Fields)]
 #[fields(
     get(
@@ -115,6 +114,7 @@ pub struct RoutesOpts {
         tenants_file,
         mesh_agent_token_file,
         mesh_server_addr,
+        lan_swarm_file,
         engine_socket,
         jobs_file,
         compute_windows_file,
@@ -139,7 +139,8 @@ pub struct RoutesOpts {
         exit,
         tang,
         ech,
-        t3code
+        t3code,
+        sign_in
     ),
     copy(port_range, reconcile_interval, heartbeat_ttl),
     set(
@@ -148,6 +149,7 @@ pub struct RoutesOpts {
         heartbeat_ttl,
         engine_socket,
         jobs_file,
+        lan_swarm_file,
         market,
         onramp,
         inference,
@@ -166,7 +168,8 @@ pub struct RoutesOpts {
         ci_dir,
         hidden,
         exit,
-        t3code
+        t3code,
+        sign_in
     ),
     edit(market),
     take(market, onramp),
@@ -193,10 +196,10 @@ pub struct ServeOpts {
     /// read at request time rather than at boot so a rotated file needs no
     /// restart. `None` disables the join route.
     mesh_agent_token_file: Option<String>,
-    /// `https://<advertiseAddr>:2377` — the Docker Swarm manager endpoint the
-    /// appliance joins. Managers listen on port 2377; pointing at another port
-    /// fails at join time with no hint about which one was meant.
+    /// `<advertiseAddr>:2377`, the Swarm manager the appliance joins.
     mesh_server_addr: Option<String>,
+    /// The Swarm open to this network (`server::lan_swarm`), if it is.
+    lan_swarm_file: Option<String>,
     /// The mesh Docker's socket (`crate::engine`), `--engine-socket`.
     engine_socket: Option<std::path::PathBuf>,
     /// What rented jobs may ask for (`losos_jobs::Rules`); none without it.
@@ -281,22 +284,8 @@ pub struct ServeOpts {
     ech: Option<EchOpts>,
     /// T3 Code (`crate::t3code`). `None` unless `--t3code-socket` was given.
     t3code: Option<crate::t3code::T3Opts>,
-}
-
-/// `serve --manage-key-file FILE [--manage-ui DIR] [--manage-traefik-metrics URL]`.
-#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
-#[fields(get, build)]
-pub struct ManageOpts {
-    /// The key the page signs in with: 64 hex characters, 0600, made on the
-    /// first start if missing and shown on the gateway's console.
-    key_file: String,
-    /// The built admin UI, whose `manage/index.html` is the page. `None`
-    /// serves only the JSON routes.
-    ui_dir: Option<String>,
-    /// Traefik's Prometheus endpoint (`losos.edgeGateway.traefikMetricsPort`), read
-    /// every minute for the Statistics page (`crate::stats`). `None` leaves
-    /// the page empty.
-    traefik_metrics: Option<String>,
+    /// Which box an account is on (`crate::sign_in`). `None` without `--sign-in-boxes`.
+    sign_in: Option<crate::sign_in::SignInOpts>,
 }
 
 /// `passport` options: what a gateway's owner runs on their own machine
@@ -362,7 +351,9 @@ pub enum PassportOpts {
         tls_names_file,
         hive_file,
         candidates_file,
-        refused_file
+        refused_file,
+        people_file,
+        lan_name
     ),
     copy(heartbeat_interval),
     set(
@@ -370,7 +361,9 @@ pub enum PassportOpts {
         managed_file,
         llm_lend_file,
         tls_ready_file,
-        hive_file
+        hive_file,
+        people_file,
+        lan_name
     ),
     build
 )]
@@ -389,8 +382,8 @@ pub struct AnnounceOpts {
     /// heartbeat and sent along so a local edge can forward it. Missing or
     /// empty sends none.
     relay_pass_file: Option<String>,
-    /// `--managed-file`: lososd's marker that the owner lets this edge
-    /// manage the box (present means yes), re-read on every heartbeat.
+    /// `--managed-file`: lososd's marker that the box joined this
+    /// edge, which manages it (present means yes), re-read on every heartbeat.
     managed_file: Option<String>,
     /// `--llm-lend-file`: the MiB this box lends to AI models, as decimal
     /// text, present only while its llama.cpp RPC server runs
@@ -415,6 +408,10 @@ pub struct AnnounceOpts {
     /// `--refused-file`: the hostname `/register` refused (409), for lososd to draw
     /// another (`backend/src/host_name/clash.rs`).
     refused_file: Option<String>,
+    /// `--people-file`, `--lan-name`: this box's accounts and its `.local`
+    /// name, for the edge's sign-in address (`crate::sign_in`).
+    people_file: Option<String>,
+    lan_name: Option<String>,
 }
 
 /// `join` options. Runs once per boot on the appliance, from
@@ -593,6 +590,8 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
             hive_file: arg(&rest, "--hive-file").map(str::to_string),
             candidates_file: arg(&rest, "--candidates-file").map(str::to_string),
             refused_file: arg(&rest, "--refused-file").map(str::to_string),
+            people_file: arg(&rest, "--people-file").map(str::to_string),
+            lan_name: arg(&rest, "--lan-name").map(str::to_string),
         })),
         "ech-key" => Ok(Mode::EchKey(EchOpts::new(
             req(&rest, "--key-file")?.to_string(),

@@ -72,7 +72,7 @@ await check('an app is started from a page of another one, and the focus is in i
   await page.close();
 });
 
-await check('it crosses into LosOS Cloud, a page of its own, and there runs in place', async () => {
+await check('it goes to LosOS Cloud, and there runs in place', async () => {
   const { page, errors } = await open('/');
   await (await openPalette(page)).fill('new folder');
   await option(page, /^New folder/).click();

@@ -26,6 +26,8 @@ export interface LineComment {
   resolved: boolean;
   resolved_by: Login | null;
   created_at: string;
+  /** When its words were last changed. */
+  edited_at: string | null;
 }
 
 export interface Reviewer {
@@ -36,6 +38,8 @@ export interface Reviewer {
   commit_id: string | null;
   previous: string | null;
   requested: boolean;
+  /** Whether `CODEOWNERS` names them for a file it changes. */
+  code_owner: boolean;
 }
 
 export interface AiReviewSetting {

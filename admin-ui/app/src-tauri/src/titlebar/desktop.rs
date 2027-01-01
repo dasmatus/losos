@@ -4,7 +4,7 @@
 
 use base64::Engine;
 use gtk::prelude::*;
-use tauri::WebviewWindow;
+use tauri::AppHandle;
 
 use super::compositor::Compositor;
 use super::Titlebar;
@@ -74,14 +74,14 @@ impl Desktop {
     }
 
     /// Follow a change of the button layout or the icon theme.
-    pub(crate) fn follow(window: &WebviewWindow) {
+    pub(crate) fn follow(app: &AppHandle) {
         let Some(settings) = gtk::Settings::default() else {
             return;
         };
         for name in ["gtk-decoration-layout", "gtk-icon-theme-name"] {
-            let window = window.clone();
+            let app = app.clone();
             settings.connect_notify_local(Some(name), move |_, _| {
-                Desktop::titlebar().change(&window);
+                Desktop::titlebar().change(&app);
             });
         }
     }

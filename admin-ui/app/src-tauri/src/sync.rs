@@ -16,38 +16,39 @@ use crate::approval::Session;
 use crate::desk::Desk;
 use crate::menu::Menus;
 use crate::place::Place;
+#[cfg(desktop)]
+use crate::sandbox::Sandbox;
 use crate::setup::Setup;
 use crate::terminal::Terminal;
 use crate::Failure;
-#[cfg(mobile)]
-use crate::{saved, Shared};
 
 #[cfg(desktop)]
 mod computer;
+#[cfg(desktop)]
+mod every;
 #[cfg(mobile)]
 mod phone;
 #[cfg(desktop)]
-pub use computer::Alone;
+pub(crate) use every::{Every, Kept};
 
 pub(crate) struct Sync;
 
 impl Sync {
-    /// Follow the folder of whichever box is open, and on a phone go on with
-    /// what was synced when the app was last open.
-    pub(crate) fn start(window: &WebviewWindow) {
+    /// Go on with what was synced when the app was last open, and follow the
+    /// folder of whichever box is open now.
+    pub(crate) fn start(app: &AppHandle) {
         #[cfg(mobile)]
-        for kept in saved::load(&window.state::<Shared>().boxes) {
-            if let Ok(syncing) = Sync::with(window.app_handle(), kept.url()) {
-                if syncing.folder().wanted() {
-                    Sync::keep_going(window, &syncing);
-                }
-            }
-        }
-        let window = window.clone();
+        Sync::go_on(app);
+        let app = app.clone();
         std::thread::spawn(move || {
             let mut last = Status::default();
             loop {
+                #[cfg(desktop)]
+                crate::resident::Resident::refresh(&app);
                 std::thread::sleep(Duration::from_secs(1));
+                let Some(window) = app.get_webview_window("main") else {
+                    continue;
+                };
                 let now = Sync::status(&window).unwrap_or_default();
                 if now != last {
                     last = now;
@@ -62,7 +63,12 @@ impl Sync {
         let lost = |error: tauri::Error| Problem::new("losos::sync::folder", error.to_string());
         let private = app.path().app_data_dir().map_err(lost)?;
         #[cfg(desktop)]
-        let folder = Folder::of(url, &std::env::vars().collect(), None)?;
+        let folder = if Sandbox::here() {
+            let usual = Sandbox::folder(&app.path().home_dir().map_err(lost)?, url);
+            Folder::within(&private.join("sync"), url, None, &usual)?
+        } else {
+            Folder::of(url, &std::env::vars().collect(), None)?
+        };
         #[cfg(mobile)]
         let folder = {
             let usual = Sync::usual(app).map_err(lost)?;
@@ -95,6 +101,8 @@ impl Sync {
         }
         let status = syncing.folder().status();
         let said = Sync::said(&status, syncing.folder().wanted());
+        #[cfg(not(target_os = "android"))]
+        let said = Sync::and_stays(window, said);
         let _ = window.eval(format!("window.__LOSOS_APP__?.sync({said})"));
         Menus::sync(window, &said);
     }
@@ -137,7 +145,8 @@ impl Sync {
         let (place, syncing) = Sync::here(window).ok_or_else(nowhere)?;
         if !on {
             syncing.folder().want(false)?;
-            return Sync::rest(window, &syncing);
+            Sync::rest(window, &syncing);
+            return Ok(());
         }
         let session = Session::of(window, place.url())
             .ok_or_else(|| Failure::new("losos::app::session", "Sign in to the box first"))?;

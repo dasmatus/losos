@@ -2,7 +2,7 @@
 // fallback only for a tool that is missing and only when Nix is installed.
 // The LosOS flake is never evaluated.
 import { spawnSync } from "node:child_process";
-import { accessSync, constants as fsConstants, existsSync } from "node:fs";
+import { accessSync, chmodSync, constants as fsConstants, copyFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { die } from "./ui.ts";
 
@@ -48,7 +48,7 @@ export function toolOutput(cmd: string, ...args: string[]): string {
   return (p.stdout ?? "").trim();
 }
 
-export type Firmware = { code?: string; vars?: string; bios?: string };
+type Firmware = { code?: string; vars?: string; bios?: string };
 
 function standardFirmware(): Firmware | null {
   const pairs = [
@@ -83,8 +83,18 @@ function nixFirmware(): Firmware {
   die("nix shell nixpkgs#OVMF gave no OVMF_CODE.fd/OVMF_VARS.fd under fv/");
 }
 
-export function firmware(): Firmware {
-  return standardFirmware() ?? nixFirmware();
+// QEMU's arguments for UEFI, with this VM's own variables kept at `vars`.
+export function firmwareArgs(vars: string): string[] {
+  const fw = standardFirmware() ?? nixFirmware();
+  if (fw.bios) return ["-bios", fw.bios];
+  if (!existsSync(vars)) {
+    copyFileSync(fw.vars as string, vars);
+    chmodSync(vars, 0o644);
+  }
+  return [
+    "-drive", `if=pflash,format=raw,unit=0,readonly=on,file=${fw.code}`,
+    "-drive", `if=pflash,format=raw,unit=1,file=${vars}`,
+  ];
 }
 
 export function haveKvm(): boolean {

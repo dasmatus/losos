@@ -7,11 +7,15 @@
 //!     linked to it, and moves an issue nobody started to In Review (the
 //!     project's first started state when it has no In Review). When it is
 //!     merged, the issues it said it closes move to Done.
+//!   * `Replaces #12` closes pull request 12 as well, with a comment that
+//!     links to what replaced it, when its author or a code owner of its
+//!     files wrote so. The issue made for it goes on with the new one.
 //!
 //! The pusher or the pull request's author must be able to read the issue
 //! to link it and to write it to close it. The work runs on a thread of its
 //! own: a push never waits for it.
 
+mod merged;
 mod resolve;
 
 use super::store::{Actor, Change, Mention, Ticket};
@@ -19,11 +23,14 @@ use super::Category;
 use crate::forge::auth::Caller;
 use crate::forge::db::{Permission, Repo, User};
 use crate::forge::events::{self, Event};
+use crate::forge::pulls::Replaced;
 use crate::forge::server::State;
 use actix_web::web;
+use losos_forge_core::pulls::Replacement;
 use losos_forge_core::tracker::records::WorkflowState;
 use losos_forge_core::tracker::refs::Reference;
-use resolve::Resolve;
+use merged::Merged;
+pub(crate) use resolve::Resolve;
 use std::sync::mpsc;
 
 /// How many commits of one push are read for references.
@@ -124,11 +131,17 @@ fn pushed(
     for c in commits.iter().rev() {
         let message = format!("{}\n\n{}", c.subject(), c.body());
         for reference in Reference::all_in(&message) {
-            let (target, closes) = reference.into_parts();
-            let Some((t, p)) = Resolve::resolve(state, repo, &target, &caller)? else {
+            if on_default {
+                let old = Replaced::named(state, repo, &reference)?;
+                if let Some(old) = old.filter(|old| old.may_go(state, pusher).unwrap_or(false)) {
+                    let with = Replacement::Commit(c.sha().clone());
+                    old.close(state, pusher, (repo, &with))?;
+                }
+            }
+            let Some((t, p)) = Resolve::resolve(state, repo, &reference, &caller)? else {
                 continue;
             };
-            let closes = closes && on_default && p >= Permission::Write;
+            let closes = reference.closes() && on_default && p >= Permission::Write;
             state.store().add_link(
                 t.id(),
                 repo.id(),
@@ -166,12 +179,11 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
             let refs = Reference::of_pull(pr.title(), pr.body(), pr.head_branch().as_deref());
             let mut linked = false;
             for reference in refs {
-                let (target, closes) = reference.into_parts();
-                let Some((t, p)) = Resolve::resolve(state, repo, &target, &caller)? else {
+                let Some((t, p)) = Resolve::resolve(state, repo, &reference, &caller)? else {
                     continue;
                 };
                 linked = true;
-                let closes = closes && p >= Permission::Write;
+                let closes = reference.closes() && p >= Permission::Write;
                 state.store().add_link(
                     t.id(),
                     repo.id(),
@@ -205,25 +217,7 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
                     .open()?;
             }
         }
-        "merged" => {
-            let merger = pr
-                .merged_by()
-                .as_deref()
-                .and_then(|m| state.store().user(m).ok().flatten())
-                .map(|u| Actor::of(&u))
-                .unwrap_or(actor);
-            for id in state.store().closed_by_pull(repo.id(), number)? {
-                if let Some(t) = state.store().ticket_by_id(id)? {
-                    if close(state, &t, &merger)? {
-                        tracing::info!(
-                            issue = t.key().as_str(),
-                            pull = number,
-                            "a merged pull request closed an issue"
-                        );
-                    }
-                }
-            }
-        }
+        "merged" => Merged::new(state, repo, &pr).settle(&author)?,
         _ => {}
     }
     Ok(())

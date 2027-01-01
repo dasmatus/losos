@@ -1,4 +1,5 @@
 import * as React from "react";
+import { RowButton } from "@/components/ui/row-button";
 import { KeylineIcon } from "@/lib/icon";
 
 import { cn } from "@/lib/utils";
@@ -91,17 +92,16 @@ export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProp
         const unfolded = open.has(f.path);
         return (
           <li key={`d:${f.path}`}>
-            <button
-              type="button"
+            <RowButton
+              className="gap-1.5 px-1.5 py-1"
               aria-expanded={unfolded}
               onClick={() => toggle(f.path)}
-              className="flex w-full items-center gap-1.5 rounded-control px-1.5 py-1 text-left text-[13px] text-muted hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
               data-tree-folder={f.path}
             >
               <KeylineIcon icon={unfolded ? ArrowDown : ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <KeylineIcon icon={FolderIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <span className="min-w-0 truncate">{f.name}</span>
-            </button>
+            </RowButton>
             {unfolded && list(f, depth + 1)}
           </li>
         );

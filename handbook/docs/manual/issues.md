@@ -23,7 +23,10 @@ A repository gets its own project the first time someone opens its
 **Issues**. LosOS Repos makes the key from the repository's name, and the project's
 issue numbers are the repository's: `BT-12` and `backup-tool#12` are the same
 issue. A project can also exist without a repository, for work that
-is not code. **New project** in the sidebar makes one. A project is either
+is not code. **New board** on **All issues** and in the sidebar makes one,
+then opens its board with a new issue ready to fill in. While the box has no
+project, the issue lists show **New board** in place of **New issue**, since
+an issue needs a project to be in. A project is either
 private, open only to the people added to it and to whoever may see its
 repository, or open to everyone with an account on the box, who may then
 also change its issues.
@@ -55,6 +58,19 @@ priority, person, label or cycle, every comment, and the commits and pull
 requests that named it.
 
 ![Issue SL-7 opened beside the list: its status, priority, assignee, label, cycle, estimate and repository, Break it down, the sub-issues and a comment box.](../img/git-issue.png)
+
+### Writing a comment
+
+The box under an issue is the one from [LosOS Chat](./chat.md). Type and
+press `Enter` to comment, or `Shift+Enter` for a new line. Beside the text:
+
+- the paperclip adds files from your computer, up to 100 MiB each. You can
+  also drop files on the box or paste them;
+- the cloud adds files from LosOS Cloud, and the smiley opens the emoji picker;
+- the microphone records a voice message. Press it again to post it.
+
+Whoever may see the project may open its files. A new issue and the
+description use the same box, but `Ctrl+Enter` saves.
 
 ## Lists, the board and views
 
@@ -122,7 +138,17 @@ In Review if nobody had started it, and when the pull request is merged, the
 issues it says it closes move to Done. A branch named after an issue, such
 as `bt-12-free-space`, names it too.
 
-Only people who may change an issue can close it this way.
+`replace`, `replaces` and `replaced` are closing words too, and they also
+close pull requests. When a pull request that says `Replaces #12` is merged,
+or a commit that says so is pushed to the main branch, pull request 12 is closed
+without merging, with a comment that links to what replaced it. If LosOS Repos
+had made an issue for pull request 12, the new pull request takes it over.
+
+Only people who may change an issue can close it this way. A pull request
+can be replaced only by the person who opened it, or by a
+[code owner](./losos-repos.md#code-owners) of every file it changes. Anyone
+else's `Replaces` leaves it open. What counts is who wrote the word, not who
+merges; for a commit pushed to the main branch, it is who pushed.
 
 ## With the other apps
 

@@ -11,25 +11,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { clusterLeave, clusterSet } from "@/graph/manage/cluster";
 import type { GatewayCluster } from "@/graph/manage/cluster-types";
-import { boxForget, gateway, uplinkClear, uplinkSet } from "@/graph/manage/gateway";
-import type { Gateway, GatewayHub, GatewayMainRow, GatewayPassport, GatewayUplink } from "@/graph/manage/gateway-types";
+import { boxForget, uplinkClear, uplinkSet } from "@/graph/manage/gateway";
+import type { GatewayHub, GatewayMainRow, GatewayPassport, GatewayUplink } from "@/graph/manage/gateway-types";
 import { settingsDraft } from "@/graph/manage/settings";
 import type { EdgeMarketSettingsInput, EdgeSettings, EdgeSettingsInput, GatewayEdge } from "@/graph/manage/settings-types";
-import { ApiError, claimGateway, isAbort } from "@/lib/api";
+import { ApiError, claimGateway } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
 import { Alert as AlertIcon } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { FieldError } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
+import { usePageRead } from "@/screens/settings/box-read";
+import { gatewayRead } from "./reads";
+import { HintedLabel } from "./hinted-label";
 
 /* The gateway's own settings (edge/registrar/src/server/manage/gateway.rs).
  * A gateway has no console login and no SSH, so this page is the only place
  * its owner sets it up: who owns it (their signed settings), the hub it
  * relays through, and the boxes that enrolled on first contact. */
-
-type State =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string }
-  | { kind: "ready"; settings: Gateway };
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : "";
@@ -37,31 +37,8 @@ function message(error: unknown): string {
 
 export function GatewaySection() {
   const t = useT();
-  const [state, setState] = React.useState<State>({ kind: "loading" });
-  const [round, setRound] = React.useState(0);
-  const reload = React.useCallback(() => setRound((n) => n + 1), []);
+  const { state, refresh: reload } = usePageRead(gatewayRead);
 
-  React.useEffect(() => {
-    const controller = new AbortController();
-    gateway({ signal: controller.signal })
-      .then((settings) => setState({ kind: "ready", settings }))
-      .catch((error: unknown) => {
-        if (isAbort(error)) return;
-        setState({ kind: "failed", message: message(error) });
-      });
-    return () => controller.abort();
-  }, [round]);
-
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <div className="flex items-center gap-2.5 text-[13px] text-muted">
-          <Spinner size={16} label={t("manage.gateway.loading")} />
-          {t("manage.gateway.loading")}
-        </div>
-      </PaneSection>
-    );
-  }
   if (state.kind === "failed") {
     // An edge older than these routes answers 404: show the boxes only.
     return null;
@@ -73,14 +50,15 @@ export function GatewaySection() {
         <Group>
           <Row>
             <RowText title={t("manage.gateway.name")} />
-            <span className="text-[13px] text-muted">{settings.name}</span>
+            <span className="text-[13px] text-ink">{settings.name}</span>
           </Row>
           {settings.passport !== null && <Passport passport={settings.passport} onClaimed={reload} />}
         </Group>
         <GroupCaption>{t("manage.gateway.noShell")}</GroupCaption>
       </PaneSection>
       {settings.edge !== null && (
-        <EdgeSettingsGroup edge={settings.edge} claimed={settings.passport?.claimed ?? false} />
+        // Its fields start from these settings, so newer ones start it anew.
+        <EdgeSettingsGroup key={JSON.stringify(settings.edge)} edge={settings.edge} claimed={settings.passport?.claimed ?? false} />
       )}
       {settings.uplink !== null && <Uplink uplink={settings.uplink} onChange={reload} />}
       {settings.cluster !== null && <Cluster joined={settings.cluster.joined} onChange={reload} />}
@@ -113,14 +91,14 @@ function Passport({
           }
         />
         {passport.owner !== null ? (
-          <span className="truncate text-[13px] text-muted">{passport.owner.userId}</span>
+          <span className="truncate text-[13px] text-ink">{passport.owner.userId}</span>
         ) : (
           <Badge variant="neutral">{t("manage.gateway.noOwner")}</Badge>
         )}
       </Row>
       <Row>
         <RowText title={t("manage.gateway.edgeKey")} hint={t("manage.gateway.edgeKeyDetail")} />
-        <code className="max-w-[45%] truncate font-mono text-[12px] text-muted" title={passport.edgeKey}>
+        <code className="max-w-[45%] truncate font-mono text-[12px] text-ink" title={passport.edgeKey}>
           {passport.edgeKey}
         </code>
       </Row>
@@ -213,9 +191,7 @@ function ClaimForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
       <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)} noValidate>
         <div>
           <p className="mb-1.5 text-[13px]">
-            <label htmlFor={settingsId} className="font-medium">
-              {t("manage.gateway.settingsLabel")}
-            </label>
+            <Label htmlFor={settingsId}>{t("manage.gateway.settingsLabel")}</Label>
             {pickFile(settingsFileId, "gateway-settings-file", setSettings, ".txt,.asc,.md,.json,text/plain,application/json")}
           </p>
           <Textarea
@@ -229,9 +205,7 @@ function ClaimForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
         </div>
         <div>
           <p className="mb-1.5 text-[13px]">
-            <label htmlFor={signatureId} className="font-medium">
-              {t("manage.gateway.signatureLabel")}
-            </label>
+            <Label htmlFor={signatureId}>{t("manage.gateway.signatureLabel")}</Label>
             {pickFile(signatureFileId, "gateway-signature-file", setSignature, ".txt,.asc,.sig,text/plain,application/pgp-signature")}
           </p>
           <Textarea
@@ -245,9 +219,7 @@ function ClaimForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
           />
         </div>
         {problem !== null && (
-          <p role="alert" className="text-[12.5px] leading-snug text-crit">
-            {problem}
-          </p>
+          <FieldError>{problem}</FieldError>
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
@@ -370,9 +342,7 @@ function EdgeSettingsGroup({
     bounds: { min?: number; max?: number } = {},
   ) => (
     <div>
-      <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
-        {label}
-      </label>
+      <HintedLabel htmlFor={`${base}-${key}`} hint={hint(imageDefault)}>{label}</HintedLabel>
       <Input
         id={`${base}-${key}`}
         type="number"
@@ -384,15 +354,12 @@ function EdgeSettingsGroup({
         onChange={(event) => set(key, event.target.value)}
         className="w-full"
       />
-      <p className="mt-1 text-[12px] leading-snug text-muted">{hint(imageDefault)}</p>
     </div>
   );
 
   const textField = (key: "currency", label: string, imageDefault: string | null | undefined, placeholder?: string) => (
     <div>
-      <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
-        {label}
-      </label>
+      <HintedLabel htmlFor={`${base}-${key}`} hint={hint(imageDefault)}>{label}</HintedLabel>
       <Input
         id={`${base}-${key}`}
         value={form[key]}
@@ -402,7 +369,6 @@ function EdgeSettingsGroup({
         onChange={(event) => set(key, event.target.value)}
         className="w-full"
       />
-      <p className="mt-1 text-[12px] leading-snug text-muted">{hint(imageDefault)}</p>
     </div>
   );
 
@@ -417,7 +383,7 @@ function EdgeSettingsGroup({
       <Group>
         {!claimed ? (
           <StackRow last>
-            <p className="text-[13px] text-muted">{t("manage.edge.claimFirst")}</p>
+            <p className="text-[13px] text-ink">{t("manage.edge.claimFirst")}</p>
           </StackRow>
         ) : (
           <StackRow last>
@@ -452,9 +418,7 @@ function EdgeSettingsGroup({
                   })}
                   {textField("currency", t("manage.edge.currency"), marketDefaults?.currency, "usd")}
                   <div>
-                    <label htmlFor={`${base}-direct_pay`} className="mb-1.5 block text-[13px] font-medium">
-                      {t("manage.edge.directPay")}
-                    </label>
+                    <Label htmlFor={`${base}-direct_pay`} className="mb-1.5 block">{t("manage.edge.directPay")}</Label>
                     <NativeSelect
                       id={`${base}-direct_pay`}
                       value={form.direct_pay}
@@ -469,9 +433,7 @@ function EdgeSettingsGroup({
                 </div>
               </fieldset>
               {problem !== null && (
-                <p role="alert" className="text-[12.5px] leading-snug text-crit">
-                  {problem}
-                </p>
+                <FieldError>{problem}</FieldError>
               )}
               {draft !== null && (
                 <div data-testid="edge-settings-draft">
@@ -626,9 +588,7 @@ function UplinkForm({
     const Field = options.mono === true ? MonoInput : Input;
     return (
       <div>
-        <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
-          {label}
-        </label>
+        <Label htmlFor={`${base}-${key}`} className="mb-1.5 block">{label}</Label>
         <Field
           id={`${base}-${key}`}
           value={value}
@@ -731,13 +691,13 @@ function Cluster({ joined, onChange }: { joined: GatewayCluster | null; onChange
               </Row>
             ))}
             <StackRow last>
-              <p className="mb-2 text-[13px] text-muted">{t("manage.cluster.addAnother")}</p>
+              <p className="mb-2 text-[13px] text-ink">{t("manage.cluster.addAnother")}</p>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]" data-testid="cluster-join-line">
-                <dt className="text-muted">{t("manage.cluster.name")}</dt>
+                <dt className="text-ink">{t("manage.cluster.name")}</dt>
                 <dd>{joined.name}</dd>
-                <dt className="text-muted">{t("manage.cluster.secret")}</dt>
+                <dt className="text-ink">{t("manage.cluster.secret")}</dt>
                 <dd className="break-all font-mono">{joined.secret}</dd>
-                <dt className="text-muted">{t("manage.cluster.address")}</dt>
+                <dt className="text-ink">{t("manage.cluster.address")}</dt>
                 <dd className="break-all">{joined.url}</dd>
               </dl>
             </StackRow>
@@ -792,9 +752,7 @@ function ClusterForm({ joining, onCancel, onSaved }: { joining: boolean; onCance
     const Field = mono ? MonoInput : Input;
     return (
       <div>
-        <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
-          {label}
-        </label>
+        <Label htmlFor={`${base}-${key}`} className="mb-1.5 block">{label}</Label>
         <Field
           id={`${base}-${key}`}
           value={value}
@@ -848,7 +806,7 @@ function MainCluster({ rows }: { rows: GatewayMainRow[] }) {
               title={r.gateway === "" ? r.site : `${r.site} · ${r.gateway}`}
               detail={r.cluster !== null ? t("manage.main.inCluster", { cluster: r.cluster }) : undefined}
             />
-            <span className="text-[13px] text-muted">{t("manage.main.boxes", { count: r.boxes })}</span>
+            <span className="text-[13px] text-ink">{t("manage.main.boxes", { count: r.boxes })}</span>
           </Row>
         ))}
       </Group>

@@ -30,7 +30,6 @@ import { FieldError } from "@/components/ui/field";
 import { HelpLink } from "@/components/ui/help-link";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import type { AccessExpiry, AccessKey, AccessResponse, AccessScope, AccessToken } from "@/lib/api";
 import { intlTag, type MessageKey } from "@/lib/i18n";
@@ -83,21 +82,9 @@ const EXPIRIES: { id: string; days: AccessExpiry; label: MessageKey }[] = [
 
 export function AccessPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const access = useAccess(!locked);
+  const access = useAccess();
   const { state } = access;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("access.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable") {
     return (
       <PaneSection data-testid="access-unavailable">
@@ -192,7 +179,7 @@ function KeysSection({ keys }: { keys: AccessKey[] }) {
               <div className="flex items-baseline justify-between gap-3">
                 <div className="min-w-0">
                   {key.userIds.length === 0 ? (
-                    <p className="text-sm text-muted">{t("access.keys.noUserId")}</p>
+                    <p className="text-sm text-ink">{t("access.keys.noUserId")}</p>
                   ) : (
                     key.userIds.map((uid) => (
                       <p key={uid} className="truncate text-sm leading-snug text-ink">
@@ -202,12 +189,12 @@ function KeysSection({ keys }: { keys: AccessKey[] }) {
                   )}
                 </div>
                 {key.created !== null && (
-                  <span className="shrink-0 text-[12.5px] text-muted">
+                  <span className="shrink-0 text-[12.5px] text-ink">
                     {t("access.keys.created", { date: day(key.created) })}
                   </span>
                 )}
               </div>
-              <p className="numeric text-[12.5px] break-words text-muted tabular-nums select-all">
+              <p className="numeric text-[12.5px] break-words text-ink tabular-nums select-all">
                 {groupHex(key.fingerprint)}
               </p>
             </StackRow>
@@ -319,7 +306,7 @@ function TokensSection({
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-muted">{label}</dt>
+      <dt className="text-ink">{label}</dt>
       <dd className="truncate text-ink">{children}</dd>
     </div>
   );
@@ -467,7 +454,7 @@ function NewTokenSection({
           </FieldRow>
           <Row last className="flex-wrap justify-end">
             {reason !== undefined && (
-              <p className="mr-auto text-[12.5px] leading-snug text-muted">{reason}</p>
+              <p className="mr-auto text-[12.5px] leading-snug text-ink">{reason}</p>
             )}
             {error !== null && (
               <FieldError className="mr-auto" data-testid="access-error">

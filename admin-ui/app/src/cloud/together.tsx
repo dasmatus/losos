@@ -11,8 +11,8 @@
  * over the selection (cloud/quick-text.tsx).
  *
  * The menu is built by plain functions (lib/context-menu.ts), so the AI's
- * dialog lives in <CloudTogether>, mounted once beside the app, and the
- * menu item asks it to open. */
+ * dialog and the router live in <CloudTogether>, mounted once in the app,
+ * and the menu items ask it. */
 
 import * as React from "react";
 
@@ -22,6 +22,7 @@ import { readCloudText, textual } from "@/lib/cloud-files";
 import { addMenuItems } from "@/lib/context-menu";
 import { addQuickActions } from "@/lib/quick-actions";
 import { t } from "@/lib/i18n";
+import { useSiteGo } from "@/lib/site";
 import { canHandTo, canMakeIssue, chatShareHref, composeMailHref, issueTitleFrom, newIssueHref, openFileHref, quotedFrom } from "@/lib/intents";
 import type { Entry } from "./api";
 import { CirclePlus, Mail, Message, WandSparkles } from "@keyline-icons/react";
@@ -34,6 +35,7 @@ const READ_BYTES = 4 * 1024 * 1024;
 
 let aiReady = false;
 let askAbout: ((entry: Entry) => void) | null = null;
+let goTo: ((href: string) => void) | null = null;
 
 addMenuItems("cloud.entry", (entries) => {
   const files = entries.filter((e) => !e.dir);
@@ -47,7 +49,7 @@ addMenuItems("cloud.entry", (entries) => {
       label: t("together.send.mail"),
       icon: Mail,
       hidden: !sendable || !canHandTo("mail"),
-      onSelect: () => window.location.assign(composeMailHref({ attach: paths })),
+      onSelect: () => goTo?.(composeMailHref({ attach: paths })),
     },
     {
       id: "send-chat",
@@ -118,6 +120,14 @@ addQuickActions("text.selection", ({ text, path }) => [
  *  and draws the AI's dialog when a file's menu asks for it. */
 export function CloudTogether() {
   const [entry, setEntry] = React.useState<Entry | null>(null);
+  const go = useSiteGo();
+
+  React.useEffect(() => {
+    goTo = go;
+    return () => {
+      goTo = null;
+    };
+  }, [go]);
 
   React.useEffect(() => {
     // `shared` decides the Mail and Chat items; nothing else here needs it.

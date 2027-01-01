@@ -3,27 +3,15 @@
 
 import type { Page, Route } from 'playwright';
 import type { StoreItem, StoreList } from '../src/store/types.ts';
+import { deployedApp, deployedService } from './deployed-fixtures.ts';
 import { stubStoreApi } from './store-stub.ts';
 
 const json = (route: Route, body: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
-/** GET /api/apps: one app that runs. */
-const boxApps = () => ({
-  available: true,
-  apps: [
-    {
-      release: 'vaultwarden',
-      kind: 'compose',
-      title: 'Vaultwarden',
-      runAs: 'notshared',
-      frontPort: 30000,
-      appPort: 8080,
-      phase: 'running',
-      message: null,
-      updatedAt: 1791451800,
-    },
-  ],
+/** GET /api/services: an app and a service that run. */
+const deployed = () => ({
+  services: [deployedApp('vaultwarden', { name: 'Vaultwarden', frontPort: 30000 }), deployedService('installed-2', 'Jellyfin')],
 });
 
 /** GET /api/user-apps: one app the owner made. */
@@ -39,7 +27,7 @@ const service = (name: string, category: string, summary: string): StoreItem => 
     kind: 'service',
     name,
     summary,
-    source: 'Docker Hub',
+    source: 'awesome-selfhosted',
     publisher: slug,
     category,
     installRef: `${slug}/${slug}:latest`,
@@ -47,10 +35,10 @@ const service = (name: string, category: string, summary: string): StoreItem => 
 };
 
 const more = (): StoreItem[] => [
-  service('Immich', 'media', 'Back up and browse photos and videos.'),
-  service('Paperless-ngx', 'files', 'Scan, index and search paper documents.'),
+  service('Audiobookshelf', 'media', 'Stream your own audiobooks and podcasts.'),
+  service('FreshRSS', 'reading', 'Read the feeds of the sites you follow.'),
   service('Navidrome', 'media', 'Stream your own music collection.'),
-  service('Uptime Kuma', 'automation', 'Watch your sites and tell you when one is down.'),
+  service('changedetection.io', 'automation', 'Watch web pages and tell you what changed.'),
 ];
 
 const template = (slug: string, category: string, name: string, summary: string, country: string): StoreItem => ({
@@ -82,7 +70,7 @@ const list = (path: string, answer: StoreList): StoreList => {
 
 /** Answers every request the Store's pages make. */
 export async function stubStorePages(page: Page): Promise<void> {
-  await page.route('**/api/apps', (route) => json(route, boxApps()));
+  await page.route('**/api/services', (route) => json(route, deployed()));
   await page.route('**/api/user-apps', (route) => json(route, madeApps()));
   await stubStoreApi(page, { list });
 }

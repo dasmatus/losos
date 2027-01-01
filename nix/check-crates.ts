@@ -19,6 +19,7 @@
 //   the root carries the one Cargo.lock, and no crate carries its own
 //   every member takes the workspace's version, which is the release in
 //   nix/version.nix, in Cargo.toml, Cargo.lock and the app's tauri.conf.json
+//   Cargo.lock has every crate its dependency lists name by version
 
 import { CrateVersion } from "../.github/scripts/crate-version.ts";
 import { readVersion } from "../.github/scripts/sync-version.ts";
@@ -103,7 +104,9 @@ const shared = CrateVersion.ofWorkspace(rootToml);
 if (shared !== release) errors.push(`Cargo.toml's workspace version is ${shared}, and nix/version.nix says ${release}`);
 const app = CrateVersion.ofApp(await Bun.file(`${root}admin-ui/app/src-tauri/tauri.conf.json`).text());
 if (app !== release) errors.push(`tauri.conf.json says ${app}, and nix/version.nix says ${release}`);
-const locked = CrateVersion.ofLock(await Bun.file(`${root}Cargo.lock`).text());
+const lock = await Bun.file(`${root}Cargo.lock`).text();
+for (const missing of CrateVersion.missingInLock(lock)) errors.push(`Cargo.lock asks for ${missing}, which it does not have; run \`cargo update --workspace\``);
+const locked = CrateVersion.ofLock(lock);
 for (const dir of manifestDirs) {
   const toml = await Bun.file(`${root}${dir}/Cargo.toml`).text();
   if (!CrateVersion.inherits(toml)) errors.push(`${dir}/Cargo.toml needs \`version.workspace = true\``);

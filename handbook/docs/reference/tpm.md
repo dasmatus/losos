@@ -96,13 +96,12 @@ its own network to open the disk (next section). The
 On a machine with a TPM2 chip, the installer's screen asks right after the
 firmware menu, before anything is erased:
 
-| Key | Choice                                 | What it does                                                                        |
-| --- | -------------------------------------- | ----------------------------------------------------------------------------------- |
-| 1   | Automatic                              | The installer decides, as below.                                                    |
-| 2   | The TPM chip                           | The disk key is sealed to the chip alone.                                           |
-| 3   | The TPM chip and a Tang server at home | The screen then asks for the server. See [below](#opening-the-disk-only-at-home).   |
-| 4   | A key on the boot partition            | No protection for a disk that leaves the house.                                     |
-| 5   | The TPM chip and the edge              | Only on a stick made for an edge. See [below](#opening-the-disk-with-the-edge).     |
+| Key | Choice                      | What it does                                                                    |
+| --- | --------------------------- | ------------------------------------------------------------------------------- |
+| 1   | Automatic                   | The installer decides, as below.                                                |
+| 2   | The TPM chip                | The disk key is sealed to the chip alone.                                       |
+| 3   | A key on the boot partition | No protection for a disk that leaves the house.                                 |
+| 4   | The TPM chip and the edge   | Only on a stick made for an edge. See [below](#opening-the-disk-with-the-edge). |
 
 Press the number next to the choice. With no answer in 30 seconds the
 installer takes Automatic, so a stick left to install by itself never waits.
@@ -120,10 +119,11 @@ that way and shows no menu.
 ## Opening the disk only at home
 
 A box can be set up so that the chip alone is not enough. Give the installer
-a Tang server on the box's own network: choose "The TPM chip and a Tang
-server at home" on the installer's screen, and type the server's address and
-thumbprint when the screen asks, for example
-`http://192.168.1.1:7500#THUMBPRINT`. An empty answer goes back to the menu.
+a Tang server on the box's own network, with its address and thumbprint. The
+installer's screen does not ask about this. Build the stick with
+`losos.installer.unlock = "tang"` and the server in
+`losos.installer.unlockTang`, or start the install by hand with
+`losos-install --tang http://192.168.1.1:7500#THUMBPRINT`.
 
 Tang is a small key server. OpenWrt has a `tang` package, and NixOS has
 `services.tang`. Run `tang-show-keys 7500` on the server for the thumbprint.

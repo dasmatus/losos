@@ -124,6 +124,24 @@
       "why": "What losos-mcp answers: its tools, JSON-RPC, the GraphQL requests a call makes and the checked envelope. no_std + alloc; the binary brings stdin, curl, the token, the schema and the files."
     },
     {
+      "path": "backend/wire-core",
+      "fmt": true,
+      "test": true,
+      "why": "What lososd's web API reads out of a request and says when it refuses: fields, answers, a command's typed errors. no_std + alloc; backend/src/http writes the responses."
+    },
+    {
+      "path": "backend/admission-core",
+      "fmt": true,
+      "test": true,
+      "why": "Who may call which route of lososd: the caller, their reach, the wait after wrong tries, the audit line. no_std + alloc; lososd brings the headers, clock and files."
+    },
+    {
+      "path": "backend/host-core",
+      "fmt": true,
+      "test": true,
+      "why": "The arguments of the git, curl, disk and systemd-run commands lososd runs, and how their output reads. no_std + alloc; backend/src/io_backend.rs runs them."
+    },
+    {
       "path": "backend/owner-core",
       "fmt": true,
       "test": true,
@@ -146,6 +164,12 @@
       "fmt": true,
       "test": true,
       "why": "`#[derive(Fields)]`, the getters, setters and builders of a struct whose fields are private. Every other crate uses it."
+    },
+    {
+      "path": "backend/gateway-core",
+      "fmt": true,
+      "test": true,
+      "why": "The admins of an edge gateway, their second factor and their sign-in, no_std. edge/registrar reads it by path."
     },
     {
       "path": "backend/graph",
@@ -410,12 +434,6 @@
       "fmt": true,
       "test": true,
       "why": "speedrun's tests, as tear-pbt properties over speedrun-core's API and the speedrun binary (built from ../speedrun unless SPEEDRUN_BIN names one). A test-only crate, like backend/tear."
-    },
-    {
-      "path": "tools/cargo-losos-rules",
-      "fmt": true,
-      "test": true,
-      "why": "`cargo losos-rules`, the code rules clippy cannot check (methods only, no constants, short docs, no allow, no unsafe, the workspace's lints), ratcheted by nix/cargo-rules.json."
     },
     {
       "path": "edge/contracts/solana",

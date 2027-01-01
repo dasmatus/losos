@@ -369,11 +369,11 @@
     "message": "Losos ist Slowakisch für Lachs. An Halloween ist das Logo ein Teller davon.",
     "description": "The tooltip on the logo on 31 October, when it is a plate of salmon"
   },
-  "losos.home.cta.install": {
-    "message": "LosOS installieren"
+  "losos.home.download": {
+    "message": "Neueste ISO herunterladen"
   },
-  "losos.home.cta.handbook": {
-    "message": "Handbuch lesen"
+  "losos.home.cta.guide": {
+    "message": "So wird es installiert"
   },
   "losos.home.fine": {
     "message": "Freie Software unter der AGPL. Läuft auf 64-Bit-Rechnern mit Intel oder AMD."
@@ -408,14 +408,17 @@
   "losos.home.needs.vm": {
     "message": "Sie können es zuerst in einer virtuellen Maschine ausprobieren. QEMU, virt-manager und VirtualBox funktionieren."
   },
+  "losos.home.app.needsBox": {
+    "message": "Die App öffnet eine Box, die du schon hast. Wenn du noch keine hast, {iso}."
+  },
+  "losos.home.app.iso": {
+    "message": "beginne mit der neuesten ISO"
+  },
   "losos.home.closing.title": {
     "message": "Schwimmen Sie los"
   },
   "losos.home.closing.body": {
     "message": "Jede Veröffentlichung enthält das Installations-ISO und seine Prüfsumme. Wie Sie es auf einen USB-Stick schreiben, zeigt die Seite Installation im Handbuch."
-  },
-  "losos.home.closing.download": {
-    "message": "Neueste Version herunterladen"
   },
   "losos.home.closing.source": {
     "message": "Quellcode auf GitHub"
@@ -557,7 +560,7 @@
     "message": "Die Tunnelschlüssel, das Cluster-Token und die Liste der erlaubten Boxen liegen auf Ihrem Edge. Nichts von Ihrem Verkehr berührt das LosOS-Projekt."
   },
   "losos.companies.edge.optin": {
-    "message": "Boxen können einander über Ihren Edge freien Speicher und Rechenzeit leihen. Das ist standardmäßig aus, der Eigentümer jeder Box schaltet es ein, und es läuft nur in den Stunden, die er wählt, und nur, solange die Box nichts zu tun hat."
+    "message": "Boxen können einander über Ihren Edge freien Speicher und Rechenzeit leihen. Das ist standardmäßig aus, ein Administrator schaltet es ein, und es läuft nur in den Stunden, die er wählt, und nur, solange die Box nichts zu tun hat."
   },
   "losos.companies.edge.link": {
     "message": "Ein Unternehmen mit eigenem Edge"

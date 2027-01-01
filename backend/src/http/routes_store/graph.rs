@@ -141,6 +141,7 @@ impl GraphRoute {
             "x-losos-as",
             "x-losos-via-edge",
             "x-losos-edge",
+            "x-losos-edge-by",
             "x-losos-confirm",
             "accept-language",
         ]

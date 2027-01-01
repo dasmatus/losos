@@ -30,6 +30,8 @@ interface OpenOptions {
   pins?: Pin[] | null;
   /** A box with no tracker project yet, and so no issues. */
   empty?: boolean;
+  /** Without losos-mdx: text boxes draw plain text and mention chips. */
+  plain?: boolean;
 }
 
 export async function open(
@@ -40,11 +42,13 @@ export async function open(
     viewport = { width: 1280, height: 900 },
     pins = null,
     empty = false,
+    plain = false,
   }: OpenOptions = {},
 ): Promise<{ page: Page; m: Model; settle: () => Promise<void> }> {
   const m = model(permission);
   m.pins = pins === null ? null : [...pins];
   m.puts = [];
+  const like = m.issues[2]!;
   if (empty) m.issues = [];
   const page = await browser.newPage({ viewport, locale });
   const errors: string[] = [];
@@ -53,6 +57,7 @@ export async function open(
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(e.violatedDirective));
   });
+  if (plain) await page.context().route('**/losos_mdx*.wasm', (route) => route.abort());
   await page.route('**/api/profiles', (route) =>
     json(route, 200, {
       people: [
@@ -102,7 +107,7 @@ export async function open(
       return json(route, 200, { issues: m.issues.filter((i) => matches(i, url.searchParams)) });
     if (p === '/tracker/issues' && method === 'POST') {
       const n = m.next++;
-      const i: Issue = { ...m.issues[2]!, id: n, number: n, key: `BT-${n}`, title: body.title, body: body.body ?? '', assignee: null, labels: [], state: states()[1]!, url: `/repos/issues/BT-${n}` };
+      const i: Issue = { ...like, id: n, number: n, key: `BT-${n}`, title: body.title, body: body.body ?? '', assignee: null, labels: [], state: states()[1]!, url: `/repos/issues/BT-${n}` };
       m.issues.push(i);
       return json(route, 201, detail(m, i));
     }

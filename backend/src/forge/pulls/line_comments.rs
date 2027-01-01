@@ -3,6 +3,7 @@
 
 use super::{Asked, Pulls};
 use crate::forge::api::{need_person, Answer};
+use crate::forge::db::{Issue, LineComment, Repo};
 use crate::forge::fail::Fail;
 use crate::forge::server::State;
 use actix_web::{HttpRequest, HttpResponse};
@@ -55,6 +56,18 @@ impl LineComments {
         Ok(HttpResponse::Created().json(Pulls::views().line_comment(&reply)))
     }
 
+    /// Comment `id` and its pull request, when that is in `repo`.
+    pub(super) fn named(state: &State, repo: &Repo, id: i64) -> Result<(LineComment, Issue), Fail> {
+        let gone = || Fail::not_found("comment");
+        let comment = state.store().review_comment(id)?.ok_or_else(gone)?;
+        let pull = state
+            .store()
+            .issue_by_id(comment.issue_id())?
+            .filter(|issue| issue.repo_id() == repo.id())
+            .ok_or_else(gone)?;
+        Ok((comment, pull))
+    }
+
     pub(super) fn resolve(
         req: &HttpRequest,
         path: &(String, String, i64),
@@ -64,20 +77,15 @@ impl LineComments {
         let named = (path.0.as_str(), path.1.as_str());
         let (caller, repo, permission) = Asked::repository(req, state, "issue", true, named)?;
         let user = need_person(&caller)?;
-        let gone = || Fail::not_found("comment");
-        let comment = state.store().review_comment(path.2)?.ok_or_else(gone)?;
-        let pull = state
-            .store()
-            .issue_by_id(comment.issue_id())?
-            .filter(|issue| issue.repo_id() == repo.id())
-            .ok_or_else(gone)?;
+        let (comment, pull) = Self::named(state, &repo, path.2)?;
         let rights = Rights::new(user.login(), permission);
         rights.resolve(&pull, &comment)?;
         state
             .store()
             .set_resolved(comment.id(), Some(user.id()), body.resolved)?;
         let first = comment.reply_to().unwrap_or(comment.id());
-        let thread = state.store().review_comment(first)?.ok_or_else(gone)?;
+        let thread = state.store().review_comment(first)?;
+        let thread = thread.ok_or_else(|| Fail::not_found("comment"))?;
         Ok(HttpResponse::Ok().json(Pulls::views().line_comment(&thread)))
     }
 }

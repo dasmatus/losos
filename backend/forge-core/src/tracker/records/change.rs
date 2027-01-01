@@ -31,16 +31,23 @@ pub struct NewTicket {
 }
 
 impl NewTicket {
-    /// The issue made for a pull request that names none.
+    /// The issue made for a pull request that names none. It takes no
+    /// number of the repository, so that those are the pull requests'.
     #[must_use]
-    pub fn for_pull(number: i64, title: &str, state_id: Option<i64>, repo_id: i64) -> NewTicket {
+    pub fn for_pull(number: i64, title: &str, state_id: Option<i64>) -> NewTicket {
         NewTicket {
             title: title.to_string(),
-            body: format!("Made for pull request #{number}."),
+            body: Self::pull_words(number),
             state_id,
-            repo_id: Some(repo_id),
             ..NewTicket::default()
         }
+    }
+
+    /// What the issue made for pull request `number` says, which tells it
+    /// from an issue a person wrote.
+    #[must_use]
+    pub fn pull_words(number: i64) -> String {
+        format!("Made for pull request #{number}.")
     }
 }
 

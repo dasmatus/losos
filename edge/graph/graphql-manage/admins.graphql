@@ -1,0 +1,40 @@
+extend type Query {
+  "Everyone who may sign in to this gateway by name."
+  admins: GatewayAdmins! @route(is: "GET /manage/api/admins")
+}
+
+extend type Mutation {
+  "Add an admin. They set up an authenticator app at their first sign-in."
+  adminAdd(input: AdminAddInput!): GatewayAdmins! @route(is: "POST /manage/api/admins")
+  "Take an admin off, and end their sessions."
+  adminRemove(name: String!): GatewayAdmins! @route(is: "DELETE /manage/api/admins/{name}")
+  "Give an admin a new password, and end their sessions."
+  adminPassword(name: String!, input: AdminPasswordInput!): GatewayAdmins! @route(is: "POST /manage/api/admins/{name}/password")
+}
+
+type GatewayAdmins {
+  "Who is asking; nothing for the holder of the manage key."
+  you: String
+  admins: [GatewayAdmin!]!
+}
+
+type GatewayAdmin {
+  name: String!
+  "Whether they have set up an authenticator app."
+  secondFactor: Boolean!
+  "Seconds since 1970."
+  addedAt: Float!
+  "The admin who added them, or `manage-key`."
+  addedBy: String!
+}
+
+input AdminAddInput {
+  name: String!
+  password: String!
+}
+
+input AdminPasswordInput {
+  password: String!
+  "They set up an authenticator app again at the next sign-in."
+  forgetApp: Boolean
+}

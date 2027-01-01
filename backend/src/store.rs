@@ -9,6 +9,7 @@ mod catalogue;
 mod closed;
 mod connection;
 mod on_box;
+mod pages;
 mod shelves;
 pub mod templates;
 mod wire;
@@ -17,6 +18,7 @@ pub use closed::Closed;
 pub use connection::GateFile;
 pub use losos_store_core::*;
 pub use on_box::OnBox;
+pub use pages::Pages;
 pub use shelves::Shelves;
 pub use wire::Curl;
 
@@ -31,9 +33,9 @@ fn find_item<L: Losos + ?Sized>(losos: &mut L, id: &str) -> Result<StoreItem, In
     let named = Named::of(id)?;
     let listed = match named {
         Named::Mcp => Catalogue::mcps(losos, Look::Wait).into_items(),
-        Named::Service => Catalogue::services(losos, Look::Wait).into_items(),
         Named::Skill => Catalogue::skills(losos, "", Look::Wait).into_items(),
-        Named::Template | Named::Config => Vec::new(),
+        // Checked in with the box, below.
+        Named::Service | Named::Template | Named::Config => Vec::new(),
     };
     listed
         .into_iter()
@@ -82,7 +84,7 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
             break id;
         }
     };
-    let record = NewInstall::build()
+    let mut record = NewInstall::build()
         .id(id)
         .item(item)
         .request(request)
@@ -92,6 +94,7 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
         .installed_at(OnBox::iso_time(losos.now()))
         .done()
         .record();
+    Pages::open(losos, state.installed(), &mut record)?;
     state.installed_mut().push(record.clone());
     losos.save_store(&state)?;
     losos.save_installed(&record)?;

@@ -3,14 +3,14 @@
 Run two complete edgeless LosOS appliances on one private LAN with one line:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.sh | bash -s --
 ```
 
 The script downloads pre-built images from the GitHub release, and the demo
 disk, too large for a release asset, from the project's registry on ghcr.io. It
 checks them against their `.sha256` sidecars. It never evaluates or builds any
-LosOS Nix flake. Options go after `--`, for example `| bun run - --host-mdns`
-or `| bun run - --iso`.
+LosOS Nix flake. Options go after `--`, for example `| bash -s -- --host-mdns`
+or `| bash -s -- --iso`.
 
 ## Options
 
@@ -22,35 +22,34 @@ or `| bun run - --iso`.
     --dir DIR          where stage two, images and VMs live
     -h, --help         show help
 
-Stage one lists the releases on GitHub and takes the newest stable one that has
-the images it needs. While every release is a pre-release, it takes the newest
-of those. `--tag TAG` names one instead. `LOSOS_DEMO_EDGE`, `LOSOS_DEMO_DIR`,
+Stage one lists the releases on GitHub and takes the newest tagged one that has
+the images it needs, pre-releases included. `--tag TAG` names one instead. `LOSOS_DEMO_EDGE`, `LOSOS_DEMO_DIR`,
 `LOSOS_RELEASE_TAG`, `LOSOS_DEMO_HOST_MDNS=1`, `LOSOS_DEMO_SU` and
 `LOSOS_NIX_ARGS` are the matching environment variables.
 
 ## The two stages
 
-[`bootstrap.ts`](bootstrap.ts) is stage one. It surveys the machine (Linux on
+[`bootstrap.sh`](bootstrap.sh) is stage one. It surveys the machine (Linux on
 x86_64, KVM, processors, memory, free disk, optional Nix, runtime tools, OVMF
 and mDNS), picks the box memory, and resolves the release's assets:
 
 - default mode needs `losos-demo-<tag>.qcow2`;
 - `--iso` needs `losos-installer-<tag>.iso`.
 
-It writes stage two to `~/.local/share/losos-edgeless-demo/stage2.ts` with the
-machine survey and resolved asset at the top, then runs it. Stage two can be
-run again on its own:
+It writes stage two to `~/.local/share/losos-edgeless-demo/stage2.sh` with the
+machine survey and resolved asset list in `config.json`, then runs it. Stage
+two can be run again on its own:
 
-    bun stage2.ts                download missing images and boot the demo
-    bun stage2.ts download       download only (build is an alias)
-    bun stage2.ts demo           same as run
-    bun stage2.ts down           stop the VMs; keep disks/images
-    bun stage2.ts host-mdns-off  remove the host network device
-    bun stage2.ts clean          stop everything and delete the demo folder
+    bash stage2.sh                download missing images and boot the demo
+    bash stage2.sh download       download only (build is an alias)
+    bash stage2.sh demo           same as run
+    bash stage2.sh down           stop the VMs; keep disks/images
+    bash stage2.sh host-mdns-off  remove the host network device
+    bash stage2.sh clean          stop everything and delete the demo folder
 
 Images are downloaded into `<dir>/images` with `aria2c` when present. If
-`aria2c` is missing, stage two recommends installing it and falls back to
-`curl -fSL -C -` and then to built-in `fetch()`. A cached image is reused when
+`aria2c` is missing, stage two falls back to `curl -fSL -C -`; with neither
+tool it stops. A cached image is reused when
 its SHA-256 sidecar or expected size matches; downloads are verified against
 the sidecar when one exists.
 
@@ -60,7 +59,8 @@ answer. They are given 15 minutes, not systemd's 90 seconds, to find their disk.
 Stage two starts no edge gateway VM. The two boxes share a virtual LAN over
 QEMU's built-in loopback multicast socket
 (`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
-`vde_switch` is needed and the boxes discover each other by mDNS. Set
+`vde_switch` is needed and the boxes discover each other by mDNS. Stage two runs
+[`lan-dhcp.py`](../lan-dhcp.py) beside them, which gives them their addresses. Set
 `LOSOS_LAN_PORT` to change the port (default `23457`). In default mode it boots
 two edgeless boxes, `boxa` and `boxb`, from CoW QCOW2 overlays of
 `losos-demo-<tag>.qcow2` with OVMF so the downloaded image stays unchanged. In
@@ -92,11 +92,11 @@ memory, and the demo folder should have 20 GB free (about 100 GB for `--iso`).
 socket LAN. VM-to-VM mDNS works automatically; use the forwards
 `https://127.0.0.1:18081/` and `https://127.0.0.1:18082/` instead. This is the
 only operation that asks for root. An existing tap is never removed unless this
-demo created it. `stage2.ts host-mdns-off`, `down` and `clean` remove a
+demo created it. `bash stage2.sh host-mdns-off`, `down` and `clean` remove a
 leftover `vde-tap77` device from an older run.
 
 `clean` stops the VMs and removes the demo folder, including the generated
-`stage2.ts`, images and disks. Run `down` instead to keep disks and images.
+`stage2.sh`, images and disks. Run `down` instead to keep disks and images.
 
 The demo's boxes discover each other only through mDNS on their private LAN.
 

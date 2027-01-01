@@ -35,7 +35,10 @@ impl Default for Scale {
 impl Scale {
     /// Follow the system from the window's start on.
     pub(crate) fn start(window: &WebviewWindow) {
-        window.manage(Mutex::new(Scale::default()));
+        let first = window.manage(Mutex::new(Scale::default()));
+        if !first {
+            let _ = window.set_zoom(Scale::of(window).zoomed());
+        }
         Scale::follow(window, Scale::system());
         let factor = Scale::of(window).factor();
         #[cfg(desktop)]
@@ -58,10 +61,14 @@ impl Scale {
             }
         });
         #[cfg(target_os = "linux")]
-        if let Some(settings) = gtk::Settings::default() {
+        if let Some(settings) = gtk::Settings::default().filter(|_| first) {
             use gtk::prelude::GtkSettingsExt;
-            let own = window.clone();
-            settings.connect_gtk_xft_dpi_notify(move |_| Scale::follow(&own, Scale::system()));
+            let app = window.app_handle().clone();
+            settings.connect_gtk_xft_dpi_notify(move |_| {
+                if let Some(window) = app.get_webview_window("main") {
+                    Scale::follow(&window, Scale::system());
+                }
+            });
         }
     }
 

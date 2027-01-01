@@ -9,15 +9,20 @@ name: handbook
 # once, under Settings → Pages. The custom domain (losos.dasmat.us) is kept
 # in the same settings; handbook/static/CNAME repeats it for a branch deploy.
 #
-# The same site carries a static copy of the LosOS binary cache at /proxy
-# (https://losos.dasmat.us/proxy), for when the proxy on Vercel does not
-# answer. ci.yml's publish-cache and publish-tool jobs leave it as the
-# artifacts losos-pages-cache and losos-pages-updates on every push to main;
-# this workflow runs again when ci finishes on main and deploys the newest of
-# each under /proxy. The handbook has no page there, so nothing collides.
+# The same site carries /proxy (https://losos.dasmat.us/proxy) as a redirect
+# stub to the hosted binary-cache proxy on Render
+# (https://proxy.losos.dasmat.us; render.yaml at the repo root).
+# Pages runs no code and cannot proxy Nix's per-path requests, so machines
+# substitute from the Render URL in flake.nix directly and the stub is for
+# humans and links. /proxy/updates/ beside it stays a static copy of the
+# update channel (ci.yml's publish-tool job, artifact losos-pages-updates);
+# this workflow runs again when ci finishes on main and deploys the newest
+# copy. The handbook has no page there, so nothing collides.
 #
 # It also carries the AltStore source for the iOS app at /altstore.json
-# (scripts/altstore-source.ts), built from the releases' .ipa assets.
+# (scripts/altstore-source.ts), a front page that links the newest release with
+# an ISO (iso-release.ts), and /get/<device>/, which the app's GitHub badges open
+# (app-releases.ts): the newest release that has the app for that device.
 #
 # The box's own copy at /handbook/ is a separate build of the same source
 # (handbook/package.nix, losos-handbook), built by ci.yml's registrar-and-ui
@@ -39,10 +44,14 @@ on:
       # with (handbook/src/plugins/web-ui.ts, handbook/package.nix's list).
       - "admin-ui/app/src/lib/handbook.ts"
       - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/assets/stores/**"
+      - "admin-ui/app/src/components/get-app.tsx"
+      - "admin-ui/app/src/components/store-badge.tsx"
       - "admin-ui/app/src/components/hint.tsx"
       - "admin-ui/app/src/components/hint-tip.tsx"
       - "admin-ui/app/assets/images/cursor-salmon*.png"
       - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/app-stores.ts"
       - "admin-ui/app/src/lib/icon.tsx"
       - "admin-ui/app/src/lib/utils.ts"
       - "admin-ui/app/src/styles/tokens.css"
@@ -61,10 +70,14 @@ on:
       - "bunfig.toml"
       - "admin-ui/app/src/lib/handbook.ts"
       - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/assets/stores/**"
+      - "admin-ui/app/src/components/get-app.tsx"
+      - "admin-ui/app/src/components/store-badge.tsx"
       - "admin-ui/app/src/components/hint.tsx"
       - "admin-ui/app/src/components/hint-tip.tsx"
       - "admin-ui/app/assets/images/cursor-salmon*.png"
       - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/app-stores.ts"
       - "admin-ui/app/src/lib/icon.tsx"
       - "admin-ui/app/src/lib/utils.ts"
       - "admin-ui/app/src/styles/tokens.css"
@@ -73,11 +86,12 @@ on:
       - "admin-ui/app/src/styles/dialog.css"
       - "admin-ui/app/src/styles/hint-cursor.css"
       - "admin-ui/app/src-tauri/tauri.conf.json"
-  # Picks up the cache copy a ci run on main just published.
+  # Picks up the cache copy a ci run on main just published, and the installer
+  # ISO a tag's ci run just attached to its release.
   workflow_run:
     workflows: [ci]
     types: [completed]
-    branches: [main]
+    branches: [main, "v[0-9]*"]
   workflow_dispatch:
 
 permissions:
@@ -85,13 +99,18 @@ permissions:
   # Reading ci's artifacts for the cache copy.
   actions: read
 
+# A run after a failed or cancelled CI run deploys nothing, so it has its own group.
 concurrency:
-  group: handbook-${{ github.ref }}
+  group: handbook-${{ github.ref }}${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: "docusaurus: build"
+    # A workflow_run from a cancelled or failed CI run has no fresh cache
+    # copy to publish; the next successful run, or a push to the handbook
+    # paths, deploys it.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # Handbook lane: advisory, never blocks.
     continue-on-error: true
@@ -107,18 +126,24 @@ jobs:
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
       - run: bun test scripts
+      # The front page's download buttons lead to the newest release that has
+      # its ISO; a box's own copy has no front page and is not told.
+      - name: find the newest release with an installer ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bun scripts/iso-release.ts >> "$GITHUB_ENV"
       - run: bun run build
       # The AltStore source for the iOS app, from the published releases'
-      # .ipa assets (mobile-release.yml attaches them). It is rebuilt with
-      # every deploy, and this workflow runs again whenever ci finishes on
-      # main, which a release's publish always follows.
-      - name: add the AltStore source at /altstore.json
+      # .ipa assets, and the redirects at /get/. Rebuilt with every deploy, so
+      # also whenever ci finishes on main, which a release's publish follows.
+      - name: add the AltStore source and the redirects to the app's releases
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: bun scripts/altstore-source.ts build/altstore.json
-      - name: add the cache copy at /proxy
+        run: bun scripts/altstore-source.ts build/altstore.json && bun scripts/app-releases.ts build
+      - name: add the /proxy redirect stub
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -143,8 +168,12 @@ jobs:
             unzip -q -o "$RUNNER_TEMP/$1.zip" -d "$2"
             echo "$1: artifact $id"
           }
-          fetch losos-pages-cache build/proxy
           fetch losos-pages-updates build/proxy/updates/main/x86_64
+          # /proxy redirects to the hosted cache proxy on Render. Nix
+          # substitutes from that URL directly (flake.nix); this stub is
+          # what a browser or a link to /proxy lands on.
+          mkdir -p build/proxy
+          cp scripts/proxy-stub.html build/proxy/index.html
           du -sh build build/proxy 2>/dev/null || true
       - uses: ./.github/actions/app-repos-site
         if: github.event_name != 'pull_request'

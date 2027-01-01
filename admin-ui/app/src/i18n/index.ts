@@ -34,10 +34,11 @@ import contacts from "./contacts";
 import folds from "./folds";
 import forum from "./forum";
 import games from "./games";
+import getApp from "./get-app";
 import git from "./repos";
 import tracker from "./tracker";
 import trackerForm from "./tracker-form";
-import gitReview from "./repos-review";
+import gitReview from "./repos-more";
 import home from "./home";
 import homeDesk from "./home-desk";
 import inference from "./inference";
@@ -68,6 +69,7 @@ import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
+import managed from "./managed";
 import panes from "./panes";
 import pictures from "./pictures";
 import agents from "./agents";
@@ -79,14 +81,8 @@ import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
 import sheets from "./sheets";
-import statistics from "./statistics";
-import store from "./store";
-import storeMcps from "./store-mcps";
-import storeServices from "./store-services";
-import storeRunAs from "./store-run-as";
-import storeSkills from "./store-skills";
-import storeTemplates from "./store-templates";
-import storeSharing from "./store-sharing";
+import statistics from "./statistics-all";
+import store from "./store-all";
 import tag from "./tag";
 import shell from "./shell";
 import tv from "./tv";
@@ -108,10 +104,11 @@ export const MESSAGES = {
   ...shell,
   ...tv,
   ...home, ...homeDesk,
-  ...offline,
+  ...offline, ...getApp,
   ...wizard, ...wizardPage,
   ...settings,
   ...sheets,
+  ...managed,
   ...panes,
   ...inference,
   ...widgets,
@@ -150,13 +147,11 @@ export const MESSAGES = {
   ...diagramsErrors,
   ...diagramsOrder,
   ...diagramsProps,
-  ...tour,
-  ...tourPeople,
+  ...tour, ...tourPeople,
   ...pages,
   ...pagesDesk,
   ...palette,
-  ...pins,
-  ...calls, ...incomingCalls,
+  ...pins, ...calls, ...incomingCalls,
   ...manage,
   ...chat,
   ...emoji,
@@ -167,9 +162,7 @@ export const MESSAGES = {
   ...secureChatLawElsewhere,
   ...chatTags,
   ...office,
-  ...paper,
-  ...paperComments,
-  ...paperFigures,
+  ...paper, ...paperComments, ...paperFigures,
   ...paperPublish,
   ...paperTemplates,
   ...officeEmbeds,
@@ -187,12 +180,6 @@ export const MESSAGES = {
   ...wiki,
   ...statistics,
   ...store,
-  ...storeMcps,
-  ...storeServices,
-  ...storeRunAs,
-  ...storeSkills,
-  ...storeTemplates,
-  ...storeSharing,
   ...tag,
   ...native,
   ...basic,

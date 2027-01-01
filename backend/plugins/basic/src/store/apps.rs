@@ -1,11 +1,11 @@
-//! The Store's own page: the apps that run on the box, with the question
-//! that comes before removing one, and what else there is for it.
+//! The Store's own page: the apps and services on the box, with the question
+//! that comes before removing an app, and what else there is for it.
 
 use super::Store;
 use alloc::format;
-use alloc::string::{String, ToString};
 use losos_page::html::{el, El, Html};
 use losos_page::i18n::Var;
+use losos_page::pin_links::PinLinks;
 use losos_page::store_view::StoreView;
 use losos_page::table::Table;
 use losos_page::ui::{self, Size, Tone, Variant};
@@ -15,9 +15,9 @@ impl Store<'_> {
     pub(super) fn landing(&self) -> Html {
         let m = self.messages();
         let mut out = Html::new();
-        if !self.shelf.apps().is_empty() {
+        if !self.shelf.running().is_empty() {
             out.push(Self::section(
-                &m.t("install.installed"),
+                &m.t("deployed.title"),
                 Html::new(),
                 self.apps(),
             ));
@@ -45,7 +45,7 @@ impl Store<'_> {
             (&m.t("store.col.account"), "max-md:hidden"),
         ])
         .with_actions(&m.t("store.col.actions"));
-        for app in self.shelf.apps() {
+        for app in self.shelf.running() {
             table.push(self.app(app));
         }
         table.drawn("box-apps")
@@ -53,61 +53,57 @@ impl Store<'_> {
 
     fn app(&self, app: &Value) -> El {
         let m = self.messages();
-        let text = |key: &str| app[key].as_str();
-        let release = text("release").unwrap_or_default();
-        let phase = text("phase").unwrap_or_default();
-        let tone = match phase {
-            "running" => Tone::Ok,
-            "failed" => Tone::Crit,
-            _ => Tone::Neutral,
-        };
-        let more = match phase {
-            "failed" => text("message").map(str::to_string),
-            "running" if app["appPort"].is_null() => Some(m.t("install.noPort")),
-            _ => None,
-        };
-        let mut buttons = Html::new();
-        if let Some(address) = self.address(app) {
+        let text = |key: &str| app[key].as_str().unwrap_or_default();
+        let mut buttons = self.open_button(app);
+        if app["kind"] == "service" {
+            buttons.push(self.remove_button(app));
+        } else if !matches!(text("state"), "preparing" | "removing") {
             buttons.push(
-                ui::link_button(&address, Variant::Ghost, Size::Sm).text(&m.t("install.open")),
-            );
-        }
-        if !matches!(phase, "installing" | "removing") {
-            buttons.push(
-                ui::link_button(&self.with("remove", release), Variant::Ghost, Size::Sm)
+                ui::link_button(&self.with("remove", text("id")), Variant::Ghost, Size::Sm)
                     .attr("data-testid", "box-app-remove")
                     .text(&m.t("install.remove")),
             );
         }
         Table::row()
             .attr("data-testid", "box-app")
-            .attr("data-release", release)
+            .attr("data-key", text("key"))
             .child(
-                Table::cell("w-full max-w-56 truncate font-medium text-ink max-sm:max-w-32")
-                    .text(text("title").unwrap_or(release)),
+                Table::cell("w-full max-w-56 truncate font-medium max-sm:max-w-32")
+                    .text(text("name")),
             )
-            .child(
-                Table::cell("")
-                    .attr_opt("title", more.as_deref())
-                    .child(ui::badge(tone, &m.t(&format!("install.phase.{phase}")))),
-            )
-            .child(Table::cell("text-muted max-md:hidden").text(text("runAs").unwrap_or_default()))
+            .child(Table::cell("").child(self.state(app)))
+            .child(Table::cell("max-md:hidden").text(text("runAs")))
             .child(Table::actions(buttons))
     }
 
-    /// Where a running app answers: its port, on the name the browser
-    /// reached the box by.
-    fn address(&self, app: &Value) -> Option<String> {
-        if app["phase"] != "running" || app["appPort"].is_null() {
-            return None;
-        }
-        let port = app["frontPort"].as_u64()?;
-        let host = self.asked.origin().split("://").nth(1)?;
-        let name = match host.rsplit_once(':') {
-            Some((name, digits)) if digits.bytes().all(|byte| byte.is_ascii_digit()) => name,
-            _ => host,
+    /// How an app or a service is doing, and why when it does not run.
+    pub(super) fn state(&self, row: &Value) -> Html {
+        let m = self.messages();
+        let state = row["state"].as_str().unwrap_or("unknown");
+        let tone = match state {
+            "running" => Tone::Ok,
+            "failed" => Tone::Crit,
+            _ => Tone::Neutral,
         };
-        (!name.is_empty()).then(|| format!("http://{name}:{port}/"))
+        let badge = ui::badge(tone, &m.t(&format!("deployed.state.{state}")));
+        match row["message"].as_str() {
+            Some(why) => {
+                let id = format!("why-{}", row["id"].as_str().unwrap_or_default());
+                ui::hint(el("span").child(badge), why, &id)
+            }
+            None => badge,
+        }
+    }
+
+    /// Opens the page of an app or a service that runs and has one.
+    pub(super) fn open_button(&self, row: &Value) -> Html {
+        let page = PinLinks::page(self.asked.origin(), &row["frontPort"]);
+        match page.filter(|_| row["state"] == "running") {
+            Some(address) => ui::link_button(&address, Variant::Ghost, Size::Sm)
+                .text(&self.messages().t("install.open"))
+                .into(),
+            None => Html::new(),
+        }
     }
 
     /// Asks before an app is removed, and says what stays.
@@ -115,9 +111,9 @@ impl Store<'_> {
         let m = self.messages();
         let Some(app) = self
             .shelf
-            .apps()
+            .running()
             .iter()
-            .find(|app| app["release"] == release)
+            .find(|app| app["kind"] == "app" && app["id"] == release)
         else {
             return Html::new();
         };

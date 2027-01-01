@@ -11,13 +11,14 @@ import { git, GitError, type NewLine, type Pull, type Repo, type ReviewEvent } f
 import { DiffFiles, type ReviewHooks } from "../diff";
 import { short } from "../format";
 import { CommitTable } from "../history";
-import { ErrorAlert, failed, Loading } from "../parts";
-import { useLoad, useMe } from "../store";
+import { ErrorAlert, failed } from "../parts";
+import { ask } from "../questions";
+import { useMe } from "../store";
+import { useRead } from "../use-read";
 
 export function PullCommits({ repo, pr }: { repo: Repo; pr: Pull }) {
-  const commits = useLoad((signal) => git.pullCommits(repo.owner.login, repo.name, pr.number, signal), [repo.owner.login, repo.name, pr.number, pr.head.sha]);
-  if (commits.error !== null) return <ErrorAlert error={commits.error} />;
-  if (commits.data === null) return <Loading />;
+  const commits = useRead(ask.pullCommits(repo.owner.login, repo.name, pr.number));
+  if (commits.data === null) return <ErrorAlert error={commits.error} />;
   return <CommitTable commits={commits.data} />;
 }
 
@@ -25,11 +26,12 @@ type PanelProps = { repo: Repo; pr: Pull; pending: readonly NewLine[]; clearPend
 
 export function FilesTab(props: PanelProps & { hooks: ReviewHooks }) {
   const { repo, pr, hooks } = props;
-  const files = useLoad((signal) => git.pullFiles(repo.owner.login, repo.name, pr.number, signal), [repo.owner.login, repo.name, pr.number, pr.head.sha]);
+  const files = useRead(ask.pullFiles(repo.owner.login, repo.name, pr.number));
+  const ends = { owner: repo.owner.login, repo: repo.name, base: pr.merge_base ?? pr.base.sha, head: pr.head.sha };
   return (
     <div className="flex flex-col gap-4">
       {hooks.canComment && pr.state === "open" && <ReviewPanel {...props} />}
-      {files.error !== null ? <ErrorAlert error={files.error} /> : files.data === null ? <Loading rows={6} /> : <DiffFiles files={files.data} review={hooks} />}
+      {files.data === null ? <ErrorAlert error={files.error} /> : <DiffFiles files={files.data} ends={ends} review={hooks} />}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 # Docker Hub and GitHub by name, over TLS the box trusts. Two of them behave
 # as they did on a real box: openai/plugins answers with a tree over two
 # megabytes, and dasmatus/dots takes the request and hardly answers at all.
+# Only a box from before the checked-in service list asks Docker Hub.
 { pkgs }:
 
 let

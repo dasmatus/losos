@@ -10,6 +10,7 @@ impl NewPull {
             .body(String::new())
             .head(head.into())
             .base(base.into())
+            .draft(false)
             .done()
     }
 }

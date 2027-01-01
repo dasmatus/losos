@@ -1,3 +1,4 @@
+mod gateway_tests;
 mod offer_tests;
 mod overlay_tests;
 mod promote_tests;

@@ -14,6 +14,8 @@ import {
 } from "@/lib/login-factors";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { askAgain } from "@/kept/use-kept";
+import { partRead, usePartRead } from "./box-read";
 import { Group, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
 import { AppSetupDialog } from "./own-factors-app";
 import { ConfirmPasswordDialog } from "./own-factors-confirm";
@@ -41,6 +43,11 @@ function refusalText(t: Translate, failure: unknown): string {
   return t("ownFactors.error");
 }
 
+export const factorsRead = partRead<{ factors: OwnFactors | null }>("own factors", {
+  ask: async () => ({ factors: await getOwnFactors() }),
+  refused: (_error, last) => ({ factors: last?.factors ?? null }),
+});
+
 export function OwnFactorsSection({
   required,
   disabled,
@@ -51,25 +58,15 @@ export function OwnFactorsSection({
   onChanged: () => void;
 }) {
   const t = useT();
-  const [factors, setFactors] = React.useState<OwnFactors | null>(null);
-  const [failed, setFailed] = React.useState(false);
+  const { state } = usePartRead(factorsRead);
+  const factors = state?.factors ?? null;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [waiting, setWaiting] = React.useState<Action | null>(null);
   const [setup, setSetup] = React.useState<NewApp | null>(null);
 
-  const load = React.useCallback(async () => {
-    try {
-      setFactors(await getOwnFactors());
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, []);
-  React.useEffect(() => void load(), [load]);
-
   const changed = async () => {
-    await load();
+    await askAgain(factorsRead.key);
     onChanged();
   };
 
@@ -100,7 +97,7 @@ export function OwnFactorsSection({
       <Group>
         {factors === null && (
           <Row last>
-            <RowText title={failed ? t("ownFactors.failed") : t("ownFactors.loading")} />
+            <RowText title={state === null ? t("ownFactors.loading") : t("ownFactors.failed")} />
           </Row>
         )}
         {factors !== null && (

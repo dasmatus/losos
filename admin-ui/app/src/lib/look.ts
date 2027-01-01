@@ -27,6 +27,7 @@
  */
 
 import { whoami } from "@/graph/box/account";
+import { mayBeSomeone } from "@/lib/session";
 import { lookRead } from "@/graph/box/look";
 import { applyPersonAccent } from "./person-accent";
 import { Wallpaper } from "./wallpaper";
@@ -300,17 +301,15 @@ export function followAuth(): void {
   void loadLook();
 }
 
-/* LosOS Cloud is a page of its own, outside the shell that runs
- * `followAuth`, with no token: the person is signed in by their LosOS
+/* A page load of /cloud/ gets LosOS Cloud in a document of its own, outside
+ * the shell that runs `followAuth`, with no token: the person is signed in by their LosOS
  * Login cookie alone. It paints that person's background too, from one
- * read, with no store and nothing that changes it. LosOS Repos used to be
- * such a page; folded into the admin shell it runs under `followAuth`,
- * and still calls these once when its own `me` arrives for a person of
- * this box (src/repos/app.tsx), since its `me` is not the shell's. A page
- * the box answers from outside its network (the admin routes are
- * LAN-only) stays plain. */
+ * read, with no store and nothing that changes it. LosOS Repos calls these
+ * once its own `me` names a person of this box (src/repos/session.tsx). A
+ * page the box answers from outside its network stays plain. */
 export async function paintOwnLook(): Promise<void> {
   try {
+    if (!(await mayBeSomeone())) return;
     applyBackground(revive(await lookRead<unknown>({ anonymous: true })));
   } catch {
     /* no background is not worth a word */
@@ -323,9 +322,10 @@ export async function paintOwnLook(): Promise<void> {
  *  load showed stays. */
 export async function paintOwnAccent(): Promise<void> {
   try {
+    if (!(await mayBeSomeone())) return;
     const me = await whoami<{ name?: unknown; accent?: unknown; accentChosen?: unknown }>({ anonymous: true });
-    if (typeof me.name !== "string") return;
-    applyPersonAccent(me.accentChosen === true && typeof me.accent === "string" ? me.accent : null);
+    const colour = typeof me.accent === "string" ? me.accent : null;
+    if (typeof me.name === "string") applyPersonAccent(me.accentChosen === true ? colour : null, colour);
   } catch {
     /* the colour is not worth a word either */
   }

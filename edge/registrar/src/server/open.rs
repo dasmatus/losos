@@ -93,6 +93,10 @@ impl AppState {
             discovery: Discovery::default(),
             ech,
             t3code: t3code.map(Arc::new),
+            sign_in: opts
+                .sign_in()
+                .clone()
+                .map(|sign_in| Arc::new(crate::sign_in::SignIn::new(sign_in))),
             opts: Arc::new(opts),
         })
     }
@@ -121,6 +125,11 @@ impl AppState {
     fn open_manage(opts: &ServeOpts) -> Result<Option<Arc<manage::Manage>>> {
         Ok(match opts.manage() {
             None => None,
+            Some(_) if opts.official_cluster().is_some() => {
+                return Err(miette::miette!(
+                    "--manage-key-file and --official-cluster: an official edge never manages boxes"
+                ))
+            }
             Some(m) => Some(Arc::new(manage::Manage::load(m)?)),
         })
     }

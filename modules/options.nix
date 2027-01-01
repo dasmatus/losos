@@ -550,7 +550,7 @@ in
     cache.substituters = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       # The local cache server fetches signed per-store-path OCI artifacts
-      # from GHCR with oras on demand. The Pages copy was a static fallback but
+      # from GHCR with aria2c on demand. The Pages copy was a static fallback but
       # is not reliable; keep only the GHCR-backed proxy by default.
       default = [
         "http://127.0.0.1:8787"
@@ -593,16 +593,6 @@ in
       description = "Open `cache.ghcr.port` in the firewall (for a VPS serving the GHCR cache).";
     };
 
-    cache.ghcr.ephemeral = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Keep the GHCR cache staging data on tmpfs (`/run/losos-ghcr-cache`)
-        instead of persistent storage. Useful for a VPS proxy that should be
-        stateless and cheap to discard.
-      '';
-    };
-
     cache.ghcr.socketActivation = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -617,9 +607,9 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Zero-setup VPS mode for the GHCR binary cache proxy: ephemeral tmpfs
-        storage, socket activation (starts when pulled from CI/GitHub Actions
-        or clients), and listens on all interfaces with the firewall opened.
+        Zero-setup VPS mode for the GHCR binary cache proxy: it starts when
+        the first client asks (socket activation) and listens on all
+        interfaces with the firewall opened.
         Put a reverse proxy/TLS in front if exposing it publicly.
       '';
     };
@@ -630,7 +620,7 @@ in
       # with (`nix key generate-secret --key-name losos-1`; the repository
       # variable `NIX_CACHE_PUBLIC_KEY` holds this same value). Public, so it
       # belongs in the tree; the secret half never does.
-      default = [ "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=" ];
+      default = [ "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=" "losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=" ];
       description = ''
         Public keys trusted for `losos.cache.substituters`. The default is the
         LosOS cache's signing key; rotate both together.
@@ -849,11 +839,12 @@ in
         other on their own network: each answers other boxes
         at `<name>.local/mesh/v1/link` (mDNS), with its own key, so sharing
         files and editing together across boxes keeps working
-        (losos.cloud.mesh.enable is on by default here). The Docker Swarm
-        mesh still works on the LAN, but settings that only an edge can serve
+        (losos.cloud.mesh.enable is on by default here). Boxes that share
+        with their own network (losos.sharingLocally) still form a Docker
+        Swarm. Settings that only an edge can serve
         (losos.edgeGateway.tunnel.enable, losos.sharingMyStorage,
-        losos.sharingLocally, losos.inference.lend.enable) are held off, and
-        the disk key may not be sealed to an edge's Tang server.
+        losos.inference.lend.enable) are held off, and the disk key may not
+        be sealed to an edge's Tang server.
       '';
     };
 
@@ -1316,14 +1307,14 @@ in
 
     # The app store: lososd writes one record per install under `stateDir`,
     # modules/store/ turns each MCP into a rootless Podman quadlet and each
-    # Docker Hub service into a Swarm stack. The records are untrusted input: the
+    # service into a Swarm stack. The records are untrusted input: the
     # sync script revalidates every field and refuses one that could give a
     # container a capability, a root uid, a host path or a cluster token.
     store.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
-        Let the owner install MCP servers and Docker Hub services from the
+        Let the owner install MCP servers and services from the
         LosOS store. An MCP server is a rootless Podman quadlet of
         `notshared`'s, a service a stack on the Docker of the account the
         owner picks, hardened like an app.
@@ -1878,8 +1869,9 @@ in
         the edge suggests, and the one they sign in on fetches the rest as
         they open it. The other boxes delete their copy at once, and that
         one at the end of the session. Everything is sealed before it
-        leaves: a paired box holds only what it cannot read. Only a box
-        that shares its storage takes in other people's files.
+        leaves: a paired box holds only what it cannot read. It runs while
+        the box shares something (losos.sharingLocally foremost) or is in a
+        mesh. Only a box that shares its storage takes in others' files.
       '';
     };
 
@@ -2307,13 +2299,11 @@ in
         (modules/fscrypt.nix), exactly as losos.sharingMyStorage opens the
         shared one.
 
-        lososd turns it on only while a local gateway answers (an edge whose
-        link from this box is secondary, backend/src/edge.rs): an official
-        edge alone is refused with 409 `localGatewayRequired`. With no local
-        gateway for losos.edgeGateway.pauseSharingAfter seconds the box turns it
-        off by itself, and back on a minute after one answers again. It is
-        independent of losos.sharingMyStorage: a box can share with its
-        local gateway and keep everything from the official edges.
+        It also runs hivemind and a Docker Swarm on the box
+        (modules/docker/swarm-side.nix). A gateway that answers manages the
+        Swarm and the box is its worker; without one the paired boxes manage
+        a Swarm of their own. It needs no edge, only a name of the box's
+        own, and leaves losos.sharingMyStorage alone.
       '';
     };
 
@@ -3004,10 +2994,10 @@ in
 
     mail.port = lib.mkOption {
       type = lib.types.port;
-      default = 8096;
+      default = 8197;
       description = ''
         Loopback port of the mail server's HTTP listener, which lososd
-        alone talks to.
+        alone talks to. Not 8096: Jellyfin listens there and nowhere else.
       '';
     };
 
@@ -4633,16 +4623,15 @@ in
 
     edgeGateway.manage.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = with config.losos.edgeGateway; lan.openEnrolment && official.cluster == null;
+      defaultText = lib.literalExpression "on where boxes enrol by themselves";
       description = ''
-        Serve the page a company's admins look after their boxes from, at
-        `/manage/` on the registrar: every box this edge routes, and for each
-        box whose owner let this edge manage it (the switch on the box's Mesh
-        page), its LosOS Cloud, LosOS Repos and app settings. The page signs in
-        with a key the registrar makes on its first start, in
-        /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
-        the page's address. Boxes refuse to be managed by an
-        official LosOS edge, so leave this off on one.
+        Manage the boxes joined to this edge gateway: keep one set of
+        settings the same on all of them, set at `/manage/` on the registrar.
+        The page signs in with a key the registrar makes on its first start,
+        in /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
+        the page's address. An official edge never manages a box: the
+        build, the registrar and every box refuse it.
       '';
     };
 

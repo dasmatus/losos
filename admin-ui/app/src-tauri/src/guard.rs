@@ -4,16 +4,21 @@
 //! exception in `WebKitGTK`, the key's hash in `WebView2`, the keychain on
 //! macOS. The phone web views have no proxy to route, so they refuse.
 
+#[cfg(desktop)]
+use std::sync::Arc;
+
 use losos::app::Probe;
 #[cfg(desktop)]
 use losos_pin_gate::Gate;
 use losos_pin_gate::Trust;
-use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use crate::agent::Agent;
 #[cfg(desktop)]
 use crate::agent::Controls;
 use crate::frame::Frame;
+#[cfg(desktop)]
+use crate::lan::Lan;
 use crate::titlebar::Titlebar;
 use crate::window::scale::Scale;
 use crate::{Failure, Start};
@@ -25,10 +30,29 @@ pub(crate) struct Guard {
 }
 
 impl Guard {
-    /// Start the gate and make the main window behind it.
+    /// Start the gate every window is made behind.
     /// # Errors
-    /// When the gate cannot listen or the window cannot be made.
-    pub(crate) fn start(app: &App) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
+    /// When the gate cannot listen.
+    pub(crate) fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+        #[cfg(desktop)]
+        {
+            // macOS keeps the key: the keychain trusts each box's certificate once.
+            let store = cfg!(target_os = "macos")
+                .then(|| app.path().app_data_dir().map(|dir| dir.join("gate")))
+                .transpose()?;
+            let gate = tauri::async_runtime::block_on(Gate::start(store, Arc::new(Lan)))?;
+            app.manage(Guard { gate });
+        }
+        #[cfg(mobile)]
+        app.manage(Guard {});
+        Ok(())
+    }
+
+    /// Make the main window behind the gate. On Windows, never from the
+    /// thread that hears its events.
+    /// # Errors
+    /// When the window cannot be made.
+    pub(crate) fn window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
         let config = app
             .config()
             .app
@@ -37,12 +61,12 @@ impl Guard {
             .find(|window| window.label == "main")
             .ok_or("the window named main is missing")?
             .clone();
-        let bar = Titlebar::here();
+        let bar = Titlebar::ask(app);
         let controls = bar.controls();
         let mut builder = WebviewWindowBuilder::from_config(app, &config)?
             .on_page_load(|window, page| Start::seen(window.app_handle(), page.url()))
             .initialization_script(Frame::script(&bar));
-        app.manage(std::sync::Mutex::new(bar));
+        bar.keep(app);
         if let Some(agent) = Agent::here(controls) {
             builder = builder.user_agent(&agent);
         }
@@ -51,11 +75,8 @@ impl Guard {
         let builder = builder.decorations(controls == Controls::System);
         #[cfg(desktop)]
         {
-            // macOS keeps the key: the keychain trusts each box's certificate once.
-            let store = cfg!(target_os = "macos")
-                .then(|| app.path().app_data_dir().map(|dir| dir.join("gate")))
-                .transpose()?;
-            let gate = tauri::async_runtime::block_on(Gate::start(store))?;
+            let guard = app.state::<Guard>();
+            let gate = &guard.gate;
             let builder = builder.proxy_url(gate.proxy_url().parse()?);
             // WebView2 takes its proxy from the arguments once they are set, so
             // they carry it, the key the gate signs with and Tauri's own.
@@ -66,18 +87,17 @@ impl Guard {
                 gate.proxy_url(),
                 gate.key_hash()
             ));
-            app.manage(Guard { gate });
             let window = builder.build()?;
-            #[cfg(target_os = "linux")]
-            crate::titlebar::desktop::Desktop::follow(&window);
-            #[cfg(target_os = "macos")]
-            crate::window::glass::Glass::lay(&window);
-            Scale::start(&window);
+            let own = window.clone();
+            app.run_on_main_thread(move || {
+                #[cfg(target_os = "macos")]
+                crate::window::glass::Glass::lay(&own);
+                Scale::start(&own);
+            })?;
             Ok(window)
         }
         #[cfg(mobile)]
         {
-            app.manage(Guard {});
             let window = builder.build()?;
             Scale::start(&window);
             Ok(window)

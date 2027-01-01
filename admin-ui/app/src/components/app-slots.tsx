@@ -25,7 +25,8 @@ export function AppActionsSlot() {
   return <div data-losos-app-slot="actions" className="lg:col-span-2" />;
 }
 
-/** Where the state of `losos sync` goes, at the sidebar's foot. */
+/** Where the state of `losos sync` goes, in Settings › Your account, or at the
+ *  sidebar's foot for someone without that page, as with the spare key. */
 export function AppSyncSlot() {
   return <div data-losos-app-slot="sync" />;
 }

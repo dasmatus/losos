@@ -4,40 +4,26 @@ import { KeylineIcon } from "@/lib/icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
-import { cloud, isAbort, parentOf, type Trashed } from "./api";
+import { cloud, parentOf, type Trashed } from "./api";
 import { ConfirmDialog, explain, failed } from "./dialogs";
 import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
-import { bump, useRevision } from "./store";
+import { trash } from "./questions";
+import { useRead } from "./reading";
+import { bump } from "./store";
 import { Delete, Undo } from "@keyline-icons/react";
 import { ViewHeader } from "./view-header";
 
 export function TrashView() {
   const t = useT();
-  const revision = useRevision();
-  const [items, setItems] = React.useState<Trashed[] | null>(null);
-  const [days, setDays] = React.useState(30);
-  const [error, setError] = React.useState<string | null>(null);
+  const { value, error } = useRead(trash);
+  const items = value?.items ?? null;
+  const days = value?.days ?? 30;
   const [purging, setPurging] = React.useState<Trashed | null>(null);
   const [emptying, setEmptying] = React.useState(false);
-
-  React.useEffect(() => {
-    const ctl = new AbortController();
-    cloud.trash(ctl.signal).then(
-      (r) => {
-        setItems([...r.entries].sort((a, b) => b.deleted - a.deleted));
-        setDays(r.days);
-      },
-      (err: unknown) => {
-        if (!isAbort(err)) setError(explain(err));
-      },
-    );
-    return () => ctl.abort();
-  }, [revision]);
 
   const restore = async (item: Trashed) => {
     try {
@@ -58,14 +44,10 @@ export function TrashView() {
           </Button>
         )}
       </ViewHeader>
-      {error !== null ? (
+      {items === null ? (
         <Alert variant="crit">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{explain(error)}</AlertDescription>
         </Alert>
-      ) : items === null ? (
-        <div className="grid min-h-60 place-items-center">
-          <Spinner />
-        </div>
       ) : items.length === 0 ? (
         <Empty className="min-h-72">
           <EmptyHeader>
@@ -120,11 +102,11 @@ export function TrashView() {
                       aria-hidden="true"
                     />
                     <span className="min-w-0 truncate font-medium">{item.name}</span>
-                    {!item.dir && <span className="numeric text-[12px] text-faint">{formatBytes(item.size)}</span>}
+                    {!item.dir && <span className="numeric text-[12px] text-ink">{formatBytes(item.size)}</span>}
                   </div>
                 </TableCell>
-                <TableCell className="text-muted max-md:hidden">{parentOf(item.original) || t("cloud.nav.files")}</TableCell>
-                <TableCell className="text-muted max-sm:hidden" title={formatFull(item.deleted)}>
+                <TableCell className="text-ink max-md:hidden">{parentOf(item.original) || t("cloud.nav.files")}</TableCell>
+                <TableCell className="text-ink max-sm:hidden" title={formatFull(item.deleted)}>
                   {formatWhen(item.deleted)}
                 </TableCell>
                 <TableCell>

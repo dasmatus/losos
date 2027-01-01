@@ -1,20 +1,68 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Every release that carries the app needs a <release> here before its tag.
+     docs/app-repos.md says how to check this file. -->
 <component type="desktop-application">
   <id>us.dasmat.losos.companion</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
   <name>LosOS</name>
-  <summary>The LosOS app for your Linux desktop</summary>
+  <summary>Open your home server and its files</summary>
   <description>
-    <p>The LosOS app connects to your LosOS box on the same network, checks its fingerprint, and opens its pages: files, apps, settings and the rest of the admin pages.</p>
+    <p>LosOS is an operating system for a small computer that stays on at home, called a box. This app opens your box from the computer you work on. You need a box running LosOS to use it.</p>
+    <p>The app finds the boxes on your network, or takes the address of one. It shows you the certificate of a box before the first sign-in and refuses to connect if that certificate changes later.</p>
+    <p>With the app you can:</p>
+    <ul>
+      <li>open the files, photos, calendar, contacts and documents on your box</li>
+      <li>chat and call the other people who use it</li>
+      <li>keep a folder on this computer the same as your files on the box while the app is open</li>
+      <li>install apps on the box and change its settings</li>
+    </ul>
   </description>
   <launchable type="desktop-id">us.dasmat.losos.companion.desktop</launchable>
   <provides>
     <binary>losos-app</binary>
   </provides>
-  <url type="homepage">https://losos.dasmat.us/</url>
-  <developer id="us.dasmat.losos">
-    <name>LosOS</name>
+  <developer id="us.dasmat">
+    <name>Matus Mastena</name>
   </developer>
-  <content_rating type="oars-1.1"/>
+  <url type="homepage">https://losos.dasmat.us/</url>
+  <url type="help">https://losos.dasmat.us/manual/offline-and-installing</url>
+  <url type="bugtracker">https://github.com/dasmatus/losos/issues</url>
+  <url type="vcs-browser">https://github.com/dasmatus/losos</url>
+  <screenshots>
+    <screenshot type="default">
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/dasmatus/losos/fd95bbb796bc32eb54a8a561e614152624da8f06/.github/screenshots/flathub/store/overview.png</image>
+      <caption>The start page of a box, with syncing on</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/dasmatus/losos/fd95bbb796bc32eb54a8a561e614152624da8f06/.github/screenshots/flathub/store/files.png</image>
+      <caption>A folder of documents on the box</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/dasmatus/losos/fd95bbb796bc32eb54a8a561e614152624da8f06/.github/screenshots/flathub/store/photos.png</image>
+      <caption>Photos kept on the box, by month</caption>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#8fd0d6</color>
+    <color type="primary" scheme_preference="dark">#0f4c56</color>
+  </branding>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="0.9.1" date="2026-12-30">
+      <url type="details">https://github.com/dasmatus/losos/releases/tag/v0.9.1</url>
+      <description>
+        <p>The first start is new, boxes are found by their .local name inside the Flatpak, and sign-ins stay in the keyring.</p>
+      </description>
+    </release>
+    <release version="0.8.0" date="2026-12-16">
+      <url type="details">https://github.com/dasmatus/losos/releases/tag/v0.8.0</url>
+      <description>
+        <p>The first release with the app for Linux.</p>
+      </description>
+    </release>
+  </releases>
 </component>

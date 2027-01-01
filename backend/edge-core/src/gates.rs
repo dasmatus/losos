@@ -5,7 +5,7 @@
 use losos_edge_path::EdgeStatus;
 use losos_state_core::model::Settings;
 
-use crate::{EdgeRequired, EdgelessRefusal, LocalGatewayRequired};
+use crate::{EdgeRequired, EdgelessRefusal};
 
 /// The gates, by what they guard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,8 +38,8 @@ impl Gate {
         }
     }
 
-    /// On an edgeless box, nothing that needs an edge may be turned on. The
-    /// Docker Swarm mesh does not: it joins on the LAN.
+    /// On an edgeless box, nothing that needs an edge may be turned on.
+    /// Sharing with the box's own network needs none.
     ///
     /// # Errors
     /// Names the first setting that cannot be turned on.
@@ -54,33 +54,11 @@ impl Gate {
         if let Some(setting) = Self::turning_on(current, desired) {
             return Err(EdgelessRefusal::new(setting));
         }
-        if desired.sharing_locally().on() && !current.sharing_locally().on() {
-            return Err(EdgelessRefusal::new("losos.sharingLocally"));
-        }
         if desired.proxy_enable().on() && !current.proxy_enable().on() {
             return Err(EdgelessRefusal::new("losos.edgeGateway.tunnel.enable"));
         }
         if desired.lend_enable().on() && !current.lend_enable().on() {
             return Err(EdgelessRefusal::new("losos.inference.lend.enable"));
-        }
-        Ok(())
-    }
-
-    /// `Ok` unless `desired` turns `losos.sharingLocally` on while no local
-    /// edge gateway answers.
-    ///
-    /// # Errors
-    /// [`LocalGatewayRequired`].
-    pub fn local(
-        current: &Settings,
-        desired: &Settings,
-        edge: &EdgeStatus,
-    ) -> Result<(), LocalGatewayRequired> {
-        if desired.sharing_locally().on()
-            && !current.sharing_locally().on()
-            && !edge.local_gateway()
-        {
-            return Err(LocalGatewayRequired);
         }
         Ok(())
     }

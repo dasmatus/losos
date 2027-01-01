@@ -99,13 +99,15 @@ window. From here on, see [The admin pages](../manual/admin-pages).
 ![Step 5: the signed-in desktop behind the card, which says "Welcome home" and "You are signed in as matus", with Back and Let's go.](../img/wizard-step5-desktop.png)
 
 If you reload the page on this step, it asks for the password once more,
-because it never stores it. On a page opened over plain http, or on a box
-without LosOS Login, the wizard says so and the browser stays signed in
-with the spare key instead.
+because it never stores it. LosOS Login signs people in over https only. On a
+page opened over plain http, the card has a **Sign in** button that opens the
+encrypted page, where you type your password. The browser may warn about the
+certificate first. **Let's go** stays on the http page, signed in with the
+spare key. A box without LosOS Login opens with the spare key too.
 
 The first time, a short tour opens over the overview. Each step shows a
 small moving picture of the page, with the sidebar entry where that feature is.
-Every box has six steps: LosOS Cloud's apps, adding more, storage,
+Every box has six steps: the overview, adding apps, storage,
 lending the box at night, the nightly update and where to find the tour
 again. The tour checks what else the box has and adds a step for each:
 Office, LosOS Repos, lending memory to AI models, a name to be paid at,
@@ -123,7 +125,7 @@ the tour again. It is kept per person, so one person skipping it does not
 skip it for the next. Without JavaScript, **Take the tour** in the menu
 under your name opens the same steps as a list of links.
 
-![The tour's first step over the overview: a picture of the page with LosOS Cloud's six apps, "1 of 6", and Skip the tour and Next.](../img/tour-1.png)
+![The tour's first step over the overview: a picture of the page with its greeting, recent files, quick message, open pull requests and what is assigned to you, "1 of 8", and Skip the tour and Next.](../img/tour-1.png)
 
 ![The tour's second step.](../img/tour-2.png)
 

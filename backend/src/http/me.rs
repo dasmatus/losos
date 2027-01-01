@@ -4,11 +4,11 @@ use crate::http::devices::marks::LoginMarks;
 use crate::http::guard::Guard;
 use crate::http::people::groups::Groups;
 use crate::http::people::moderation::ModerationView;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// `/api/me`: who is calling, and what their pages show.
 pub(in crate::http) struct Me;
@@ -72,6 +72,7 @@ impl Me {
                     "spareKey": true,
                     "sections": all(),
                     "standalone": api.people.headers(),
+                    "managedBy": api.backend.joined_gateway(),
                 })),
                 Principal::Person(p) | Principal::Companion(p) | Principal::Backups(p) => {
                     // What holds them now, not at their last request: a page
@@ -123,6 +124,7 @@ impl Me {
                     "companion": matches!(who, Principal::Companion(_)),
                     "sections": sections,
                     "standalone": api.people.headers(),
+                    "managedBy": api.backend.joined_gateway(),
                     "locked": locked,
                     "shared": if locked.is_empty() { Self::shared_apps(&api) } else { Vec::new() },
                 }))

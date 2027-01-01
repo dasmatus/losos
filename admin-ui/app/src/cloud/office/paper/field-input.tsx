@@ -5,6 +5,7 @@ import * as React from "react";
 import { CodeLineSoon } from "@/components/code-line-soon";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { texHelp } from "@/lib/formula-help/language";
@@ -18,14 +19,14 @@ export function FieldInput({ field, value, onChange }: { field: Field; value: un
   const t = useT();
   const id = React.useId();
   const label = (
-    <label htmlFor={id} className="text-muted">
+    <label htmlFor={id} className="text-ink">
       {t(field.label)}
     </label>
   );
   if (field.kind === "flag") {
     return (
       <span className="flex items-center gap-1.5">
-        <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} data-field={field.name} />
+        <Checkbox id={id} checked={value === true} onChange={(e) => onChange(e.target.checked)} data-field={field.name} />
         {label}
       </span>
     );
@@ -54,7 +55,7 @@ export function FieldInput({ field, value, onChange }: { field: Field; value: un
   if (field.kind === "code") {
     return (
       <span className="relative flex min-w-64 flex-1 items-center gap-1.5 focus-within:z-10">
-        <span className="text-muted">{t(field.label)}</span>
+        <span className="text-ink">{t(field.label)}</span>
         <CodeLineSoon className="h-8 flex-1 font-code" helper={texHelp} label={t(field.label)} field={field.name} value={typeof value === "string" ? value : ""} onChange={onChange} />
       </span>
     );

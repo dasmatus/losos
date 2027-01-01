@@ -49,7 +49,8 @@
 }
 
 /* No strip kept free for a scrollbar beside a page of one colour. */
-:root:has(.wizard-page:not(.wizard-dock)) {
+:root:has(.wizard-page:not(.wizard-dock)),
+:root:has(.wizard-wipe:not([hidden])) {
   scrollbar-gutter: auto;
 }
 .wizard-page {

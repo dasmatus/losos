@@ -1,19 +1,16 @@
 //! The `LosOS` app's commands: find a box (saved, or announced over mDNS),
 //! check its certificate with `losos::app::Client` and open the box's own
 //! web UI in the window, behind the pinning gate (`guard`). Where there is
-//! a `losos` for this computer, the app signs in with `losos auth login`
-//! (`setup`); the keychain has the token and the web view its session.
-//!
-//! The losos client blocks, so box commands run on Tauri's blocking pool.
+//! a `losos` here, the app signs in with `losos auth login` (`setup`).
+//! The client blocks, so box commands run on Tauri's blocking pool.
 
 use losos::app::{Client, Host, Probe};
 use losos::discover::Found;
-use losos::keychain::own::Own;
 use losos::vault::HostKind;
 use saved::Saved;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{Manager, State, WebviewWindow};
+use tauri::{State, WebviewWindow};
 
 mod agent;
 mod approval;
@@ -24,28 +21,36 @@ mod frame;
 mod guard;
 #[cfg(target_os = "macos")]
 mod keychain;
+#[cfg(desktop)]
+mod lan;
+mod launch;
+#[cfg(desktop)]
+mod login;
 mod menu;
 mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod pem;
 mod place;
+#[cfg(desktop)]
+mod resident;
+mod sandbox;
 mod saved;
 mod setup;
 mod signing;
 mod start;
+#[cfg(not(target_os = "android"))]
+mod stays;
 mod sync;
 mod terminal;
 mod titlebar;
+#[cfg(desktop)]
+mod tray;
 mod window;
 mod work;
 
-use desk::Desk;
 use failure::Failure;
-use guard::Guard;
 use open::Open;
 use start::Start;
-#[cfg(desktop)]
-pub use sync::Alone;
 use window::Window;
 
 struct Shared {
@@ -85,17 +90,13 @@ async fn hosts(state: State<'_, Shared>) -> Result<Vec<Host>, Failure> {
 }
 
 /// Boxes announcing themselves on this network that are not saved yet.
-/// Only a list: each still goes through probe, the certificate check and
-/// `LosOS` Login.
+/// Only a list: each still goes through probe, certificate and sign-in.
 #[tauri::command]
 async fn discover(state: State<'_, Shared>) -> Result<Vec<Found>, Failure> {
     let client = state.client.clone();
     let boxes = state.boxes.clone();
     blocking(move || {
-        let saved_urls: Vec<String> = saved::load(&boxes)
-            .into_iter()
-            .map(Saved::into_url)
-            .collect();
+        let saved_urls = Saved::urls(&boxes);
         let found = client.discover(3_000)?;
         Ok(found
             .into_iter()
@@ -168,33 +169,7 @@ fn set_glass(window: WebviewWindow, level: u8) -> Result<(), Failure> {
 /// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Before the bridge, whose script carries the frame's words.
-    losos::i18n::set_locale(losos::i18n::Locale::detect(None, |name| {
-        std::env::var(name).ok()
-    }));
-    let boxes: fn(tauri::ipc::Invoke) -> bool =
-        tauri::generate_handler![hosts, discover, probe, open_box, set_title, set_glass];
-    let builder = tauri::Builder::default();
-    #[cfg(target_os = "ios")]
-    let builder = builder.plugin(tauri_plugin_opener::init());
-    builder
-        .manage(Desk::default())
-        .manage(Start::default())
-        .plugin(bridge::Bridge::plugin())
-        .setup(|app| {
-            let own = app.path().app_data_dir()?;
-            app.manage(Shared {
-                client: Arc::new(Client::new(Own::keychain(&own))),
-                boxes: own.join("boxes.json"),
-            });
-
-            let main = Guard::start(app)?;
-            sync::Sync::start(&main);
-            Open::named(&main);
-            menu::Menus::add(app);
-            Ok(())
-        })
-        .invoke_handler(move |invoke| setup::Setup::invoked(invoke).is_none_or(boxes))
-        .run(tauri::generate_context!())
-        .expect("the LosOS app could not start");
+    launch::Launch::run(tauri::generate_handler![
+        hosts, discover, probe, open_box, set_title, set_glass
+    ]);
 }

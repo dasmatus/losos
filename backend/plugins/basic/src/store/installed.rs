@@ -21,6 +21,7 @@ impl Store<'_> {
         }
         let mut table = Table::of(&[
             (&m.t("store.col.name"), ""),
+            (&m.t("store.col.state"), ""),
             (&m.t("store.col.kind"), "max-sm:hidden"),
             (&m.t("store.col.place"), "max-md:hidden"),
             (&m.t("store.col.added"), "max-md:hidden"),
@@ -35,17 +36,18 @@ impl Store<'_> {
     fn record(&self, record: &Value) -> El {
         let m = self.messages();
         let text = |key: &str| record[key].as_str().unwrap_or_default();
+        let running = self.shelf.of_record(record);
+        let mut buttons = running.map_or_default(|row| self.open_button(row));
+        buttons.push(self.remove_button(record));
         Table::row()
             .attr("data-testid", "store-installed-item")
             .attr("data-item-id", text("itemId"))
             .child(Table::cell("w-full max-w-56 truncate font-medium text-ink").text(text("name")))
-            .child(
-                Table::cell("text-muted max-sm:hidden")
-                    .text(&m.t(&format!("store.kind.{}", text("kind")))),
-            )
-            .child(Table::cell("text-muted max-md:hidden").text(&self.place(record)))
-            .child(Table::cell("text-muted max-md:hidden").text(Moment::day(text("installedAt"))))
-            .child(Table::actions(self.remove_button(record)))
+            .child(Table::cell("").child(running.map_or_default(|row| self.state(row))))
+            .child(Table::cell("max-sm:hidden").text(&m.t(&format!("store.kind.{}", text("kind")))))
+            .child(Table::cell("max-md:hidden").text(&self.place(record)))
+            .child(Table::cell("max-md:hidden").text(Moment::day(text("installedAt"))))
+            .child(Table::actions(buttons))
     }
 
     /// Where a thing went: an assistant, all of them, or an account.

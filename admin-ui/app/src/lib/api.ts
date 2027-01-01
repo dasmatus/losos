@@ -24,7 +24,7 @@ import { builderBuildRead, builderBuildStart, builderBuildStop, builderBuildTrie
 import { configHistory, configSync, configUpdateNow } from "@/graph/box/config";
 import { credentialRotate, credentialsList } from "@/graph/box/credentials";
 import { domainClaim, domainRemove, domainWalletBind, domainsList, hiddenAddresses } from "@/graph/box/domains";
-import { edgeCluster, edgeManage, edgePath, edgeStatus } from "@/graph/box/edge";
+import { edgeCluster, edgePath, edgeStatus } from "@/graph/box/edge";
 import { lookBackgroundPlain, lookRead, lookUpdate, lookWidgetRemove, lookWidgetSave } from "@/graph/box/look";
 import { vmListingClose, vmListingCreate, vmOrder, vms } from "@/graph/box/machines";
 import { mailListFolders, mailMessageRemove, mailMessageUpdate, mailRead, mailSearch, mailSend } from "@/graph/box/mail";
@@ -34,7 +34,7 @@ import { market, marketListingClose, marketListingCreate, marketOrder } from "@/
 import { marketLlmChat, marketLlmModels, marketTapConfirm, marketTapQuote, marketTapStop } from "@/graph/box/market-ai";
 import { marketCoinKeySet, marketCoinPay, marketConfirm, marketFeesPay, marketOnramp, marketOnrampStatus, marketPayoutSet, marketRelease, marketRpc } from "@/graph/box/market-money";
 import { moderationLog, moderationMute, moderationReport, moderationSuspend, moderationUnmute, moderationUnsuspend, reportCreate } from "@/graph/box/moderation";
-import { optionsList, siteSettings, siteSettingsSet } from "@/graph/box/options";
+import { optionsList } from "@/graph/box/options";
 import { pageRead, pageReset, pageSave, pagesChanged, pagesStyleRemove, pagesStyleSet } from "@/graph/box/pages";
 import { peopleList, personAccess, personAdd, personAge, personPasswordSet, personRemove, roleRemove, roleSave } from "@/graph/box/people";
 import { picturesSender, picturesSettings, picturesSettingsSet, picturesTrust } from "@/graph/box/pictures";
@@ -48,7 +48,10 @@ import { tagArea, tagAsk, tagAskRead, tagAskStop, tagAssistant, tagClearanceSet,
 import { userAppCheck, userAppData, userAppDataWrite, userAppRead, userAppRemove, userAppSave, userApps } from "@/graph/box/user-apps";
 import * as React from "react";
 import { logs } from "@/graph/journal/logs";
+import { noteSession, Session, sessionHere } from "@/lib/session";
 import { forgetRemembered, remember } from "@/offline/remembered";
+import { apiPath } from "./api-path";
+export { apiPath, through } from "./api-path";
 import { forgetOfflineData } from "@/offline/wipe";
 
 // ── Wire types (backend/schema.json) ──────────────────────────────────────
@@ -74,9 +77,9 @@ export interface StateResponse {
 
 export interface SettingsResponse {
   sharingMyStorage: boolean;
-  /** losos.sharingLocally: share as `kindashared` with the local edge gateways of
-   *  this box's own network only. Missing from an older lososd, which reads
-   *  as off. */
+  /** losos.sharingLocally: share as `kindashared` with this box's own network
+   *  only, and run hivemind and the Docker Swarm there. Missing from an older
+   *  lososd, which reads as off. */
   sharingLocally: boolean;
   hostName: string;
   gpuEnable: boolean;
@@ -240,6 +243,7 @@ export function dropToken(): void {
 
 import type { Me } from "@/lib/me";
 export type { Me };
+export { signInPageReady } from "@/lib/session";
 
 /** What a person is on this box, in rank order (backend/src/roles.rs). */
 export type Role = "guest" | "member" | "moderator" | "admin" | "owner";
@@ -341,9 +345,21 @@ export function getMe(): Me | null {
   return me;
 }
 
-/** GET /api/me: who this tab is signed in as, by cookie or by key. Null when
- *  nobody is (a 401). Anything else throws. */
+/** The box says that nobody is signed in: forget who was, and what was kept
+ *  offline for them. */
+function nobodyHere(): null {
+  me = null;
+  forgetRemembered();
+  void forgetOfflineData();
+  return null;
+}
+
+/** Who this tab is signed in as, by cookie or by key; null when nobody is.
+ *  Without a key LosOS Login is asked first. Anything else throws. */
 export async function loadMe(options: RequestOptions = {}): Promise<Me | null> {
+  const session = (options.token ?? getToken()) === null ? await sessionHere(options.signal) : Session.Someone;
+  if (session === Session.Nobody) return nobodyHere();
+  if (session === Session.Starting) return (me = null);
   try {
     const answer = await whoami<Partial<Me>>(options);
     // Only an answer that says who it is counts as a sign-in.
@@ -352,25 +368,10 @@ export async function loadMe(options: RequestOptions = {}): Promise<Me | null> {
         ? (answer as Me)
         : null;
   } catch (error) {
-    if (isUnauthorized(error)) {
-      me = null;
-      // The box answered that nobody is signed in: forget who was, and what
-      // was kept offline for them.
-      forgetRemembered();
-      void forgetOfflineData();
-      return null;
-    }
+    if (isUnauthorized(error)) return nobodyHere();
     throw error;
   }
-  if (me !== null) {
-    remember({
-      user: me.name,
-      displayName: me.displayName,
-      spareKey: me.spareKey === true,
-      admin: me.admin === true,
-      shared: [...(me.shared ?? [])],
-    });
-  }
+  if (me !== null) remember(me);
   notifyAuth();
   return me;
 }
@@ -448,20 +449,6 @@ export function signInUrl(): string {
   return `https://${window.location.host}/auth/?rd=${encodeURIComponent(httpsHere())}`;
 }
 
-/** Whether the box's sign-in page answers. LosOS Login starts after the box
- *  does, and until it answers nginx says 502; the sign-in dialog waits with
- *  a spinner rather than send anyone to an error page. */
-export async function signInPageReady(signal?: AbortSignal): Promise<boolean> {
-  try {
-    const init: RequestInit = { cache: "no-store" };
-    if (signal !== undefined) init.signal = signal;
-    const response = await fetch("/auth/api/health", init);
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
 /** Sign out: forget the key, and end the LosOS Login session if there is one. */
 export function signOut(): void {
   const session = me !== null && !me.spareKey;
@@ -522,6 +509,7 @@ export async function signInWithPassword(
 export async function adoptSession(signal?: AbortSignal): Promise<boolean> {
   let answer: Partial<Me>;
   try {
+    if ((await sessionHere(signal)) === Session.Nobody) return false;
     answer = await whoami<Partial<Me>>(signal === undefined ? { anonymous: true } : { anonymous: true, signal });
   } catch (error) {
     if (isAbort(error)) throw error;
@@ -534,6 +522,8 @@ export async function adoptSession(signal?: AbortSignal): Promise<boolean> {
     /* nothing stored */
   }
   me = answer as Me;
+  noteSession(Session.Someone);
+  remember(me);
   notifyAuth();
   return true;
 }
@@ -583,24 +573,6 @@ export interface CallOptions extends RequestOptions {
   anonymous?: boolean;
   /** The ETag the change was made against (LosOS Calendar's events). */
   ifMatch?: string;
-}
-
-/* The edge's manage page (src/manage/) shows one box's panes from the
- * company edge: every /api/ path then goes to the edge, which relays it into
- * that box (`/manage/api/boxes/<id>/api/…`), and the stored token is the
- * edge's manage key rather than a box's. Null is the box's own page. */
-let routeBase: string | null = null;
-
-/** Send every /api/ call through `base` (the manage page's box), or stop. */
-export function routeThrough(base: string | null): void {
-  routeBase = base;
-  me = null;
-}
-
-/** Where a call to `path` goes from this page: the box's own route, or the
- *  edge's relay into the box the manage page shows. */
-export function apiPath(path: string): string {
-  return routeBase !== null && path.startsWith("/api/") ? routeBase + path : path;
 }
 
 export async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
@@ -849,8 +821,8 @@ export interface EdgeDiscovery {
 export interface EdgeResponse {
   /** At least one edge answered. The one bit the gate reads. */
   reachable: boolean;
-  /** At least one edge is a local edge gateway (its link is secondary): the bit
-   *  the kindashared gate reads. Missing from an older lososd. */
+  /** At least one edge is a local edge gateway (its link is secondary).
+   *  Missing from an older lososd. */
   localGateway?: boolean | null;
   /** At least one edge is official: the bit the market gate reads. */
   official: boolean;
@@ -881,16 +853,13 @@ export interface EdgeResponse {
   held?: string | null;
   /** The banned edge this box moved off on the last choice, or null. */
   leftBanned?: string | null;
-  /** Whether a company edge may manage this box. Missing on a box whose
-   *  lososd predates the switch. */
+  /** The local edge gateway that manages this box. Missing from an older
+   *  lososd. */
   manage?: EdgeManage | null;
   /** Unix seconds when the box turned sharing off by itself because no edge
    *  answered; it turns it back on a minute after one does. Null when not
    *  paused, missing from an older lososd. */
   sharingPausedAt?: number | null;
-  /** The same for sharing with this network (`sharingLocally`): when the box
-   *  turned it off because no local edge gateway answered. */
-  localSharingPausedAt?: number | null;
   /** Whether this box ends TLS for its public names itself, so the edge only
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
    *  older lososd. */
@@ -913,14 +882,14 @@ export interface PublicTls {
   seen: Record<string, TlsSeen>;
 }
 
-/** The switch that lets a company edge on this LAN manage LosOS Cloud,
- *  LosOS Repos and the apps (backend/edge-core/src/manage.rs). */
+/** The local edge gateway that sets this box's options, and whether it can
+ *  now (backend/edge-core/src/manage.rs). */
 export interface EdgeManage {
   /** The edge in use that could manage the box, or null. */
   candidate: { name: string; url: string } | null;
   /** Why none can: the box uses no edge on this network. */
-  refused: "noLocalEdge" | "outsideNetwork" | null;
-  /** The registrar URL the owner switched management on for, or null. */
+  refused: "noLocalEdge" | "outsideNetwork" | "officialEdge" | null;
+  /** The registrar URL of the gateway the box joined, or null. */
   managedBy: string | null;
   /** That edge is the one in use, so it manages the box now. */
   active: boolean;
@@ -929,15 +898,6 @@ export interface EdgeManage {
 /** GET /api/edge — the last edge scan. */
 export function getEdge(options: RequestOptions = {}): Promise<EdgeResponse> {
   return edgeStatus<EdgeResponse>(options);
-}
-
-/** POST /api/edge/manage — let the company edge in use manage the box, or
- *  stop it. Takes effect at once; it is not part of Apply. */
-export function postEdgeManage(
-  enabled: boolean,
-  options: RequestOptions = {},
-): Promise<{ manage: EdgeManage }> {
-  return edgeManage<{ manage: EdgeManage }>({ input: { enabled } }, options);
 }
 
 /** POST /api/edge/cluster — move the box to another secondary cluster in
@@ -1975,9 +1935,8 @@ export type AppPhase = "installing" | "running" | "failed" | "removing";
 
 export interface InstalledApp {
   release: string;
-  /** An app in the LosOS app format (a Compose file, from the AI builder or
-   *  sent by the owner), or a chart an older box installed, which can only
-   *  be removed. */
+  /** An app from a Compose file, or a chart an older box installed, which
+   *  can only be removed. */
   kind: "chart" | "compose";
   /** What the app is called on the page, when it says. */
   title: string | null;
@@ -3407,6 +3366,8 @@ export interface OptionDoc {
   /** The bool option this one takes effect under; while that is off the
    *  pane shows this row as unavailable. */
   needs?: string | null;
+  /** A local edge gateway sets it on the boxes that joined it. */
+  managed?: boolean | null;
 }
 
 export interface OptionsResponse {
@@ -3422,19 +3383,6 @@ export interface OptionsResponse {
 /** GET /api/options — every losos.* option with the current overrides joined in. */
 export function getOptions(options: RequestOptions = {}): Promise<OptionsResponse> {
   return optionsList<OptionsResponse>(options);
-}
-
-/** GET /api/site: the settings of LosOS Cloud and LosOS Repos only, in the
- *  shape of GET /api/options. Open to the apps section and to a company edge
- *  the owner lets manage the box. */
-export function getSite(options: RequestOptions = {}): Promise<OptionsResponse> {
-  return siteSettings<OptionsResponse>(options);
-}
-
-/** POST /api/site: set each named option to its Nix literal, or back to its
- *  default with null. The box changes those lines and rebuilds. */
-export function postSite(set: Readonly<Record<string, string | null>>): Promise<ChangeResponse> {
-  return siteSettingsSet<ChangeResponse>({ input: { set } });
 }
 
 /* ── The company edge's manage page ───────────────────────────────────────
@@ -3552,8 +3500,9 @@ export function postConfigUpdate(options: RequestOptions = {}): Promise<ConfigUp
 export type Pin =
   /** An app tile of the Overview, by its id in lib/apps.ts's catalogue. */
   | { kind: "tile"; app: string }
-  /** An app installed from the Apps search, by release name. */
+  /** An app the box runs, by release name; a Store service, by install. */
   | { kind: "app"; release: string }
+  | { kind: "service"; install: string }
   /** A file or folder in LosOS Cloud. */
   | { kind: "file"; id: number; path: string; folder: boolean }
   /** A repository on LosOS Repos. */

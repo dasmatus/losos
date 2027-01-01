@@ -267,8 +267,8 @@ in
         # announce to hand a local edge (modules/proxy.nix reads the same
         # path). Root-only, on /run: it is good for hours, not across a boot.
         LOSOS_RELAY_PASS_FILE = "/run/losos/relay-pass";
-        # Present while the owner lets the company edge in use manage the
-        # box; announce says so on its heartbeats (modules/proxy.nix).
+        # Present while the edge gateway the box joined is in use and
+        # manages it; announce says so on its heartbeats (modules/proxy.nix).
         LOSOS_EDGE_MANAGED_FILE = "/run/losos/edge-managed";
         LOSOS_EDGE_PIN_DIR = "/var/secrets/losos-edge-pins";
         # The configured edge's tunnel pin; a LAN edge's goes under
@@ -296,7 +296,7 @@ in
         # lsblk, wipefs and findmnt: what Add disk on the Storage pane reads
         # before it lets pvcreate near a disk (backend/state-core/src/add_disk.rs).
         pkgs.util-linux
-        # What the store's Docker Hub and registry lookups shell out to
+        # What the store's lookups of add-ons and skills shell out to
         # (io_backend.rs `curl_get_bounded`): the admin pages are served
         # under `connect-src 'self'`, so lososd asks for them. Same failure
         # shape as the grow binaries above if this line goes: ENOENT at the

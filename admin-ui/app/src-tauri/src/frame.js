@@ -15,16 +15,18 @@
   // the desktop's setting on Linux; whether the window fills the screen; and
   // whether the page's own policy lets the icon theme's pictures in.
   const state = { bar: app.bar, maximized: false, themed: true };
-  const { button, control } = __LOSOS_BUTTONS__(app, act, state);
+  const { button, control, toggle } = __LOSOS_BUTTONS__(app, act, state);
   const inPage = () => state.bar.left.length + state.bar.right.length > 0;
 
   // How `losos sync` is doing: a row that opens the folder and one to stop
-  // it, or the one that turns it on. The menu bar of macOS has the last two.
+  // it, or the one that turns it on. The menu bar of macOS has the others.
   const status = () => {
     if (sync === null || (app.menus && !sync.on)) return [];
     const row = button(sync.on ? { ...app.sync.on, ...sync, name: app.sync.on.name } : app.sync.off);
     row.dataset.lososAppSync = sync.state;
-    return sync.on && !app.menus ? [row, button(app.sync.stop)] : [row];
+    if (!sync.on || app.menus) return [row];
+    const stay = "stays" in sync ? [toggle(app.sync.stay, sync.stays)] : [];
+    return [row, ...stay, button(app.sync.stop)];
   };
 
   const buttons = (side) => state.bar[side].map((name) => control(app.window.find((action) => action.name === name)));
@@ -119,6 +121,13 @@
   };
   if (app.measures) document.addEventListener("visibilitychange", () => document.hidden || measure());
 
+  // An app's page keeps its size, and an iPhone's web view lets two fingers
+  // or a tap into a small field enlarge it unless the page says otherwise.
+  const lock = () => {
+    const view = document.querySelector("meta[name=viewport]");
+    if (view) view.content += ", maximum-scale=1, user-scalable=no";
+  };
+
   // The Liquid Glass slider, and whether the system's own glass is behind.
   const glass = ({ behind, amount }) => {
     const root = document.documentElement;
@@ -181,6 +190,7 @@
     act("shown");
     if (app.menus && local) send("menus", {});
     if (app.measures) measure();
+    if (app.locks) lock();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

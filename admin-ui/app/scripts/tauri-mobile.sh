@@ -41,6 +41,7 @@ permissions = [
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
     "android.permission.POST_NOTIFICATIONS",
 ]
 
@@ -143,7 +144,7 @@ KTS
     # iOS wakes the app to sync (src-tauri/mobile/ios).
     main="$(find src-tauri/gen/apple/Sources -name main.mm -print -quit)"
     if ! grep -qF 'LososBackground' "$main"; then
-      cat src-tauri/mobile/ios/background.mm >> "$main"
+      cat src-tauri/mobile/ios/sync.h src-tauri/mobile/ios/*.mm >> "$main"
     fi
     ;;
   *)

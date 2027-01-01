@@ -12,6 +12,7 @@ writes. Each platform gets the shape its own guidelines ask for.
 | Android | `android/` (`mipmap-*`, `mipmap-anydpi-v26`) | An adaptive icon: a 108 dp water layer and a 108 dp fish layer with the whole fish inside the 66 dp safe circle, so any launcher mask keeps it; a monochrome layer for Android 13's themed icons; a rounded square and a round 48 dp icon for Android 7. |
 | Windows | `icon.ico` (16, 20, 24, 32, 40, 48, 64, 96, 256 px) | Fluent's free-standing style: the fish on its own with a soft shadow and no tile, turned to lie along the diagonal so it fills the square. |
 | Linux | `icon.png` (512 px) and `16x16.png` to `256x256.png` | The same free-standing fish at freedesktop's hicolor sizes. Tauri files each one under `usr/share/icons/hicolor/<size>/apps/` in the AppImage, and `icon.png` is also the window icon. |
+| Tray and menu bar | `tray/` (24, 48 px and `-mac`) | The fish with a badge for up to date, syncing, paused or failed (`badge.py`). macOS takes the black `-mac` ones as a template and colours them for its menu bar. |
 
 `tauri.conf.json` lists the desktop files. The phone projects are generated
 at build time, so `scripts/tauri-mobile.sh` copies `android/` and `ios/` into

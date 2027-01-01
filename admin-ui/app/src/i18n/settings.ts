@@ -176,9 +176,9 @@ export default defineMessages({
     de: "Dein Name, dein Passwort und die Zwei-Faktor-Anmeldung bei LosOS Login.",
   },
   "settings.panes.account.keywords": {
-    en: "",
-    sk: "účet profil meno heslo dvojstupňové prihlásenie overovacia aplikácia prístupový kľúč kód",
-    de: "Konto Profil Name Passwort Zwei-Faktor Anmeldung Authenticator Passkey Sicherheitsschlüssel Code",
+    en: "sync files this device app",
+    sk: "účet profil meno heslo dvojstupňové prihlásenie overovacia aplikácia prístupový kľúč kód synchronizácia súbory",
+    de: "Konto Profil Name Passwort Zwei-Faktor Anmeldung Authenticator Passkey Sicherheitsschlüssel Code Abgleich Dateien",
   },
   "settings.panes.access.label": {
     en: "Access tokens",
@@ -597,11 +597,6 @@ export default defineMessages({
     en: "This box has not reported how full its disk is.",
     sk: "Zariadenie nenahlásilo, aký plný je jeho disk.",
     de: "Die Box hat nicht gemeldet, wie voll ihre Festplatte ist.",
-  },
-  "settings.capacity.loading": {
-    en: "Asking this box how full its disk is…",
-    sk: "Zisťuje sa, aký plný je disk zariadenia…",
-    de: "Die Box wird gefragt, wie voll ihre Festplatte ist…",
   },
   "settings.capacity.error": {
     en: "This box did not answer when asked how full its disk is.",

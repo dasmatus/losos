@@ -7,20 +7,34 @@
 #[cfg(test)]
 mod answer_tests;
 #[cfg(test)]
+mod auto_merge_tests;
+#[cfg(test)]
 mod document;
 mod door;
 mod errand;
+#[cfg(test)]
+mod file_tests;
+#[cfg(test)]
+mod import_site;
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod input_tests;
 mod kept;
 #[cfg(test)]
 mod kept_tests;
 #[cfg(test)]
+mod picture_tests;
+#[cfg(test)]
+mod talk_tests;
+#[cfg(test)]
 mod test_app;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tour;
+#[cfg(test)]
+mod tour_talk;
 #[cfg(test)]
 mod tour_tracker;
 
@@ -67,6 +81,7 @@ impl Graph {
             include_str!("schema/code.graphql"),
             include_str!("schema/projects.graphql"),
             include_str!("schema/pulls.graphql"),
+            include_str!("schema/pull-lists.graphql"),
             include_str!("schema/repo-issues.graphql"),
             include_str!("schema/repos.graphql"),
             include_str!("schema/reviews.graphql"),

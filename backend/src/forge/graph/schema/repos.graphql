@@ -16,6 +16,8 @@ extend type Query {
 extend type Mutation {
   "Makes a repository for the caller."
   repoCreate(input: NewRepoInput!): Repo! @route(is: "POST /api/v1/user/repos")
+  "Makes a repository for the caller and brings one over from GitHub: code, issues, pull requests, comments, labels and checks."
+  repoImport(input: RepoImportInput!): Repo! @route(is: "POST /api/v1/user/repos/import")
   "Changes a repository; what is left out stays."
   repoEdit(owner: String!, repo: String!, input: RepoEditInput!): Repo! @route(is: "PATCH /api/v1/repos/{owner}/{repo}")
   "Deletes a repository, its wiki and its issues."
@@ -41,6 +43,8 @@ type Repo {
   "Its room in LosOS Chat, and the server that knows the room."
   chat_room: String
   chat_via: String
+  "An import from GitHub that has not finished, or that stopped."
+  importing: RepoImport
   empty: Boolean!
   fork: Boolean!
   parent_id: Int
@@ -85,6 +89,28 @@ input NewRepoInput {
   default_branch: String
   "Start it with a README."
   auto_init: Boolean
+}
+
+"How far an import from GitHub is."
+type RepoImport {
+  "`owner/name` on GitHub."
+  source: String!
+  "`waiting`, `code`, `issues`, `pulls`, `comments`, `checks` or `failed`."
+  phase: String!
+  "How many issues, pull requests and comments are here."
+  count: Int!
+  "Why it stopped: `missing`, `token`, `limit`, `network`, `restart` or `box`."
+  trouble: String
+}
+
+input RepoImportInput {
+  "Like `https://github.com/owner/name`."
+  address: String!
+  "A GitHub token that may read it; used once and not kept."
+  token: String
+  "What it is called here; as on GitHub when left out."
+  name: String
+  visibility: String
 }
 
 input RepoEditInput {

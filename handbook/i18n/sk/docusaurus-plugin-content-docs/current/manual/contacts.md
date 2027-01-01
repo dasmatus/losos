@@ -47,6 +47,13 @@ a stránka ich zobrazí ako malý štvorcový obrázok.
 - Kliknutím na človeka otvoríte jeho stránku: e-mailové adresy, telefónne
   čísla, adresu v chate, adresu v sieti, poštové adresy, narodeniny, weby
   a poznámky. Každý riadok má tlačidlo **Kopírovať**.
+- Všetky telefónne čísla sú napísané rovnako, napríklad `+421 905 123 456`,
+  bez ohľadu na to, ako boli uložené alebo importované. Pri čísle bez
+  predvoľby krajiny malý klasifikátor vo vašom prehliadači prečíta meno
+  kontaktu: ak meno vyzerá slovensky, číslo sa zobrazí s +421. Na Slovensku,
+  podľa jazyka stránky alebo časového pásma prehliadača, zostane číslo tak,
+  ako bolo napísané, len pri mene, ktoré je zjavne cudzie. Krátke čísla ako 112 zostávajú, ako sú, a uložená karta sa
+  zmení, až keď číslo upravíte.
 - Kliknutím pravým tlačidlom na človeka v zozname dostanete tie isté akcie
   bez otvárania stránky; pozri
   [ponuku pravého tlačidla](admin-pages#the-right-click-menu).

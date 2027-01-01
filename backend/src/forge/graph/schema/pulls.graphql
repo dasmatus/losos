@@ -3,6 +3,10 @@
 extend type Query {
   "The pull requests, `open` (when left out), `closed` or `all`."
   pulls(owner: String!, repo: String!, state: String): [RepoIssue!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls")
+  "How many pull requests are open, and how many closed."
+  pullCounts(owner: String!, repo: String!): PullCounts! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/counts")
+  "The open pull requests stacked under and on this one, itself among them, from the lowest up. Empty for one in no stack."
+  pullStack(owner: String!, repo: String!, number: Int!): [StackedPull!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}/stack")
   "One pull request."
   pull(owner: String!, repo: String!, number: Int!): Pull! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}")
   "The commits it brings."
@@ -20,6 +24,33 @@ extend type Mutation {
   pullEdit(owner: String!, repo: String!, number: Int!, input: PullEditInput!): Pull! @route(is: "PATCH /api/v1/repos/{owner}/{repo}/pulls/{number}")
   "Merges a pull request."
   pullMerge(owner: String!, repo: String!, number: Int!, input: MergeInput!): Pull! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls/{number}/merge")
+  "Has the box merge it once its checks pass and nothing is in the way."
+  pullAutoMerge(owner: String!, repo: String!, number: Int!, input: AutoMergeInput!): Pull! @route(is: "PUT /api/v1/repos/{owner}/{repo}/pulls/{number}/auto-merge")
+  "Takes that back."
+  pullAutoMergeStop(owner: String!, repo: String!, number: Int!): Pull! @route(is: "DELETE /api/v1/repos/{owner}/{repo}/pulls/{number}/auto-merge")
+  "Gives it exactly these labels."
+  pullLabels(owner: String!, repo: String!, number: Int!, input: PullLabelsInput!): Pull! @route(is: "PUT /api/v1/repos/{owner}/{repo}/pulls/{number}/labels")
+  "Gives it to exactly these people."
+  pullAssignees(owner: String!, repo: String!, number: Int!, input: PullAssigneesInput!): Pull! @route(is: "PUT /api/v1/repos/{owner}/{repo}/pulls/{number}/assignees")
+}
+
+type AutoMerge {
+  "Who turned it on, and whom it merges as."
+  user: Login!
+  "`merge`, `squash` or `fast-forward`."
+  style: String!
+  delete_branch: Boolean!
+  since: String!
+  "`draft`, `conflict`, `behind`, `changes` or `checks`; null when nothing."
+  waits_for: String
+}
+
+"An issue a pull request finishes."
+type ClosedIssue {
+  key: String!
+  title: String!
+  "Whether it is finished already."
+  closed: Boolean!
 }
 
 type Pull {
@@ -54,8 +85,14 @@ type Pull {
   worktree: PullWorktree
   comments: Int!
   review_comments: Int!
+  "How many files it changes."
+  changed_files: Int!
   can_merge: Boolean!
   permission: String!
+  "Set while it merges by itself once nothing is in the way."
+  auto_merge: AutoMerge
+  "The issues it says it closes, those the reader may see."
+  closes: [ClosedIssue!]!
   "The commit a merge made, in the merge's own answer."
   sha: String
 }
@@ -84,6 +121,10 @@ type FileDiff {
   binary: Boolean!
   patch: String
   too_large: Boolean!
+  "Whether its bytes changed, not only its name or its mode."
+  content_changed: Boolean!
+  "`executable` or `not_executable`, when its mode changed."
+  mode_change: String
 }
 
 type Compare {
@@ -95,6 +136,8 @@ type Compare {
   mergeable: Boolean!
   commits: [Commit!]!
   files: [FileDiff!]!
+  "What the base branch wants a description to start as."
+  template: String
 }
 
 input NewPullInput {
@@ -102,6 +145,7 @@ input NewPullInput {
   body: String
   head: String!
   base: String!
+  draft: Boolean
 }
 
 input PullEditInput {
@@ -110,6 +154,26 @@ input PullEditInput {
   base: String
   "`open` or `closed`."
   state: String
+  "Back to a draft, or ready."
+  draft: Boolean
+}
+
+input PullLabelsInput {
+  "By name; one the repository lacks is made."
+  labels: [String!]!
+}
+
+input PullAssigneesInput {
+  "By login."
+  assignees: [String!]!
+}
+
+input AutoMergeInput {
+  "`merge` (when left out), `squash` or `fast-forward`."
+  style: String
+  "The commit the caller saw as the head."
+  head_commit_id: String
+  delete_branch: Boolean
 }
 
 input MergeInput {

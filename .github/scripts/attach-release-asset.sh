@@ -36,7 +36,15 @@ while [[ "$RELEASE_BODY" =~ \$\{([A-Z_][A-Z0-9_]*)\} ]]; do
   var="${BASH_REMATCH[1]}"
   case "$seen" in *" $var "*) break ;; esac
   seen="$seen$var "
-  RELEASE_BODY="${RELEASE_BODY//"\${$var}"/"${!var-}"}"
+  # Not ${body//from/"to"}: macOS's bash 3.2 keeps those quotes in the text,
+  # and without them a newer bash puts the placeholder where "to" has an "&".
+  placeholder="\${$var}"
+  filled=""
+  while [[ "$RELEASE_BODY" == *"$placeholder"* ]]; do
+    filled="$filled${RELEASE_BODY%%"$placeholder"*}${!var-}"
+    RELEASE_BODY="${RELEASE_BODY#*"$placeholder"}"
+  done
+  RELEASE_BODY="$filled$RELEASE_BODY"
 done
 
 API="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"

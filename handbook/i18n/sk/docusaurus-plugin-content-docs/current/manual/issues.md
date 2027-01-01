@@ -23,8 +23,11 @@ e-mailu.
 Repozitár dostane vlastný projekt, keď niekto prvýkrát otvorí jeho
 **Úlohy**. Kľúč vznikne z mena repozitára a čísla úloh projektu sú čísla
 repozitára: `BT-12` a `backup-tool#12` sú tá istá úloha. Projekt môže
-existovať aj bez repozitára, pre prácu, ktorá nie je kód. Vytvorí ho **Nový
-projekt** v bočnom paneli. Projekt je buď súkromný, otvorený len ľuďom,
+existovať aj bez repozitára, pre prácu, ktorá nie je kód. Vytvorí ho **Nová
+tabuľa** na stránke **Všetky úlohy** a v bočnom paneli. Potom sa otvorí jeho
+tabuľa s novou úlohou pripravenou na vyplnenie. Kým na zariadení nie je žiadny
+projekt, zoznamy úloh ukazujú **Nová tabuľa** namiesto **Nová úloha**, lebo
+každá úloha patrí do projektu. Projekt je buď súkromný, otvorený len ľuďom,
 ktorých doň pridáte, a tým, ktorí vidia jeho repozitár, alebo otvorený každému
 s účtom na zariadení, ktorý potom môže jeho úlohy aj meniť.
 
@@ -55,6 +58,19 @@ priority, riešiteľa, štítku či cyklu, každý komentár a commity a pull
 requesty, ktoré ju spomenuli.
 
 ![Úloha SL-7 otvorená vedľa zoznamu: stav, priorita, riešiteľ, štítok, cyklus, odhad a repozitár, rozdelenie na menšie úlohy, podúlohy a pole na komentár.](@site/docs/img/git-issue-sk.png)
+
+### Písanie komentára
+
+Pole pod úlohou je rovnaké ako v [LosOS Chate](./chat.md). Napíšte text a
+stlačením `Enter` ho odošlite, `Shift+Enter` začne nový riadok. Vedľa textu:
+
+- spinka priloží súbory z vášho počítača, každý do 100 MiB. Súbory môžete do
+  poľa aj presunúť myšou alebo prilepiť;
+- oblak priloží súbory z LosOS Cloud a smajlík otvorí výber emoji;
+- mikrofón nahrá hlasovú správu. Ďalším stlačením ju odošlete.
+
+Súbory otvorí každý, kto vidí projekt. V rovnakom poli sa píše aj nová
+úloha a popis, ukladá však `Ctrl+Enter`.
 
 ## Zoznamy, nástenka a pohľady \{#lists-the-board-and-views}
 
@@ -121,7 +137,18 @@ Review, ak ju nikto nezačal, a keď sa pull request zlúči, úlohy, ktoré
 podľa neho uzatvára, prejdú do Done. Úlohu spomenie aj vetva pomenovaná po
 nej, napríklad `bt-12-free-space`.
 
-Takto môže úlohu uzavrieť len ten, kto ju smie meniť.
+Uzatváracie slová sú aj `replace`, `replaces` a `replaced` a tie zatvoria aj
+pull request. Keď sa zlúči pull request s textom `Replaces #12` alebo niekto
+pošle commit s týmto textom do hlavnej vetvy, pull request 12 sa zatvorí bez
+zlúčenia a pribudne v ňom komentár s odkazom na to, čo ho nahradilo. Ak LosOS
+Repos pre pull request 12 vytvoril úlohu, prevezme ju nový pull request.
+
+Takto môže úlohu uzavrieť len ten, kto ju smie meniť. Pull request môže
+nahradiť len ten, kto ho otvoril, alebo
+[vlastník kódu](./losos-repos.md#code-owners) všetkých súborov, ktoré mení.
+`Replaces` od kohokoľvek iného ho nechá otvorený. Rozhoduje, kto slovo
+napísal, nie kto pull request zlúči. Pri commite poslanom do hlavnej vetvy
+rozhoduje, kto ho poslal.
 
 ## S ostatnými aplikáciami \{#with-the-other-apps}
 

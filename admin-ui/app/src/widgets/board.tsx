@@ -83,7 +83,7 @@ export function WidgetBoard({ className, heading }: WidgetBoardProps) {
           <h2 className="text-[15px] font-semibold tracking-tight">
             {heading ?? t("widgets.board.heading")}
           </h2>
-          <span className="numeric text-[12px] text-faint">
+          <span className="numeric text-[12px] text-ink">
             {t("widgets.board.count", { count: widgets.length, max: MAX_WIDGETS })}
           </span>
           <div className="flex-1" />

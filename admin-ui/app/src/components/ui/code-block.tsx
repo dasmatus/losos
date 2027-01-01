@@ -7,6 +7,7 @@ import { KeylineIcon } from "@/lib/icon";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { Button } from "@/components/ui/button";
+import { codeColours } from "@/components/ui/code-colours";
 import { cn } from "@/lib/utils";
 
 /* shadcn/ui's CodeBlock from its base registry, in LosOS colours.
@@ -71,7 +72,7 @@ function CodeBlockHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="code-block-header"
       className={cn(
-        "flex min-w-0 shrink-0 items-center gap-2 px-4 pt-4 text-muted group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-crit *:has-[>[data-slot=code-block-title]]:min-w-0",
+        "flex min-w-0 shrink-0 items-center gap-2 px-4 pt-4 text-ink group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-crit *:has-[>[data-slot=code-block-title]]:min-w-0",
         className,
       )}
       {...props}
@@ -196,16 +197,7 @@ function CodeBlockContent({
         data-slot="code-block-code"
         className={cn(
           "grid min-h-[1lh] min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0",
-          // highlight.js token classes, painted from the same palette as a
-          // note's fenced code (notes/note.css). Class-based, so the CSP has
-          // nothing to refuse.
-          "[&_.hljs-comment]:italic [&_.hljs-comment]:text-faint [&_.hljs-quote]:italic [&_.hljs-quote]:text-faint",
-          "[&_.hljs-keyword]:text-(--person-violet) [&_.hljs-selector-tag]:text-(--person-violet) [&_.hljs-built_in]:text-(--person-violet) [&_.hljs-type]:text-(--person-violet) [&_.hljs-doctag]:text-(--person-violet)",
-          "[&_.hljs-string]:text-ok [&_.hljs-regexp]:text-ok [&_.hljs-addition]:text-ok [&_.hljs-symbol]:text-ok",
-          "[&_.hljs-number]:text-(--person-amber) [&_.hljs-literal]:text-(--person-amber) [&_.hljs-variable]:text-(--person-amber) [&_.hljs-template-variable]:text-(--person-amber) [&_.hljs-attr]:text-(--person-amber)",
-          "[&_.hljs-title]:text-(--person-blue) [&_.hljs-section]:text-(--person-blue) [&_.hljs-name]:text-(--person-blue) [&_.hljs-selector-id]:text-(--person-blue) [&_.hljs-selector-class]:text-(--person-blue)",
-          "[&_.hljs-meta]:text-(--person-teal) [&_.hljs-attribute]:text-(--person-teal) [&_.hljs-tag]:text-(--person-teal)",
-          "[&_.hljs-deletion]:text-crit [&_.hljs-emphasis]:italic [&_.hljs-strong]:font-semibold",
+          codeColours(),
         )}
       >
         {lineNumbers && typeof children === "string"
@@ -270,7 +262,7 @@ function CodeBlockFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="code-block-footer"
       className={cn(
-        "flex min-w-0 shrink-0 items-center gap-2 px-4 pb-4 text-muted group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pb-3",
+        "flex min-w-0 shrink-0 items-center gap-2 px-4 pb-4 text-ink group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pb-3",
         className,
       )}
       {...props}

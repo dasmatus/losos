@@ -4,7 +4,6 @@
 
 import * as React from "react";
 import { Card } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/progress";
 import {
   Table,
   TableBody,
@@ -25,6 +24,7 @@ import {
 } from "@/screens/settings/rows";
 import { DASH, fmt } from "@/widgets/format";
 import { MinuteChart } from "./chart";
+import { SplitBar } from "./split-bar";
 import {
   CODE_CLASSES,
   lastHour,
@@ -75,42 +75,6 @@ function ms(value: number | null): string {
     : `${fmt.number(value / 1000, 2)} s`;
 }
 
-/** One bar split into parts, drawn as SVG rects so no width is a style. */
-function SplitBar({
-  parts,
-}: {
-  parts: readonly { value: number; fill: string; key: string }[];
-}) {
-  const total = parts.reduce((sum, part) => sum + part.value, 0);
-  let x = 0;
-  return (
-    <svg
-      viewBox="0 0 100 6"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className="block h-2 w-full"
-    >
-      <rect x={0} y={0} width={100} height={6} rx={3} className="fill-sunk" />
-      {total > 0 &&
-        parts.map((part) => {
-          const width = (part.value / total) * 100;
-          const rect = (
-            <rect
-              key={part.key}
-              x={x}
-              y={0}
-              width={width}
-              height={6}
-              className={part.fill}
-            />
-          );
-          x += width;
-          return rect;
-        })}
-    </svg>
-  );
-}
-
 function Figure({
   label,
   value,
@@ -122,12 +86,12 @@ function Figure({
 }) {
   return (
     <Card className="flex flex-col gap-1 px-4 py-3.5">
-      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className="text-[12.5px] text-ink">{label}</span>
       <span className="numeric text-[24px] leading-tight font-semibold tracking-tight">
         {value}
       </span>
       {detail !== undefined && (
-        <span className="text-[12px] text-muted">{detail}</span>
+        <span className="text-[12px] text-ink">{detail}</span>
       )}
     </Card>
   );
@@ -143,18 +107,11 @@ function routeAddress(
   return DASH;
 }
 
-export function StatisticsView({ state }: { state: StatisticsState }) {
+export function StatisticsView({ state }: { state: StatisticsState | null }) {
   const t = useT();
   useLocale();
 
-  if (state.kind === "loading") {
-    return (
-      <div className="flex items-center gap-2.5 text-[13px] text-muted">
-        <Spinner size={16} label={t("statistics.loading")} />
-        {t("statistics.loading")}
-      </div>
-    );
-  }
+  if (state === null) return null;
   if (state.kind === "failed") {
     return (
       <Group>
@@ -228,7 +185,7 @@ function Ready({ stats }: { stats: Statistics }) {
       <PaneSection title={t("statistics.hour.title")}>
         <Group className="px-4 pt-4 pb-3">
           <MinuteChart minutes={stats.perMinute} height={96} className="h-32" />
-          <div className="mt-2 flex justify-between text-[12px] text-muted">
+          <div className="mt-2 flex justify-between text-[12px] text-ink">
             <span>{t("statistics.hour.start")}</span>
             <span>{t("statistics.hour.p95", { time: ms(p95) })}</span>
             <span>{t("statistics.hour.now")}</span>
@@ -261,7 +218,7 @@ function Ready({ stats }: { stats: Statistics }) {
               <RowValue>
                 {fmt.number(stats.codes[c])}
                 {codeTotal > 0 && (
-                  <span className="ml-2 text-faint">
+                  <span className="ml-2 text-ink">
                     {fmt.percent(stats.codes[c] / codeTotal)}
                   </span>
                 )}
@@ -302,7 +259,7 @@ function Ready({ stats }: { stats: Statistics }) {
                 <RowValue>
                   {fmt.number(stats.protocols[p])}
                   {protocolTotal > 0 && (
-                    <span className="ml-2 text-faint">
+                    <span className="ml-2 text-ink">
                       {fmt.percent(stats.protocols[p] / protocolTotal)}
                     </span>
                   )}
@@ -346,7 +303,7 @@ function Ready({ stats }: { stats: Statistics }) {
                       <span className="block text-sm text-ink">
                         {route.name}
                       </span>
-                      <span className="block font-mono text-[12px] text-muted">
+                      <span className="block font-mono text-[12px] text-ink">
                         {routeAddress(route, t)}
                       </span>
                     </TableCell>

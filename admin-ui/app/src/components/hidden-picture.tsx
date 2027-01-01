@@ -1,4 +1,6 @@
 import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { KeylineIcon } from "@/lib/icon";
 
 import { decode } from "@/lib/blurhash";
@@ -61,7 +63,7 @@ export function HiddenPicture({
         <span className="flex max-w-full flex-col items-center gap-1 rounded-card bg-surface/85 px-3.5 py-2 shadow-sm backdrop-blur-sm">
           <KeylineIcon icon={EyeOff} className="size-5 text-muted" />
           <span className="max-w-full truncate text-[13px] font-medium text-ink">{t("pictures.hidden.from", { name: from })}</span>
-          <span className="text-[12px] text-muted">{t("pictures.hidden.press")}</span>
+          <span className="text-[12px] text-ink">{t("pictures.hidden.press")}</span>
         </span>
       </button>
       {onTrust !== undefined && (
@@ -72,7 +74,7 @@ export function HiddenPicture({
             setTrusting(true);
             onTrust();
           }}
-          className="absolute right-2 bottom-2 left-2 flex items-center justify-center gap-1.5 truncate rounded-full bg-surface/85 px-3 py-1 text-[12px] text-muted backdrop-blur-sm transition-colors duration-150 hover:text-ink disabled:opacity-60"
+          className="absolute right-2 bottom-2 left-2 flex items-center justify-center gap-1.5 truncate rounded-full bg-surface/85 px-3 py-1 text-[12px] text-ink backdrop-blur-sm transition-colors duration-150 disabled:opacity-60"
         >
           <KeylineIcon icon={UserCheck} className="size-3.5 shrink-0" />
           <span className="truncate">{t("pictures.hidden.trust", { name: from })}</span>
@@ -107,16 +109,17 @@ export function NudityGuard({ src, children }: { src: string | null; children: R
                 {settings?.child === true ? t("pictures.nudity.childBody") : t("pictures.nudity.body")}
               </span>
             </span>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
+              className="rounded-full"
               onClick={() => setShown(true)}
-              className="rounded-full bg-surface/90 px-3 py-1 text-[12px] font-medium text-ink transition-colors duration-150 hover:bg-surface"
             >
               {t("pictures.nudity.show")}
-            </button>
+            </Button>
           </>
         ) : (
-          <span className="rounded-full bg-surface/85 px-3 py-1 text-[12px] text-muted">{t("pictures.nudity.checking")}</span>
+          <Badge className="bg-surface/85">{t("pictures.nudity.checking")}</Badge>
         )}
       </div>
     </div>

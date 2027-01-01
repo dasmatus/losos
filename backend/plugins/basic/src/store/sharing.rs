@@ -72,9 +72,9 @@ impl Store<'_> {
         Table::row()
             .attr("data-testid", "store-share")
             .child(Table::cell("w-full max-w-56 truncate font-medium text-ink").text(name))
-            .child(Table::cell("text-muted max-sm:hidden").text(&self.through(share)))
-            .child(Table::cell("text-muted max-md:hidden").text(Moment::day(text("createdAt"))))
-            .child(Table::cell("text-muted max-md:hidden").text(&self.expires(share)))
+            .child(Table::cell("max-sm:hidden").text(&self.through(share)))
+            .child(Table::cell("max-md:hidden").text(Moment::day(text("createdAt"))))
+            .child(Table::cell("max-md:hidden").text(&self.expires(share)))
             .child(Table::actions(buttons))
     }
 

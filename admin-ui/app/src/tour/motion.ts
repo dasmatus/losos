@@ -1,7 +1,7 @@
 /* The tour's motion system: every curve, envelope and helper the scenes use.
  *
  * The scenes are drawn per frame, as pure functions of a frame number
- * (scenes.tsx), and these are the only easings they take. One small set,
+ * (the *-scene.tsx files), and these are the only easings they take. One small set,
  * named for how each one feels, is what keeps six scenes moving like one
  * piece rather than six. The curves and helpers follow cinetic's house
  * motion tokens (github.com/Leonxlnx/cinetic, MIT, Copyright (c) 2026

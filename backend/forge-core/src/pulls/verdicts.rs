@@ -1,5 +1,6 @@
 //! Who has reviewed a pull request, and who was asked to.
 
+use super::ReviewStanding;
 use crate::records::{Review, ReviewState, User};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -35,6 +36,32 @@ impl Verdicts {
             }
         }
         Verdicts(latest)
+    }
+
+    /// What they add up to: one person asking for changes outweighs any
+    /// approval. The verdict of someone in `requested`, asked again, waits.
+    #[must_use]
+    pub fn standing(&self, requested: &[String]) -> Option<ReviewStanding> {
+        let says = |state: ReviewState| {
+            self.0
+                .iter()
+                .any(|verdict| verdict.state == state && !requested.contains(&verdict.login))
+        };
+        if says(ReviewState::ChangesRequested) {
+            Some(ReviewStanding::ChangesRequested)
+        } else if says(ReviewState::Approved) {
+            Some(ReviewStanding::Approved)
+        } else {
+            (!requested.is_empty()).then_some(ReviewStanding::Requested)
+        }
+    }
+
+    /// Whether someone's latest verdict asks for changes, even when they were
+    /// asked to look again since.
+    #[must_use]
+    pub fn want_changes(&self) -> bool {
+        let wants = |verdict: &Verdict| verdict.state == ReviewState::ChangesRequested;
+        self.0.iter().any(wants)
     }
 
     /// The reviewers as the pages list them: those who answered, then those

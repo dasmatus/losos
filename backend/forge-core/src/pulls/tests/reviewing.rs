@@ -68,6 +68,8 @@ fn line_comments_sit_on_the_diff() {
         .binary(false)
         .patch(Some("@@ -0,0 +1 @@\n+one\n".into()))
         .too_large(false)
+        .same_content(false)
+        .mode_change(None)
         .done()];
     let review = |comments: &str| -> NewReview {
         serde_json::from_str(&alloc::format!(
@@ -118,6 +120,7 @@ fn who_may_ask_drop_and_resolve() {
         .resolved(false)
         .resolved_by(None)
         .created(String::new())
+        .edited(None)
         .done();
     assert!(jan.resolve(&pull, &comment).is_ok());
     comment.set_poster("zoe".into());

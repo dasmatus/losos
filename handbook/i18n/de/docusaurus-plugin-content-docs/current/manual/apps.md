@@ -46,14 +46,16 @@ unter Store in der Seitenleiste eine eigene Seite:
 - **Installiert** listet alles, was aus dem Store kam, wohin und wann.
 - **MCP / Assistenten** enthält Add-ons für die Assistenten.
 - **Systemdienste**, **Automatisierung**, **Dateien** und **Medien** enthalten
-  Dienste, die die Box ausführen kann.
+  Dienste, die die Box ausführen kann. **Systemdienste** zeigt alle, nach
+  ihrem Zweck gruppiert.
 - **Fähigkeiten** und **Vorlagen** enthalten Anleitungen für die Assistenten
   und Dokumente für LosOS Office.
 - **Teilen** enthält die Fähigkeiten und Einstellungen, die Leute auf der Box
   geteilt haben.
 
 Über alles hinweg suchst du mit der Suche der Box (`Strg` + `Umschalt` + `P`).
-Die Listen kommen aus dem Internet, und die Box behält sie. Antwortet eine
+Die Liste der Dienste gehört zu LosOS und ist auch ohne Internet da. Die Listen
+der Add-ons und Fähigkeiten kommen aus dem Internet, und die Box behält sie. Antwortet eine
 Quelle nicht, zeigt die Seite sofort den Rest und nennt die Quelle, die sie
 nicht lesen konnte, mit **Erneut versuchen**.
 
@@ -62,10 +64,19 @@ nicht lesen konnte, mit **Erneut versuchen**.
 ## Add-ons und Dienste \{#add-ons-and-services}
 
 Der Store hat Add-ons für die Assistenten (MCP-Server) und, für
-Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
+Administratoren, Dienste. Aufgeführt wird nur, was die Box
 selbst ausführen kann: ein Paket von npm, PyPI oder crates.io oder ein Image.
 Jedes läuft in einem eigenen Container, sofern nicht anders gewählt als Konto `notshared`, ohne
 zusätzliche Rechte und mit einem eigenen Ordner.
+
+Die Dienste stammen aus der Liste auf
+[awesome-selfhosted.net](https://awesome-selfhosted.net), deren Namen und
+Beschreibungen unter
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) stehen. Jeder
+wurde so gestartet, wie eine Box ihn startet, und nur die, deren Seite
+geantwortet hat, werden angeboten. Ein Dienst fehlt, wenn eine LosOS-App
+dieselbe Aufgabe hat, etwa Dateiabgleich, Chat, Mail, Git-Hosting, Notizen,
+Fotos oder Office-Dokumente, und wenn er einen Port braucht, den LosOS nutzt.
 
 Ein Add-on, das in einen Assistenten installiert ist, ist dessen Werkzeug.
 Eines, das auf der ganzen Box installiert ist, ist ein Werkzeug aller
@@ -80,7 +91,9 @@ Dienstes liegen dann im Ordner dieses Kontos. Eine Seite, die aus ist, kannst
 du nicht wählen, und die Box lehnt sie auch ab. Geht eine Seite später aus,
 halten ihre Dienste an und starten wieder, wenn sie zurückkommt. Ein Dienst
 läuft auf dem eigenen [Docker](../in-depth/docker.md) dieses Kontos. Add-ons
-laufen immer als `notshared`.
+laufen immer als `notshared`. Ein Dienst mit einer Webseite bekommt wie eine App
+einen Port aus `losos.apps.ports`, und du öffnest ihn unter
+[Apps und Dienste](#installed-apps).
 
 Add-ons kommen aus der Community, deshalb werden sie nur installiert und
 ausgeführt, solange die Box einen offiziellen Edge direkt erreicht. Hinter
@@ -108,7 +121,7 @@ Einstellung. Die Box setzt sie bei jedem Start der App erneut, sodass eine
 Änderung in der App selbst nicht hält. Die eigenen Einstellungen jedes
 Kontos bleiben in der App.
 
-## Installierte Apps \{#installed-apps}
+## Apps und Dienste \{#installed-apps}
 
 Jede App auf der Box läuft als Stack auf dem Docker des Kontos, dem sie
 gehört, nie als root. Ein Update, das nicht funktioniert, geht von selbst auf
@@ -122,12 +135,24 @@ Seite der Platte, die dem Besitzer gehört.
   30000 bis 30099, und nur dein lokales Netz erreicht ihn. Der Port öffnet
   sich, sobald die App läuft, und schließt sich, wenn sie stoppt.
 
-**Installierte Apps** auf der ersten Seite des Store listet jede App mit ihrem
-Zustand und dem Konto, unter dem sie läuft. **Öffnen** geht
-zum Port der App unter der Adresse, die du gerade nutzt. **Entfernen**
-fragt zuerst und nimmt die App dann von der Box. Ihr Datenordner bleibt, so
-findet eine Installation unter demselben Namen die Daten wieder. Solange
-nichts installiert ist, wird die Liste nicht gezeigt.
+**Apps und Dienste** auf der ersten Seite des Store listet jede App und jeden
+Dienst aus dem Store mit Zustand und Konto.
+
+- Der Zustand ist **Wird installiert**, **Startet**, **Läuft**,
+  **Funktioniert nicht** oder **Gestoppt**, und die Liste folgt ihm ohne
+  Neuladen. Zeige auf **Funktioniert nicht**, um den Grund zu lesen.
+- **Öffnen** geht zur Seite der App oder des Dienstes, auf einem eigenen Port
+  der Adresse, die du gerade nutzt. Es ist da, solange sie läuft und eine
+  Seite hat.
+- Die Nadel heftet den Eintrag in der Seitenleiste unter **Angeheftet** an
+  ([Angeheftete Einträge](admin-pages#pins)).
+- **Entfernen** nimmt den Eintrag von der Box. Bei einer App fragt es zuerst.
+  Der Datenordner bleibt, so findet eine Installation unter demselben Namen
+  die Daten wieder. Einen Dienst können nur Administratoren entfernen.
+
+Solange nichts in der Liste steht, wird sie nicht gezeigt. Die Seite
+**Installiert** und die Suche der Box zeigen denselben Zustand und dieselbe
+Seite.
 
 :::note[Apps von älteren Boxen]
 Eine Box, die früher Helm-Charts installiert hat, listet sie hier auch. Sie
@@ -188,5 +213,5 @@ willst. Ist LosOS Repos aus, behält die Box die Versionen selbst.
 Apps können auch als Compose-Datei im
 [LosOS-App-Format](../in-depth/app-format) kommen, eine, die du schreibst,
 oder eine, die ein Programm für dich schickt. Sie laufen als
-`notshared`, stehen unter **Installierte Apps** und haben **Öffnen** und
+`notshared`, stehen unter **Apps und Dienste** und haben **Öffnen** und
 **Entfernen**, aber kein **Ändern**, weil sie keine Eigenschaften haben.

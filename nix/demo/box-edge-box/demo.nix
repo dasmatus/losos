@@ -1,6 +1,6 @@
 # Box, edge, box: two LosOS boxes and an edge gateway on one network, as
 # small VMs. This is the light mode of the demo that
-# nix/demo/box-edge-box/bootstrap.ts sets up (its full mode installs two real
+# nix/demo/box-edge-box/bootstrap.sh sets up (its --full mode installs two real
 # boxes from the ISO instead and needs KVM), and it is a check:
 # `checks.losos-box-edge-box`.
 #
@@ -21,8 +21,8 @@
 #   3. it enrols both on first contact and publishes them: two tunnels;
 #   4. box A reaches box B through the edge by B's public name, and back;
 #      the admin pages stay LAN-only on that road;
-#   5. both owners let the edge manage their box; its page lists both;
-#   6. the gate is open: both boxes accept sharing;
+#   5. the gate is open: both boxes accept sharing;
+#   6. both boxes join the edge, which manages them; its page lists both;
 #   7. the edge goes away: both notice, the tunnels stop, sharing is refused
 #      again, and each box keeps serving its own LAN.
 #
@@ -44,7 +44,7 @@ let
 
   # The VMs' network: 192.168.77.0/24, boxa .1, boxb .2, edge .3. Number 77
   # rather than the default 1 keeps it off the 192.168.1.0/24 so many home
-  # networks use, because bootstrap.ts --host-mdns puts the host on it at
+  # networks use, because a host tap from an older demo run sits on it at
   # .254: the test driver plugs a tap named vde-tap77 into this network
   # when one exists.
   vlans = [ 77 ];
@@ -334,24 +334,24 @@ pkgs.testers.nixosTest {
         assert admin.startswith("403"), admin
     event("4", "Box A reached box B through the edge by B's public name, and B reached A. The admin pages answer 403 on that road. They stay on the LAN.")
 
-    # ── 5. The edge may manage both ──────────────────────────────────────
+    # ── 5. Sharing is allowed ─────────────────────────────────────────────
     for name in boxes:
-        code, body = api(name, "POST", "/api/edge/manage", {"enabled": True})
+        code, body = sharing(name)
+        assert code == "200", f"{name}: sharing with the edge in reach answered {code}: {body!r}"
+    event("5", "With an edge in reach both boxes accept sharing their disk (200). Joining the mesh itself rebuilds the box, which takes an installed one.")
+
+    # ── 6. Both boxes join the edge ──────────────────────────────────────
+    for name in boxes:
+        code, body = api(name, "POST", "/api/edge/path", {"url": edge_doc(name)["path"]["url"]})
         assert code == "200", (name, code, body)
-        assert json.loads(body)["manage"]["active"] is True, body
+        assert edge_doc(name)["manage"]["active"] is True, body
     edge.wait_until_succeeds(
       f"curl -fsS -H 'Authorization: Bearer {key}' 127.0.0.1:8443/manage/api/boxes"
       " | jq -e '[.boxes[] | select(.managed)] | length == 2'",
       timeout=120,
     )
     print(edge.succeed(f"curl -fsS -H 'Authorization: Bearer {key}' 127.0.0.1:8443/manage/api/boxes | jq -c '.boxes[] | {{id, managed}}'"))
-    event("5", "Both owners let the company edge manage their box. The edge's page lists both as managed here.")
-
-    # ── 6. Sharing is allowed ─────────────────────────────────────────────
-    for name in boxes:
-        code, body = sharing(name)
-        assert code == "200", f"{name}: sharing with the edge in reach answered {code}: {body!r}"
-    event("6", "With an edge in reach both boxes accept sharing their disk (200). Joining the mesh itself rebuilds the box, which takes an installed one.")
+    event("6", "Both boxes joined the edge, which manages them from now on. The edge's page lists both.")
 
     # ── 7. The edge goes away ────────────────────────────────────────────
     edge.shutdown()

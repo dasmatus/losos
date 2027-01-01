@@ -1,14 +1,13 @@
 import * as React from "react";
 import {
   getApps,
-  isAbort,
-  isUnauthorized,
-  postAppRemove,
+  through,
   type AppsResponse,
   type InstalledApp,
 } from "@/lib/api";
-import { toast } from "@/components/ui/toast";
-import { t } from "@/lib/i18n";
+import { BoxVia } from "@/lib/box-via";
+import { failed, partRead, usePartRead, type BoxRead } from "./box-read";
+import { useRemoveApp } from "./use-remove-app";
 
 /* The apps the owner installed, and what they can do to one: remove it.
  *
@@ -18,13 +17,13 @@ import { t } from "@/lib/i18n";
  * all settle. */
 
 export type InstalledState =
-  | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; apps: InstalledApp[] };
 
 export interface InstalledApps {
-  state: InstalledState;
+  /** Null while the box has not said. */
+  state: InstalledState | null;
   refresh: () => void;
   remove: (release: string) => Promise<boolean>;
 }
@@ -37,53 +36,20 @@ function fromResponse(reply: AppsResponse): InstalledState {
     : { kind: "unavailable" };
 }
 
-export function useInstalledApps(enabled: boolean): InstalledApps {
-  const [state, setState] = React.useState<InstalledState>({ kind: "loading" });
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+/** The box's own apps, or on an edge's page those of the box behind `via`,
+ *  which may be out of reach: the rest of its page does not wait for them. */
+export const appsRead = (via: string | null = null): BoxRead<InstalledState> => partRead<InstalledState>(`apps ${via ?? ""}`, {
+  ask: async () => fromResponse(await through(via, () => getApps())),
+  refused: failed,
+  next: (state) =>
+    state.kind === "ready" && state.apps.some((app) => app.phase === "installing" || app.phase === "removing")
+      ? SETTLING_POLL_MS
+      : null,
+});
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await getApps({ signal: controller.signal });
-        if (!controller.signal.aborted) setState(fromResponse(reply));
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
-
-  const busy =
-    state.kind === "ready" &&
-    state.apps.some((app) => app.phase === "installing" || app.phase === "removing");
-  React.useEffect(() => {
-    if (!enabled || !busy) return;
-    const timer = window.setTimeout(refresh, SETTLING_POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [enabled, busy, refresh, state]);
-
-  const remove = React.useCallback(
-    async (release: string) => {
-      try {
-        await postAppRemove(release);
-        refresh();
-        return true;
-      } catch (error) {
-        if (!isUnauthorized(error) && !isAbort(error)) {
-          const said = error instanceof Error ? error.message : "";
-          toast.error(t("install.removeFailedTitle"), said.length > 0 ? said : t("install.failedFallback"), {
-            help: "apps",
-          });
-        }
-        return false;
-      }
-    },
-    [refresh],
-  );
-
+export function useInstalledApps(): InstalledApps {
+  const via = React.useContext(BoxVia);
+  const { state, refresh } = usePartRead(appsRead(via));
+  const remove = useRemoveApp(refresh);
   return { state, refresh, remove };
 }

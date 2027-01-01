@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { FolderPath } from "@/components/folder-path";
+import { RowButton } from "@/components/ui/row-button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { ops } from "../ops";
 import { useDiagram } from "../store";
 import { CloudFail, type CloudEntry, DiagramFiles, joinPath, listFolder, parentOf } from "./cloud";
-import { ArrowLeft, File, Folder } from "@keyline-icons/react";
+import { File, Folder } from "@keyline-icons/react";
 
 export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; onClose: () => void }) {
   const s = useDiagram();
@@ -80,7 +83,6 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
     else if (r === "changed") setReplace(there ?? { id: 0, path, name: file, dir: false, size: 0, mtime: 0, etag: "*" });
   };
 
-  const crumbs = folder ? folder.split("/") : [];
   return (
     <Dialog open={mode !== null} onOpenChange={(o) => !o && onClose()} labelledBy={titleId} dialogClassName="w-[min(34rem,calc(100vw-2rem))]">
       <DialogHeader>
@@ -88,51 +90,32 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
         <DialogDescription>{mode === "save" ? t("dg.cloud.saveHint") : t("dg.cloud.openHint")}</DialogDescription>
       </DialogHeader>
       <DialogBody className="flex flex-col gap-3">
-        <nav aria-label={t("dg.cloud.where")} className="flex flex-wrap items-center gap-1 text-[13px]">
-          <Button variant="ghost" size="sm" disabled={!folder} onClick={() => setFolder(parentOf(folder))} aria-label={t("dg.cloud.up")}>
-            <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.8} color="currentColor" />
-          </Button>
-          <button type="button" className="rounded-control px-1 text-accent hover:underline" onClick={() => setFolder("")}>
-            {t("dg.cloud.home")}
-          </button>
-          {crumbs.map((c, i) => (
-            <React.Fragment key={i}>
-              <span className="text-faint">/</span>
-              <button type="button" className="rounded-control px-1 text-accent hover:underline" onClick={() => setFolder(crumbs.slice(0, i + 1).join("/"))}>
-                {c}
-              </button>
-            </React.Fragment>
-          ))}
-        </nav>
+        <FolderPath label={t("dg.cloud.where")} home={t("dg.cloud.home")} up={t("dg.cloud.up")} path={folder} onOpen={setFolder} />
         <ul className="max-h-[300px] min-h-[120px] overflow-y-auto rounded-card border border-line" data-testid="cloud-list">
           {entries === null ? (
-            <li className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-muted">
+            <li className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink">
               <Spinner size={14} /> {t("dg.cloud.loading")}
             </li>
           ) : entries.length === 0 ? (
-            <li className="px-3 py-2.5 text-[13px] text-muted">{problem ?? t("dg.cloud.emptyFolder")}</li>
+            <li className="px-3 py-2.5 text-[13px] text-ink">{problem ?? t("dg.cloud.emptyFolder")}</li>
           ) : (
             entries.map((e) => (
               <li key={e.path} className="border-b border-hair last:border-b-0">
-                <button
-                  type="button"
+                <RowButton
                   disabled={busy}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] hover:bg-sunk",
-                    !e.dir && mode === "save" && "text-muted",
-                  )}
+                  className="gap-2.5 rounded-none px-3 py-2"
                   onClick={() => (e.dir ? setFolder(e.path) : mode === "open" ? void open(e) : setName(e.name))}
                 >
                   <KeylineIcon icon={e.dir ? Folder : File} size={16} strokeWidth={1.6} color="currentColor" className="shrink-0 text-muted" />
                   <span className="min-w-0 truncate">{e.name}</span>
-                </button>
+                </RowButton>
               </li>
             ))
           )}
         </ul>
         {mode === "save" && (
-          <label htmlFor={nameId} className="flex flex-col gap-1 text-[13px]">
-            {t("dg.cloud.name")}
+          <Field>
+            <FieldLabel htmlFor={nameId}>{t("dg.cloud.name")}</FieldLabel>
             <Input
               id={nameId}
               value={name}
@@ -142,12 +125,12 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
               }}
               onKeyDown={(e) => e.key === "Enter" && void save(null)}
             />
-          </label>
+          </Field>
         )}
         {replace && (
-          <p className="rounded-card border border-warn/50 bg-warn/10 px-3 py-2 text-[13px]" role="alert">
-            {t("dg.cloud.replaceAsk", { name: replace.name })}
-          </p>
+          <Alert variant="warn">
+            <AlertDescription>{t("dg.cloud.replaceAsk", { name: replace.name })}</AlertDescription>
+          </Alert>
         )}
       </DialogBody>
       <DialogFooter>

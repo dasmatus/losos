@@ -24,6 +24,27 @@ export interface InstalledApp {
   updatedAt: number;
 }
 
+export interface ServicesStatus {
+  services: ServiceStatus[];
+}
+
+export interface ServiceStatus {
+  /** kind and id with a colon between, the one name for both kinds. */
+  key: string;
+  /** app or service. */
+  kind: string;
+  /** An app's release, or a store service's ins-…. */
+  id: string;
+  name: string;
+  runAs: string;
+  /** preparing, starting, running, failed, stopped, removing, or unknown when the box cannot tell. */
+  state: string;
+  /** Why it does not run, or why its update was undone, in the box's words. */
+  message: string | null;
+  /** The port of its page on the LAN; null for one without a page. */
+  frontPort: number | null;
+}
+
 export interface ComposeAppInput {
   /** The app's name on this box; it never changes. */
   release: string;

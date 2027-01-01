@@ -12,11 +12,13 @@ mod editor;
 mod gate;
 mod join;
 mod literal;
+mod managed;
 
 pub use alias::Alias;
 pub use editor::Editor;
 pub use gate::Rejected;
 pub use literal::Literal;
+pub use managed::Keeper;
 
 /// One declared option.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
@@ -75,6 +77,9 @@ pub struct OptionDoc {
     /// one as unavailable and says why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     needs: Option<String>,
+    /// Whether the gateway the box joined sets it.
+    #[serde(flatten)]
+    keeper: Keeper,
 }
 
 /// The whole document.

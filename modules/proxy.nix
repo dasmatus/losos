@@ -47,7 +47,7 @@ let
   # the tunnel delivers to nginx's stream splitter instead of port 80.
   publicTls = import ./public-tls-lib.nix { inherit lib; };
   passthrough = cfg.tlsPassthrough.enable && config.services.nginx.enable;
-  hive = config.losos.hivemind.enable && config.losos.hivemind.package != null;
+  hive = config.lososInternal.swarmSide.hivemind;
   tunnelLocal = if passthrough then "127.0.0.1:${toString publicTls.splitPort}" else "127.0.0.1:80";
 
   # Runtime, 0700, root. Holds the generated client.json (with the token).
@@ -140,22 +140,16 @@ let
       (lib.escapeShellArg cfg.tokenFile)
       "--heartbeat-interval"
       (lib.escapeShellArg cfg.heartbeatInterval)
-      # Read from losos.cluster.* rather than losos.proxy.*: the announce loop is
-      # the appliance's only regular conversation with the edge, so the mesh's
-      # idle signal rides on it, but the knob belongs to the mesh feature that
-      # uses it. An appliance with the proxy on and the mesh off sends the bit
-      # and nothing reads it, which costs one boolean per heartbeat.
+      # The mesh's idle signal rides on the announce loop, the box's only
+      # regular call to the edge. With the mesh off nothing reads it.
       "--idle-load-threshold"
       (lib.escapeShellArg (toString config.losos.cluster.idleLoadThreshold))
-      # The relay pass lososd fetches from the official edge with the domains
-      # view (backend/src/losos.rs, record_view): a local edge forwards it so
-      # the official edge routes this box's custom domains through it. Read on
-      # every heartbeat; no file sends none.
+      # The relay pass lososd got from the official edge (record_view), for a
+      # local edge to forward. Read on every heartbeat; no file sends none.
       "--relay-pass-file"
       "/run/losos/relay-pass"
-      # lososd's marker for "the owner let this edge manage the box"
-      # (backend/src/io_backend.rs, publish_managed). Read on every heartbeat,
-      # so the edge's page lists the box within one interval of the switch.
+      # lososd's marker that the owner let this edge manage the box
+      # (publish_managed), read on every heartbeat.
       "--managed-file"
       managedMarker
       # The Tor and I2P addresses the edge made for this box, when it makes
@@ -168,6 +162,12 @@ let
       # (backend/src/host_name/clash.rs, LOSOS_HOST_NAME_REFUSED_FILE).
       "--refused-file"
       "/run/losos/host-name-refused"
+      # This box's accounts and name, for an edge with a sign-in address
+      # (edge/registrar/src/sign_in.rs), which gets the names as keyed hashes.
+      "--people-file"
+      "/var/lib/losos-identity/users.yml"
+      "--lan-name"
+      (lib.escapeShellArg config.networking.hostName)
     ]
     # The names this box holds its own certificate for, and where to keep
     # the names the edge routes here (modules/public-tls.nix).

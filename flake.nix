@@ -56,12 +56,12 @@
   };
 
   # Defaults for any `nix` invocation that uses this flake. Matches CI's
-  # setup-nix extra-conf and modules/cache.nix on the appliance; the proxy
-  # itself is started by nix/dev-cache.sh from devenv or `nix develop`, and
-  # that script parses these values out of this block — nixConfig must be a
-  # set literal here (Nix's flake schema refuses a computed one), so this
-  # file is the client settings' single source of truth. Keep CI's
-  # extra-conf and modules/cache.nix in step by hand when one changes.
+  # setup-nix extra-conf. The substituter is the hosted proxy on Render
+  # (render.yaml), so nothing runs on a developer machine; nix/dev-cache.sh
+  # (devenv, `nix develop`) parses these values out of this block — it must
+  # stay a set literal (Nix's flake schema refuses a computed one). Keep CI's
+  # extra-conf in step by hand. The appliance keeps its local copy
+  # (modules/cache.nix) for offline installs.
   #
   # `accept-flake-config` is not listed here on purpose: Nix reads it from
   # nix.conf *before* it applies a flake's settings (libflake/config.cc), so a
@@ -72,24 +72,26 @@
   # nobody "fixes" it into true): a substitute that downloads but fails to
   # check is an error, not a silent rebuild from source.
   nixConfig = {
-    extra-substituters = "http://127.0.0.1:8787";
-    extra-trusted-public-keys = "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=";
+    extra-substituters = "https://proxy.losos.dasmat.us";
+    extra-trusted-public-keys = "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=";
     connect-timeout = 5;
     always-allow-substitutes = true;
   };
 
-  outputs =
-    {
-      self,
-      nixpkgs,
-      common,
-      pm,
-      rust-overlay,
-      ...
-    }:
+  outputs = { self, nixpkgs, common, pm, rust-overlay, ... }:
     let
       system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
+      pkgs0 = nixpkgs.legacyPackages.${system};
+      # Work around nixpkgs vmTools/initrdUtils omitting zlib while kmod links
+      # libz.so.1 at this pin, which breaks every useBootLoader disk image.
+      pkgs = pkgs0 // {
+        vmTools = pkgs0.vmTools.override {
+          kmod = pkgs0.kmod.overrideAttrs (old: {
+            buildInputs = builtins.filter (p: (p.pname or "") != "zlib") (old.buildInputs or [ ]);
+            mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dzlib=disabled" ];
+          });
+        };
+      };
       # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
       rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
@@ -174,7 +176,7 @@
               ++ fast.packages
               ++ [
                 pkgs.bun
-                pkgs.oras
+                pkgs.aria2
               ];
             inherit (fast) env;
             # The git hooks (nix/hooks) run CI's gates before a commit
@@ -198,12 +200,8 @@
           # users run it.
           #
           # It exists so lint uses the SAME rustc as `nix build .#losos-ctl`.
-          # The lint job used to run on docker.io/rust:latest, which is a
-          # different and floating Rust: it went red on a tree that both this
-          # flake's toolchain and the maintainer's local one call clean, which
-          # is version skew, not a defect in the code. Linting with the
-          # compiler you ship with is the only way that stays true, and it
-          # also means an upstream Rust release cannot turn CI red on its own.
+          # A floating image went red on a tree this flake's toolchain calls
+          # clean, and an upstream Rust release must not turn CI red.
           ci = mkShell {
             nativeBuildInputs =
               [ rust.toolchain pkgs.lld ]
@@ -211,6 +209,10 @@
               ++ [
                 pkgs.bun
                 pkgs.nodejs
+                # openssl-src is built with Perl, and the terminal client's tests
+                # run `script`. The CI image (losos-project/common) has neither.
+                pkgs.perl
+                pkgs.util-linux
               ];
             inherit (fast) env;
           };
@@ -712,16 +714,11 @@
       };
       nixosModules.edge = {
         imports = [
-          ./modules/options.nix
-          ./modules/cache.nix
-          ./modules/edge.nix
-          ./modules/edge-credentials.nix
-          ./modules/edge-vms.nix
-          ./modules/edge-inference.nix
-          ./modules/edge-gateway.nix
-          ./modules/edge-hidden.nix
-          ./modules/edge-exit.nix
-          ./modules/logs.nix
+          ./modules/options.nix ./modules/cache.nix
+          ./modules/edge.nix ./modules/edge-credentials.nix
+          ./modules/edge-vms.nix ./modules/edge-inference.nix
+          ./modules/edge-gateway.nix ./modules/edge-hidden.nix
+          ./modules/edge-exit.nix ./modules/logs.nix
         ];
         _module.args.self = self;
       };
@@ -747,15 +744,8 @@
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
-      # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
-        # The Bend law gate (nix/bend.nix): every law LAWS.bend states must
-        # have a proof in PROOF.bend, or the build fails. No VM, no network.
-        losos-bend-proofs =
-          (import ./nix/bend.nix {
-            inherit pkgs;
-            src = ./.;
-          }).bendProofs;
+      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix, the Store's in store-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // import ./nix/tests/store-checks.nix { inherit pkgs; lososPkgs = self.packages.${system}; } // {
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
@@ -773,17 +763,8 @@
         losos-installer-edge = import ./nix/tests/installer-edge.nix { inherit pkgs self; };
         losos-admin-daemon = import ./nix/tests/admin-vm.nix { inherit pkgs; };
         # LosOS Login and the admin web UI as Podman quadlets
-        # (modules/quadlets.nix): both containers up and answering, and
-        # each unit's start timed apart, which is what the conversion is
-        # for.
+        # (modules/quadlets.nix): both answer, each unit's start timed apart.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
-        # The store's sync worker (modules/quadlets.nix), no VM, then a service
-        # on docker-notshared in a VM (nix/tests/store-docker.nix).
-        losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
-        losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
-        # The Store: the gate on add-ons, and every page while a source hangs.
-        losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
-        losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
@@ -793,13 +774,14 @@
         # Two boxes that drew one name on a LAN (nix/tests/host-name.nix).
         losos-host-name = import ./nix/tests/host-name.nix { inherit pkgs; };
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
+        losos-edge-people = import ./nix/tests/edge-people.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
         losos-edge-federation = import ./nix/tests/edge-federation.nix { inherit pkgs; };
         # Primary, secondary and tertiary links: two official edges, two
         # gateways in one secondary cluster, a box; failover, bans, the hold.
         losos-edge-clusters = import ./nix/tests/edge-clusters.nix { inherit pkgs; };
         losos-edge-lan-two-boxes = import ./nix/demo/edge-lan/two-boxes.nix { inherit pkgs; };
-        # Two boxes and an edge gateway: nix/demo/box-edge-box/bootstrap.ts's light mode.
+        # Two boxes and an edge gateway: nix/demo/box-edge-box/bootstrap.sh's light mode.
         losos-box-edge-box = import ./nix/demo/box-edge-box/demo.nix { inherit pkgs; };
         losos-edge-market = import ./nix/tests/market-vm.nix { inherit pkgs; };
         losos-edge-dns = import ./nix/tests/edge-dns.nix { inherit pkgs; };
@@ -839,8 +821,7 @@
         # .ics import, published feeds and an invitation answered in Mail
         # (nix/tests/calendar.nix).
         losos-calendar = import ./nix/tests/calendar.nix { inherit pkgs; };
-        # Calls from chat: three people in real browsers through the box's
-        # SFU, whose copy of every frame is ciphertext (nix/tests/calls.nix).
+        # Calls: three people in real browsers through the box's SFU, whose copy is ciphertext.
         losos-calls = import ./nix/tests/calls.nix { inherit pkgs; };
         # A call answered on any page of the box, and the bell's list.
         losos-calls-anywhere = import ./nix/tests/calls-anywhere.nix { inherit pkgs; };
@@ -853,17 +834,19 @@
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
         # The mesh's configuration mirror, signed: two boxes, one open mirror.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
-        losos-rebuild-output = import ./nix/tests/rebuild-output.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
+        # One address on the edge that leads a person to the box their account is on.
+        losos-edge-sign-in = import ./nix/tests/edge-sign-in.nix { inherit pkgs; };
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         losos-search-actions = import ./nix/tests/search-actions.nix { inherit pkgs; };
+        losos-no-waiting = import ./nix/tests/no-waiting.nix { inherit pkgs; };
         losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
         losos-password-rules = import ./nix/tests/password-rules.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone, with and without JavaScript.
@@ -882,12 +865,10 @@
         # The admin pages with JavaScript off, from sign-in to a rebuild.
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
         # Each person's own look: the theme and the language in the person
-        # menu, a background picture each, with the pull request's pictures
-        # (nix/tests/person-look.nix).
+        # menu, a background picture each, with the pull request's pictures.
         losos-person-look = import ./nix/tests/person-look.nix { inherit pkgs; };
         # The moving pixel field behind the wizard and the shell, in both
-        # themes and a person's own colour, with the pull request's pictures
-        # (nix/tests/pixel-field).
+        # themes and a person's own colour, with the pull request's pictures.
         losos-pixel-field = import ./nix/tests/pixel-field { inherit pkgs; };
         # The pages as MDX: an administrator's page and stylesheet saved as
         # commits, drawn with JavaScript on and off, and the editor beside
@@ -898,10 +879,10 @@
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
         losos-sharing-pause = import ./nix/tests/sharing-pause.nix { inherit pkgs; };
-        # kindashared: sharing with the local gateways only, refused through
-        # an edge reached over the internet, paused and resumed with a real
-        # gateway, with the pull request's pictures (nix/tests/kindashared.nix).
+        # The sharing switch with a real gateway as the Swarm's manager and the
+        # pull request's pictures, then on two boxes with no edge.
         losos-kindashared = import ./nix/tests/kindashared.nix { inherit pkgs; };
+        losos-sharing-toggle = import ./nix/tests/sharing-toggle.nix { inherit pkgs; };
         # LosOS Diagrams on a box with LosOS Cloud: the /lab/ move, a .canvas
         # file opened and saved back, and the pull request's pictures.
         losos-diagrams = import ./nix/tests/diagrams.nix { inherit pkgs; };
@@ -979,7 +960,7 @@
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
-        # Not a VM: the option document (nix/options-doc.nix): fails on a type the Advanced pane cannot edit.
+        losos-managed-options = import ./nix/tests/managed-options.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };
@@ -1047,9 +1028,9 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
-        # LosOS Repos: the configuration repository's round trip through
-        # lososd, clone and push through nginx, and who it believes.
+        # LosOS Repos: the configuration's round trip, clone and push.
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
+        losos-repos-outside = import ./nix/tests/repos-outside.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request merged, the worktrees.
         losos-repos-pages = import ./nix/tests/repos-pages.nix { inherit pkgs; };
         # LosOS Repos's issue tracker: issues carried over and LosOS Cloud's
@@ -1132,21 +1113,9 @@
           stock = self.nixosConfigurations.install.config;
           iso = self.nixosConfigurations.iso-edgeless.config;
           stockIso = self.nixosConfigurations.iso.config;
-          edgeTang =
-            (self.nixosConfigurations.install-edgeless.extendModules {
-              modules = [
-                {
-                  losos.tpm.enable = nixpkgs.lib.mkForce true;
-                  losos.tpm.tang = [
-                    {
-                      url = "https://register.example/tang/box";
-                      thumbprint = "x3ZDsT7uAzTcJiJ9qZ7f0wJ8Kq0pEJ2O5b5b7l7XyZk";
-                      edge = true;
-                    }
-                  ];
-                }
-              ];
-            }).config;
+          extendEdgeless = self.nixosConfigurations.install-edgeless.extendModules;
+          extendStock = self.nixosConfigurations.install.extendModules;
+          gateway = self.nixosConfigurations.edge-gateway.config;
         };
         losos-demo-edge-eval = import ./nix/demo/official-edge/eval.nix { inherit pkgs self; };
         losos-demo-edge = import ./nix/tests/demo-edge.nix { inherit pkgs; };

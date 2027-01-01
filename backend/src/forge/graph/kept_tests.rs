@@ -35,9 +35,11 @@ impl Table {
             include_str!("../api/tokens.rs"),
             include_str!("../code.rs"),
             include_str!("../pulls.rs"),
+            include_str!("../pulls/listing.rs"),
             include_str!("../reviewer/api.rs"),
             include_str!("../tracker/api.rs"),
             include_str!("../tracker/api/inbox.rs"),
+            include_str!("../importing.rs"),
             include_str!("../wiki.rs"),
             include_str!("../worktrees.rs"),
         ]
@@ -47,10 +49,14 @@ impl Table {
     }
 
     fn kept() -> Vec<String> {
-        [include_str!("kept.rs"), include_str!("../matrix.rs")]
-            .into_iter()
-            .flat_map(Self::read)
-            .collect()
+        [
+            include_str!("kept.rs"),
+            include_str!("../matrix.rs"),
+            include_str!("../tracker/api/files.rs"),
+        ]
+        .into_iter()
+        .flat_map(Self::read)
+        .collect()
     }
 
     /// A request for the route, with something for each parameter.
@@ -58,7 +64,11 @@ impl Table {
         let (method, pattern) = route.split_once(' ').unwrap();
         let path: Vec<_> = pattern
             .split('/')
-            .map(|part| if part.starts_with('{') { "1.png" } else { part })
+            .map(|part| match part {
+                "{number}" => "1",
+                part if part.starts_with('{') => "1.png",
+                part => part,
+            })
             .collect();
         TestRequest::default()
             .method(Method::from_bytes(method.as_bytes()).unwrap())

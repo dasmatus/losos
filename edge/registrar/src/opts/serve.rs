@@ -41,6 +41,7 @@ impl ServeOpts {
             heartbeat_ttl: parse_dur(arg(rest, "--heartbeat-ttl").unwrap_or("120s"))?,
             mesh_agent_token_file: arg(rest, "--mesh-agent-token-file").map(str::to_string),
             mesh_server_addr: arg(rest, "--mesh-server-addr").map(str::to_string),
+            lan_swarm_file: arg(rest, "--lan-swarm-file").map(str::to_string),
             engine_socket: arg(rest, "--engine-socket").map(Into::into),
             jobs_file: arg(rest, "--jobs-file").map(Into::into),
             compute_windows_file: arg(rest, "--compute-windows-file")
@@ -66,6 +67,7 @@ impl ServeOpts {
             calls_relay: parse_calls_relay(rest)?,
             ech: Self::read_ech(rest)?,
             t3code,
+            sign_in: arg(rest, "--sign-in-boxes").map(crate::sign_in::SignInOpts::new),
             secondary: Self::read_secondary(rest)?,
             official_cluster: Self::read_official_cluster(rest)?,
             official_peers: Self::read_official_peers(rest)?,

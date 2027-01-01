@@ -18,6 +18,7 @@ fn combined_states() {
     assert_eq!(Status::combined(&[st("success"), st("running")]), "pending");
     assert_eq!(Status::combined(&[st("pending"), st("failure")]), "failure");
     assert_eq!(Status::combined(&[st("success"), st("warning")]), "success");
+    assert_eq!(Status::combined(&[st("success"), st("skipped")]), "success");
 }
 
 #[test]
@@ -30,6 +31,7 @@ fn odd_statuses_are_refused() {
     };
     assert!(s("done", "").fault().is_some());
     assert!(s("success", "javascript:alert(1)").fault().is_some());
+    assert!(s("skipped", "").fault().is_none());
     assert!(s("success", "https://example.org/x").fault().is_none());
 }
 

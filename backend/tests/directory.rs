@@ -7,16 +7,19 @@ use assert_fs::TempDir;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+#[path = "plugins/held_port.rs"]
+mod held_port;
 #[path = "directory/no_mesh_ci.rs"]
 mod no_mesh_ci;
+use held_port::HeldPort;
 
 struct Daemon {
     child: Child,
-    port: u16,
+    port: HeldPort,
     dir: TempDir,
 }
 
@@ -53,11 +56,7 @@ impl Daemon {
             .to_string(),
         )
         .unwrap();
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        let port = HeldPort::new();
         std::fs::create_dir_all(dir.path().join("state")).unwrap();
         let ci_socket = ci_socket.map_or_else(
             || dir.path().join("no-ci.sock"),
@@ -70,7 +69,7 @@ impl Daemon {
             .env("LOSOS_STATE_DIR", dir.path().join("state"))
             .env("LOSOS_OVERRIDES", dir.path().join("overrides.nix"))
             .env("LOSOS_ADMIN_TOKEN_FILE", dir.path().join("token"))
-            .env("LOSOS_ADMIN_PORT", port.to_string())
+            .env("LOSOS_ADMIN_PORT", port.number().to_string())
             .env("LOSOS_PEOPLE_FILE", dir.path().join("users.yml"))
             .env("LOSOS_PEOPLE_DIR", dir.path())
             .env("LOSOS_IDENTITY", "losos-login")
@@ -107,7 +106,7 @@ impl Daemon {
             "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         );
-        let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
+        let mut socket = TcpStream::connect(("127.0.0.1", self.port.number())).ok()?;
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();

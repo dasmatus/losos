@@ -12,7 +12,7 @@
  */
 
 import * as React from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -25,18 +25,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import {
-  ApiError,
   checkUserApp,
-  getUserApp,
   postBuilderTried,
   saveUserApp,
   type BuildView,
   type UserApp,
   type UserAppRepo,
 } from "@/lib/api";
+import { keep } from "@/kept/use-kept";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { BuilderPanel, builtApp } from "@/widgets/builder-panel";
+import { keyOf, useUserApp, type Loaded } from "./read-app";
 import { AppFrame, type TryResult } from "./app-frame";
 import { Alert as AlertIcon, ArrowLeft, GitBranch, Sparkles } from "@keyline-icons/react";
 import { Hint, HintMark } from "@/components/hint";
@@ -47,29 +47,12 @@ const CHECK_MS = 500;
 const MAX_NAME_CHARS = 60;
 const MAX_SUMMARY_CHARS = 600;
 
-type Loaded = { state: "loading" } | { state: "missing" } | { state: "failed" } | { state: "ready"; app: UserApp };
-
-function useUserApp(id: string | undefined): [Loaded, () => void] {
-  const [loaded, setLoaded] = React.useState<Loaded>({ state: "loading" });
-  const load = React.useCallback(() => {
-    if (id === undefined) return;
-    setLoaded({ state: "loading" });
-    getUserApp(id)
-      .then(({ app }) => setLoaded({ state: "ready", app }))
-      .catch((error: unknown) =>
-        setLoaded({ state: error instanceof ApiError && error.status === 404 ? "missing" : "failed" }),
-      );
-  }, [id]);
-  React.useEffect(load, [load]);
-  return [loaded, load];
-}
-
 function BackLink() {
   const t = useT();
   return (
     <Link
       to="/apps"
-      className="inline-flex items-center gap-1 text-[13px] text-muted transition-colors hover:text-ink"
+      className="inline-flex items-center gap-1 text-[13px] text-ink transition-colors"
     >
       <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("userApps.back")}
@@ -79,9 +62,8 @@ function BackLink() {
 
 function NotThere({ loaded, retry }: { loaded: Loaded; retry: () => void }) {
   const t = useT();
-  if (loaded.state === "loading") return <Spinner label={t("userApps.loading")} className="text-muted" />;
   return (
-    <div className="flex flex-col items-start gap-3 text-[13px] text-muted">
+    <div className="flex flex-col items-start gap-3 text-[13px] text-ink">
       <p>{t(loaded.state === "missing" ? "userApps.notFound" : "userApps.loadFailed")}</p>
       {loaded.state === "failed" && (
         <Button variant="secondary" size="sm" onClick={retry}>
@@ -97,8 +79,8 @@ function NotThere({ loaded, retry }: { loaded: Loaded; retry: () => void }) {
 export function AppScreen() {
   const t = useT();
   const navigate = useNavigate();
-  const { id } = useParams();
-  const [loaded, retry] = useUserApp(id);
+  const { id = "" } = useParams();
+  const [loaded, retry] = useUserApp(keyOf(id), id);
   const [crash, setCrash] = React.useState<string | null>(null);
 
   if (loaded.state !== "ready") {
@@ -200,7 +182,9 @@ function CrashNote({ message, onFix }: { message: string; onFix?: () => void }) 
 
 export function AppEditorScreen() {
   const { id } = useParams();
-  const [loaded, retry] = useUserApp(id);
+  // Read anew on each visit: what is edited here is saved over what the box has.
+  const visit = useLocation().key;
+  const [loaded, retry] = useUserApp(`${keyOf(id ?? "new")} edited ${visit}`, id);
   if (id === undefined) return <AppEditor />;
   if (loaded.state !== "ready") {
     return (
@@ -316,6 +300,7 @@ function AppEditor({ app }: { app?: UserApp }) {
         source,
       });
       toast.success(t("userApps.editor.saved", { name: saved.app.name }), t("userApps.editor.savedNote"));
+      keep<Loaded>(keyOf(saved.app.id), { state: "ready", app: saved.app });
       navigate(`/apps/${saved.app.id}`);
     } catch (error) {
       setProblem(error instanceof Error && error.message.length > 0 ? error.message : t("userApps.editor.notSaved"));
@@ -451,7 +436,7 @@ function AppEditor({ app }: { app?: UserApp }) {
             </CardHeader>
             <div className={cn("h-[38rem] border-t border-hair", (preview ?? shown) === null && "grid place-items-center")}>
               {(preview ?? shown) === null ? (
-                <div className="flex max-w-xs flex-col items-center gap-3 px-6 text-center text-[13px] text-muted">
+                <div className="flex max-w-xs flex-col items-center gap-3 px-6 text-center text-[13px] text-ink">
                   {running ? (
                     <>
                       <Spinner label={t("look.builder.runningShort")} />

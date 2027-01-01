@@ -15,6 +15,7 @@ use super::auth::Caller;
 use super::chat_room::ChatRoom;
 use super::db::{Exists, Issue, Permission, Repo, User, Visibility};
 use super::server::{self, Fail, State};
+use super::tracker::hooks::Resolve;
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_forge_core::accounts::AccountViews;
 use losos_forge_core::issues::{Attached, IssueQuery, IssueViews};
@@ -59,7 +60,6 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
             web::delete().to(delete_collaborator),
         )
         .route("/repos/{owner}/{repo}/issues", web::get().to(list_issues))
-        .route("/repos/{owner}/{repo}/pulls", web::get().to(list_pulls))
         .route(
             "/repos/{owner}/{repo}/issues/{number}",
             web::get().to(get_issue),
@@ -86,8 +86,8 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
     // Pull requests and review, the code, the worktrees: one scope, as a
     // scope that matches the prefix answers 404 for the rest.
     let scope = Tokens::routes(super::pulls::routes(scope));
-    let scope = super::code::routes(scope);
-    let scope = super::wiki::routes(scope);
+    let scope = super::importing::Importing::routes(scope);
+    let scope = super::wiki::routes(super::code::routes(scope));
     let scope = super::reviewer::api::routes(scope);
     let scope = super::tracker::api::routes(scope);
     cfg.service(super::worktrees::routes(scope));
@@ -123,12 +123,12 @@ pub(super) fn clone_url(req: &HttpRequest, state: &State, repo: &Repo) -> String
 
 pub fn repo_json(req: &HttpRequest, state: &State, repo: &Repo, permission: Permission) -> Value {
     let dir = state.config().repo_path(repo.owner(), repo.name());
-    let empty = state.git().refs(&dir).map_or(true, |r| r.is_empty());
     let info = req.connection_info();
     let base = base(state);
     let origin = Origin::new(info.scheme(), info.host(), &base);
     RepoView::new(repo, permission, origin)
-        .with_empty(empty)
+        .with_empty(state.git().refs(&dir).map_or(true, |r| r.is_empty()))
+        .with_importing(state.store().import_of(repo.id()).unwrap_or_default())
         .with_ai_review(state.store().ai_review(repo.id()).unwrap_or(false))
         .with_chat_via(ChatRoom::via(repo, state.config()))
         .json()
@@ -568,47 +568,27 @@ pub(super) fn base(state: &State) -> String {
     state.config().base_path.trim_end_matches('/').to_string()
 }
 
-fn issues_of(
-    req: &HttpRequest,
-    path: &(String, String),
-    query: &IssueQuery,
-    state: &State,
-    pulls: Option<bool>,
-) -> Answer {
-    let c = server::caller(req, state)?;
-    seen_by_nobody(state, &c)?;
-    need_scope(&c, "issue", false)?;
-    let (repo, _) = find_repo(state, &c, &path.0, &path.1)?;
-    let filter = query.filter(pulls)?;
-    let base = base(state);
-    let list: Vec<Value> = state
-        .store()
-        .issues(repo.id(), filter)?
-        .iter()
-        .map(|i| IssueViews::issue(&base, &repo, i, &[]))
-        .collect();
-    Ok(HttpResponse::Ok().json(list))
-}
-
 async fn list_issues(
     req: HttpRequest,
     path: web::Path<(String, String)>,
     query: web::Query<IssueQuery>,
     state: web::Data<State>,
 ) -> Answer {
-    issues_of(&req, &path, &query, &state, None)
+    let c = server::caller(&req, &state)?;
+    seen_by_nobody(&state, &c)?;
+    need_scope(&c, "issue", false)?;
+    let (repo, _) = find_repo(&state, &c, &path.0, &path.1)?;
+    let base = base(&state);
+    let list: Vec<Value> = state
+        .store()
+        .issues(repo.id(), query.filter(None)?)?
+        .iter()
+        .map(|i| IssueViews::issue(&base, &repo, i, &[]))
+        .collect();
+    Ok(HttpResponse::Ok().json(list))
 }
 
-async fn list_pulls(
-    req: HttpRequest,
-    path: web::Path<(String, String)>,
-    query: web::Query<IssueQuery>,
-    state: web::Data<State>,
-) -> Answer {
-    issues_of(&req, &path, &query, &state, Some(true))
-}
-
-fn find_issue(
+pub(super) fn find_issue(
     req: &HttpRequest,
     state: &State,
     owner: &str,
@@ -633,12 +613,9 @@ async fn get_issue(
 ) -> Answer {
     let (repo, issue) = find_issue(&req, &state, &path.0, &path.1, path.2)?;
     let attachments = state.store().attachments(issue.id())?;
-    Ok(HttpResponse::Ok().json(IssueViews::issue(
-        &base(&state),
-        &repo,
-        &issue,
-        &attachments,
-    )))
+    let mut doc = IssueViews::issue(&base(&state), &repo, &issue, &attachments);
+    doc["key"] = Resolve::key(&state, &issue, &server::caller(&req, &state)?)?;
+    Ok(HttpResponse::Ok().json(doc))
 }
 
 async fn issue_comments(
@@ -741,13 +718,7 @@ async fn create_status(
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
     Checks::settable(p, &path.2, &body)?;
-    super::statuses::set(
-        state.store(),
-        repo.id(),
-        &path.2,
-        &body,
-        Checks::creator(&c),
-    )?;
+    state.report_status(repo.id(), &path.2, &body, Checks::creator(&c))?;
     super::events::status(
         &repo,
         &path.2,

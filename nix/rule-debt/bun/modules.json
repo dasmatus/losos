@@ -33,7 +33,7 @@
     "em-dash": 2
   },
   "modules/edge.nix": {
-    "em-dash": 11
+    "em-dash": 10
   },
   "modules/fscrypt.nix": {
     "em-dash": 9
@@ -66,7 +66,7 @@
     "em-dash": 19
   },
   "modules/tls.nix": {
-    "em-dash": 12
+    "em-dash": 8
   },
   "modules/updates.nix": {
     "em-dash": 1

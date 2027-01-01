@@ -38,6 +38,13 @@
     return made;
   };
 
+  // One that is on or off, with a tick while it is on.
+  const toggle = (action, on) => {
+    const made = button(on ? { ...action, path: "M2.5 2.5h11v11h-11zM5 8l2 2 4-4.5" } : { ...action, path: "M2.5 2.5h11v11h-11z" });
+    made.setAttribute("aria-pressed", String(on));
+    return made;
+  };
+
   // The window's buttons look as tauri-controls draws them: Windows 11's
   // wide flat ones, or GNOME's round ones.
   const looks = {
@@ -75,5 +82,5 @@
     return made;
   };
 
-  return { button, control };
+  return { button, control, toggle };
 })

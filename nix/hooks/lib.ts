@@ -38,7 +38,6 @@ export { hookCrates, hookCratesFor } from "./crates.ts";
 export { attributionLine, conventionalSubject } from "./messages.ts";
 export { hookLanes, laneOn, lanes } from "./lanes.ts";
 export {
-  hookBendArgv,
   hookBun,
   hookCargo,
   hookInputs,

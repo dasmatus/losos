@@ -1,5 +1,5 @@
-//! The native page's calls over `losos`: get it, sign in with it, and set
-//! up this computer. `lib.rs` keeps the ones that find and open a box.
+//! The native page's calls over `losos`: get it, sign in, set up this computer,
+//! and ask an edge for the person's box. `lib.rs` finds and opens boxes.
 
 use std::path::PathBuf;
 
@@ -13,6 +13,8 @@ use tauri::{Manager, WebviewWindow, Wry};
 use crate::desk::{Desk, Part, Place, Stage, Step};
 use crate::guard::Guard;
 use crate::open::Open;
+use crate::sandbox::Sandbox;
+use crate::saved::Saved;
 use crate::terminal::Terminal;
 use crate::work::Work;
 use crate::{Failure, Shared};
@@ -38,6 +40,13 @@ enum Ask {
     /// Leave the native page for the box.
     Enter,
     OpenTerminal,
+    /// Edges here that take people to boxes the app knows.
+    Edges,
+    /// The box the edge at `url` takes `name` to.
+    EdgeBox {
+        url: String,
+        name: String,
+    },
 }
 
 impl Ask {
@@ -85,6 +94,15 @@ impl Ask {
                 let work = Setup::work(window)?;
                 Terminal::open(work.program().path(), work.place().url()).map(|()| Value::Null)
             }
+            Ask::Edges => {
+                let shared = window.state::<Shared>();
+                let saved = Saved::urls(&shared.boxes);
+                Ok(json!(shared.client.edges(3_000, &saved)?))
+            }
+            Ask::EdgeBox { url, name } => {
+                let shared = window.state::<Shared>();
+                Ok(json!(shared.client.sent_by(&url, &name)?))
+            }
         }
     }
 }
@@ -111,9 +129,9 @@ impl Setup {
         None
     }
 
-    /// Whether releases carry a `losos` for this computer.
+    /// Whether releases carry a `losos` this app can set the computer up with.
     pub(crate) fn published() -> bool {
-        Program::published(std::env::consts::OS, std::env::consts::ARCH)
+        !Sandbox::here() && Program::published(std::env::consts::OS, std::env::consts::ARCH)
     }
 
     /// Where releases are listed; a debug build can be shown others.

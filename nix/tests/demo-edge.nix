@@ -1,4 +1,4 @@
-# The demo's edge, booted: what iso-demo and the two bootstrap.ts scripts
+# The demo's edge, booted: what iso-demo and the two bootstrap.sh scripts
 # rely on, with a registrar in a VM in place of the one on Render.
 #
 #   * `edge`   a registrar that does not advertise itself, so nothing finds

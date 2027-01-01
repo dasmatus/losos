@@ -28,7 +28,7 @@ Importujte výstup flaku `nixosModules.edge` do konfigurácie VPS a nastavte
   identifikátory, ktoré sú uvedené tu.
 - `losos.edgeGateway.cluster.enable` navyše spúšťa riadiacu vrstvu [mesh](/in-depth/mesh.md),
   Docker Swarm manažér so spoločným úložiskom Hivemind. Proxy funguje aj bez nej
-  a Swarm v LAN sa môže spustiť alebo pripojiť aj bez edge.
+  a zariadenia, ktoré zdieľajú so svojou sieťou, vytvoria Swarm aj bez edge.
 - `losos.edgeGateway.tang.enable` (predvolene zapnuté) umožní zariadeniam
   nainštalovaným s `--tang-edge` otvoriť disk cez edge, s párom kľúčov Tang
   pre každé zariadenie v `/var/lib/losos-registrar/tang` a stránkou
@@ -236,9 +236,8 @@ sieti", len čo edge odpovie, a zdieľanie sa dá zapnúť.
 
 Takto si úložisko spája aj LAN bez internetu cez edge. Zariadenie si zväčší
 vlastný disk aj bez akéhokoľvek edge (**Použiť rezervu** na paneli Úložisko,
-režim Local) a Docker Swarm mesh sa teraz môže spustiť alebo pripojiť v LAN
-celkom bez edge (**Nastavenia → Mesh → Docker Swarm** alebo
-[API zariadenia](../reference/api.md)).
+režim Local) a zariadenia, ktoré zdieľajú so svojou sieťou, vytvoria Docker
+Swarm celkom bez edge ([Prepínač zdieľania](docker.md#sharing-switch)).
 Spájanie naprieč zariadeniami cez edge je však mesh a ten edge prevádzkuje
 správcu Swarmu, Hivemind a registrar. Edge na PC v LAN je teda to, vďaka čomu
 funguje spájanie cez edge a tunel v offline lokalite. WAN môžete odpojiť,
@@ -251,8 +250,8 @@ iba ak sami nastavíte `losos.edgeGateway.registrarUrl`; predvolený hostiteľ n
 :::
 
 `nix/demo/edge-lan/run.ts` spustí toto všetko na jednom stroji ako VM na
-virtuálnom prepínači: edge, ktorý je zároveň routerom LAN, a dve zariadenia
-nainštalované z ISO. Vykoná overovací kontrolný zoznam
+virtuálnom prepínači: edge, ktorý je zároveň routerom LAN, a dve zariadenia,
+kópie predinštalovaného ukážkového disku. Vykoná overovací kontrolný zoznam
 (`nix/demo/edge-lan/CHECKLIST.md`). Bez edge obe zariadenia odmietnu zdieľanie
 smerované cez edge, hoci stále môžu vytvoriť Swarm v LAN. Edge sa spustí, obe
 ho nájdu a povolia zdieľanie. Edge sa zastaví, znova odmietnu, a potom sa znova

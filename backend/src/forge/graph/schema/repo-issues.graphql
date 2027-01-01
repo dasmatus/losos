@@ -15,6 +15,10 @@ extend type Query {
 extend type Mutation {
   "Writes under an issue or a pull request."
   repoCommentCreate(owner: String!, repo: String!, number: Int!, input: RepoCommentInput!): RepoComment! @route(is: "POST /api/v1/repos/{owner}/{repo}/issues/{number}/comments")
+  "Changes a comment of one's own."
+  repoCommentEdit(owner: String!, repo: String!, id: Int!, input: RepoCommentInput!): RepoComment! @route(is: "PATCH /api/v1/repos/{owner}/{repo}/issues/comments/{id}")
+  "Deletes a comment of one's own; an administrator deletes anyone's."
+  repoCommentDelete(owner: String!, repo: String!, id: Int!): Boolean! @route(is: "DELETE /api/v1/repos/{owner}/{repo}/issues/comments/{id}")
 }
 
 type RepoIssue {
@@ -31,14 +35,20 @@ type RepoIssue {
   closed_at: String
   html_url: String!
   assets: [Asset!]!
+  "Its name in the issue tracker, when one issue is asked for."
+  key: String
   "Set when it is a pull request."
   pull_request: PullSummary
+  "Set by the list of pull requests alone."
+  overview: PullOverview
 }
 
 type PullSummary {
   head: String
   base: String
   merged: Boolean!
+  "Not ready to merge yet."
+  draft: Boolean!
   merge_commit_sha: String
 }
 
@@ -64,6 +74,8 @@ type RepoComment {
   body: String!
   created_at: String!
   updated_at: String!
+  "When its words were last changed."
+  edited_at: String
 }
 
 input RepoCommentInput {

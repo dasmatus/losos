@@ -81,6 +81,7 @@ pub mod relay;
 pub mod routes;
 pub mod secondary;
 pub mod server;
+pub mod sign_in;
 pub mod slots;
 pub mod solana;
 pub mod solana_escrow;

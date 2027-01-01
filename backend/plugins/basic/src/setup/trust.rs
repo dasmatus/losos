@@ -109,7 +109,7 @@ impl Trust<'_> {
                 let code = device.code();
                 el("label")
                     .attr("data-slot", "toggle-group-item")
-                    .class("relative inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap select-none text-[12.5px] font-medium transition-colors duration-150 text-muted hover:text-ink has-checked:bg-accent has-checked:text-surface has-focus-visible:ring-2 has-focus-visible:ring-accent/40 min-w-0 shrink-0 rounded-[calc(var(--control-radius)-2px)]")
+                    .class("relative inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap select-none text-[12.5px] font-medium transition-colors duration-150 text-ink has-checked:bg-accent has-checked:text-surface has-focus-visible:ring-2 has-focus-visible:ring-accent/40 min-w-0 shrink-0 rounded-[calc(var(--control-radius)-2px)]")
                     .child(
                         el("input")
                             .attr("type", "radio")

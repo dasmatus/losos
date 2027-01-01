@@ -89,15 +89,20 @@ zatvorený pre jeho skupinu aj ostatných: zoznam prístupov pustí
 nechá to, čo kontajner zapíše, čitateľné pre účet. Doplnky stále bežia na
 Podmane ako `notshared`.
 
-PostgreSQL, Redis, MariaDB a MySQL z Docker Hubu bežia ako databázový
+PostgreSQL, Redis, MariaDB a MySQL bežia ako databázový
 používateľ z vlastného obrazu. Zariadenie overí, že odpovedajú, skôr než ich
 označí za spustené, a heslo im odovzdá ako tajomstvo Swarmu. Pri každom inom
 obraze použije vlastnú kontrolu stavu obrazu, ak ju obraz má, a hodnoty, ktoré
 ste zadali, sú nastavenia služby. Obraz, ktorý musí štartovať ako root s
-právami navyše, napríklad `nginx`, tu nebeží. `nix/tests/store-docker.nix`
+právami navyše, napríklad `nginx`, tu nebeží. `backend/store-core/data/services.json` uvádza
+služby s obrazom, portom, dátovým priečinkom, používateľom a nastaveniami.
+Súbor zapisuje `nix/store-list/update.ts` zo zoznamu awesome-selfhosted, z
+receptov vedľa neho a z pravidiel, ktoré vynechajú to, čo už robí aplikácia
+LosOS. Služba, ktorá podpisuje svoje relácie, dostane náhodnú hodnotu
+vytvorenú pre túto inštaláciu. `nix/tests/store-docker.nix`
 takto spustí službu a databázu.
 
-![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Paperless-ngx a Immich pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
+![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Audiobookshelf a FreshRSS pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
 
 ## Stacky
 
@@ -204,14 +209,51 @@ zariadenia navzájom posielajú verejný kľúč. Zariadenie mimo siete mesh spu
 pripojí. Porty, ktoré služba publikuje, otvorí firewall zariadenia sám
 ([Publikované porty](#publikované-porty)).
 
-Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
-**Nastavenia → Mesh → Docker Swarm** alebo cez
-[API zariadenia](../reference/api.md): dopyt `swarmStatus` ukáže stav a uzly
-a mutácie `swarmStart`, `swarmJoin` a `swarmLeave` Swarm spustia, pripoja k nemu
-zariadenie alebo ho z neho odpoja. Zariadenie
-pripojené k edge bráne si namiesto toho stiahne join token pracovníka z
-registra edge brány a pripojí sa k správcovi uvedenému v
-`losos.cluster.serverAddr` cez `losos-mesh-join`.
+### Prepínač zdieľania {#sharing-switch}
+
+**Zdieľať s bránami tejto siete** na paneli Mesh (`losos.sharingLocally`) zapína
+a vypína [Hivemind](hivemind.md) aj účasť zariadenia v Swarme naraz. Ktorý Swarm
+to je, závisí od siete:
+
+| V sieti zariadenia | Správca | Zariadenie |
+| --- | --- | --- |
+| je edge brána | brána | pripojí sa ako pracovník do minúty od jej nájdenia |
+| nie je brána | zariadenia, najviac tri z nich | vytvorí jeden Swarm so zariadeniami, s ktorými je [spárované](hivemind.md#párovanie) |
+
+Brána vydá token pracovníka iba zariadeniam vlastnej siete, na
+`POST /cluster/lan`. Zariadenie sa pýta každú minútu, takže nasleduje bránu,
+ktorá dostala novú adresu alebo nový Swarm. Zapína to
+`losos.edgeGateway.cluster.openJoin` a [obraz brány](edge-federation.md) to má
+zapnuté.
+
+Správca rozhoduje, čo beží, takže ten, kto vo vašej sieti prevádzkuje bránu,
+môže spúšťať kontajnery v `docker-mesh` každého zariadenia, ktoré s ňou zdieľa.
+Bežia oddelene od účtu a dát vlastníka.
+
+Keď sa brána objaví v sieti, ktorej zariadenia už majú vlastný Swarm, prejde do
+jej Swarmu zariadenie, ktoré je samo v prázdnom Swarme. Swarm s druhým
+zariadením alebo so službou zostane, ako je.
+
+Vypnutie prepínača nič nevymaže:
+
+- Zariadenie sa vyprázdni, vzdá sa úlohy správcu a odíde. Ostatné zariadenia
+  pokračujú so službami.
+- Ak nezostáva iný správca, Swarm sa na zariadení odloží aj so službami a
+  tajomstvami. Vráti sa, keď je prepínač znova zapnutý.
+- Hivemind sa zastaví. Jeho kópie [zväzkov](docker-volumes.md) zostanú na disku.
+  Zväzok funguje bez tohto zariadenia ďalej, kým je väčšina jeho kópií na
+  ostatných, inak počká, kým zariadenie znova nezdieľa.
+
+Zariadenie v mesh vzdialenejšieho edge (`losos.cluster.enable` s tunelom) si
+stiahne join token pracovníka z registra toho edge a pripojí sa k správcovi
+uvedenému v `losos.cluster.serverAddr` cez `losos-mesh-join`.
+
+Dopyt `swarmStatus` v API ukáže stav a uzly. Mutácie `swarmStart`, `swarmJoin` a
+`swarmLeave` sú pre zariadenie, ktoré nič nezdieľa.
+
+`nix/tests/kindashared.nix` spustí bránu a zariadenie: prepínač bez brány,
+brána preberie správu, zmení sa jej adresa a prepínač sa vypne.
+`nix/tests/sharing-toggle.nix` robí to isté s dvomi zariadeniami bez brány.
 
 `nix/tests/docker-accounts.nix` spustí dve zariadenia. Overí, ktoré démony
 bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démonov
@@ -259,20 +301,21 @@ nie na samotnú bránu.
 
 ### Pripojenie cez hivemind
 
-Box v sieti (`losos.cluster.enable`) si svoj Swarm zostaví aj sám, s boxmi, s
-ktorými je spárovaný cez [Hivemind](hivemind.md), bez edge a bez vpisovania
-tokenu. Každých 20 sekúnd lososd zapíše ponuku boxu do vlastného priečinka
-hivemindu: v ktorom Swarme je, jeho správcov a pri správcovi aj tokeny na
-pripojenie. Ponuka je podpísaná kľúčom boxu pre sieť, tým istým, ktorým sa
-podpisuje konfigurácia siete, a box prijme len ponuky podpísané kľúčom,
-ktorému dôveruje (`losos.autoprovision.trustedKeys`), a podpísané za posledné
-tri minúty. Box, ktorý nie je v žiadnom Swarme, sa pripojí k Swarmu boxu s
-najnižším menom: ako správca, kým nie sú pripravení traja správcovia, potom
-ako pracovník. Keď žiadny Swarm ponúknutý nie je, jeden založí box s najnižším
-menom. Boxy, ktoré si každý založili vlastný Swarm skôr, než dostali ponuku
-toho druhého, skončia v jednom: box sám vo Swarme bez služieb ho opustí a
-pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu s najnižším
-menom. Swarm s druhým boxom alebo so službou box takto nikdy neopustí.
+Bez brány v sieti si box, ktorý zdieľa, zostaví Swarm sám, s boxmi, s ktorými
+je spárovaný cez [Hivemind](hivemind.md), bez edge a bez vpisovania tokenu.
+Rovnako aj box v sieti mesh, ktorý drží jej konfiguráciu
+([Autoprovision](autoprovision.md)). Každých 20 sekúnd lososd zapíše ponuku boxu
+do vlastného priečinka hivemindu: v ktorom Swarme je, jeho správcov a pri
+správcovi aj tokeny na pripojenie. Ponuka je podpísaná kľúčom boxu pre sieť a
+box prijme len ponuky podpísané za posledné tri minúty, a to kľúčom, o ktorom
+spárovaný box sám cez spárované spojenie povedal, že je jeho, alebo kľúčom z
+`losos.autoprovision.trustedKeys`. Box, ktorý nie je v žiadnom Swarme, sa
+pripojí k Swarmu boxu s najnižším menom: ako správca, kým nie sú pripravení
+traja správcovia, potom ako pracovník. Keď žiadny Swarm ponúknutý nie je, jeden
+založí box s najnižším menom. Boxy, ktoré si každý založili vlastný Swarm skôr,
+než dostali ponuku toho druhého, skončia v jednom: box sám vo Swarme bez služieb
+ho opustí a pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu s
+najnižším menom. Swarm s druhým boxom alebo so službou box takto nikdy neopustí.
 Správcovia tiež odstránia nepoužívaný záznam, ktorý po sebe nechá box, keď sa
 jeho pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra
 správcov. Keď zostanú menej ako traja správcovia, ich vedúci povýši pracovníka
@@ -348,10 +391,10 @@ Ak sa kľúč stratí, napríklad preto, že niekto vymazal TPM, kópiu tohto bo
 nič neotvorí. To isté platí, ak pri prvom zamknutí Swarmu vypadne prúd v
 chvíli, keď Docker kľúč už vytvoril a lososd ho ešte nezapečatil. Keď
 spárovaný box ponúka Swarm, box svoju zamknutú kópiu zahodí a pripojí sa znova
-ako nový uzol. Box, ktorý je sám, ostane zamknutý. **Nastavenia → Mesh →
-Docker Swarm** to ukáže a môžete tam Swarm opustiť a vytvoriť nový; služby
-toho starého sú preč. Aj pri bráne v tomto stave musí nový Swarm vytvoriť jej
-prevádzkovateľ.
+ako nový uzol. Box, ktorý je sám, ostane zamknutý a **Nastavenia → Mesh →
+Docker Swarm** to ukáže. Nový Swarm vytvoríte tak, že prepínač zdieľania
+vypnete, použijete zmeny a znova ho zapnete; služby toho starého sú preč. Aj pri
+bráne v tomto stave musí nový Swarm vytvoriť jej prevádzkovateľ.
 
 Swarmy z jedného boxu, v ktorých bežia aplikácie a služby z obchodu
 ([Stacky](#stacky)), takto zamknuté nie sú. Sú na zašifrovanom zväzku boxu ako

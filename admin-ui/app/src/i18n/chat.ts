@@ -43,7 +43,6 @@ export default defineMessages({
   },
 
   // ── starting the page ──
-  "chat.boot.loading": { en: "Opening chat…", sk: "Otvára sa chat…", de: "Chat wird geöffnet…" },
   "chat.boot.starting": {
     en: "Chat is starting on the box. This page tries again by itself.",
     sk: "Chat sa na boxe spúšťa. Stránka to skúsi znova sama.",
@@ -101,7 +100,6 @@ export default defineMessages({
   // ── a room ──
   "chat.room.encrypted": { en: "End-to-end encrypted", sk: "Šifrované end-to-end", de: "Ende-zu-Ende-verschlüsselt" },
   "chat.timeline.label": { en: "Messages", sk: "Správy", de: "Nachrichten" },
-  "chat.timeline.loading": { en: "Loading older messages", sk: "Načítavajú sa staršie správy", de: "Ältere Nachrichten werden geladen" },
   "chat.timeline.start": { en: "This is the start of the conversation.", sk: "Tu sa konverzácia začína.", de: "Hier beginnt die Unterhaltung." },
   "chat.typing.one": { en: "{name} is typing…", sk: "{name} píše…", de: "{name} schreibt…" },
   "chat.typing.many": { en: "{names} are typing…", sk: "{names} píšu…", de: "{names} schreiben…" },
@@ -173,9 +171,9 @@ export default defineMessages({
   "chat.composer.recording": { en: "Recording…", sk: "Nahráva sa…", de: "Aufnahme läuft…" },
   "chat.composer.voiceName": { en: "Voice message", sk: "Hlasová správa", de: "Sprachnachricht" },
   "chat.composer.noMic": {
-    en: "The browser gave chat no microphone.",
-    sk: "Prehliadač chatu nesprístupnil mikrofón.",
-    de: "Der Browser hat dem Chat kein Mikrofon freigegeben.",
+    en: "The browser did not allow the microphone.",
+    sk: "Prehliadač nepovolil mikrofón.",
+    de: "Der Browser hat das Mikrofon nicht freigegeben.",
   },
   "chat.composer.editing": { en: "Editing your message", sk: "Upravujete svoju správu", de: "Du bearbeitest deine Nachricht" },
   "chat.composer.replyingTo": { en: "Replying to {name}", sk: "Odpoveď pre {name}", de: "Antwort an {name}" },

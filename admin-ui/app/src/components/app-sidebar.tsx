@@ -40,19 +40,21 @@ import { RailFlyout, RailFlyoutOpen } from "@/components/rail-flyout";
 import { useChatRows } from "@/components/sidebar-chat";
 import { PinnedSection } from "@/components/sidebar-pins";
 import { NotesEntry } from "@/cloud/notes/sidebar-entry";
-import { viewPin, type PinView } from "@/lib/pins";
+import { usePinViews } from "@/components/use-pin-views";
 import { useOfficeFolderState } from "@/lib/office-folder";
-import { useSiteLink, useSitePath } from "@/lib/site";
+import { useHeadingTo } from "@/lib/heading-to";
+import { useSiteLink } from "@/lib/site";
 import { rememberShell, shellHint, type ShellHint } from "@/lib/shell-hint";
 import { useAppMenus } from "@/lib/app-menus";
 import { menuPlaces, railDestinations } from "@/components/sidebar-places";
 import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/views";
-import { GitAccount, useGitChrome } from "@/repos/session";
+import { GitAccount, useGitChrome } from "@/repos/account";
+import { underGateway } from "@/components/sidebar-managed";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
-import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
+import type { IconComponent } from "@/lib/icon";
+import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -71,7 +73,6 @@ import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive,
  *   Mesh                ▾   (the link opens Mesh; the chevron folds)
  *     Market                selling storage and compute, and disk sharing
  *     Machines              virtual machines on the mesh
- *     Managed from the edge (administrators only; the switch on Mesh)
  *   Diagrams                (LosOS Diagrams at /diagrams)
  *   Wiki                    (LosOS Wiki at /wikis, every wiki on the box)
  *   Chat                    (LosOS Chat at /chat/, wherever chat is on)
@@ -81,6 +82,8 @@ import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive,
  *   Mesh CI                 (workflows at /ci, only on the shared side)
  *   Forum               ▾   (LosOS Forum and the blogs, wherever it runs)
  *     Categories, Latest, Blogs
+ *   Managed by the edge ▾   (a box that joined an edge gateway: Mesh and the
+ *                              settings the gateway sets, sidebar-managed.ts)
  *   Settings            ▾   (a fold only; /settings opens Network)
  *     Network, Hardware, Security, Features, About, Reset
  *
@@ -129,9 +132,6 @@ export interface LinkEntry {
   shared?: string;
   /** More addresses that are this entry, besides `to` and below it. */
   also?: readonly string[];
-  /** A second way into a pane already in the tree: it does not light up as
-   *  current, so the pane's own entry stays the one marked. */
-  shortcut?: boolean;
   /** Only an administrator sees it, whatever their sections say. */
   adminOnly?: boolean;
   /** Apps-store category: current when `/apps?view=` matches. */
@@ -139,7 +139,7 @@ export interface LinkEntry {
   children?: readonly Entry[];
 }
 
-interface FoldEntry {
+export interface FoldEntry {
   kind: "fold";
   key: string;
   label: MessageKey;
@@ -154,19 +154,6 @@ export type Entry = LinkEntry | FoldEntry;
 const settingsLeaf = (pane: SettingsPaneId): LinkEntry => {
   const meta = paneById(pane);
   return { kind: "link", key: pane, to: paneHref(pane), label: meta.labelKey, icon: meta.icon, pane };
-};
-
-/* A shortcut to the edge-management switch on Mesh. It reuses the pane's
- * address; the switch itself checks `me.admin` again (pane-mesh.tsx). */
-const edgeManageLeaf: LinkEntry = {
-  kind: "link",
-  key: "edge-manage",
-  to: paneHref("mesh"),
-  label: "panes.mesh.manage.title",
-  icon: Shield,
-  pane: "mesh",
-  adminOnly: true,
-  shortcut: true,
 };
 
 const TREE: readonly Entry[] = [
@@ -217,7 +204,7 @@ const TREE: readonly Entry[] = [
     label: "shell.nav.mesh",
     icon: Share,
     pane: "mesh",
-    children: [settingsLeaf("market"), settingsLeaf("machines"), edgeManageLeaf],
+    children: [settingsLeaf("market"), settingsLeaf("machines")],
   },
   {
     kind: "link",
@@ -364,8 +351,6 @@ function bottomTabs(tree: readonly Entry[], pathname: string, search: string, t:
 }
 
 function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
-  // A shortcut stays unmarked: the pane's own entry is the current one.
-  if (entry.shortcut === true) return false;
   // An app of the owner's own (/apps/<id>, src/apps/) is under Apps.
   if (entry.pane === "apps" && pathname.startsWith("/apps/")) return true;
   if (entry.view !== undefined) {
@@ -407,7 +392,8 @@ function useTree(me: Me | null, office: boolean, hint: ShellHint | null): readon
   return React.useMemo(() => {
     if ((me?.locked?.length ?? 0) > 0) return [settingsLeaf("account")];
     const shared = (hint ?? me)?.shared ?? [];
-    return visible(TREE, office, (app) => shared.includes(app), me?.admin === true);
+    const tree = visible(TREE, office, (app) => shared.includes(app), me?.admin === true);
+    return hint?.managed || (me?.admin === true && me.managedBy != null) ? underGateway(tree) : tree;
   }, [me, office, hint]);
 }
 
@@ -416,8 +402,7 @@ function useTree(me: Me | null, office: boolean, hint: ShellHint | null): readon
 export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const t = useT();
   useLocale(); // the tree's text is read during render
-  const pathname = useSitePath();
-  const { search: searchParams } = useLocation();
+  const { path: pathname, search: searchParams } = useHeadingTo();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const webPlatform = useWebPlatform();
   const rail = !isMobile && state === "collapsed";
@@ -430,23 +415,22 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const folder = useOfficeFolderState();
   /* Until GET /api/me and the Office folder have answered, the entries
    * they decide are the ones the last page of this tab drew
-   * (lib/shell-hint.ts): going from the admin page to LosOS Cloud and back
-   * is a page load each way, and without it Cloud, Mail, Chat and
-   * Documents would blink out and back in at every one. */
+   * (lib/shell-hint.ts): without it Cloud, Mail, Chat and Documents would
+   * blink out and back in at every page load. */
   const [hint] = React.useState(shellHint);
   const sharedHint = me === null ? hint : null;
   const officeShown = folder === "unknown" ? (hint?.office ?? false) : folder === "yes";
   const tree = useTree(me, officeShown, sharedHint);
   React.useEffect(() => {
-    if (me !== null && folder !== "unknown") rememberShell({ shared: me.shared ?? [], office: folder === "yes" });
+    if (me !== null && folder !== "unknown") rememberShell({ shared: me.shared ?? [], office: folder === "yes", managed: me.admin === true && me.managedBy != null });
   }, [me, folder]);
 
   // The page's own fold opens when the page changes, not at a late answer.
   const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>({});
   const drawnFor = React.useRef<string | null>(null);
   React.useEffect(() => {
-    const moved = drawnFor.current !== `${pathname}?${searchParams.toString()}`;
-    drawnFor.current = `${pathname}?${searchParams.toString()}`;
+    const moved = drawnFor.current !== `${pathname}?${searchParams}`;
+    drawnFor.current = `${pathname}?${searchParams}`;
     setOpenFolds((current) => {
       const next = { ...current };
       for (const entry of tree) {
@@ -465,10 +449,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
   const pins = usePins();
   const [editing, setEditing] = React.useState(false);
-  const views = React.useMemo(
-    () => pins.pins.map((pin) => viewPin(pin, pins.installed, pins.names)).filter((view): view is PinView => view !== null),
-    [pins],
-  );
+  const views = usePinViews();
   const openEditor = (): void => {
     // A phone's panel is a modal sheet of its own; it steps aside first.
     setOpenMobile(false);
@@ -560,7 +541,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
           {rail && <OfflineSyncStatus rail />}
-          <AppSyncSlot />
+          {me !== null && !paneOpen("account") && <AppSyncSlot />}
           {/* On the rail the bell sits directly above the account button. */}
           <GitAccount />
           <div

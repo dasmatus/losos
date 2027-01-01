@@ -1,115 +1,123 @@
-/* The handful of controls the app's screens use, in two sets: Opaline on
- * Apple platforms (only Opaline there, by design), the admin SPA's ui/
- * components everywhere else. A screen imports from here and never from
- * either set directly, so the rule holds by construction. */
+/* What the app's first screens are made of: the setup's page (its teal, its
+ * type, its salmon: src/screens/wizard) and one sentence that says it all.
+ * Every platform draws the same ones. */
 
 import * as React from "react";
+import { ChevronDown } from "@keyline-icons/react";
 
+import { Hint, HintMark } from "@/components/hint";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { GlassButton } from "@/components/ui/opaline/glass-button";
-import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from "@/components/ui/opaline/glass-card";
-import { GlassInput } from "@/components/ui/opaline/glass-input";
-import { GlassSlider } from "@/components/ui/opaline/glass-slider";
-import { Switch } from "@/components/ui/switch";
+import { KeylineIcon } from "@/lib/icon";
 import { cn } from "@/lib/utils";
-import { useApple } from "./platform";
+import { Salmon } from "@/screens/wizard/Salmon";
+import "@/screens/wizard/wizard-page.css";
+import "@/screens/wizard/wizard-foot.css";
+import "./first.css";
+import "./first-salmon.css";
 
-export function Panel({ title, children }: { title?: string; children: React.ReactNode }) {
-  if (useApple()) {
-    return (
-      <GlassCard className="w-full">
-        {title !== undefined && (
-          <GlassCardHeader>
-            <GlassCardTitle>{title}</GlassCardTitle>
-          </GlassCardHeader>
-        )}
-        <GlassCardContent className="flex flex-col gap-3">{children}</GlassCardContent>
-      </GlassCard>
-    );
-  }
+/** The whole window. `bar` is the strip the window is dragged by. */
+export function Stage({ bar, children }: { bar: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Card className="w-full">
-      {title !== undefined && (
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-        </CardHeader>
-      )}
-      <CardContent className="flex flex-col gap-3">{children}</CardContent>
-    </Card>
+    <main className="wizard-page first-page">
+      {bar}
+      <div className="wizard-step">{children}</div>
+      <div className="wizard-foot justify-end!">
+        <Salmon />
+      </div>
+    </main>
   );
 }
 
-export function Action({
-  primary = false,
-  ...props
-}: React.ComponentProps<"button"> & { primary?: boolean }) {
-  if (useApple()) {
-    return (
-      <GlassButton
-        variant={primary ? "prominent" : "default"}
-        tint={primary ? "color-mix(in srgb, var(--accent) 88%, transparent)" : undefined}
-        {...props}
-      />
-    );
-  }
-  return <Button variant={primary ? "primary" : "secondary"} {...props} />;
+/** The sentence a screen is. A mark at its end holds what explains it. */
+export function Say({ more, children }: { more?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <h1 className="first-say">
+      {children}
+      {more !== undefined && <More text={more} />}
+    </h1>
+  );
 }
 
-export function Field(props: React.ComponentProps<"input">) {
-  if (useApple()) return <GlassInput {...props} />;
-  return <Input {...props} />;
+/** The mark that explains the sentence, on the line of the word before it. */
+function More({ text }: { text: React.ReactNode }) {
+  return (
+    <span className="whitespace-nowrap">
+      {"\u00a0"}
+      <HintMark text={text} className="first-more" />
+    </span>
+  );
 }
 
-export function Level({
+/** A name inside the sentence. */
+export function Name({ hint, children }: { hint?: string; children: string }) {
+  const chip = (
+    <span className="first-name" aria-description={hint}>
+      {children}
+    </span>
+  );
+  return hint === undefined ? chip : <Hint text={hint} silent>{chip}</Hint>;
+}
+
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+/** The device's own list, opened by pressing `children`. With no `value`
+ *  it is a question, and `label` says what it asks. */
+export function Pick({
+  label,
   value,
-  onValueChange,
-  label,
-}: {
-  value: number;
-  onValueChange: (value: number) => void;
-  label: string;
-}) {
-  if (useApple()) return <GlassSlider value={value} onValueChange={onValueChange} aria-label={label} />;
-  return (
-    <input
-      type="range"
-      min={0}
-      max={100}
-      value={value}
-      aria-label={label}
-      className="w-full accent-accent"
-      onChange={(e) => onValueChange(Number(e.currentTarget.value))}
-    />
-  );
-}
-
-/** On or off. Opaline has no switch, so Apple gets the web view's checkbox. */
-export function Choice({
-  checked,
-  onChange,
-  label,
+  choices,
+  onPick,
+  className,
   disabled = false,
+  children,
 }: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
   label: string;
+  value?: string;
+  choices: Choice[];
+  onPick: (value: string) => void;
+  className: string;
   disabled?: boolean;
+  children: React.ReactNode;
 }) {
-  if (!useApple()) return <Switch isSelected={checked} onChange={onChange} isDisabled={disabled} aria-label={label} />;
   return (
-    <input
-      type="checkbox"
-      className="size-5 accent-accent"
-      checked={checked}
-      disabled={disabled}
-      aria-label={label}
-      onChange={(e) => onChange(e.currentTarget.checked)}
-    />
+    <span className={cn("first-pick", className)}>
+      <span className="first-picked" aria-hidden="true">
+        {children}
+      </span>
+      <KeylineIcon icon={ChevronDown} size={24} strokeWidth={2.5} color="currentColor" className="first-arrow" aria-hidden="true" />
+      <select aria-label={label} value={value ?? ""} disabled={disabled} onChange={(event) => onPick(event.currentTarget.value)}>
+        {value === undefined && (
+          <option value="" disabled hidden>
+            {label}
+          </option>
+        )}
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 
-export function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "bad" }) {
-  return <p className={cn("text-sm", tone === "bad" ? "text-crit" : "text-muted")}>{children}</p>;
+/** The gap in the sentence the person fills in. */
+export function NameField({ more, ...props }: React.ComponentProps<"input"> & { more?: React.ReactNode }) {
+  const field = <input className={cn("first-name", more !== undefined && "max-w-[calc(100%-1em)]")} autoCapitalize="off" autoCorrect="off" spellCheck={false} {...props} />;
+  return more === undefined ? field : <span className="whitespace-nowrap">{field}<More text={more} /></span>;
+}
+
+export function Actions({ children }: { children: React.ReactNode }) {
+  return <div className="first-actions">{children}</div>;
+}
+
+export function Action({ primary = false, className, ...props }: React.ComponentProps<"button"> & { primary?: boolean }) {
+  return <Button size="lg" variant={primary ? "primary" : "outline"} className={cn("first-action", className)} {...props} />;
+}
+
+export function Note({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "bad" }) {
+  return <p className={tone === "bad" ? "first-bad" : "wizard-lead"}>{children}</p>;
 }

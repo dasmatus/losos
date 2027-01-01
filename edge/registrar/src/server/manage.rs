@@ -1,15 +1,14 @@
 //! The page a company's admins look after their boxes from.
 //!
-//! A company's own edge (a gateway on the office LAN) lists the boxes that
-//! enrolled with it, and for each box whose owner switched it on, shows and
-//! changes that box's `LosOS` Cloud, `LosOS` Repos and app settings. The box
-//! decides, not the edge: the owner's switch lives on the box
-//! (`backend/edge-core/src/manage.rs`), the box says on its heartbeats
-//! that it is on (`crate::announce`, `managed`), and every call this page
-//! makes is relayed into the box through the box's own tunnel, where lososd
-//! checks the switch, the box's proxy token and the sections the edge may
-//! use (`backend/sections.json`, `edge`) again. An official edge never runs
-//! this: the box refuses to be managed by one.
+//! A local edge gateway manages the boxes joined to it: it keeps one set of
+//! settings the same on all of them (`fleet`), and shows and changes each
+//! box's apps. The box decides, not the edge: it was connected to this
+//! gateway by its own administrator (`backend/edge-core/src/manage.rs`), it
+//! says so on its heartbeats (`crate::announce`, `managed`), and every call
+//! is relayed into the box through the box's own tunnel, where lososd checks
+//! the gateway, the box's proxy token and what the edge may use
+//! (`backend/sections.json`, `edge`) again. An official edge never runs
+//! this: `open_manage` refuses, and so does the box.
 //!
 //! Routes, outside the API's 16 KiB body cap and 5 s budget because an app
 //! install or a store search on the box takes longer:
@@ -19,25 +18,32 @@
 //! GET  /manage/api/boxes                Bearer <key>: every box, and whether it is managed
 //! GET|POST /manage/api/boxes/{id}/api/… Bearer <key>: relayed to the box's lososd
 //! GET  /manage/api/statistics           Bearer <key>: what Traefik counted (`crate::stats`)
+//! GET|POST /manage/api/fleet            Bearer <key>: the settings of all boxes (`fleet`)
+//! GET|POST /manage/api/fleet/boxes/{id} Bearer <key>: one box's own values
 //! …      /manage/api/gateway…           Bearer <key>: the gateway's own settings
 //!                                       (`gateway`)
+//! GET|POST|DELETE /manage/api/admins…   Bearer <key>: the admins (`admins`)
+//! …      /manage/api/{people,roles,rules}… Bearer <key>: who uses the boxes, and the
+//!                                       sign-in rules (`people`)
+//! GET|POST /manage/api/sign-in…         an admin's way in (`sign_in`)
 //! POST /manage/api/graphql              Bearer <key>: all but the relay, as GraphQL (`graph`)
 //! ```
 //!
 //! The statistics need `--manage-traefik-metrics URL`; without it, `reason` says so.
 //!
+//! `<key>` is the manage key or the token of an admin's session (`staff`).
 //! The key is 64 hex characters in `--manage-key-file`, made on the first
 //! start if missing; the gateway's screen shows it, since the gateway has no
 //! shell to read it from (`modules/edge-gateway.nix`).
 
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use axum::body::{Body, Bytes};
+use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path as UrlPath, RawQuery, State};
-use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -46,11 +52,22 @@ use tokio::sync::Semaphore;
 
 use super::{ct_eq, lookup_tenant, AppState};
 
+mod admins;
+mod box_call;
+mod fleet;
 mod gateway;
 mod graph;
+mod page;
+mod people;
+mod relayed;
+mod sign_in;
+mod staff;
 use crate::action::Action;
 use crate::opts::ManageOpts;
 use crate::stats::{self, Reading, Ring};
+use box_call::{Answer, ManagedBox};
+use relayed::Relayed;
+use staff::{Staff, Who};
 
 /// The name a box's nginx serves the edge on (`modules/proxy.nix`,
 /// `manageHost`). `.invalid` never resolves, so nothing but this relay asks
@@ -74,8 +91,7 @@ pub(crate) struct Manage {
     key: String,
     graph: losos_graph::Schema,
     ui: Option<PathBuf>,
-    /// Box id to when it last said on a heartbeat that its owner lets this
-    /// edge manage it. Live state only, like the relay passes: every box
+    /// Box id to when it last said on a heartbeat that it joined this edge. Live state only, like the relay passes: every box
     /// repeats it on each heartbeat, and a box that stops saying it drops
     /// off within one heartbeat TTL.
     managed: std::sync::Mutex<HashMap<String, Instant>>,
@@ -84,9 +100,20 @@ pub(crate) struct Manage {
     /// Traefik's Prometheus endpoint, and what was read from it.
     metrics: Option<String>,
     stats: std::sync::Mutex<Ring>,
+    /// The settings this edge keeps the same on its boxes.
+    fleet: fleet::Fleet,
+    /// The people this edge keeps the same on its boxes.
+    people: people::Crew,
+    /// The admins with a name, and who is signed in.
+    staff: Staff,
 }
 
 impl Manage {
+    /// What runs beside the page: Traefik's counters, and the boxes' settings.
+    pub(super) async fn background(self: Arc<Self>, state: AppState) {
+        tokio::join!(scrape_loop(self.clone()), fleet::Keeper::run(&state, &self));
+    }
+
     /// Read the key, or make it when the file is missing.
     ///
     /// # Errors
@@ -112,6 +139,9 @@ impl Manage {
             http,
             metrics: opts.traefik_metrics().clone(),
             stats: std::sync::Mutex::new(Ring::default()),
+            fleet: fleet::Fleet::load(&Path::new(opts.key_file()).with_file_name("fleet.json"))?,
+            people: people::Crew::load(&Path::new(opts.key_file()).with_file_name("people.json"))?,
+            staff: Staff::load(&Path::new(opts.key_file()).with_file_name("admins.json"))?,
         })
     }
 
@@ -136,14 +166,27 @@ impl Manage {
             .is_some_and(|at| at.elapsed() <= ttl)
     }
 
+    /// The boxes this edge manages now.
+    fn managed_now(&self, ttl: Duration) -> Vec<String> {
+        let map = self
+            .managed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let live = map.iter().filter(|(_, at)| at.elapsed() <= ttl);
+        live.map(|(id, _)| id.clone()).collect()
+    }
+
+    /// Who sent these headers: the manage key, or an admin's session.
+    fn who(&self, headers: &HeaderMap) -> Option<Who> {
+        let token = Staff::bearer(headers)?;
+        if ct_eq(token, &self.key) {
+            return Some(Who::Key);
+        }
+        self.staff.door().who(token, unix_now()).map(Who::Admin)
+    }
+
     fn signed_in(&self, headers: &HeaderMap) -> bool {
-        headers
-            .get(header::AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split_once(' '))
-            .is_some_and(|(scheme, key)| {
-                scheme.eq_ignore_ascii_case("bearer") && ct_eq(key.trim(), &self.key)
-            })
+        self.who(headers).is_some()
     }
 }
 
@@ -208,7 +251,7 @@ fn off() -> Response {
 fn unauthorized() -> Response {
     plain(
         StatusCode::UNAUTHORIZED,
-        "sign in with this edge's manage key",
+        "sign in as an admin of this edge, or with its manage key",
     )
 }
 
@@ -221,19 +264,20 @@ pub(super) fn router(state: AppState) -> Router {
             "/manage/api/boxes/{id}/api/{*rest}",
             get(relay).post(relay).put(relay).delete(relay),
         )
-        .route("/manage/", get(page_index))
-        .route("/manage/{*file}", get(page_file))
+        .route("/manage/", get(page::Page::index))
+        .route("/manage/{*file}", get(page::Page::file))
         // The page's scripts, styles and pictures are the admin UI's shared
         // ones, at the root as the box serves them.
-        .route("/assets/{*file}", get(asset))
-        .route("/theme-boot.js", get(theme_boot))
+        .route("/assets/{*file}", get(page::Page::asset))
+        .route("/theme-boot.js", get(page::Page::theme_boot))
+        .merge(sign_in::SignIn::routes())
         .merge(graph::ManageApi::routes(&state))
         .layer(DefaultBodyLimit::max(MAX_RELAY_BODY))
         .with_state(state)
 }
 
-/// Every box this edge routes, newest first by contact, and whether its
-/// owner lets the edge manage it.
+/// Every box this edge routes, newest first by contact, and whether this
+/// edge manages it.
 async fn boxes(State(st): State<AppState>, headers: HeaderMap) -> Response {
     let Some(manage) = st.manage.clone() else {
         return off();
@@ -262,7 +306,7 @@ async fn boxes(State(st): State<AppState>, headers: HeaderMap) -> Response {
 
 /// Read Traefik's counters every [`stats::SCRAPE_EVERY`] for as long as the
 /// registrar runs. Spawned by `serve` when the page has a metrics URL.
-pub(super) async fn scrape_loop(manage: Arc<Manage>) {
+async fn scrape_loop(manage: Arc<Manage>) {
     let Some(url) = manage.metrics.clone() else {
         return;
     };
@@ -339,45 +383,6 @@ async fn statistics(State(st): State<AppState>, headers: HeaderMap) -> Response 
     Json(doc).into_response()
 }
 
-/// A path under the box's `/api/` this relay will ask for: plain segments
-/// only, so the box's nginx and lososd see exactly the route the page named.
-fn plain_route(rest: &str) -> bool {
-    !rest.is_empty()
-        && rest.len() <= 200
-        && rest.split('/').all(|seg| {
-            !seg.is_empty()
-                && seg != "."
-                && seg != ".."
-                && seg
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-        })
-}
-
-/// A query string this relay passes on: the URL-safe characters a page's
-/// search or filter needs, and nothing that could end the URL early.
-fn plain_query(query: &str) -> bool {
-    query.len() <= 512
-        && query.bytes().all(|b| {
-            b.is_ascii_alphanumeric()
-                || matches!(
-                    b,
-                    b'-' | b'_'
-                        | b'.'
-                        | b'~'
-                        | b'%'
-                        | b'='
-                        | b'&'
-                        | b'+'
-                        | b'!'
-                        | b'*'
-                        | b'('
-                        | b')'
-                        | b'\''
-                )
-        })
-}
-
 /// One call to a managed box's lososd, through the box's tunnel.
 async fn relay(
     State(st): State<AppState>,
@@ -390,89 +395,22 @@ async fn relay(
     let Some(manage) = st.manage.clone() else {
         return off();
     };
-    if !manage.signed_in(&headers) {
+    let Some(who) = manage.who(&headers) else {
         return unauthorized();
-    }
-    if !plain_route(&rest) || !query.as_deref().is_none_or(plain_query) {
+    };
+    if !Relayed::route(&rest) || !query.as_deref().is_none_or(Relayed::query) {
         return plain(StatusCode::BAD_REQUEST, "not a route on the box");
     }
-    if !manage.is_managed(&id, st.opts.heartbeat_ttl()) {
-        return plain(
-            StatusCode::FORBIDDEN,
-            "this box's owner has not let this edge manage it",
-        );
-    }
-    let Some(port) = st
-        .reg
-        .views()
-        .await
-        .into_iter()
-        .find(|v| *v.id() == id)
-        .map(|v| v.tunnel_port())
-    else {
-        return plain(StatusCode::NOT_FOUND, "no box by that name");
+    let path = match query.filter(|query| !query.is_empty()) {
+        Some(query) => format!("{rest}?{query}"),
+        None => rest,
     };
-    let Some(token) = box_token(&st, &id).await else {
-        return plain(StatusCode::NOT_FOUND, "no box by that name");
+    let kind = headers.get(header::CONTENT_TYPE);
+    let asked = match ManagedBox::find(&st, &manage, &id).await {
+        Ok(found) => found.ask(method, &path, kind, body, Some(&who)).await,
+        Err(refused) => Err(refused),
     };
-    let Ok(_permit) = manage.relays.try_acquire() else {
-        return plain(StatusCode::SERVICE_UNAVAILABLE, "busy; retry later");
-    };
-
-    let mut url = format!("http://127.0.0.1:{port}/api/{rest}");
-    if let Some(q) = query.filter(|q| !q.is_empty()) {
-        url.push('?');
-        url.push_str(&q);
-    }
-    let mut req = manage
-        .http
-        .request(method.clone(), &url)
-        .header(header::HOST, BOX_HOST)
-        .header("X-Losos-Edge", token);
-    if let Some(ct) = headers.get(header::CONTENT_TYPE) {
-        req = req.header(header::CONTENT_TYPE, ct);
-    }
-    if !body.is_empty() {
-        req = req.body(body);
-    }
-    match req.send().await {
-        Ok(answer) => {
-            // A 401 from the box means it no longer takes this edge (the
-            // owner switched it off since the last heartbeat). Said as a
-            // 403, so the page does not read it as its own key failing.
-            if answer.status().as_u16() == 401 {
-                return plain(
-                    StatusCode::FORBIDDEN,
-                    "this box's owner has not let this edge manage it",
-                );
-            }
-            let status =
-                StatusCode::from_u16(answer.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-            let content_type = answer.headers().get(header::CONTENT_TYPE).cloned();
-            match answer.bytes().await {
-                Ok(bytes) => {
-                    tracing::info!(
-                        target: Action::Serve.target(),
-                        "managed {id}: {method} /api/{rest} -> {}",
-                        status.as_u16()
-                    );
-                    let mut out = (status, Body::from(bytes)).into_response();
-                    if let Some(ct) = content_type {
-                        out.headers_mut().insert(header::CONTENT_TYPE, ct);
-                    }
-                    out
-                }
-                Err(e) => {
-                    tracing::warn!(target: Action::Serve.target(), "managed {id}: reading the answer failed: {e}");
-                    plain(StatusCode::BAD_GATEWAY, "the box stopped answering")
-                }
-            }
-        }
-        Err(e) => {
-            tracing::warn!(target: Action::Serve.target(), "managed {id}: {e}");
-            plain(StatusCode::BAD_GATEWAY, "the box did not answer")
-        }
-    }
+    asked.map_or_else(|refused| refused, Answer::into_response)
 }
 
 /// The box's own token, which it enrolled with and its lososd checks.
@@ -482,94 +420,6 @@ async fn box_token(st: &AppState, id: &str) -> Option<String> {
     let token = tokio::fs::read_to_string(&entry.token_file).await.ok()?;
     let token = token.trim();
     (!token.is_empty()).then(|| token.to_string())
-}
-
-// ── the page ───────────────────────────────────────────────────────────────
-
-/// The admin UI's own policy, with nothing inline and nothing from
-/// elsewhere: the page talks to this edge only.
-const PAGE_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; \
-base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-
-async fn page_index(State(st): State<AppState>) -> Response {
-    serve_file(&st, "manage/index.html", false).await
-}
-
-/// A deep link (`/manage/boxes/<id>`) is the page too, so a reload works.
-async fn page_file(State(st): State<AppState>, UrlPath(file): UrlPath<String>) -> Response {
-    let named = format!("manage/{file}");
-    if file.contains('.') {
-        serve_file(&st, &named, false).await
-    } else {
-        serve_file(&st, "manage/index.html", false).await
-    }
-}
-
-async fn asset(State(st): State<AppState>, UrlPath(file): UrlPath<String>) -> Response {
-    serve_file(&st, &format!("assets/{file}"), true).await
-}
-
-async fn theme_boot(State(st): State<AppState>) -> Response {
-    serve_file(&st, "theme-boot.js", false).await
-}
-
-/// One file of the built admin UI (`--manage-ui`), by its path in it.
-/// Hashed assets are cached for a year, like the box's nginx does.
-async fn serve_file(st: &AppState, file: &str, immutable: bool) -> Response {
-    let Some(root) = st.manage.as_ref().and_then(|m| m.ui.clone()) else {
-        return off();
-    };
-    let rel = Path::new(file);
-    if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
-        return plain(StatusCode::BAD_REQUEST, "bad path");
-    }
-    let path = root.join(rel);
-    let Ok(bytes) = tokio::fs::read(&path).await else {
-        return plain(StatusCode::NOT_FOUND, "no such file");
-    };
-    let mut resp = (StatusCode::OK, Body::from(bytes)).into_response();
-    let h = resp.headers_mut();
-    h.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static(content_type(&path)),
-    );
-    h.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(PAGE_CSP),
-    );
-    h.insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
-    h.insert(
-        header::REFERRER_POLICY,
-        HeaderValue::from_static("no-referrer"),
-    );
-    h.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static(if immutable {
-            "public, max-age=31536000, immutable"
-        } else {
-            "no-cache"
-        }),
-    );
-    resp
-}
-
-fn content_type(path: &Path) -> &'static str {
-    match path.extension().and_then(|e| e.to_str()) {
-        Some("html") => "text/html; charset=utf-8",
-        Some("js" | "mjs") => "text/javascript; charset=utf-8",
-        Some("css") => "text/css; charset=utf-8",
-        Some("svg") => "image/svg+xml",
-        Some("png") => "image/png",
-        Some("ico") => "image/x-icon",
-        Some("woff2") => "font/woff2",
-        Some("json" | "webmanifest") => "application/json",
-        Some("wasm") => "application/wasm",
-        _ => "application/octet-stream",
-    }
 }
 
 /// Shared with [`super::build`], which keeps it in [`AppState`].

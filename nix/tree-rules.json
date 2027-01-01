@@ -1,13 +1,16 @@
 {
   "why": {
     "cargo:rhai": "The language an administrator writes password rules in is Rhai with a few words of its own, as the owner asked.",
+    "cargo:ksni": "The LosOS app's tray icon on Linux over D-Bus. Tauri's own needs libappindicator, which no Flatpak runtime has.",
+    "cargo:tauri-plugin-single-instance": "Opening the LosOS app while it runs in the tray shows that one's window, where a second one would sync the same folder.",
     "cargo:math-core": "It draws the formulas of papers through losos-mdx; backend/formula-help-core asks the same version whether a formula can be drawn, so the editor and the page agree.",
     "cargo:actix-http": "LosOS Cloud calls its own routes inside the process, and only this crate builds the request they take.",
     "cargo:actix-service": "The trait that calls actix-web's router in the process; actix-web does not re-export all of it.",
     "cargo:signal-hook": "losos-docker-ports is process 1 in its plugin, where Linux ignores SIGTERM without a handler; std has none and unsafe is forbidden.",
     "cargo:nix": "losos-db needs locks that belong to an open file, not to the process; rustix has none.",
     "cargo:libm": "losos-forge-core is no_std, and core has no exp: the reviewer turns a model's log probabilities into probabilities.",
-    "cargo:quote": "losos-fields is a derive macro, and quote writes the methods it makes."
+    "cargo:quote": "losos-fields is a derive macro, and quote writes the methods it makes.",
+    "cargo:listenfd": "The GHCR cache proxy can take its listening socket from systemd; this crate does it without unsafe or libsystemd."
   },
   "exclude": [],
   "baseline": {

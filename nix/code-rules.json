@@ -149,9 +149,6 @@
       "long-doc-comment": 1,
       "constant": 1
     },
-    "admin-ui/app/src/cloud/collab/editor.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/cloud/collab/faces.tsx": {
       "constant": 1
     },
@@ -193,9 +190,6 @@
     },
     "admin-ui/app/src/cloud/office/paper/commands.ts": {
       "constant": 2
-    },
-    "admin-ui/app/src/cloud/office/paper/editor.tsx": {
-      "constant": 1
     },
     "admin-ui/app/src/cloud/office/paper/fields.tsx": {
       "constant": 4
@@ -270,9 +264,6 @@
       "constant": 5
     },
     "admin-ui/app/src/components/report-dialog.tsx": {
-      "constant": 1
-    },
-    "admin-ui/app/src/components/rich-composer.tsx": {
       "constant": 1
     },
     "admin-ui/app/src/components/send-check.tsx": {
@@ -451,9 +442,6 @@
     "admin-ui/app/src/manage/gateway.tsx": {
       "constant": 1
     },
-    "admin-ui/app/src/manage/use-site-form.ts": {
-      "constant": 2
-    },
     "admin-ui/app/src/mdx/from-mdast.ts": {
       "constant": 2
     },
@@ -526,11 +514,8 @@
     "admin-ui/app/src/repos/api.ts": {
       "constant": 1
     },
-    "admin-ui/app/src/repos/diff.tsx": {
-      "constant": 2
-    },
     "admin-ui/app/src/repos/markdown-html.tsx": {
-      "constant": 5
+      "constant": 3
     },
     "admin-ui/app/src/repos/paths.ts": {
       "long-doc-comment": 1,
@@ -625,7 +610,7 @@
       "constant": 3
     },
     "admin-ui/app/src/screens/settings/pane-logs.tsx": {
-      "constant": 5
+      "constant": 1
     },
     "admin-ui/app/src/screens/settings/pane-look.tsx": {
       "constant": 1
@@ -636,9 +621,6 @@
     "admin-ui/app/src/screens/settings/pane-market.tsx": {
       "constant": 3
     },
-    "admin-ui/app/src/screens/settings/pane-mesh.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/screens/settings/pane-moderation.tsx": {
       "constant": 3
     },
@@ -646,7 +628,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/settings/pane-users.tsx": {
-      "constant": 17
+      "constant": 15
     },
     "admin-ui/app/src/screens/settings/panes.ts": {
       "constant": 3
@@ -677,7 +659,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/settings/use-settings-form.ts": {
-      "constant": 4
+      "constant": 3
     },
     "admin-ui/app/src/screens/settings/use-storage.ts": {
       "constant": 1
@@ -712,9 +694,6 @@
     "admin-ui/app/src/statistics/types.ts": {
       "constant": 2
     },
-    "admin-ui/app/src/statistics/use-statistics.ts": {
-      "constant": 1
-    },
     "admin-ui/app/src/statistics/view.tsx": {
       "constant": 5
     },
@@ -727,17 +706,11 @@
     "admin-ui/app/src/tour/clock.ts": {
       "constant": 1
     },
-    "admin-ui/app/src/tour/more-scenes.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/tour/motion.ts": {
       "constant": 4
     },
     "admin-ui/app/src/tour/parts.tsx": {
       "constant": 1
-    },
-    "admin-ui/app/src/tour/scenes.tsx": {
-      "constant": 7
     },
     "admin-ui/app/src/tour/store.ts": {
       "constant": 1
@@ -908,7 +881,7 @@
       "constant": 2
     },
     "admin-ui/app/tests/handbook-screens.ts": {
-      "constant": 92
+      "constant": 89
     },
     "admin-ui/app/tests/harness.ts": {
       "constant": 14
@@ -926,7 +899,7 @@
       "constant": 12
     },
     "admin-ui/app/tests/manage.browser.ts": {
-      "constant": 10
+      "constant": 5
     },
     "admin-ui/app/tests/mdx-editor.unit.ts": {
       "constant": 1
@@ -935,7 +908,7 @@
       "constant": 6
     },
     "admin-ui/app/tests/native.browser.ts": {
-      "constant": 4
+      "constant": 1
     },
     "admin-ui/app/tests/notes.browser.ts": {
       "constant": 3
@@ -1049,7 +1022,7 @@
       "constant": 1
     },
     "handbook/src/components/home/index.tsx": {
-      "constant": 3
+      "constant": 2
     },
     "handbook/src/web-ui/i18n.ts": {
       "constant": 2

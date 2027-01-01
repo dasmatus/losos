@@ -68,12 +68,14 @@ export const server = Bun.serve({
   async fetch(req) {
     const pathname = new URL(req.url).pathname;
     if (pathname === "/api/profiles") return json(200, { people: [] });
+    if (pathname === "/auth/api/state") return json(200, { status: "OK", data: { username: "matus" } });
     if (pathname.startsWith("/api/")) return json(404, { error: "not found" });
     if (pathname === "/favicon.ico") return csp(null, 204);
     const rel = pathname === "/" ? "tests/fixtures/chat-composer/index.html" : pathname;
     const path = inside(outdir, rel);
     if (path === null) return csp("not found", 404);
-    const file = Bun.file(path);
+    // The typeface is the site's own (fonts.ts), copied beside dist/'s assets.
+    const file = Bun.file(pathname.startsWith("/assets/slop-sans-") ? `${appRoot}/dist${pathname}` : path);
     if (!(await file.exists())) return csp("not found", 404);
     return csp(file, 200, TYPES[extension(path)] ?? "application/octet-stream");
   },

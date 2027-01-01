@@ -12,6 +12,7 @@ mod managing;
 pub(crate) mod sample;
 mod view;
 
+pub(crate) use asked_visibility::AskedVisibility;
 pub use checks::Checks;
 pub use collaborator::CollaboratorAsk;
 pub use editing::EditRepo;

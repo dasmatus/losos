@@ -62,7 +62,7 @@ export function TableHead({ className, ...props }: React.ComponentPropsWithoutRe
     <th
       data-slot="table-head"
       className={cn(
-        "h-9 px-3.5 text-left align-middle text-[12.5px] font-medium whitespace-nowrap text-muted",
+        "h-9 px-3.5 text-left align-middle text-[12.5px] font-medium whitespace-nowrap text-ink",
         "[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}

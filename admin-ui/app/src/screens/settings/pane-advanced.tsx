@@ -5,30 +5,10 @@ import { KeylineIcon } from "@/lib/icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { FieldError, Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  nixString,
-  type OptionDoc,
-  type OptionEditor,
-  type OptionValue,
-  type SettingsResponse,
-} from "@/lib/api";
+import { FieldError } from "@/components/ui/input";
+import type { OptionDoc, OptionEditor, OptionValue, SettingsResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import {
-  nixList,
-  nixStringList,
   nixUnquote,
   featurePaneOwns,
   ON_PANE,
@@ -36,15 +16,17 @@ import {
   toLiteral,
 } from "@/lib/option-value";
 import { paneHref } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 import { AdvancedText } from "./advanced-text";
 import { AdvancedToolbar, type AdvancedView } from "./advanced-toolbar";
+import { DangerDialog } from "./danger-dialog";
 import { firstOff } from "./needs";
+import { ValueEditor } from "./option-editor";
+import { fold, matches } from "./option-search";
 import { paneById } from "./panes";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
+import { heldByGateway } from "@/lib/managed";
 import type { SettingsForm } from "./use-settings-form";
-import { Alert as AlertIcon, Info, X } from "@keyline-icons/react";
-import { HintMark } from "@/components/hint";
+import { Info, X } from "@keyline-icons/react";
 
 /* Every option this box declares, as rows with a typed editor each.
  *
@@ -96,8 +78,6 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
   const [confirmed, setConfirmed] = React.useState<ReadonlySet<string>>(() => new Set());
   const [pending, setPending] = React.useState<{ name: string; commit: () => void } | null>(null);
   const [revision, setRevision] = React.useState(0);
-  const dialogTitleId = React.useId();
-  const dialogBodyId = React.useId();
 
   const guard = React.useCallback(
     (option: OptionDoc, commit: () => void) => {
@@ -128,20 +108,8 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
     setPending(null);
   };
 
-  if (options === null) {
-    return (
-      <PaneSection>
-        <Group>
-          {[0, 1, 2, 3, 4].map((row) => (
-            <Row key={row} last={row === 4}>
-              <Skeleton className="h-4 w-56" />
-              <Skeleton className="h-6 w-20" />
-            </Row>
-          ))}
-        </Group>
-      </PaneSection>
-    );
-  }
+  // The notice above the pane says why the box gave none.
+  if (options === null) return null;
 
   if (!options.available) {
     return (
@@ -167,7 +135,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
       )}
 
       {listed && shown.length === 0 && (
-        <p className="px-1.5 py-6 text-center text-[13px] text-muted" role="status">
+        <p className="px-1.5 py-6 text-center text-[13px] text-ink" role="status">
           {t("advanced.search.noMatch", { query: search.trim() })}
         </p>
       )}
@@ -180,7 +148,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
                 key={`${option.name}:${revision}`}
                 option={option}
                 form={form}
-                disabled={disabled}
+                disabled={disabled || heldByGateway(form, option)}
                 guard={guard}
                 last={index === rows.length - 1}
               />
@@ -232,38 +200,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
         </PaneSection>
       )}
 
-      <Dialog
-        open={pending !== null}
-        onOpenChange={(open) => {
-          if (!open) decline();
-        }}
-        labelledBy={dialogTitleId}
-        describedBy={dialogBodyId}
-      >
-        <DialogHeader>
-          <DialogTitle id={dialogTitleId} className="flex items-center gap-2">
-            <KeylineIcon
-              icon={AlertIcon}
-              size={19}
-              strokeWidth={1.5}
-              color="currentColor"
-              className="text-warn"
-              aria-hidden="true"
-            />
-            <span className="numeric">{t("advanced.danger.title", { name: pending?.name ?? "" })}</span>
-          </DialogTitle>
-          <DialogDescription id={dialogBodyId}>{t("advanced.danger.body")}</DialogDescription>
-        </DialogHeader>
-        <DialogBody />
-        <DialogFooter>
-          <Button variant="ghost" onClick={decline}>
-            {t("advanced.danger.keep")}
-          </Button>
-          <Button variant="destructive" onClick={accept}>
-            {t("advanced.danger.confirm")}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <DangerDialog names={pending?.name ?? null} onKeep={decline} onChange={accept} />
     </>
   );
 }
@@ -333,8 +270,7 @@ function OptionRow({
 
   const detail = (
     <>
-      <span className="block whitespace-pre-line">{option.description.trim()}</span>
-      <span className="numeric mt-1 block text-[12px] text-faint">
+      <span className="numeric block text-[12px]">
         {option.defaultText === null
           ? t("advanced.row.noDefault")
           : t("advanced.row.default", { text: option.defaultText })}
@@ -362,6 +298,7 @@ function OptionRow({
       <RowText
         htmlFor={editable ? controlId : undefined}
         title={<span className="numeric text-[13px]">losos.{option.name}</span>}
+        hint={option.description.trim() === "" ? undefined : <span className="block whitespace-pre-line">{option.description.trim()}</span>}
         detail={detail}
       />
       <div className="flex shrink-0 flex-col items-end gap-1.5 max-sm:items-stretch">
@@ -426,221 +363,6 @@ function draftValue(form: SettingsForm, key: keyof SettingsResponse): OptionValu
   return typeof value === "number" && Number.isNaN(value) ? null : value;
 }
 
-// ── Editors ───────────────────────────────────────────────────────────────
-
-interface EditorProps {
-  id: string;
-  name: string;
-  editor: OptionEditor;
-  /** The draft's literal, or null for "unset: the default". */
-  raw: string | null;
-  defaultRaw: string | null;
-  disabled: boolean;
-  invalid: boolean;
-  errorId: string;
-  /** A new literal, or null to go back to the default. */
-  onChange: (raw: string | null) => void;
-}
-
-function ValueEditor(props: EditorProps) {
-  const { editor } = props;
-  switch (editor.kind) {
-    case "bool":
-      return <BoolEditor {...props} />;
-    case "enum":
-      return <EnumEditor {...props} values={editor.values} />;
-    case "int":
-      return <TextEditor {...props} inputMode="numeric" width="w-[8rem]" />;
-    case "float":
-      return <TextEditor {...props} inputMode="decimal" width="w-[8rem]" />;
-    case "str":
-      return <TextEditor {...props} quoted width={editor.form === "path" ? "w-[20rem]" : "w-[16rem]"} />;
-    case "list":
-      return <ListEditor {...props} />;
-    case "nullable":
-      return <NullableEditor {...props} inner={editor.inner} />;
-    case "opaque":
-      // Read-only rows never reach an editor; see OptionRow.
-      return null;
-    default: {
-      const exhaustive: never = editor;
-      return exhaustive;
-    }
-  }
-}
-
-function BoolEditor({ id, name, raw, defaultRaw, disabled, onChange }: EditorProps) {
-  const t = useT();
-  const on = (raw ?? defaultRaw) === "true";
-  return (
-    <Switch
-      id={id}
-      aria-label={t("advanced.value.label", { name })}
-      isSelected={on}
-      isDisabled={disabled}
-      onChange={(next) => onChange(next ? "true" : "false")}
-    />
-  );
-}
-
-function EnumEditor({ id, name, raw, defaultRaw, disabled, invalid, errorId, values, onChange }: EditorProps & { values: string[] }) {
-  const t = useT();
-  const value = nixUnquote(raw ?? defaultRaw ?? '""') ?? "";
-  return (
-    <NativeSelect
-      id={id}
-      aria-label={t("advanced.value.label", { name })}
-      aria-invalid={invalid}
-      aria-describedby={invalid ? errorId : undefined}
-      value={value}
-      disabled={disabled}
-      onChange={(event) => onChange(nixString(event.target.value))}
-    >
-      {values.map((option) => (
-        <NativeSelectOption key={option} value={option}>
-          {option}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
-  );
-}
-
-/* A number or a string, committed on blur or Enter. `quoted` editors show
- * the string inside the literal and write it back quoted; the others show
- * the literal itself. Empty goes back to the default. */
-function TextEditor({
-  id,
-  name,
-  raw,
-  defaultRaw,
-  disabled,
-  invalid,
-  errorId,
-  onChange,
-  quoted = false,
-  inputMode,
-  width,
-  hint,
-}: EditorProps & {
-  quoted?: boolean;
-  inputMode?: "numeric" | "decimal";
-  width: string;
-  hint?: string;
-}) {
-  const t = useT();
-  const [text, setText] = React.useState(() => showLiteral(raw, quoted));
-  // The draft moved under us (discard, a reload): follow it.
-  React.useEffect(() => setText(showLiteral(raw, quoted)), [raw, quoted]);
-
-  const commit = () => {
-    const trimmed = text.trim();
-    if (trimmed === showLiteral(raw, quoted)) return;
-    if (trimmed.length === 0) {
-      onChange(null);
-      return;
-    }
-    onChange(quoted ? nixString(trimmed) : trimmed);
-  };
-
-  return (
-    <>
-      <Input
-        id={id}
-        aria-label={t("advanced.value.label", { name })}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? errorId : undefined}
-        value={text}
-        placeholder={showLiteral(defaultRaw, quoted)}
-        inputMode={inputMode}
-        autoComplete="off"
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        disabled={disabled}
-        className={cn("numeric", width, "max-w-full")}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          }
-        }}
-      />
-      {hint !== undefined && <HintMark text={hint} />}
-    </>
-  );
-}
-
-/** The text a field shows for a literal: the string inside a quoted one. */
-function showLiteral(literal: string | null, quoted: boolean): string {
-  if (literal === null) return "";
-  return quoted ? (nixUnquote(literal) ?? literal) : literal;
-}
-
-function ListEditor({ id, name, raw, defaultRaw, disabled, invalid, errorId, onChange }: EditorProps) {
-  const t = useT();
-  const [text, setText] = React.useState(() => showLines(raw));
-  React.useEffect(() => setText(showLines(raw)), [raw]);
-
-  const commit = () => {
-    if (text === showLines(raw)) return;
-    const items = text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    onChange(items.length === 0 && raw === null ? null : nixList(items));
-  };
-
-  return (
-    <>
-      <Textarea
-        id={id}
-        aria-label={t("advanced.value.label", { name })}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? errorId : undefined}
-        value={text}
-        placeholder={showLines(defaultRaw)}
-        rows={3}
-        spellCheck={false}
-        disabled={disabled}
-        className="numeric w-[20rem] max-w-full"
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-      />
-      <HintMark text={t("advanced.list.hint")} />
-    </>
-  );
-}
-
-function showLines(literal: string | null): string {
-  if (literal === null) return "";
-  return (nixStringList(literal) ?? [literal]).join("\n");
-}
-
-/* `null` or the inner kind. An empty field is null (unset, which for every
- * nullable option on this box is also the default). */
-function NullableEditor({ inner, ...props }: EditorProps & { inner: OptionEditor }) {
-  const t = useT();
-  const raw = props.raw === "null" ? null : props.raw;
-  const defaultRaw = props.defaultRaw === "null" ? null : props.defaultRaw;
-  const onChange = (next: string | null) => props.onChange(next === null ? (props.defaultRaw === "null" ? null : "null") : next);
-  if (inner.kind === "str") {
-    return (
-      <TextEditor
-        {...props}
-        raw={raw}
-        defaultRaw={defaultRaw}
-        onChange={onChange}
-        quoted
-        width={inner.form === "path" ? "w-[20rem]" : "w-[16rem]"}
-        hint={t("advanced.nullable.hint")}
-      />
-    );
-  }
-  return <ValueEditor {...props} editor={inner} raw={raw} defaultRaw={defaultRaw} onChange={onChange} />;
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────
 
 /* The value a document carries, as a sentence fragment for the row: on/off
@@ -662,20 +384,6 @@ function describeLiteral(raw: string | null, t: ReturnType<typeof useT>): string
   if (raw === "true") return t("advanced.on");
   if (raw === "false") return t("advanced.off");
   return nixUnquote(raw) ?? raw;
-}
-
-/** Lower-case and strip diacritics, as the sidebar's search does. */
-function fold(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
-}
-
-function matches(option: OptionDoc, query: string): boolean {
-  if (query.length === 0) return true;
-  const haystack = fold(`losos.${option.name} ${option.group} ${option.description} ${option.nixType}`);
-  return query.split(/\s+/).every((term) => haystack.includes(term));
 }
 
 /* Rows by group, in the document's order (sorted by name, so the groups are

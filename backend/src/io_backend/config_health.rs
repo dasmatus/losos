@@ -5,14 +5,16 @@
 
 use super::{git, git_ok, Paths, FOLLOWED_REF, UPSTREAM_REF};
 use anyhow::Context;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 mod emptied;
+mod lost_files;
 #[cfg(test)]
 mod tests;
 
 use emptied::Emptied;
+use lost_files::LostFiles;
 
 /// Limits of the repair.
 enum Limit {
@@ -35,10 +37,15 @@ impl<'a> ConfigHealth<'a> {
         Self { paths, git_dir }
     }
 
-    /// Repair the repository if it is damaged; whether it was.
+    /// Repair the repository, or the files around it, if damaged; whether
+    /// they were.
     pub(super) fn heal(&self) -> anyhow::Result<bool> {
         if self.whole()? {
-            return Ok(false);
+            let put_back = LostFiles::find(self.paths)?.put_back()?;
+            if put_back {
+                self.settle_files();
+            }
+            return Ok(put_back);
         }
         if !self.salvage()? {
             self.start_over()?;
@@ -126,33 +133,8 @@ impl<'a> ConfigHealth<'a> {
                 return Ok(false);
             }
         }
-        self.put_back_emptied_files()?;
+        LostFiles::find(self.paths)?.put_back()?;
         Ok(git(self.paths, false, &["add", "-A"])?.status.success() && self.connected()?)
-    }
-
-    /// Files of the configuration that are empty on the disk and were not
-    /// in the last commit come back from it.
-    fn put_back_emptied_files(&self) -> anyhow::Result<()> {
-        let tree = git_ok(self.paths, false, &["ls-tree", "-r", "-l", "-z", "HEAD"])?;
-        for entry in tree.split('\0') {
-            let Some((meta, file)) = entry.split_once('\t') else {
-                continue;
-            };
-            let had = meta
-                .split_whitespace()
-                .last()
-                .is_some_and(|size| size != "0");
-            if had && Self::is_empty_file(&self.paths.config_dir.join(file)) {
-                // A lost object cannot be put back; the file stays as it is.
-                git(self.paths, false, &["checkout", "-q", "HEAD", "--", file])?;
-            }
-        }
-        Ok(())
-    }
-
-    fn is_empty_file(path: &Path) -> bool {
-        path.symlink_metadata()
-            .is_ok_and(|meta| meta.is_file() && meta.len() == 0)
     }
 
     /// A fresh repository around the files as they are. The history is new;
@@ -166,9 +148,27 @@ impl<'a> ConfigHealth<'a> {
         Ok(())
     }
 
+    /// Move the branch and the files to `commit`, which it is an ancestor of.
+    pub(super) fn take(&self, commit: &str) -> anyhow::Result<()> {
+        git_ok(self.paths, false, &["merge", "-q", "--ff-only", commit])?;
+        self.settle_files();
+        Ok(())
+    }
+
+    /// The settings after a repair, when their file was found empty.
+    pub(super) fn settings_put_back(&self) -> anyhow::Result<String> {
+        self.heal()?;
+        let body = std::fs::read_to_string(&self.paths.overrides_file)?;
+        if body.trim().is_empty() {
+            tracing::warn!("the settings were lost; this box is back on the defaults");
+            return Ok(crate::overrides::Overrides::shipped().to_string());
+        }
+        Ok(body)
+    }
+
     /// Have the files a merge just wrote on the disk before anything reads
     /// the commit as done: Git syncs its own files, never the work tree.
-    pub(super) fn settle_files(&self) {
+    fn settle_files(&self) {
         let synced = std::fs::File::open(&self.paths.config_dir)
             .and_then(|dir| rustix::fs::syncfs(&dir).map_err(Into::into));
         if let Err(e) = synced {

@@ -9,29 +9,24 @@ import { useInstalledApps } from "@/screens/settings/use-installed-apps";
 import { BoxAppRow } from "./box-app-row";
 import { RetryAlert } from "./catalogue-state";
 
-/** The apps that run on the box, with Remove. Also the apps half of a
- *  company edge's page for a box (src/manage/), where `onBox` is false. */
+/** A box's apps with Remove, for the page a company edge has for the box
+ *  (src/manage/). The box's own Store lists them in deployed-list.tsx. */
 export function BoxApps({
-  active,
   disabled,
-  onBox = true,
 }: {
-  /** Whether to load anything yet: false while nobody is signed in. */
-  active: boolean;
   disabled: boolean;
-  onBox?: boolean;
 }) {
   const t = useT();
-  const { state, refresh, remove } = useInstalledApps(active);
+  const { state, refresh, remove } = useInstalledApps();
   const [removing, setRemoving] = React.useState<InstalledApp | null>(null);
-  const records = state.kind === "ready" ? state.apps : [];
+  const records = state?.kind === "ready" ? state.apps : [];
   // Fetching an app can take minutes: the wait offers a game.
   const waiting = useWaitGame(records.some((record) => record.phase === "installing"));
-  if (records.length === 0 && state.kind !== "failed") return null;
+  if (records.length === 0 && state?.kind !== "failed") return null;
 
   return (
     <PageSection title={t("install.installed")} hint={t("install.installedCaption")} action={waiting.offer} data-testid="box-apps">
-      {state.kind === "failed" ? (
+      {state?.kind === "failed" ? (
         <RetryAlert
           variant="crit"
           text={t("install.listFailed", { message: state.message })}
@@ -56,7 +51,6 @@ export function BoxApps({
                 key={record.release}
                 record={record}
                 disabled={disabled}
-                onBox={onBox}
                 onRemove={() => setRemoving(record)}
               />
             ))}

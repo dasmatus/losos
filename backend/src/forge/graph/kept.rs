@@ -3,6 +3,7 @@
 
 use actix_web::web;
 
+use crate::forge::pictures::{linked::LinkedPictures, Pictures};
 use crate::forge::{api, matrix, tracker, wiki};
 
 /// Those routes.
@@ -19,6 +20,18 @@ impl Kept {
                 web::get().to(wiki::raw),
             )
             .route(
+                "/repos/{owner}/{repo}/raw/{commit}/{file:.*}",
+                web::get().to(Pictures::at_commit),
+            )
+            .route(
+                "/repos/{owner}/{repo}/issues/{number}/picture",
+                web::get().to(LinkedPictures::of_issue),
+            )
+            .route(
+                "/tracker/issues/{key}/picture",
+                web::get().to(LinkedPictures::of_ticket),
+            )
+            .route(
                 "/tracker/calendar.ics",
                 web::get().to(tracker::api::my_calendar),
             )
@@ -26,6 +39,6 @@ impl Kept {
                 "/tracker/issues/{key}/calendar.ics",
                 web::get().to(tracker::api::issue_calendar),
             );
-        cfg.service(matrix::routes(scope));
+        cfg.service(matrix::routes(tracker::api::files::Files::routes(scope)));
     }
 }

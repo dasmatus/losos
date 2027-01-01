@@ -1,8 +1,8 @@
 import { defineMessages } from "./define";
 
-/* The company edge's manage page (src/manage/), served by the edge at
- * /manage/: its key, the boxes it routes, and one box's LosOS Cloud, LosOS
- * Git and apps. The rows of a box reuse the Apps pane's own messages. */
+/* An edge gateway's page for its boxes (src/manage/), served by the gateway at
+ * /manage/: its key, the gateway itself and the boxes it routes. The settings
+ * it keeps for them are in fleet.ts. */
 
 export default defineMessages({
   "manage.title": { en: "LosOS edge gateway", sk: "LosOS edge gateway", de: "LosOS-Edge-Gateway" },
@@ -43,11 +43,6 @@ export default defineMessages({
   },
 
   // ── The gateway itself ────────────────────────────────────────────────
-  "manage.gateway.loading": {
-    en: "Loading this edge gateway…",
-    sk: "Načítavam túto edge bránu…",
-    de: "Lade dieses Edge-Gateway…",
-  },
   "manage.gateway.title": { en: "This edge gateway", sk: "Táto edge brána", de: "Dieses Edge-Gateway" },
   "manage.gateway.name": { en: "Name", sk: "Názov", de: "Name" },
   "manage.gateway.noShell": {
@@ -323,14 +318,9 @@ export default defineMessages({
   // ── The boxes ─────────────────────────────────────────────────────────
   "manage.boxes.title": { en: "Boxes", sk: "Zariadenia", de: "Boxen" },
   "manage.boxes.summary": {
-    en: "The boxes this edge gateway routes. You can manage a box once its owner switches it on, on the box's Mesh page.",
-    sk: "Zariadenia, ktoré tento edge gateway smeruje. Zariadenie môžete spravovať, keď to jeho vlastník zapne na stránke Mesh zariadenia.",
-    de: "Die Boxen, die dieses Edge-Gateway weiterleitet. Du kannst eine Box verwalten, sobald ihr Besitzer das auf der Mesh-Seite der Box einschaltet.",
-  },
-  "manage.boxes.loading": {
-    en: "Loading the boxes…",
-    sk: "Načítavam zariadenia…",
-    de: "Lade die Boxen…",
+    en: "The boxes this edge gateway routes. A box takes its settings from here once an administrator connects it to the gateway on its Mesh page.",
+    sk: "Zariadenia, ktoré tento edge gateway smeruje. Zariadenie odtiaľto preberá nastavenia, keď ho správca pripojí k edge gateway na jeho stránke Mesh.",
+    de: "Die Boxen, die dieses Edge-Gateway weiterleitet. Eine Box übernimmt ihre Einstellungen von hier, sobald ein Administrator sie auf ihrer Mesh-Seite mit dem Gateway verbindet.",
   },
   "manage.boxes.failed": {
     en: "Could not load the boxes: {message}",
@@ -354,18 +344,12 @@ export default defineMessages({
     sk: { one: "pred minútou", few: "pred {count} minútami", other: "pred {count} minútami" },
     de: { one: "vor einer Minute", other: "vor {count} Minuten" },
   },
-  "manage.boxes.managed": { en: "Managed here", sk: "Spravované tu", de: "Hier verwaltet" },
   "manage.boxes.notManaged": {
-    en: "Not switched on",
-    sk: "Nezapnuté",
-    de: "Nicht eingeschaltet",
+    en: "Not joined",
+    sk: "Nepripojené",
+    de: "Nicht beigetreten",
   },
   "manage.boxes.open": { en: "Manage", sk: "Spravovať", de: "Verwalten" },
-  "manage.boxes.notManagedDetail": {
-    en: "Its owner has not let this edge gateway manage it.",
-    sk: "Vlastník tomuto edge gateway nedovolil spravovať ho.",
-    de: "Ihr Besitzer hat diesem Edge-Gateway die Verwaltung nicht erlaubt.",
-  },
 
   // ── One box ───────────────────────────────────────────────────────────
   "manage.box.back": { en: "All boxes", sk: "Všetky zariadenia", de: "Alle Boxen" },
@@ -377,50 +361,10 @@ export default defineMessages({
     de: "Anfragen, die der Traefik dieses Edge-Gateways beantwortet hat, für jede Box und jeden Namen, die es weiterleitet.",
   },
   "manage.box.summary": {
-    en: "LosOS Cloud, LosOS Repos, the AI switches and the apps on this box. Everything else stays with its owner.",
-    sk: "LosOS Cloud, LosOS Repos, prepínače AI a aplikácie na tomto zariadení. Všetko ostatné ostáva jeho vlastníkovi.",
-    de: "LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps auf dieser Box. Alles andere bleibt bei ihrem Besitzer.",
-  },
-  "manage.box.refused": {
-    en: "The box refused this edge gateway. Its owner may have switched management off.",
-    sk: "Zariadenie tento edge gateway odmietlo. Vlastník mohol správu vypnúť.",
-    de: "Die Box hat dieses Edge-Gateway abgelehnt. Ihr Besitzer hat die Verwaltung vielleicht ausgeschaltet.",
+    en: "What is set here holds for this box only, in place of the value for all boxes.",
+    sk: "Čo sa nastaví tu, platí iba pre toto zariadenie namiesto hodnoty pre všetky zariadenia.",
+    de: "Was hier festgelegt wird, gilt nur für diese Box, anstelle des Werts für alle Boxen.",
   },
 
   // ── Its settings ──────────────────────────────────────────────────────
-  "manage.site.loading": {
-    en: "Loading the box's settings…",
-    sk: "Načítavam nastavenia zariadenia…",
-    de: "Lade die Einstellungen der Box…",
-  },
-  "manage.site.failed": {
-    en: "Could not load the box's settings: {message}",
-    sk: "Nastavenia zariadenia sa nepodarilo načítať: {message}",
-    de: "Die Einstellungen der Box konnten nicht geladen werden: {message}",
-  },
-  "manage.site.none": {
-    en: "This box has no settings of LosOS Cloud or LosOS Repos to change from here.",
-    sk: "Toto zariadenie nemá nastavenia LosOS Cloud ani LosOS Repos, ktoré by sa dali zmeniť odtiaľto.",
-    de: "Diese Box hat keine Einstellungen von LosOS Cloud oder LosOS Repos, die sich von hier ändern lassen.",
-  },
-  "manage.site.applying": {
-    en: "Applying the box's new settings",
-    sk: "Používam nové nastavenia zariadenia",
-    de: "Wende die neuen Einstellungen der Box an",
-  },
-  "manage.site.didNotStart": {
-    en: "The box did not take the change",
-    sk: "Zariadenie zmenu neprijalo",
-    de: "Die Box hat die Änderung nicht angenommen",
-  },
-  "manage.site.done": {
-    en: "The box runs its new settings",
-    sk: "Zariadenie beží s novými nastaveniami",
-    de: "Die Box läuft mit den neuen Einstellungen",
-  },
-  "manage.site.buildFailed": {
-    en: "The box could not apply the change",
-    sk: "Zariadenie nedokázalo zmenu použiť",
-    de: "Die Box konnte die Änderung nicht anwenden",
-  },
 });

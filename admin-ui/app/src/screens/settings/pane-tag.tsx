@@ -19,11 +19,11 @@ import { VisibilityBadge, VisibilityField } from "@/components/visibility";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import { unslothModelsByTps, ollamaModelId, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
 import { BotAvatar } from "@/bots/bot-look";
 import { BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots/bot-dialog";
+import { pageRead, usePageRead, type Failed } from "./box-read";
 import { Group, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { Pen, Plus, X } from "@keyline-icons/react";
 
@@ -33,51 +33,32 @@ import { Pen, Plus, X } from "@keyline-icons/react";
  * a free-text level. The pane is a list of assistants; the shared compact dialog in
  * bots/bot-dialog.tsx makes a new assistant or edits one, here and in Chat. */
 
-type Loading = { kind: "loading" } | { kind: "ready"; view: TagView } | { kind: "failed"; message: string };
+type Tag = Failed | { kind: "ready"; view: TagView };
+
+export const tagRead = pageRead<Tag>("tag", {
+  ask: async () => ({ kind: "ready", view: await getTag() }),
+  refused: (error) => ({ kind: "failed", message: error instanceof ApiError ? error.message : String(error) }),
+});
 
 export function TagPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
-  const [reload, setReload] = React.useState(0);
+  const { state, refresh } = usePageRead(tagRead);
 
-  React.useEffect(() => {
-    let live = true;
-    setState({ kind: "loading" });
-    getTag()
-      .then((view) => {
-        if (live) setState({ kind: "ready", view });
-      })
-      .catch((error: unknown) => {
-        if (live) {
-          setState({
-            kind: "failed",
-            message: error instanceof ApiError ? error.message : String(error),
-          });
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [reload]);
-
-  if (state.kind === "loading" || state.kind === "failed") {
+  if (state.kind === "failed") {
     return (
       <PaneSection>
         <Group>
           <Row last>
-            <RowText title={state.kind === "loading" ? t("tag.loading") : t("tag.failed")} detail={state.kind === "failed" ? state.message : undefined} />
-            {state.kind === "failed" && (
-              <Button size="sm" variant="secondary" onClick={() => setReload((n) => n + 1)}>
-                {t("tag.retry")}
-              </Button>
-            )}
-            {state.kind === "loading" && <Spinner size={16} />}
+            <RowText title={t("tag.failed")} detail={state.message} />
+            <Button size="sm" variant="secondary" onClick={refresh}>
+              {t("tag.retry")}
+            </Button>
           </Row>
         </Group>
       </PaneSection>
     );
   }
-  return <TagEditor view={state.view} onSaved={() => setReload((n) => n + 1)} locked={locked} />;
+  return <TagEditor view={state.view} onSaved={refresh} locked={locked} />;
 }
 
 type Save = BotSave;
@@ -315,7 +296,7 @@ function AsksSection({ view }: { view: TagView }) {
           <Row key={row.id} last={index === rows.length - 1}>
             <RowText title={row.question} detail={row.answer !== "" ? row.answer : undefined} />
             <RowValue>
-              <span className="text-muted text-[12px]">
+              <span className="text-ink text-[12px]">
                 {row.person} → {row.assistant.replace("tag-", "")}
               </span>
               <Badge variant="outline">{row.state}</Badge>

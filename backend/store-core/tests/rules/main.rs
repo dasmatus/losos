@@ -6,6 +6,7 @@ mod address;
 mod installs;
 mod kept;
 mod launch;
+mod pages;
 mod registry;
 mod requests;
 mod services;

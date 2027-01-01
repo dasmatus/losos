@@ -3,7 +3,7 @@
 export interface Edge {
   /** At least one edge answered. The one bit the gate reads. */
   reachable: boolean;
-  /** At least one edge is a local edge gateway (its link is secondary): the bit the kindashared gate reads. */
+  /** At least one edge is a local edge gateway (its link is secondary): its Swarm is the one a box that shares with this network joins. */
   localGateway: boolean;
   /** At least one edge is official: the bit the market gate reads. */
   official: boolean;
@@ -29,12 +29,10 @@ export interface Edge {
   held: string | null;
   /** The banned edge this box moved off on the last choice, or null. */
   leftBanned: string | null;
-  /** Whether a company edge may manage this box. */
+  /** Which local edge gateway manages this box. */
   manage: EdgeManage;
   /** Unix seconds when the box turned sharing off by itself because no edge answered; it turns it back on a minute after one does. Null when not paused. */
   sharingPausedAt: number | null;
-  /** The same for sharing with this network (`sharingLocally`): when the box turned it off because no local edge gateway answered. */
-  localSharingPausedAt: number | null;
   /** Whether this box ends TLS for its public names itself, so the edge only passes encrypted bytes through (modules/public-tls.nix). */
   publicTls: PublicTls;
   /** True on a box built with `losos.edgeless`: it looks for no edge, and settings only an edge can serve stay off. */
@@ -51,7 +49,7 @@ export interface EdgeProxy {
   /** Base URL of its registrar API. */
   url: string;
   source: string;
-  /** Found on the LAN with its registrar and tunnel on this box's own networks: the only kind of edge that may manage the box. */
+  /** Found on the LAN with its registrar and tunnel on this box's own networks. Only a local edge gateway there may manage the box. */
   onNetwork: boolean;
   /** Secondary for a local edge gateway, tertiary for an official edge. */
   tier: string;
@@ -107,9 +105,9 @@ export interface EdgeCluster {
 export interface EdgeManage {
   /** The edge in use that could manage the box, or null. */
   candidate: EdgeManageCandidate | null;
-  /** Why none can: the box uses no edge on this network. */
+  /** Why none can: `noLocalEdge`, `outsideNetwork` or `officialEdge`. */
   refused: string | null;
-  /** The registrar URL the owner switched management on for, or null. */
+  /** The registrar URL of the gateway this box joined, or null. */
   managedBy: string | null;
   /** That edge is the one in use, so it manages the box now. */
   active: boolean;
@@ -127,14 +125,6 @@ export interface PublicTls {
   checkedAt: string | null;
   /** What that look found, by name: ok, unreachable or foreign. */
   seen: unknown;
-}
-
-export interface EdgeManaged {
-  manage: EdgeManage;
-}
-
-export interface EdgeManageInput {
-  enabled: boolean;
 }
 
 export interface EdgeClustered {
@@ -156,4 +146,27 @@ export interface EdgePathChosen {
 export interface EdgePathInput {
   /** Send null to forget the edge; leaving it out is refused. */
   url?: string | null;
+}
+
+export interface EdgeChanges {
+  changes: EdgeChange[];
+}
+
+export interface EdgeChange {
+  /** Seconds since 1970. */
+  at: number;
+  /** The gateway's address. */
+  gateway: string;
+  /** The gateway's admin, `manage-key`, or nothing when the gateway did not say. */
+  by: string | null;
+  /** `option` or `call`. */
+  kind: string;
+  /** The option, without `losos.`. */
+  name: string | null;
+  /** Its Nix literal; nothing for the default. */
+  value: string | null;
+  /** The route that was called. */
+  route: string | null;
+  /** ok, rejected or error. */
+  outcome: string | null;
 }

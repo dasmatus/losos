@@ -7,13 +7,13 @@
 # which cache.nixos.org cannot serve, and with nothing serving them a fresh
 # install *builds* them on a repurposed mini-PC.
 #
-# WHAT FILLS THE LOSOS CACHE. `.github/workflows/ci.yml` publishes signed GHCR
-# artifacts through .github/actions/proxy-push after each build job. Those are
-# exactly the paths cache.nixos.org cannot serve, because this flake builds
-# them. `losos-ghcr-cache` (tools/losos-ghcr-cache.py, 127.0.0.1:8787 by
-# default) speaks Nix's binary-cache protocol and pulls one artifact with oras
-# when Nix asks for it. It can also run on a VPS/edge (`losos.cache.ghcr.*`)
-# as a shared GHCR-backed proxy.
+# WHAT FILLS THE LOSOS CACHE. Two publishers sign GHCR artifacts through
+# .github/actions/proxy-push: ci.yml's publish-cache, after each build job, and
+# publish-system.yml, which builds the whole #install toplevel and publishes its
+# full runtime closure (hardening-config kernel and modules, initrd, generated
+# derivations), not only the paths cache.nixos.org cannot serve. `losos-ghcr-cache`
+# (losos-project/common's, 127.0.0.1:8787) speaks the binary-cache protocol, reads
+# one artifact from GHCR when Nix asks and stores nothing.
 #
 # THE LOCAL COPY (losos.cache.local, on the box only). /nix is on /persist, so
 # a path the box has is never fetched again while it stays in the store. But
@@ -35,13 +35,11 @@
 # when it talked to cache.nixos.org itself. A wrong or missing signature is
 # refused on the box, whoever served it (nix/tests/nix-cache.nix proves both).
 #
-# Its own nginx and not a server in the front one (modules/containers.nix):
-# a typo in a cache location must not take the admin UI down with it, and an
-# unprivileged user with nothing but a cache directory is all this needs.
-# Loopback always (this port is not one the tunnel forwards, so unlike the
-# front vhost's lanOnly guard, 127.0.0.1 here really is the box); private
-# LAN addresses only with shareOnLan, minus the mesh's pod network like
-# lanOnly (modules/lan-only.nix).
+# Its own nginx, not the front one (modules/containers.nix): a cache typo
+# must not take the admin UI down, and an unprivileged cache-only user is all
+# this needs. Loopback always (the tunnel does not forward this port, so
+# unlike the front vhost's lanOnly guard, 127.0.0.1 here really is the box);
+# private LAN only with shareOnLan, minus the mesh pod network like lanOnly.
 {
   lib,
   pkgs,
@@ -53,6 +51,8 @@ let
   cfg = config.losos.cache;
   inherit (cfg) local;
   enabled = cfg.substituters != [ ];
+  # The proxy, which LosOS Desktop can run too.
+  ghcrCache = (import ../nix/shared-programs.nix { inherit pkgs; }).losos-ghcr-cache;
 in
 {
   imports = [ "${import ../nix/common.nix}/modules/nix-cache" ];
@@ -135,12 +135,10 @@ in
   ];
 
   # Nix speaks its ordinary binary-cache HTTP protocol. On a cache miss this
-  # service uses oras to pull the matching per-store-path OCI artifact from
-  # GHCR, rewrites only the unsigned URL field in narinfo, and serves the NAR
-  # locally. Nix still verifies the original narinfo signature.
-  # VPS preset: zero-setup ephemeral, on-demand proxy.
+  # service pulls the matching OCI artifact from GHCR and rewrites only the
+  # URL field; Nix still verifies the narinfo signature.
+  # VPS preset: started when the first client asks, open to the network.
   losos.cache.ghcr = lib.mkIf cfg.ghcr.vps {
-    ephemeral = lib.mkDefault true;
     socketActivation = lib.mkDefault true;
     host = lib.mkDefault "0.0.0.0";
     openFirewall = lib.mkDefault true;
@@ -150,34 +148,21 @@ in
     description = "Local GHCR-backed Nix binary cache";
     wantedBy = lib.optionals (!cfg.ghcr.socketActivation) [ "multi-user.target" ];
     after = [ "network.target" ];
-    path = [ pkgs.oras ];
     environment = {
       LOSOS_GHCR_CACHE = "ghcr.io/dasmatus/losos/nix-cache";
       LOSOS_GHCR_CACHE_HOST = cfg.ghcr.host;
       LOSOS_GHCR_CACHE_PORT = toString cfg.ghcr.port;
-      # Keep the staging cache on the live filesystem. On the installer ISO
-      # /mnt/persist is not mounted yet, and disko mounts the target over /mnt
-      # mid-install, which would hide a cache kept there and force nixos-install
-      # to refetch everything. The lasting copy lives in losos-nix-cache on the
-      # installed box. Ephemeral mode uses a tmpfs runtime directory.
-      LOSOS_GHCR_CACHE_DIR =
-        if cfg.ghcr.ephemeral then "/run/losos-ghcr-cache" else "/var/cache/losos-ghcr-cache";
-    }
-    # Behind the local copy this is only a staging area between the narinfo
-    # and the NAR request: losos-nix-cache keeps the lasting copy, under its
-    # size cap, so an artifact here is dropped after an hour.
-    // lib.optionalAttrs local.enable {
-      LOSOS_GHCR_CACHE_KEEP_SECONDS = "3600";
-    };
+    } // lib.optionalAttrs cfg.ghcr.vps { LOSOS_GHCR_CACHE_PAGE = "${import ../nix/cache-stats-page.nix { inherit pkgs; }}"; };
     serviceConfig = {
-      ExecStart = "${pkgs.python3}/bin/python3 ${../tools/losos-ghcr-cache.py}";
+      ExecStart = "${ghcrCache}/bin/losos-ghcr-cache";
       Restart = "on-failure";
       RestartSec = 3;
-    }
-    // lib.optionalAttrs cfg.ghcr.ephemeral {
-      RuntimeDirectory = "losos-ghcr-cache";
-      RuntimeDirectoryMode = "0755";
-      # Ephemeral: no persistent cache dir needed.
+      # It keeps nothing on disk, so it needs no account and no writable path.
+      DynamicUser = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      NoNewPrivileges = true;
     }
     // lib.optionalAttrs cfg.ghcr.socketActivation {
       # Socket-activated: systemd holds the listening socket.

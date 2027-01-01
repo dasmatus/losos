@@ -14,6 +14,20 @@ export function fixtureMe() {
   return { id: 1, login: 'notshared', full_name: 'Matus', email: 'm@box', is_admin: true, is_bot: false };
 }
 
+/** LosOS Reviewer, and Jana whom CODEOWNERS names. */
+export function fixtureReviewers() {
+  const asked = { state: 'requested', previous: null, requested: true };
+  return [
+    { login: 'losos-reviewer', is_bot: true, code_owner: false, ...asked },
+    { login: 'jana', is_bot: false, code_owner: true, ...asked },
+  ];
+}
+
+/** A pull request as the list has it. */
+export function fixtureListed(pull: object) {
+  return { ...pull, labels: [], assignees: [], overview: null };
+}
+
 export function fixtureRepo() {
   return {
     id: 7,

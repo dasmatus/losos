@@ -1,5 +1,6 @@
-// Download the edge gateway QCOW2 and installer ISO from the project's
-// GitHub Releases, with their .sha256 sidecars when the release carries them.
+// Download the edge gateway QCOW2 and the boxes' preinstalled demo disk (or,
+// with --iso, the installer ISO), checked against their .sha256 sidecars. The
+// demo disk is too large for a GitHub release and comes from ghcr.io.
 // Nothing here evaluates or builds a LosOS flake.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -7,21 +8,20 @@ import {
   accessSync,
   constants as fsConstants,
   createReadStream,
-  mkdirSync,
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
-  symlinkSync,
 } from "node:fs";
 import { join } from "node:path";
-import { pickRelease, releaseEndpoint } from "../box-edge-box/bootstrap.ts";
+import { directUrl, pickRelease, releaseEndpoint, resolveReleaseAssets } from "../box-edge-box/release.ts";
+import { fileNonEmpty } from "./host.ts";
 import { die, log } from "./ui.ts";
 import { have } from "./tools.ts";
 
-type Release = { tag: string; htmlUrl: string; assets: Map<string, string> };
+type Mode = "light" | "full";
+export type Release = { tag: string; htmlUrl: string; assets: Map<string, string> };
 
-async function fetchRelease(tag: string): Promise<Release> {
+export async function fetchRelease(tag: string, mode: Mode): Promise<Release> {
   const url = releaseEndpoint(tag);
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
@@ -33,7 +33,7 @@ async function fetchRelease(tag: string): Promise<Release> {
     die(`GitHub ${url} returned HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
   const found = await res.json();
-  const doc = (tag ? found : pickRelease(found, "full")) as {
+  const doc = (tag ? found : pickRelease(found, mode)) as {
     tag_name?: string;
     html_url?: string;
     assets?: { name?: string; browser_download_url?: string }[];
@@ -43,15 +43,9 @@ async function fetchRelease(tag: string): Promise<Release> {
   for (const asset of doc.assets ?? []) {
     if (asset.name && asset.browser_download_url) assets.set(asset.name, asset.browser_download_url);
   }
+  const resolved = resolveReleaseAssets(doc, mode);
+  if (resolved.ok) for (const asset of resolved.assets) assets.set(asset.name, asset.url);
   return { tag: doc.tag_name, htmlUrl: doc.html_url, assets };
-}
-
-function fileNonEmpty(path: string): boolean {
-  try {
-    return statSync(path).size > 0;
-  } catch {
-    return false;
-  }
 }
 
 function sidecarHash(path: string): string {
@@ -77,7 +71,7 @@ async function verified(path: string, sidecar: string | null): Promise<boolean> 
   return false;
 }
 
-async function download(url: string, dir: string, file: string): Promise<void> {
+async function tryDownload(url: string, dir: string, file: string): Promise<boolean> {
   const dest = join(dir, file);
   if (have("aria2c")) {
     const p = spawnSync(
@@ -90,22 +84,30 @@ async function download(url: string, dir: string, file: string): Promise<void> {
       { stdio: "inherit" },
     );
     if (p.error) die(`aria2c: ${p.error.message}`);
-    if (p.status !== 0) die(`aria2c failed for ${file} (${p.status ?? "signal"})`);
-    return;
+    return p.status === 0;
   }
   log(`aria2c not found; using ${have("curl") ? "curl" : "fetch"}; install aria2 for faster downloads`);
   if (have("curl")) {
     const p = spawnSync("curl", ["-fSL", "-C", "-", "-o", dest, url], { stdio: "inherit" });
     if (p.error) die(`curl: ${p.error.message}`);
-    if (p.status !== 0) die(`curl failed for ${file} (${p.status ?? "signal"})`);
-    return;
+    return p.status === 0;
   }
   const res = await fetch(url, { redirect: "follow" });
-  if (!res.ok) die(`fetch ${url}: HTTP ${res.status}`);
+  if (!res.ok) return false;
   await Bun.write(dest, res);
+  return true;
 }
 
-async function fetchAsset(release: Release, name: string, dir: string): Promise<string> {
+// A registry address lasts ten minutes, so each try asks for a new one and
+// carries on from what is there.
+async function download(url: string, dir: string, file: string, sha = ""): Promise<void> {
+  for (let tries = 0; tries < 5; tries++) {
+    if (await tryDownload(await directUrl(url, sha), dir, file)) return;
+  }
+  die(`could not download ${file}`);
+}
+
+export async function fetchAsset(release: Release, name: string, dir: string): Promise<string> {
   const url = release.assets.get(name);
   if (!url) {
     die(`release ${release.htmlUrl} has no asset ${name}; refusing to fall back to a Nix build`);
@@ -126,7 +128,7 @@ async function fetchAsset(release: Release, name: string, dir: string): Promise<
     }
   }
   log(`downloading ${name} from ${release.htmlUrl}`);
-  await download(url, dir, name);
+  await download(url, dir, name, sidecarPath ? sidecarHash(sidecarPath) : "");
   if (sidecarPath) {
     const want = sidecarHash(sidecarPath);
     const got = await sha256File(dest);
@@ -138,7 +140,7 @@ async function fetchAsset(release: Release, name: string, dir: string): Promise<
   return dest;
 }
 
-function readableFile(path: string, what: string): string {
+export function readableFile(path: string, what: string): string {
   try {
     const real = realpathSync(path);
     accessSync(real, fsConstants.R_OK);
@@ -146,44 +148,4 @@ function readableFile(path: string, what: string): string {
   } catch {
     die(`no ${what} at ${path}`);
   }
-}
-
-function link(target: string, path: string): void {
-  rmSync(path, { force: true });
-  symlinkSync(target, path);
-}
-
-export async function build(args: string[], state: string, tagEnv: string): Promise<void> {
-  let tagArg = "";
-  let isoArg = "";
-  let edgeArg = "";
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--tag") {
-      if (++i >= args.length) die("build: --tag needs a tag");
-      tagArg = args[i];
-    } else if (arg === "--iso") {
-      if (++i >= args.length) die("build: --iso needs a path");
-      isoArg = args[i];
-    } else if (arg === "--edge-qcow2") {
-      if (++i >= args.length) die("build: --edge-qcow2 needs a path");
-      edgeArg = args[i];
-    } else {
-      die(`build: unknown argument ${arg}`);
-    }
-  }
-  let release: Release | null = null;
-  if (!isoArg || !edgeArg) {
-    release = await fetchRelease(tagArg || tagEnv);
-    log(`release ${release.tag}: ${release.htmlUrl}`);
-  }
-  const images = join(state, "images");
-  mkdirSync(images, { recursive: true });
-  const isoName = `losos-installer-${release?.tag}.iso`;
-  const edgeName = `losos-edge-gateway-${release?.tag}.qcow2`;
-  const iso = isoArg ? readableFile(isoArg, "ISO") : await fetchAsset(release!, isoName, images);
-  const edge = edgeArg ? readableFile(edgeArg, "edge image") : await fetchAsset(release!, edgeName, images);
-  link(iso, join(state, "losos.iso"));
-  link(edge, join(state, "edge-base.qcow2"));
-  log(`images ready: ${join(state, "losos.iso")} and ${join(state, "edge-base.qcow2")}`);
 }

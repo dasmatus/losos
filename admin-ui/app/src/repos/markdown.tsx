@@ -1,8 +1,12 @@
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { loadMdx, renderMdx } from "@/mdx/wasm";
-import { draw, parse, type Ctx } from "./markdown-html";
+import { renderMdx } from "@/mdx/wasm";
+import { RefsContext } from "./refs-context";
+import type { Ctx } from "./markdown-ctx";
+import { draw, parse } from "./markdown-html";
+import { ask } from "./questions";
+import { useReadAside } from "./use-read";
 
 /* A README, a pull request's description and a comment are Markdown. This
  * renders through the losos-mdx WASM crate ("md" flavour), then turns the
@@ -13,34 +17,26 @@ import { draw, parse, type Ctx } from "./markdown-html";
  * are unwrapped. A link goes only to http(s), mailto or a path on the box.
  * Given the keys of the tracker's projects, `LOS-12` becomes a link to
  * that issue and `@eva` is set apart, as LosOS Repos reads them
- * (backend/forge-core/src/tracker/refs). */
+ * (backend/forge-core/src/tracker/refs). On a pull request (RefsContext)
+ * `#12` links to that issue or pull request of the repository. */
 
 export function Markdown({
   source,
   className,
   issueKeys,
+  pictures,
 }: {
   source: string;
   className?: string;
   /** The tracker's project keys, to link `LOS-12` and mark `@eva`. */
   issueKeys?: ReadonlySet<string>;
+  /** The issue it is written on, for pictures of other sites. */
+  pictures?: string;
 }) {
   const t = useT();
-  const [ready, setReady] = React.useState(false);
-
-  React.useEffect(() => {
-    let ok = true;
-    void loadMdx()
-      .then(() => {
-        if (ok) setReady(true);
-      })
-      .catch(() => {
-        /* keep plain-text fallback */
-      });
-    return () => {
-      ok = false;
-    };
-  }, []);
+  // The page around it has this ready (questions.ts); plain text otherwise.
+  const ready = useReadAside(ask.markdown()).data === true;
+  const around = React.useContext(RefsContext);
 
   const html = React.useMemo(() => {
     if (!ready) return null;
@@ -51,7 +47,15 @@ export function Markdown({
     }
   }, [source, ready]);
 
-  const ctx = React.useMemo<Ctx>(() => ({ issueKeys: issueKeys ?? null, t: (key) => t(key as never) }), [issueKeys, t]);
+  const ctx = React.useMemo<Ctx>(
+    () => ({
+      issueKeys: issueKeys ?? around?.issueKeys ?? null,
+      repo: around?.repo ?? null,
+      pictures: pictures ?? around?.pictures ?? null,
+      t: (key) => t(key as never),
+    }),
+    [issueKeys, pictures, around, t],
+  );
 
   const content = React.useMemo(() => {
     if (html === null) return null;

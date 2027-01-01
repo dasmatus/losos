@@ -95,7 +95,7 @@ const card = (p, label) => p.locator(`[data-testid=diagram] [data-node][aria-lab
 const faces = (p) => p.locator("[data-testid=live-people] [data-face]");
 
 async function ready(p) {
-  await p.locator("[data-testid=lab-splash]").waitFor({ state: "detached" });
+  await p.locator("[data-testid=lab]").waitFor();
   await card(p, "Install on lab-03").waitFor();
 }
 

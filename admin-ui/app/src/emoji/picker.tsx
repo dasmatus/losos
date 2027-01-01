@@ -7,8 +7,8 @@
 
 import * as React from "react";
 import { Clock } from "@keyline-icons/react";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { SearchInput } from "@/components/ui/search-input";
 import { KeylineIcon } from "@/lib/icon";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,14 @@ export function EmojiPicker({ onPick, className }: { onPick: (emoji: string) => 
     remember(emoji);
     onPick(emoji);
   };
+  // Enter pressed before the list came: the first hit goes in once it does.
+  const [early, setEarly] = React.useState(false);
+  React.useEffect(() => {
+    if (!early || list === null) return;
+    setEarly(false);
+    const first = sections[0]?.cells[0];
+    if (first !== undefined) pick(first.emoji);
+  });
   const sectionNodes = (): HTMLElement[] => [...(body.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])];
   const jump = (id: string): void => {
     const node = sectionNodes().find((n) => n.dataset["section"] === id);
@@ -84,19 +92,24 @@ export function EmojiPicker({ onPick, className }: { onPick: (emoji: string) => 
   return (
     <div ref={body} data-slot="emoji-picker" className={cn("flex w-[19.5rem] flex-col", className)}>
       <div className="p-2">
-        <Input
+        <SearchInput
           ref={field}
-          type="search"
           autoFocus
           value={query}
           aria-label={t("emoji.search")}
           placeholder={t("emoji.search")}
-          onChange={(event) => setQuery(event.currentTarget.value)}
+          onChange={(event) => {
+            setQuery(event.currentTarget.value);
+            setEarly(false);
+          }}
           onKeyDown={(event) => {
             const first = sections[0]?.cells[0];
             if (event.key === "Enter" && query.trim() !== "" && first !== undefined) {
               event.preventDefault();
               pick(first.emoji);
+            } else if (event.key === "Enter" && query.trim() !== "" && list === null) {
+              event.preventDefault();
+              setEarly(true);
             } else if (event.key === "ArrowDown") {
               event.preventDefault();
               grid.current?.focusFirst();

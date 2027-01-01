@@ -29,6 +29,14 @@ impl Rights<'_> {
         ))
     }
 
+    /// Close it in favour of another. Pushing is not enough: it takes its
+    /// author, or a code owner of what it changes (`owns`) who may push.
+    #[must_use]
+    pub fn replace(&self, pull: &Issue, owns: bool) -> bool {
+        let author = self.login == *pull.poster() && self.permission >= Permission::Read;
+        author || (owns && self.permission >= Permission::Write)
+    }
+
     /// Ask someone to review it.
     ///
     /// # Errors
@@ -66,6 +74,45 @@ impl Rights<'_> {
         }
         Err(Refusal::forbidden(
             "Only the pull request's author, the comment's and people who may push can resolve it.",
+        ))
+    }
+
+    /// Change the words of a comment of `poster`'s.
+    ///
+    /// # Errors
+    /// That someone else wrote them.
+    pub fn edit_words(&self, poster: &str) -> Result<(), Refusal> {
+        if self.login == poster {
+            return Ok(());
+        }
+        Err(Refusal::forbidden(
+            "Only the person who wrote a comment can change it.",
+        ))
+    }
+
+    /// Take away a comment of `poster`'s.
+    ///
+    /// # Errors
+    /// That it is neither theirs nor do they run the repository.
+    pub fn delete_words(&self, poster: &str) -> Result<(), Refusal> {
+        if self.login == poster || self.permission >= Permission::Admin {
+            return Ok(());
+        }
+        Err(Refusal::forbidden(
+            "Only the person who wrote a comment and administrators can delete it.",
+        ))
+    }
+
+    /// Put labels on it, or give it to someone.
+    ///
+    /// # Errors
+    /// That they may not push.
+    pub fn sort(&self) -> Result<(), Refusal> {
+        if self.permission >= Permission::Write {
+            return Ok(());
+        }
+        Err(Refusal::forbidden(
+            "Only people who may push can change labels and assignees.",
         ))
     }
 

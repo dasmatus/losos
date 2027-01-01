@@ -110,6 +110,7 @@ pub(super) fn serve_opts(
         .heartbeat_ttl(Duration::from_mins(5))
         .mesh_agent_token_file(mesh_agent_token_file)
         .mesh_server_addr(mesh.server_addr)
+        .lan_swarm_file(None)
         .engine_socket(None)
         .jobs_file(None)
         .compute_windows_file(dir.path_str("compute-windows.json"))
@@ -147,6 +148,7 @@ pub(super) fn serve_opts(
         .exit(None)
         .ech(None)
         .t3code(None)
+        .sign_in(None)
         .onramp(None)
         .done()
 }

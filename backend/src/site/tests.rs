@@ -13,7 +13,9 @@ fn doc() -> OptionsDoc {
                 { "name": "repos.site.requireSignIn", "group": "repos",
                   "editor": { "kind": "bool" }, "nixType": "bool" },
                 { "name": "hostName", "group": "general",
-                  "editor": { "kind": "str" }, "nixType": "str" },
+                  "editor": { "kind": "str" }, "nixType": "str", "managed": true },
+                { "name": "tag.url", "group": "tag",
+                  "editor": { "kind": "str" }, "nixType": "str", "ownerOnly": "outside" },
                 { "name": "repos.site.fixedOne", "group": "repos",
                   "editor": { "kind": "bool" }, "nixType": "bool", "fixed": "installer" }
             ]
@@ -55,7 +57,7 @@ fn lending_and_the_model_stay_with_the_owner() {
 
 #[test]
 fn the_view_carries_only_site_options() {
-    let v = view(&doc(), Overrides::shipped());
+    let v = view(&doc(), Overrides::shipped(), Scope::Apps);
     let names: Vec<&str> = v["options"]
         .as_array()
         .unwrap()
@@ -70,30 +72,50 @@ fn the_view_carries_only_site_options() {
 #[test]
 fn each_change_is_checked_by_name_and_kind() {
     let d = doc();
-    assert!(check(&d, "cloud.trashDays", Some("30")).is_ok());
-    assert!(check(&d, "cloud.trashDays", None).is_ok());
-    assert!(check(&d, "cloud.trashDays", Some("0")).is_err());
-    assert!(check(&d, "cloud.trashDays", Some("30; losos.hostName = \"x\"")).is_err());
+    assert!(check(&d, "cloud.trashDays", Some("30"), Scope::Apps).is_ok());
+    assert!(check(&d, "cloud.trashDays", None, Scope::Apps).is_ok());
+    assert!(check(&d, "cloud.trashDays", Some("0"), Scope::Apps).is_err());
+    assert!(check(
+        &d,
+        "cloud.trashDays",
+        Some("30; losos.hostName = \"x\""),
+        Scope::Apps
+    )
+    .is_err());
     assert!(
-        check(&d, "git.site.defaultPrivate", Some("\"public\"")).is_ok(),
+        check(
+            &d,
+            "git.site.defaultPrivate",
+            Some("\"public\""),
+            Scope::Apps
+        )
+        .is_ok(),
         "legacy spelling canonicalises"
     );
     assert!(check(
         &d,
         "repos.site.defaultPrivate",
-        Some("\"public\"; losos.hostName = \"x\"")
+        Some("\"public\"; losos.hostName = \"x\""),
+        Scope::Apps
     )
     .is_err());
-    assert!(check(&d, "repos.site.defaultPrivate", Some("\"pub\nlic\"")).is_err());
     assert!(check(
         &d,
         "repos.site.defaultPrivate",
-        Some("\"${builtins.readFile \"/x\"}\"")
+        Some("\"pub\nlic\""),
+        Scope::Apps
     )
     .is_err());
-    assert!(check(&d, "hostName", Some("\"x\"")).is_err());
-    assert!(check(&d, "repos.site.notDeclared", Some("1")).is_err());
-    assert!(check(&d, "repos.site.fixedOne", Some("true")).is_err());
+    assert!(check(
+        &d,
+        "repos.site.defaultPrivate",
+        Some("\"${builtins.readFile \"/x\"}\""),
+        Scope::Apps
+    )
+    .is_err());
+    assert!(check(&d, "hostName", Some("\"x\""), Scope::Apps).is_err());
+    assert!(check(&d, "repos.site.notDeclared", Some("1"), Scope::Apps).is_err());
+    assert!(check(&d, "repos.site.fixedOne", Some("true"), Scope::Apps).is_err());
 }
 
 #[test]
@@ -133,4 +155,26 @@ fn a_shared_line_is_refused_not_half_rewritten() {
     let body = "{ ... }:\n{\n  losos.hostName = \"a\"; losos.cloud.trashDays = 5;\n}\n";
     assert!(patch(body, &[("cloud.trashDays".into(), Some("9".into()))]).is_err());
     assert!(patch(body, &[("cloud.trashDays".into(), None)]).is_err());
+}
+
+#[test]
+fn a_gateway_sets_the_managed_options_and_no_others() {
+    let d = doc();
+    let v = view(&d, Overrides::shipped(), Scope::Gateway);
+    let names: Vec<&str> = v["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["hostName"]);
+    let gateway = |name, raw| check(&d, name, Some(raw), Scope::Gateway);
+    assert!(gateway("hostName", "\"box\"").is_ok());
+    let kept = gateway("tag.url", "\"http://x\"").unwrap_err();
+    assert!(kept.to_string().contains("on the box itself"), "{kept}");
+    // An older document marks nothing, so its gateway sets nothing.
+    assert!(gateway("cloud.trashDays", "30").is_err());
+    for raw in ["\"a;b\"", "\"a\\nb\"", "\"`id`\"", "\"$x\"", "\"{a}\""] {
+        assert!(gateway("hostName", raw).is_err(), "{raw}");
+    }
 }

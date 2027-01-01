@@ -5,7 +5,7 @@ use crate::records::Visibility;
 use alloc::format;
 
 /// The visibility a call names, in either of its two fields.
-pub(super) struct AskedVisibility;
+pub(crate) struct AskedVisibility;
 
 impl AskedVisibility {
     /// `visibility` (`private`, `internal` or `public`), or the `private`
@@ -13,7 +13,7 @@ impl AskedVisibility {
     ///
     /// # Errors
     /// 422 for another word, and for both when they disagree.
-    pub(super) fn read(
+    pub(crate) fn read(
         visibility: Option<&str>,
         private: Option<bool>,
     ) -> Result<Option<Visibility>, Refusal> {

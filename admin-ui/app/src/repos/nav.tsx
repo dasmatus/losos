@@ -3,9 +3,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
-import { git } from "./api";
 import { gp, reposPathname } from "./paths";
-import { useLoad } from "./store";
+import { ask } from "./questions";
+import { useRead } from "./use-read";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { Code, GitBranch, GitCommitHorizontal, GitPullRequest, Laptop, LibraryBig, ListTodo, Settings } from "@keyline-icons/react";
 
@@ -33,17 +33,15 @@ function repoPlaces(base: string, admin: boolean): Place[] {
 }
 
 export function GitRepoNav() {
-  const t = useT();
   const pathname = reposPathname(useLocation().pathname);
-  const parts = pathname.split("/").filter((p) => p !== "");
-  const inIssues = parts[0] === "issues";
-  const inRepo = parts.length >= 2 && !inIssues;
-  const base = inRepo ? `/${parts[0]}/${parts[1]}` : null;
-  const repo = useLoad(
-    (signal) => (inRepo ? git.repo(parts[0] ?? "", parts[1] ?? "", signal).catch(() => null) : Promise.resolve(null)),
-    [parts[0], parts[1], inRepo],
-  );
-  if (base === null) return null;
+  const [owner, name] = pathname.split("/").filter((p) => p !== "");
+  return owner === undefined || name === undefined || owner === "issues" ? null : <RepoNav owner={owner} name={name} pathname={pathname} />;
+}
+
+function RepoNav({ owner, name, pathname }: { owner: string; name: string; pathname: string }) {
+  const t = useT();
+  const base = `/${owner}/${name}`;
+  const repo = useRead(ask.repo(owner, name));
   const places = repoPlaces(base, repo.data?.permissions.admin === true);
   const lit = (p: Place) =>
     p.to === base
@@ -72,7 +70,7 @@ export function GitRepoNav() {
         href={`/wiki${base}/`}
         data-repo-wiki
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-[13px] text-muted hover:bg-sunk",
+          "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-[13px] text-ink hover:bg-sunk",
         )}
       >
         <KeylineIcon icon={LibraryBig} size={13} strokeWidth={1.5} color="currentColor" />

@@ -170,7 +170,7 @@ pkgs.testers.nixosTest {
         text.succeed("chvt 3")
         text.wait_until_tty_matches("3", "root@")
 
-    with subtest("with a chip, the unlock menu, and back from the Tang question"):
+    with subtest("with a chip, the unlock menu, which offers no Tang server"):
         text.shutdown()
         chip.start()
         menu_shown(chip, 1)
@@ -178,13 +178,8 @@ pkgs.testers.nixosTest {
         chip.wait_until_tty_matches("1", "unlock menu on the boot screen")
         chip.sleep(8)
         chip.screenshot("unlock-menu")
-        # 3 is the Tang server; an empty answer goes back to the menu.
-        chip.send_key("3")
-        chip.wait_until_tty_matches("1", "unlock: The TPM chip and a Tang server")
-        chip.sleep(8)
-        chip.screenshot("unlock-tang")
-        press(chip, "ret", lambda: listening(chip))
-        press(chip, "4", lambda: "unlock: A key on" in chip.get_tty_text("1"))
+        assert "Tang" not in chip.get_tty_text("1")
+        press(chip, "3", lambda: "unlock: A key on" in chip.get_tty_text("1"))
         chip.wait_for_text("Erasing and encrypting")
         chip.succeed("touch /run/losos-go")
         chip.wait_for_text("The disks are ready")

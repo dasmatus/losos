@@ -5,6 +5,7 @@
 import type * as React from "react";
 import { Hint } from "@/components/hint";
 import { Kbd } from "@/components/ui/kbd";
+import { Button } from "@/components/ui/button";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { cn } from "@/lib/utils";
 
@@ -36,22 +37,20 @@ export function ToolButton({
     </span>
   );
   return (
-    <Hint text={words} silent>
-      <button
-        type="button"
+    <Hint text={words} silent forward>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className={cn("text-ink", active && (quiet ? "bg-sunk" : "bg-accent text-surface hover:bg-accent hover:text-surface"))}
         aria-label={label}
         aria-pressed={active}
         disabled={disabled}
         data-testid={testId}
-        className={cn(
-          "grid size-8 place-items-center rounded-md text-ink transition-colors hover:bg-sunk disabled:opacity-40",
-          active && (quiet ? "bg-sunk" : "bg-accent text-surface hover:bg-accent"),
-        )}
         onClick={onClick}
         {...rest}
       >
         <KeylineIcon icon={icon} size={18} />
-      </button>
+      </Button>
     </Hint>
   );
 }

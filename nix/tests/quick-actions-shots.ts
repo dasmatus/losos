@@ -340,7 +340,7 @@ async function notes(s, p, base: string, old: boolean) {
 
 async function diagrams(s, p, base: string, old: boolean) {
   await p.goto(`${base}/diagrams/?canvas=svg&file=Diagrams%2Fgarden.canvas`);
-  await p.getByTestId("lab-splash").waitFor({ state: "detached", timeout: 180_000 });
+  await p.getByTestId("lab").waitFor({ timeout: 180_000 });
   const card = (label) => p.locator(`[data-testid=diagram] [data-node][aria-label="${label}"]`);
   await card("Seeds").waitFor();
   await card("Seeds").click();

@@ -1,3 +1,5 @@
+import { Explained } from "@/components/hint";
+import { PageHeader } from "@/components/page-header";
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
@@ -12,8 +14,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { git, type Visibility } from "./api";
 import { when, whenFull } from "./format";
-import { ErrorAlert, explain, Loading, PageTitle, VisibilityBadge, VisibilityField } from "./parts";
-import { useLoad, useMe, useVisitor } from "./store";
+import { ErrorAlert, explain, VisibilityBadge, VisibilityField } from "./parts";
+import { ImportButton } from "./import-dialog";
+import { ask } from "./questions";
+import { useFaces, useMe, useVisitor } from "./store";
+import { useRead } from "./use-read";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
 
@@ -24,29 +29,26 @@ export function RepoList() {
   const t = useT();
   const me = useMe();
   const visitor = useVisitor();
-  const repos = useLoad(
-    (signal) => (visitor ? git.publicRepos(signal) : me === null ? new Promise<never>(() => {}) : git.repos(signal)),
-    [visitor, me],
-  );
+  const faces = useFaces();
+  const repos = useRead(visitor ? ask.open() : ask.mine());
   const [creating, setCreating] = React.useState(false);
   const list = [...(repos.data ?? [])].sort((a, b) => b.updated.localeCompare(a.updated));
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex min-h-9 flex-wrap items-center gap-3">
-        <PageTitle>{t(visitor ? "git.visitor.title" : "git.repos.title")}</PageTitle>
+      <PageHeader title={t(visitor ? "git.visitor.title" : "git.repos.title")} hint={t(visitor ? "git.visitor.summary" : "git.repos.summary")}>
         {!visitor && (
-          <Button size="sm" className="ml-auto" onClick={() => setCreating(true)} data-task="new-repository">
-            <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("git.repos.new")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ImportButton />
+            <Button size="sm" onClick={() => setCreating(true)} data-task="new-repository">
+              <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              {t("git.repos.new")}
+            </Button>
+          </div>
         )}
-      </div>
-      <p className="text-[13px] text-muted">{t(visitor ? "git.visitor.summary" : "git.repos.summary")}</p>
-      {repos.error !== null ? (
+      </PageHeader>
+      {repos.data === null ? (
         <ErrorAlert error={repos.error} />
-      ) : repos.data === null ? (
-        <Loading />
       ) : list.length === 0 ? (
         <Empty className="min-h-64">
           <EmptyHeader>
@@ -59,7 +61,6 @@ export function RepoList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{t("git.repos.col.name")}</TableHead>
-              <TableHead className="max-md:hidden">{t("git.repos.col.description")}</TableHead>
               <TableHead className="max-sm:hidden">{t("git.repos.col.updated")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -68,14 +69,17 @@ export function RepoList() {
               <TableRow key={r.id}>
                 <TableCell>
                   <span className="flex min-w-0 items-center gap-2">
-                    <Link to={gp(`/${r.owner.login}/${r.name}`)} className="truncate font-medium text-ink hover:underline">
-                      {me !== null && r.owner.login === me.login ? r.name : r.full_name}
-                    </Link>
+                    <Explained text={r.description} focusable={false}>
+                      <span className="min-w-0 truncate">
+                        <Link to={gp(`/${r.owner.login}/${r.name}`)} className="font-medium text-ink hover:underline">
+                          {me !== null && r.owner.login === me.login ? r.name : `${faces(r.owner.login).name}/${r.name}`}
+                        </Link>
+                      </span>
+                    </Explained>
                     <VisibilityBadge visibility={r.visibility} compact />
                   </span>
                 </TableCell>
-                <TableCell className="max-w-80 truncate text-muted max-md:hidden">{r.description}</TableCell>
-                <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={whenFull(r.updated)}>
+                <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(r.updated)}>
                   {when(r.updated)}
                 </TableCell>
               </TableRow>

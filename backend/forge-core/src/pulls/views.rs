@@ -51,6 +51,7 @@ impl Views<'_> {
             "resolved": comment.resolved(),
             "resolved_by": comment.resolved_by().as_ref().map(|login| json!({ "login": login })),
             "created_at": comment.created(),
+            "edited_at": comment.edited(),
         })
     }
 
@@ -63,6 +64,7 @@ impl Views<'_> {
             "body": comment.body(),
             "created_at": comment.created(),
             "updated_at": comment.updated(),
+            "edited_at": comment.edited(),
         })
     }
 
@@ -91,6 +93,8 @@ impl Views<'_> {
             "binary": file.binary(),
             "patch": file.patch(),
             "too_large": file.too_large(),
+            "content_changed": !file.same_content(),
+            "mode_change": file.mode_change(),
         })
     }
 

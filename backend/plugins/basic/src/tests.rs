@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::host::{Answer, LoginAnswer};
-use alloc::string::{String, ToString};
-use alloc::{format, vec, vec::Vec};
+use alloc::{format, string::String, string::ToString, vec, vec::Vec};
 use losos_plugin::{Caller, Principal};
 use serde_json::{json, Value};
+mod deployed;
 mod desk;
 mod domains;
 pub(crate) mod fake;

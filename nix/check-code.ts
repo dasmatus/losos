@@ -7,7 +7,7 @@
 //
 // The gates are independent, so all of them run and all of them report. CI's
 // `pins` job, pre-push and `devenv test` run this; the rules for Rust's
-// syntax are cargo losos-rules (tools/cargo-losos-rules).
+// syntax are cargo losos-rules (losos-project/common's).
 
 class CodeGates {
   private static commands(commit: string[]): string[][] {
@@ -15,8 +15,9 @@ class CodeGates {
       ["nix/check-lines.ts"],
       ["nix/check-rules.ts"],
       ["nix/check-tree.ts"],
+      ["nix/check-gray.ts"],
       ["nix/check-baselines.ts", ...commit],
-      ["test", "./nix/code-rules", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
+      ["test", "./nix/code-rules", "./nix/gray-text", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
     ];
   }
 

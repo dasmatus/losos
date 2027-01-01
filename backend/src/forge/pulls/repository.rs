@@ -1,6 +1,7 @@
 //! What a repository's branches and records say about its pull requests.
 
 use crate::forge::api;
+use crate::forge::auth::Caller;
 use crate::forge::db::{Issue, Permission, Repo};
 use crate::forge::gitcmd::{Commit, FileDiff};
 use crate::forge::server::State;
@@ -49,7 +50,7 @@ impl Pulls<'_> {
         ))
     }
 
-    fn standing(&self, pull: &Issue) -> anyhow::Result<Standing> {
+    pub(super) fn standing(&self, pull: &Issue) -> anyhow::Result<Standing> {
         let (git, dir) = (self.state.git(), self.dir());
         let ends = self.ends(pull)?;
         let mut standing = Standing::at(ends.clone());
@@ -69,6 +70,15 @@ impl Pulls<'_> {
             standing.settle(tried);
         }
         Ok(standing)
+    }
+
+    /// How many files [`Pulls::diff`] would list.
+    fn changed_files(&self, standing: &Standing) -> anyhow::Result<usize> {
+        let Some((head, base)) = standing.ends().both() else {
+            return Ok(0);
+        };
+        let left = standing.merge_base().as_deref().unwrap_or(base);
+        self.state.git().changed_count(&self.dir(), left, head)
     }
 
     /// The diff a pull request shows: its head against where it left the base.
@@ -108,15 +118,30 @@ impl Pulls<'_> {
         let latest = Verdicts::latest(&store.reviews(pull.id())?);
         let requested = store.review_requests(pull.id())?;
         // A reviewer who answered is still a person or a program.
-        latest.json(&requested, |login| {
-            Ok(store.user(login)?.is_some_and(|user| user.is_bot()))
-        })
+        let owners = self.code_owners(pull)?;
+        let mut list = latest.json(&requested, |login| {
+            Ok::<_, anyhow::Error>(store.user(login)?.is_some_and(|user| user.is_bot()))
+        })?;
+        for reviewer in list.as_array_mut().into_iter().flatten() {
+            let owns = owners
+                .iter()
+                .any(|owner| reviewer["login"] == *owner.login());
+            reviewer["code_owner"] = Value::Bool(owns);
+        }
+        Ok(list)
     }
 
-    /// The pull request as its page reads it, for a reader with `permission`.
-    pub(super) fn json(&self, pull: &Issue, permission: Permission) -> anyhow::Result<Value> {
+    /// The pull request as its page reads it, for `reader` with `permission`.
+    pub(super) fn json(
+        &self,
+        pull: &Issue,
+        permission: Permission,
+        reader: &Caller,
+    ) -> anyhow::Result<Value> {
         let store = self.state.store();
         let standing = self.standing(pull)?;
+        let changed_files = self.changed_files(&standing)?;
+        let auto_merge = self.auto_merge_json(pull, &standing)?;
         let reviewers = self.reviewers(pull)?;
         let worktree = match pull.head_branch().as_deref() {
             Some(branch) => Views::worktree(&store.worktrees(self.repo.id())?, Some(branch)),
@@ -127,8 +152,11 @@ impl Pulls<'_> {
             .standing(standing)
             .reviewers(reviewers)
             .worktree(worktree)
+            .auto_merge(auto_merge)
+            .closes(self.closes(pull, reader)?)
             .comments(store.comments(pull.id())?.len())
             .review_comments(store.review_comments(pull.id())?.len())
+            .changed_files(changed_files)
             .permission(permission)
             .done();
         let base = api::base(self.state);

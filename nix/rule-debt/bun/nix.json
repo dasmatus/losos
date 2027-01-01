@@ -2,9 +2,6 @@
   "nix/STORE-QUADLETS.md": {
     "em-dash": 1
   },
-  "nix/bend.nix": {
-    "em-dash": 4
-  },
   "nix/disk-images.nix": {
     "em-dash": 25
   },
@@ -15,13 +12,10 @@
     "em-dash": 1
   },
   "nix/options-doc.nix": {
-    "em-dash": 4
+    "em-dash": 3
   },
   "nix/packages.nix": {
     "em-dash": 19
-  },
-  "nix/sign-iso.ts": {
-    "em-dash": 1
   },
   "nix/traefik-ech.nix": {
     "em-dash": 3

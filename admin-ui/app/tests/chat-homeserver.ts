@@ -61,7 +61,7 @@ export const sync = {
   rooms: {
     join: {
       [Id.Budget]: room("Budget", [...roots, ...replies]),
-      [Id.Holiday]: room("Holiday", [said("$h", "Somewhere with a lake.")]),
+      [Id.Holiday]: room("Holiday", [said("$h", `Somewhere with a lake: https://map.example/#${"lake".repeat(60)}`)]),
       [Id.Direct]: room(null, [said("$d", "Hi Eva")]),
       [Id.Space]: space,
     },
@@ -73,14 +73,22 @@ export const sync = {
 const json = (route: Route, body: unknown, status = 200): Promise<void> =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-function answer(path: string): unknown {
+/** The filter the client made, as a homeserver keeps it. */
+let filter: unknown = {};
+
+function answer(path: string, body: string | null): unknown {
   if (path === "/_matrix/client/versions") return { versions: ["v1.1", "v1.11"], unstable_features: {} };
   if (path.endsWith("/account/whoami")) return { user_id: Id.Me, device_id: "LAYOUT" };
-  if (path.endsWith("/filter")) return { filter_id: "1" };
+  if (path.endsWith("/filter")) {
+    filter = JSON.parse(body ?? "{}");
+    return { filter_id: "1" };
+  }
+  if (path.endsWith("/filter/1")) return filter;
   if (path.endsWith("/pushrules/")) return { global: { override: [], underride: [], sender: [], room: [], content: [] } };
   if (path.endsWith("/capabilities")) return { capabilities: {} };
   if (path.endsWith("/keys/upload")) return { one_time_key_counts: { signed_curve25519: 50 } };
-  if (path.endsWith("/keys/query")) return { device_keys: {}, failures: {} };
+  // The page asks whether this one device is known; the client, for everyone's.
+  if (path.endsWith("/keys/query")) return { device_keys: body?.includes('["LAYOUT"]') ? { [Id.Me]: { LAYOUT: {} } } : {}, failures: {} };
   if (path.endsWith("/messages")) return { chunk: [], start: "p" };
   if (path.endsWith("/members")) return { chunk: [] };
   const thread = /\/relations\/([^/]+)/.exec(path);
@@ -107,7 +115,7 @@ export async function chatBox(page: Page): Promise<void> {
     const url = new URL(route.request().url());
     if (!url.pathname.endsWith("/sync")) {
       const missing = /\/(room_keys\/version|account_data\/)/.test(url.pathname);
-      return missing ? json(route, { errcode: "M_NOT_FOUND", error: "none" }, 404) : json(route, answer(url.pathname));
+      return missing ? json(route, { errcode: "M_NOT_FOUND", error: "none" }, 404) : json(route, answer(url.pathname, route.request().postData()));
     }
     if (url.searchParams.get("since") === null) return json(route, sync);
     // The long poll: nothing new, after a while.

@@ -12,7 +12,6 @@
 
 import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { applyFormat, DASH } from "../format";
 import type { NumberData, Tone } from "../types";
 
@@ -32,10 +31,7 @@ export function NumberView({ data }: { data: NumberData }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span
-          className={cn(
-            "numeric text-[34px] leading-none font-semibold tracking-tight",
-            data.value === null ? "text-faint" : "text-ink",
-          )}
+          className="numeric text-[34px] leading-none font-semibold tracking-tight text-ink"
         >
           {text}
         </span>
@@ -45,7 +41,7 @@ export function NumberView({ data }: { data: NumberData }) {
       </div>
 
       {data.caption !== undefined && (
-        <p className="text-[12.5px] leading-snug text-muted">{data.caption}</p>
+        <p className="text-[12.5px] leading-snug text-ink">{data.caption}</p>
       )}
 
       {data.trend !== undefined && data.trend.length > 1 && <Sparkline values={data.trend} />}

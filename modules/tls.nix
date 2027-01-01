@@ -64,53 +64,55 @@ in
       description = "Generate the appliance's self-signed TLS certificate";
       wantedBy = [ "multi-user.target" ];
       before = [ "nginx.service" ];
-      # ConditionPathExists=! makes this a no-op on every boot after the first.
-      # The certificate must be stable: the owner trusted *this* one on their
-      # devices, and silently minting a new one would break every client with no
-      # way to say why.
-      unitConfig.ConditionPathExists = "!${cert}";
+      # Every start checks the pair and keeps a usable one: the certificate
+      # must be stable, because the owner trusted *this* one. A power cut
+      # mid-write used to leave an empty pair that existence kept forever.
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         UMask = "0077";
       };
-      path = [
-        pkgs.openssl
-        pkgs.coreutils
-      ];
+      path = [ pkgs.openssl pkgs.coreutils ];
       script = ''
         set -eu
-        # 0750 root:${nginxGroup} — nginx must be able to traverse in, and
-        # nobody else has any business here.
+        # 0750 root:${nginxGroup} — nginx traverses in; nobody else needs to.
         install -d -m 0750 -o root -g ${nginxGroup} ${dir}
-
-        # -addext subjectAltName is the load-bearing flag. Every browser
-        # released this decade ignores the Common Name entirely and matches the
-        # SAN, so a certificate with only a CN is one that fails to validate
-        # while looking perfectly correct in the output of `openssl x509`.
-        #
-        # DNS:${fqdn} is the name the appliance is reached by. localhost and
-        # 127.0.0.1 are there so anything on the box — a health check, a VM test
-        # — can use the same certificate rather than needing -k.
+        # Key 0640 root:${nginxGroup}, not 0600: nginx runs as that user.
+        fixperms() {
+          chown root:${nginxGroup} ${key} ${cert}
+          chmod 0640 ${key}
+          chmod 0644 ${cert}
+        }
+        usable() {
+          [ -s ${cert} ] && [ -s ${key} ] || return 1
+          openssl x509 -in ${cert} -noout -checkend 0 2>/dev/null || return 1
+          [ "$(openssl x509 -in ${cert} -pubkey -noout 2>/dev/null)" = \
+            "$(openssl pkey -in ${key} -pubout 2>/dev/null)" ]
+        }
+        if usable; then
+          fixperms
+          exit 0
+        fi
+        # Made beside the pair, synced, then moved over it: a power cut
+        # leaves the old pair or none. The SAN carries the names browsers
+        # match; localhost/127.0.0.1 let the box itself use the certificate.
+        tmpCert=${dir}/.cert.tmp
+        tmpKey=${dir}/.key.tmp
+        rm -f "$tmpCert" "$tmpKey"
         openssl req -x509 -newkey rsa:4096 -sha256 \
-          -days ${toString cfg.validityDays} \
-          -nodes \
-          -keyout ${key} \
-          -out ${cert} \
+          -days ${toString cfg.validityDays} -nodes \
+          -keyout "$tmpKey" -out "$tmpCert" \
           -subj "/CN=${fqdn}/O=losos" \
           -addext "subjectAltName=DNS:${fqdn},DNS:${hostName},DNS:localhost,IP:127.0.0.1" \
           -addext "basicConstraints=critical,CA:TRUE" \
           -addext "keyUsage=critical,digitalSignature,keyCertSign"
-
-        # 0640 root:${nginxGroup}, not 0600 root. NixOS does not run nginx as
-        # root and drop privileges — the whole unit runs as the nginx user, with
-        # CAP_NET_BIND_SERVICE for the low ports — so a root-only key is one
-        # nginx cannot load.
-        chown root:${nginxGroup} ${key} ${cert}
-        chmod 0640 ${key}
-        # The certificate is public by definition, and the wizard hands it to
-        # the owner to trust.
-        chmod 0644 ${cert}
+        chown root:${nginxGroup} "$tmpKey" "$tmpCert"
+        chmod 0640 "$tmpKey"
+        chmod 0644 "$tmpCert"
+        sync "$tmpKey" "$tmpCert"
+        mv -f "$tmpKey" ${key}
+        mv -f "$tmpCert" ${cert}
+        sync
       '';
     };
 

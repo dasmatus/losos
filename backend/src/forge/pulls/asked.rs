@@ -69,6 +69,16 @@ impl<'a> Asked<'a> {
         need_person(&self.caller)
     }
 
+    /// Who asks, when they may merge here.
+    pub(super) fn merger(&self) -> Result<&User, Fail> {
+        let user = self.person()?;
+        let access = self.state.store().access_of(&self.caller, &self.repo)?;
+        if self.permission < Permission::Write || access < Permission::Write {
+            return Err(Rights::cannot_merge().into());
+        }
+        Ok(user)
+    }
+
     pub(super) fn rights<'p>(&self, person: &'p User) -> Rights<'p> {
         Rights::new(person.login(), self.permission)
     }
@@ -87,7 +97,7 @@ impl<'a> Asked<'a> {
 
     /// The answer that shows `pull` to the caller.
     pub(super) fn shown(&self, pull: &Issue) -> Answer {
-        let page = self.pulls().json(pull, self.permission)?;
+        let page = self.pulls().json(pull, self.permission, &self.caller)?;
         Ok(HttpResponse::Ok().json(page))
     }
 }

@@ -39,10 +39,13 @@ pub mod events;
 pub mod fail;
 pub mod gitcmd;
 mod graph;
+mod importing;
 pub mod internal;
 pub mod matrix;
+mod outside;
 #[cfg(test)]
 mod path_tests;
+mod pictures;
 pub mod pulls;
 pub mod reviewer;
 pub mod seed;
@@ -56,6 +59,7 @@ pub mod transport;
 pub mod wiki;
 pub mod worktrees;
 
+pub use outside::{Outside, Programs};
 use std::path::{Path, PathBuf};
 
 /// How one `losos-repos` process is set up, from its command line.
@@ -83,6 +87,8 @@ pub struct Config {
     base_path: String,
     /// How people from other boxes are vouched for.
     matrix: matrix::MatrixConfig,
+    /// What reads other sites for this server.
+    outside: Outside,
 }
 
 impl Config {
@@ -92,6 +98,17 @@ impl Config {
 
     pub(crate) fn database(&self) -> PathBuf {
         self.state_dir.join("git.db")
+    }
+
+    /// The files sent with issues, each named by its id.
+    pub(crate) fn issue_files(&self) -> PathBuf {
+        self.state_dir.join("issue-files")
+    }
+
+    /// The folders the server writes to, made before it answers anyone.
+    pub(crate) fn make_folders(&self) -> std::io::Result<()> {
+        std::fs::create_dir_all(self.repositories())?;
+        std::fs::create_dir_all(self.issue_files())
     }
 
     /// The token that makes a caller the site administrator, written on the

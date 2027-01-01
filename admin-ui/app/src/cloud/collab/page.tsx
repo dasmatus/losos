@@ -3,22 +3,25 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
+import { Hint } from "@/components/hint";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, StatusDot, type DotState } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
-import { getProfile, type Profile } from "@/lib/api";
 import { fileAssist } from "@/lib/code-help/blocks";
 import { getLocale, type MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { CloudError, isAbort } from "../api";
+import { CloudError } from "../api";
 import { MeshShareDialog } from "../mesh/share-dialog";
-import { collab, mesh, type DocMeta } from "./api";
-import { CollabEditor, type Connection, type Edited, type Presence } from "./editor";
+import { document } from "../questions";
+import { useRead } from "../reading";
+import { mesh, type DocMeta } from "./api";
+import { CollabEditor, type Edited, type Presence } from "./editor";
 import { Faces } from "./faces";
 import { fileSurface } from "./language";
-import { accentFor, boxOf, nameOf } from "./people";
+import { useMyself } from "./myself";
+import { boxOf } from "./people";
+import { joinRoom, useRoom, type Connection } from "./room";
 import { ArrowLeft, Download, Share } from "@keyline-icons/react";
 
 /* /cloud/edit/<file>[?share=<id>]: a text file edited together. Its name,
@@ -58,93 +61,63 @@ function when(at: number, now: number): string {
 }
 
 export function EditPage() {
-  const t = useT();
-  useLocale();
   const params = useParams();
   const [search] = useSearchParams();
   const file = Number(params["file"]);
   const share = search.get("share") ?? undefined;
-  const [meta, setMeta] = React.useState<DocMeta | null>(null);
-  const [error, setError] = React.useState<unknown>(null);
-  const [connection, setConnection] = React.useState<Connection>("connecting");
+  if (!Number.isSafeInteger(file)) return <Unavailable error={null} share={share} />;
+  return <Shared key={`${file} ${share ?? ""}`} file={file} share={share} />;
+}
+
+function Shared({ file, share }: { file: number; share: string | undefined }) {
+  // The text comes while the box says what the file is.
+  React.useState(() => joinRoom(file, share));
+  const { value: meta, error, again } = useRead(document(file, share));
+
+  // Whether the owner's box is reachable from here changes on its own.
+  const remote = meta?.remote === true;
+  React.useEffect(() => {
+    if (!remote) return;
+    const timer = window.setInterval(() => void again(), 8000);
+    return () => window.clearInterval(timer);
+  }, [remote, again]);
+
+  useDocumentTitle(meta === null ? null : `${meta.name} · LosOS Cloud`);
+  if (meta === null) return <Unavailable error={error} share={share} />;
+  return <Together file={file} share={share} meta={meta} />;
+}
+
+function Unavailable({ error, share }: { error: unknown; share: string | undefined }) {
+  const t = useT();
+  return (
+    <Empty className="mx-auto mt-6 min-h-72 max-w-xl">
+      <EmptyHeader>
+        <EmptyTitle>{t("collab.error.title")}</EmptyTitle>
+        <EmptyDescription>{t(errorKey(error), { box: t("collab.status.offline") })}</EmptyDescription>
+      </EmptyHeader>
+      <Button variant="outline" onClick={() => history.back()}>
+        <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        {share === undefined ? t("collab.back.files") : t("collab.back.shared")}
+      </Button>
+    </Empty>
+  );
+}
+
+function Together({ file, share, meta }: { file: number; share: string | undefined; meta: DocMeta }) {
+  const t = useT();
+  useLocale();
+  const room = useRoom(file, share);
+  const me = useMyself(meta.me);
+  const [connection, setConnection] = React.useState<Connection>(room.connection);
   const [people, setPeople] = React.useState<Presence[]>([]);
   const [edited, setEdited] = React.useState<Edited | null>(null);
   const [sharing, setSharing] = React.useState(false);
   const [now, setNow] = React.useState(() => Date.now());
 
   React.useEffect(() => {
-    const controller = new AbortController();
-    setMeta(null);
-    setError(null);
-    collab.doc(file, share, controller.signal).then(setMeta, (err: unknown) => {
-      if (!isAbort(err)) setError(err);
-    });
-    return () => controller.abort();
-  }, [file, share]);
-
-  // Whether the owner's box is reachable from here changes on its own.
-  React.useEffect(() => {
-    if (meta === null || !meta.remote) return;
-    const timer = window.setInterval(() => {
-      collab.doc(file, share).then(setMeta, () => {});
-    }, 8000);
-    return () => window.clearInterval(timer);
-  }, [meta?.remote, file, share]);
-
-  React.useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 20_000);
     return () => window.clearInterval(timer);
   }, []);
-
-  useDocumentTitle(meta === null ? null : `${meta.name} · LosOS Cloud`);
-
-  // This person's colour and picture from their profile on this box; until
-  // it answers, the colour their name gives.
-  const login = meta === null ? null : nameOf(meta.me.address);
-  const [profile, setProfile] = React.useState<Profile | null>(null);
-  React.useEffect(() => {
-    if (login === null) return;
-    const ac = new AbortController();
-    getProfile(login, { signal: ac.signal }).then(setProfile, () => {});
-    return () => ac.abort();
-  }, [login]);
-
-  const me = React.useMemo(
-    () =>
-      meta === null
-        ? null
-        : {
-            ...meta.me,
-            accent: profile?.accent ?? accentFor(nameOf(meta.me.address)),
-            picture: profile?.picture ?? null,
-          },
-    [meta?.me.name, meta?.me.address, profile?.accent, profile?.picture],
-  );
-
-  if (!Number.isSafeInteger(file) || error !== null) {
-    const box = meta?.box ?? "";
-    return (
-      <Empty className="mx-auto mt-6 min-h-72 max-w-xl">
-        <EmptyHeader>
-          <EmptyTitle>{t("collab.error.title")}</EmptyTitle>
-          <EmptyDescription>{t(errorKey(error), { box: box || t("collab.status.offline") })}</EmptyDescription>
-        </EmptyHeader>
-        <Button variant="outline" onClick={() => history.back()}>
-          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {share === undefined ? t("collab.back.files") : t("collab.back.shared")}
-        </Button>
-      </Empty>
-    );
-  }
-
-  if (meta === null || me === null) {
-    return (
-      <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
-        <Spinner size={16} />
-        {t("collab.loading")}
-      </div>
-    );
-  }
 
   const readOnly = meta.perm !== "edit";
   const here = boxOf(meta.me.address);
@@ -163,8 +136,8 @@ export function EditPage() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4" data-collab-page>
       <Link
-        to={meta.remote ? "/shared" : "/files"}
-        className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        to={meta.remote ? "/cloud/shared" : "/cloud/files"}
+        className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
         <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {meta.remote ? t("collab.back.shared") : t("collab.back.files")}
@@ -172,12 +145,11 @@ export function EditPage() {
 
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight" data-doc-name>
-            {meta.name}
-          </h1>
-          <p className="text-[13px] text-muted">
-            {meta.remote ? t("collab.where.remote", { owner, box: meta.box }) : t("collab.where.here", { box: meta.box })}
-          </p>
+          <Hint text={meta.remote ? t("collab.where.remote", { owner, box: meta.box }) : t("collab.where.here", { box: meta.box })}>
+            <h1 className="truncate text-xl font-semibold tracking-tight" data-doc-name>
+              {meta.name}
+            </h1>
+          </Hint>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Faces people={people} me={meta.me.address} />
@@ -216,9 +188,7 @@ export function EditPage() {
       ) : null}
 
       <CollabEditor
-        key={`${file}:${share ?? ""}`}
-        file={file}
-        {...(share !== undefined ? { share } : {})}
+        room={room}
         me={me} readOnly={readOnly}
         label={t("collab.label", { name: meta.name })}
         look={fileSurface(meta.name)}
@@ -228,7 +198,7 @@ export function EditPage() {
         extensions={fileAssist(meta.name)}
       />
 
-      <p className="min-h-5 text-[12.5px] text-muted" data-edited>
+      <p className="min-h-5 text-[12.5px] text-ink" data-edited>
         {edited !== null && t("collab.edited", { name: edited.name, box: boxOf(edited.address), when: ago })}
       </p>
 

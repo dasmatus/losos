@@ -128,4 +128,7 @@ states! {
     SignIn = "sign-in",
     Sent = "sent",
     Cancelling = "cancelling",
+
+    /// An app or a service on its way off the box.
+    Removing = "removing",
 }

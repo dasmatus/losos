@@ -1,4 +1,6 @@
 import * as React from "react";
+import { readCards, useCard } from "@/home/load";
+import { Reading } from "@/home/reading";
 import { AppGrid } from "@/components/AppGrid";
 import { repos } from "@/graph/repos";
 import { useWaitGame } from "@/components/play-while-waiting";
@@ -8,9 +10,6 @@ import { useBoxHealth, useBoxName, type BoxHealth } from "@/lib/box-status";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
-  getSettings,
-  getStorage,
-  getState,
   createStatusPoller,
   hasToken,
   subscribeAuth,
@@ -32,6 +31,7 @@ import {
   type Availabilities,
 } from "@/lib/apps";
 import { useT } from "@/lib/i18n-react";
+import { Hint } from "@/components/hint";
 import { cn, setCssVar } from "@/lib/utils";
 import { Page, type BlockMap } from "@/pages/page";
 import { deskBlocks } from "@/home/blocks";
@@ -91,6 +91,9 @@ export interface HomeProps {
    * honestly say today. */
   storage?: HomeStorage | null;
 }
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = readCards;
 
 // ── The screen ────────────────────────────────────────────────────────────
 
@@ -244,7 +247,7 @@ function ApplyingChange({ status, offer }: { status: StatusResponse; offer: Reac
       </AlertTitle>
       <AlertDescription>
         {status.message !== "" && (
-          <p className="w-full truncate text-[12px] text-muted">{status.message}</p>
+          <p className="w-full truncate text-[12px] text-ink">{status.message}</p>
         )}
         <Progress className="mt-1.5" value={null} label={t("home.applying.short")} />
       </AlertDescription>
@@ -274,6 +277,7 @@ type Lending = "off" | "waiting" | "lent";
 function StorageStrip({ lending, storage }: { lending: Lending; storage: HomeStorage | null }) {
   const t = useT();
   const sharing = lending === "lent";
+  const stays = t(sharing ? "home.storage.sharing" : lending === "waiting" ? "home.storage.waiting" : "home.storage.local");
   const measured = readStorage(storage, sharing);
   const usedPercent = measured === null ? null : measured.usedPercent;
   const lentPercent = measured === null ? null : measured.lentPercent;
@@ -330,23 +334,25 @@ function StorageStrip({ lending, storage }: { lending: Lending; storage: HomeSto
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-        <span className="inline-flex items-center gap-1.5 text-muted">
-          <span className="inline-block size-2.5 shrink-0 rounded-[3px] bg-accent" aria-hidden="true" />
-          {t("home.storage.onThisBox")}
-          {measured !== null && (
-            <span className="numeric text-faint">{formatBytes(measured.usedBytes)}</span>
-          )}
-        </span>
+        <Hint text={stays}>
+          <span className="inline-flex items-center gap-1.5 text-ink">
+            <span className="inline-block size-2.5 shrink-0 rounded-[3px] bg-accent" aria-hidden="true" />
+            {t("home.storage.onThisBox")}
+            {measured !== null && (
+              <span className="numeric">{formatBytes(measured.usedBytes)}</span>
+            )}
+          </span>
+        </Hint>
 
         {sharing && (
-          <span className="inline-flex items-center gap-1.5 text-muted">
+          <span className="inline-flex items-center gap-1.5 text-ink">
             <span
               className="hatched-solid inline-block size-2.5 shrink-0 rounded-[3px]"
               aria-hidden="true"
             />
             {t("home.storage.lent")}
             {measured !== null && measured.lentBytes !== null && (
-              <span className="numeric text-faint">{formatBytes(measured.lentBytes)}</span>
+              <span className="numeric">{formatBytes(measured.lentBytes)}</span>
             )}
           </span>
         )}
@@ -354,24 +360,16 @@ function StorageStrip({ lending, storage }: { lending: Lending; storage: HomeSto
         {/* The empty tail of the bar, named. Without this the track just stops
             somewhere and nothing says what the rest of it is. */}
         {measured !== null && measured.freeBytes > 0 && (
-          <span className="inline-flex items-center gap-1.5 text-muted">
+          <span className="inline-flex items-center gap-1.5 text-ink">
             <span
               className="inline-block size-2.5 shrink-0 rounded-[3px] bg-sunk ring-1 ring-line ring-inset"
               aria-hidden="true"
             />
             {t("home.storage.roomLeft")}
-            <span className="numeric text-faint">{formatBytes(measured.freeBytes)}</span>
+            <span className="numeric">{formatBytes(measured.freeBytes)}</span>
           </span>
         )}
       </div>
-
-      <p className="text-[12px] text-faint">
-        {lending === "lent"
-          ? t("home.storage.sharing")
-          : lending === "waiting"
-            ? t("home.storage.waiting")
-            : t("home.storage.local")}
-      </p>
     </div>
   );
 }
@@ -474,19 +472,10 @@ function buildFacts({
  * through LosOS Login; anything else (the spare key, no tracker) is no
  * line at all. */
 function useAssignedIssues(ask: boolean): number | null {
-  const [count, setCount] = React.useState<number | null>(null);
-  React.useEffect(() => {
-    if (!ask) return;
-    const controller = new AbortController();
-    void repos
-      .run<{ trackerHome: { assigned?: unknown } }>("{ trackerHome { assigned } }", {}, { signal: controller.signal, sessionOnly: true })
-      .then(({ trackerHome: { assigned } }) => {
-        if (typeof assigned === "number") setCount(assigned);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [ask]);
-  return count;
+  return useCard("assigned", ask, async () => {
+    const { trackerHome } = await repos.run<{ trackerHome: { assigned?: unknown } }>("{ trackerHome { assigned } }", {}, { sessionOnly: true });
+    return typeof trackerHome.assigned === "number" ? trackerHome.assigned : null;
+  });
 }
 
 // ── What the box says about itself ────────────────────────────────────────
@@ -502,51 +491,21 @@ function useBoxFacts(signedIn: boolean): {
   status: StatusResponse | null;
   measured: HomeStorage | null;
 } {
-  const [settings, setSettings] = React.useState<SettingsResponse | null>(null);
-  const [boxState, setBoxState] = React.useState<StateResponse | null>(null);
+  /* A 401 has already dropped the token and the shell will ask again; any
+   * other refusal leaves the page on what it can say without a key. */
+  const box = useCard("box", signedIn, Reading.box);
+  // The box's df reading, on its own: one that cannot measure itself still
+  // shows everything else.
+  const measured = useCard("disk", signedIn, Reading.disk);
   const [status, setStatus] = React.useState<StatusResponse | null>(null);
-  const [measured, setMeasured] = React.useState<HomeStorage | null>(null);
 
   React.useEffect(() => {
     if (!signedIn) {
-      setSettings(null);
-      setBoxState(null);
       setStatus(null);
-      setMeasured(null);
       return;
     }
 
     let live = true;
-    const controller = new AbortController();
-
-    void (async () => {
-      try {
-        const [next, mode] = await Promise.all([
-          getSettings({ signal: controller.signal }),
-          getState({ signal: controller.signal }),
-        ]);
-        if (!live) return;
-        setSettings(next);
-        setBoxState(mode);
-      } catch {
-        /* A 401 has already dropped the token and the shell will re-prompt;
-         * anything else leaves the page on what it could render without a
-         * key, which is most of it. */
-      }
-    })();
-
-    /* The box's df reading (GET /api/storage), on its own so a box that
-     * cannot measure itself still shows everything else. */
-    void (async () => {
-      try {
-        const disk = await getStorage({ signal: controller.signal });
-        if (!live || disk.usedBytes === null || disk.totalBytes === null) return;
-        setMeasured({ usedBytes: disk.usedBytes, totalBytes: disk.totalBytes });
-      } catch {
-        /* no reading: the strip claims no amounts */
-      }
-    })();
-
     const poller = createStatusPoller({
       periodMs: IDLE_STATUS_PERIOD_MS,
       onStatus: (next) => {
@@ -562,12 +521,11 @@ function useBoxFacts(signedIn: boolean): {
 
     return () => {
       live = false;
-      controller.abort();
       poller.stop();
     };
   }, [signedIn]);
 
-  return { settings, boxState, status, measured };
+  return { settings: box?.settings ?? null, boxState: box?.boxState ?? null, status, measured };
 }
 
 // ── Which apps are actually there ─────────────────────────────────────────

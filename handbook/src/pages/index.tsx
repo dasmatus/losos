@@ -1,7 +1,10 @@
 import React, {type ReactNode} from 'react';
 import {translate} from '@docusaurus/Translate';
 import Layout from '@theme/Layout';
+import {GetApp} from '@/components/get-app';
+import {useT} from '@/lib/i18n-react';
 import {Requirements, Soon, styles} from '@site/src/components/home';
+import {AppNeedsBox} from '@site/src/components/home/iso';
 import {Closing} from '@site/src/components/lander/closing';
 import {Delta} from '@site/src/components/lander/delta';
 import palette from '@site/src/components/lander/palette.module.css';
@@ -13,6 +16,7 @@ import {Screens} from '@site/src/components/lander/screens';
  * turns src/pages off for the box's own copy, whose root stays Welcome).
  * Every claim is one the handbook makes in more words. */
 export default function Home(): ReactNode {
+  const t = useT();
   return (
     <Layout
       title={translate({id: 'losos.home.pageTitle', message: 'A box for your files that looks after itself'})}
@@ -28,6 +32,11 @@ export default function Home(): ReactNode {
         <div className={styles.page}>
           <Soon />
           <Requirements />
+          <section className={styles.section} id="app">
+            <h2 className={styles.sectionTitle}>{t('getApp.title')}</h2>
+            <AppNeedsBox />
+            <GetApp />
+          </section>
         </div>
         <Closing />
       </main>

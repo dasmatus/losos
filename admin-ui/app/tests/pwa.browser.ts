@@ -88,17 +88,17 @@ await check('the lazy chunk of the open page is kept, and that page draws offlin
   await page.locator('[data-testid="desktop"]').waitFor();
   await swReady(page);
   let kept = false;
-  for (let i = 0; i < 40 && !kept; i++) {
+  // Home needs the chunks it shares, and the worker keeps them one by one.
+  for (let i = 0; i < 80 && !kept; i++) {
     kept = await page.evaluate(async () => {
-      for (const n of await caches.keys()) {
-        const keys = await (await caches.open(n)).keys();
-        if (keys.some((k) => /\/assets\/Home-[^/]+\.js$/.test(new URL(k.url).pathname))) return true;
-      }
-      return false;
+      const loaded = performance.getEntriesByType('resource').map((entry) => new URL(entry.name).pathname);
+      const chunks = loaded.filter((path) => /^\/assets\/.+\.(js|css)$/.test(path));
+      const found = await Promise.all(chunks.map((path) => caches.match(path)));
+      return chunks.some((path) => /\/Home-[^/]+\.js$/.test(path)) && found.every((hit) => hit !== undefined);
     });
     if (!kept) await page.waitForTimeout(250);
   }
-  assert.ok(kept, 'the Home chunk is kept in the shell cache');
+  assert.ok(kept, 'the Home chunk and what it needs are kept in the shell cache');
   await context.setOffline(true);
   await page.reload();
   await page.locator('[data-testid="offline-banner"]').waitFor();
@@ -122,14 +122,14 @@ await check('offline mode: someone signed in before gets the shell, not the sign
   await context.close();
 });
 
-await check('offline without anyone remembered shows no offline mode', async () => {
+await check('offline without anyone remembered asks for a sign-in and names nobody', async () => {
   const { context, page } = await open();
   await page.evaluate(() => window.localStorage.removeItem('losos.offline.who'));
   await page.unroute('**/api/me');
   await context.setOffline(true);
   await page.reload().catch(() => undefined);
-  await page.waitForTimeout(1500);
-  assert.equal(await page.locator('[data-testid="desktop"]').count(), 0);
+  await page.locator('dialog[open]').waitFor();
+  assert.equal(await page.getByText('Matus').count(), 0);
   await context.close();
 });
 

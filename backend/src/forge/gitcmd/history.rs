@@ -16,6 +16,26 @@ impl Git {
         Ok((code == 0).then(|| out.trim().to_string()))
     }
 
+    /// The one commit whose id starts with `start`.
+    pub(crate) fn commit_starting(
+        &self,
+        repo: &Path,
+        start: &str,
+    ) -> anyhow::Result<Option<String>> {
+        let (code, out, _) = self.run_status(repo, &Commit::starting_args(start))?;
+        let found = out.trim();
+        Ok((code == 0 && found.starts_with(start)).then(|| found.to_string()))
+    }
+
+    /// The first parent of `commit`, a whole id: what a merge stands on.
+    pub(crate) fn parent_of(&self, repo: &Path, commit: &str) -> anyhow::Result<Option<String>> {
+        let Some(args) = Commit::parent_args(commit) else {
+            return Ok(None);
+        };
+        let (code, out, _) = self.run_status(repo, &args)?;
+        Ok((code == 0).then(|| out.trim().to_string()))
+    }
+
     pub(crate) fn merge_base(
         &self,
         repo: &Path,
@@ -76,6 +96,31 @@ impl Git {
         let counts = self.run(repo, &DiffPart::Counts.args(from, to))?;
         let patch = self.run(repo, &DiffPart::Patch.args(from, to))?;
         Ok(FileDiff::from_git(&names, &counts, &patch))
+    }
+
+    /// How many files differ between two commits; a renamed one is one.
+    pub(crate) fn changed_count(&self, repo: &Path, from: &str, to: &str) -> anyhow::Result<usize> {
+        let names = self.run(repo, &DiffPart::Names.args(from, to))?;
+        Ok(FileDiff::from_git(&names, "", "").len())
+    }
+
+    /// The files that differ between two commits; a renamed one is there
+    /// under both of its names.
+    pub(crate) fn changed_paths(
+        &self,
+        repo: &Path,
+        from: &str,
+        to: &str,
+    ) -> anyhow::Result<Vec<String>> {
+        let names = self.run(repo, &DiffPart::Names.args(from, to))?;
+        let mut paths = Vec::new();
+        for file in FileDiff::from_git(&names, "", "") {
+            if file.status() == "renamed" {
+                paths.extend(file.old_path().clone());
+            }
+            paths.push(file.path().clone());
+        }
+        Ok(paths)
     }
 
     /// Lines of `commit` holding `needle`, any case, as plain text (no

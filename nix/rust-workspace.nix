@@ -16,7 +16,6 @@ let
     "edge/graph"
     "edge/registrar"
     "edge/vercel"
-    "tools/cargo-losos-rules"
     "tools/speedrun"
   ];
 in

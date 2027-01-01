@@ -4,6 +4,10 @@ sidebar_position: 1.6
 slug: /manual/offline-and-installing
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import {AppStores} from '@/components/get-app';
+
 # Offline und die Web-App installieren
 
 Die Web-App der Box lässt sich wie eine App auf deinem Computer oder Telefon
@@ -70,27 +74,32 @@ synchron.
 
 ## Die LosOS-App auf dem Computer \{#the-losos-app-on-a-computer}
 
-Jedes Release enthält die LosOS-App für Linux, Windows und Mac, auf der
-Release-Seite unter **Assets**.
+Unter Linux liegt die App im **Flatpak-Remote von LosOS**: Füge das Remote
+einmal hinzu, und die App installiert und aktualisiert sich wie jede andere
+Flatpak-App. Jedes Release enthält die LosOS-App für Linux, Windows und Mac
+auch auf der Release-Seite unter **Assets**.
 
-- **Linux.** Lade `losos-app-linux-x86_64-<version>.AppImage` herunter,
-  mach die Datei ausführbar (`chmod +x`) und starte sie. Alles, was sie
-  braucht, steckt in der Datei, also startet sie auf jedem 64-Bit-Linux mit
-  glibc 2.35 oder neuer (Ubuntu 22.04, Debian 12 und später), ohne dass du
-  etwas installierst. Wo FUSE fehlt, etwa in einem Container, starte sie
-  mit `--appimage-extract-and-run`.
-- **Windows.** Lade `losos-app-windows-x86_64-<version>.exe` herunter und
-  starte sie; installiert wird nichts. Sie ist noch nicht codesigniert:
-  Wenn SmartScreen sie stoppt, wähle **Weitere Informationen**, dann
-  **Trotzdem ausführen**.
-- **Mac.** Öffne `losos-app-macos-<version>.dmg` und zieh LosOS in den
-  Ordner Programme. Sie ist noch nicht notarisiert: Klicke beim ersten Mal
-  mit der rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal
-  **Öffnen**.
+<Tabs groupId="computer">
+<TabItem value="linux" label="Linux" default>
+
+<AppStores device="linux" />
+
+</TabItem>
+<TabItem value="windows" label="Windows">
+
+<AppStores device="windows" />
+
+</TabItem>
+<TabItem value="mac" label="Mac">
+
+<AppStores device="mac" />
+
+</TabItem>
+</Tabs>
 
 ### Den Computer aus der App einrichten \{#set-up-from-the-app}
 
-Unter 64-Bit-x86-Linux richtet die App auch `losos` ein, den
+Unter 64-Bit-x86-Linux richtet die App, außer als Flatpak, auch `losos` ein, den
 [Terminal-Client](terminal), und benutzt ihn für dich. Wähle deine Box,
 vergleiche ihr Zertifikat und melde dich einmal bei LosOS Login an. Die App
 hat dann:
@@ -122,13 +131,31 @@ dafür gibt es noch kein `losos`.
 
 ### Deine Dateien auf diesem Gerät \{#sync-with-the-app}
 
-**Dateien mit diesem Gerät abgleichen** unten in der Seitenleiste der App hält
+Öffne in der App **Einstellungen** > **Dein Konto** > **Dateien auf diesem
+Gerät** und wähle **Dateien mit diesem Gerät abgleichen**. Die App hält dann
 den Ordner `LosOS` in deinem Benutzerordner mit deinen Dateien in LosOS Cloud
 gleich, in beide Richtungen. Das geht unter Linux, Windows und auf dem Mac,
 beginnt nach jeder Anmeldung am Computer von selbst und läuft auch bei
-geschlossener App weiter. Die Seitenleiste zeigt den Stand, ein Klick darauf
-öffnet den Ordner, und **Abgleich beenden** hört auf und lässt die Dateien
-liegen.
+geschlossenem Fenster weiter. Das Flatpak nimmt stattdessen `LosOS boxes`.
+Dieselbe Stelle zeigt den Stand, ein Klick darauf öffnet den Ordner, und
+**Abgleich beenden** hört auf und lässt die Dateien liegen.
+
+Solange der Abgleich an ist, hat die App ein Symbol im Infobereich, auf dem Mac
+in der Menüleiste: aktuell, beim Abgleichen, angehalten oder durch einen Fehler
+gestoppt. Das Menü sagt, wie es um jede Box steht, und öffnet die App oder den
+abgeglichenen Ordner. Dort kannst du auch:
+
+- **Abgleich anhalten** und **Abgleich fortsetzen**, für alle Boxen zugleich.
+- **Nach dem Schließen des Fensters weiter abgleichen** ausschalten, was auch
+  unter **Dateien auf diesem Gerät** steht. Der Abgleich endet dann mit dem
+  Fenster, und die App startet nicht mehr bei der Anmeldung.
+- **Beenden und Abgleich stoppen**, bis du die App öffnest oder dich wieder am
+  Computer anmeldest.
+
+Unter Linux braucht das Symbol einen Desktop oder eine Leiste, die solche
+Symbole zeigt, etwa KDE Plasma oder Waybar; GNOME braucht die Erweiterung
+AppIndicator. Das Flatpak startet bei der Anmeldung nur dort, wo der Desktop das
+für Flatpaks unterstützt.
 
 Eine auf beiden Seiten geänderte Datei bleibt doppelt: die der Box unter ihrem
 Namen, deine unter einem Namen wie `notes (laptop 2026-12-22 16.30).md`. Eine
@@ -149,7 +176,7 @@ Jedes Gerät hat in LosOS Cloud unter **Geräte** einen Eintrag; wer ihn dort
 löscht, beendet den Abgleich. Dasselbe macht
 [`losos sync`](terminal#keep-a-folder-in-sync) im Terminal.
 
-![Die LosOS-App: die Fensterknöpfe oben rechts, der Stand des Abgleichs unten in der Seitenleiste.](@site/docs/img/app-sync.png)
+![Die LosOS-App: die Fensterknöpfe oben rechts, der Stand des Abgleichs unter Dateien auf diesem Gerät in den Einstellungen.](@site/docs/img/app-sync.png)
 
 ### Das Fenster der App \{#the-apps-window}
 
@@ -170,31 +197,46 @@ Die App richtet sich nach den Einstellungen deines Computers.
 
 ## Die LosOS-App auf dem Handy \{#the-losos-app-on-a-phone}
 
-Jedes Release enthält die LosOS-App für Android und für iPhone und iPad,
-auf der Release-Seite unter **Assets**.
+Auf Android liegt die App im **LosOS-Repository bei F-Droid**, und auf iPhone
+und iPad in der **LosOS-Quelle bei AltStore**, sodass jeder Store sie aktuell
+hält. Jedes Release enthält die LosOS-App für Android und für iPhone und
+iPad auch auf der Release-Seite unter **Assets**.
 
-- **Android.** Lade `losos-android-<version>.apk` herunter und öffne es.
-  Android fragt einmal, ob du Installationen aus deinem Browser oder
-  Dateimanager erlaubst.
-- **iPhone und iPad.** Die App ist nicht im App Store. Installiere
-  [AltStore](https://altstore.io) oder SideStore, füge die Quelle
-  `https://losos.dasmat.us/altstore.json` hinzu und installiere daraus
-  **LosOS**. AltStore signiert die App auf deinem Handy mit deiner eigenen
-  Apple-ID und hält sie aus derselben Quelle aktuell. Mit einer kostenlosen
-  Apple-ID muss AltStore die App alle sieben Tage erneuern; das macht es
-  selbst, solange dein Computer mit AltServer im selben Netz ist.
+<Tabs groupId="phone">
+<TabItem value="android" label="Android" default>
+
+<AppStores device="android" />
+
+</TabItem>
+<TabItem value="apple" label="iPhone und iPad">
+
+<AppStores device="apple" />
+
+</TabItem>
+</Tabs>
+
+AltStore PAL kann die LosOS-App nicht installieren. AltStore Classic (ab 2.2)
+und SideStore können es.
 
 Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
 Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in
-der Weboberfläche der Box, bevor du **Sie stimmen überein** wählst.
+der Weboberfläche der Box, bevor du **Ja, denselben** wählst.
 
-**Dateien mit diesem Gerät abgleichen** steht auch auf dem Handy in der
-Seitenleiste.
+**Dateien mit diesem Gerät abgleichen** steht auf dem Handy an derselben
+Stelle.
 
 - **Android.** Deine Dateien erscheinen auch in der Dateien-App und in der
   Dateiauswahl jeder App unter **LosOS**. Dort lassen sie sich öffnen, ändern,
-  hinzufügen und löschen. Solange der Abgleich läuft, zeigt Android eine
-  Benachrichtigung.
+  hinzufügen und löschen. Solange der Abgleich an ist, zeigt Android
+  seinen Stand in einer Benachrichtigung, auch bei geschlossener App, und du
+  kannst ihn dort anhalten.
 - **iPhone und iPad.** Deine Dateien liegen in der Dateien-App unter **Auf
-  meinem iPhone**, **LosOS**. Bei geschlossener App entscheidet iOS, wann
-  abgeglichen wird.
+  meinem iPhone**, **LosOS**. Mit **Im Hintergrund weiter abgleichen**
+  gleicht die App auch hinter anderen Apps ab, und eine Benachrichtigung zeigt
+  den Stand. Damit sie das darf, spielt sie Stille ab, was etwas Akku
+  verbraucht und deine Musik nicht anhält. Ohne die Einstellung wird ein großer
+  Kopiervorgang, den du gestartet hast, ab iOS 26 trotzdem im Hintergrund
+  fertig, und sonst entscheidet iOS, wann abgeglichen wird. Die Benachrichtigung
+  lässt sich in iOS wegwischen; bei der nächsten Änderung kommt sie wieder.
+  Schließt du die App im App-Umschalter, ruht der Abgleich, bis du sie wieder
+  öffnest.

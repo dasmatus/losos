@@ -2,27 +2,26 @@
 
 use super::{Asked, Pulls};
 use crate::forge::api::Answer;
-use crate::forge::db::{Issue, Permission, Repo, User};
+use crate::forge::db::{Issue, Repo, User};
 use crate::forge::fail::Fail;
 use crate::forge::gitcmd::Signature;
 use crate::forge::server::State;
 use actix_web::{web, HttpRequest, HttpResponse};
-use losos_forge_core::pulls::{
-    Branches, History, MergeAsk, MergeMessage, MergeStyle, Refusal, Rights,
-};
+use losos_forge_core::pulls::{Branches, History, MergeAsk, MergeMessage, MergeStyle, Refusal};
 use serde_json::json;
 
 /// One merge and everything it needs, run off the request thread.
-pub(super) struct Merging {
-    state: web::Data<State>,
-    repo: Repo,
-    pull: Issue,
-    user: User,
-    style: MergeStyle,
-    ask: MergeAsk,
+#[derive(losos_fields::Fields)]
+#[fields(new)]
+pub(super) struct Merging<'a> {
+    state: &'a State,
+    repo: &'a Repo,
+    pull: &'a Issue,
+    user: &'a User,
+    ask: &'a MergeAsk,
 }
 
-impl Merging {
+impl Merging<'_> {
     pub(super) async fn answer(
         req: HttpRequest,
         path: web::Path<(String, String, i64)>,
@@ -30,38 +29,52 @@ impl Merging {
         state: web::Data<State>,
     ) -> Answer {
         let asked = Asked::find(&req, &state, (&path.0, &path.1, path.2), true)?;
-        let user = asked.person()?;
-        if asked.permission() < Permission::Write
-            || state.store().access_of(asked.caller(), asked.repo())? < Permission::Write
-        {
-            return Err(Rights::cannot_merge().into());
-        }
-        let merging = Merging {
-            state: state.clone(),
-            repo: asked.repo().clone(),
-            pull: asked.pull().clone(),
-            user: user.clone(),
-            style: body.check(asked.pull())?,
-            ask: body.into_inner(),
-        };
-        let merged = web::block(move || merging.run())
-            .await
-            .map_err(|error| Fail::from(anyhow::anyhow!("{error}")))??;
+        let user = asked.merger()?;
+        body.check(asked.pull())?;
+        let merged = web::block({
+            let (repo, id, user) = (asked.repo().clone(), asked.pull().id(), user.clone());
+            let state = state.clone();
+            move || Self::now(&state, (&repo, id), &user, &body)
+        })
+        .await
+        .map_err(|error| Fail::from(anyhow::anyhow!("{error}")))??;
         let pull = asked.again()?;
-        asked.pulls().notify("merged", &pull, user.login());
-        let mut doc = asked.pulls().json(&pull, asked.permission())?;
+        let mut doc = asked
+            .pulls()
+            .json(&pull, asked.permission(), asked.caller())?;
         doc["sha"] = json!(merged);
         Ok(HttpResponse::Ok().json(doc))
     }
 
     fn pulls(&self) -> Pulls<'_> {
-        Pulls::new(&self.state, &self.repo)
+        Pulls::new(self.state, self.repo)
     }
 
-    /// The merge itself. Returns the base's new commit.
-    fn run(&self) -> Result<String, Fail> {
+    /// Pull request `id` as it is once it is its turn, merged as `user`
+    /// asked. Returns the base's new commit.
+    fn now(
+        state: &State,
+        (repo, id): (&Repo, i64),
+        user: &User,
+        ask: &MergeAsk,
+    ) -> Result<String, Fail> {
+        let store = state.store();
+        let gone = || Fail::not_found("pull request");
+        let turn = store.merging();
+        let pull = store.issue_by_id(id)?.ok_or_else(gone)?;
+        let merged = Merging::new(state, repo, &pull, user, ask).run()?;
+        drop(turn);
+        let pull = store.issue_by_id(id)?.ok_or_else(gone)?;
+        Pulls::new(state, repo).merged(&pull, user);
+        Ok(merged)
+    }
+
+    /// The merge itself, by whoever has the turn to. Returns the base's new
+    /// commit.
+    pub(super) fn run(&self) -> Result<String, Fail> {
+        let style = self.ask.check(self.pull)?;
         let (git, store, dir) = (self.state.git(), self.state.store(), self.pulls().dir());
-        let branches = Branches::of(&self.pull)?;
+        let branches = Branches::of(self.pull)?;
         let head = git
             .commit_of(&dir, branches.head())?
             .ok_or_else(Refusal::head_gone)?;
@@ -76,7 +89,7 @@ impl Merging {
             merged(&base)?;
             return Ok(base);
         }
-        let new = self.new_commit((&base, &head), branches)?;
+        let new = self.new_commit(style, (&base, &head), branches)?;
         git.move_branch(&dir, branches.base(), &new, &base)
             .map_err(|_| branches.base_moved())?;
         merged(&new)?;
@@ -89,7 +102,7 @@ impl Merging {
         tracing::info!(
             repo = format!("{}/{}", self.repo.owner(), self.repo.name()),
             number = self.pull.number(),
-            style = self.style.as_str(),
+            style = style.as_str(),
             by = self.user.login().as_str(),
             "merged"
         );
@@ -99,11 +112,12 @@ impl Merging {
     /// The commit the base moves to, as the style says.
     fn new_commit(
         &self,
+        style: MergeStyle,
         (base, head): (&str, &str),
         branches: Branches<'_>,
     ) -> Result<String, Fail> {
         let (git, dir) = (self.state.git(), self.pulls().dir());
-        if self.style == MergeStyle::FastForward {
+        if style == MergeStyle::FastForward {
             if !git.is_ancestor(&dir, base, head)? {
                 return Err(branches.cannot_fast_forward().into());
             }
@@ -111,9 +125,9 @@ impl Merging {
         }
         let merge = git.merge_tree(&dir, base, head)?;
         branches.agree(merge.conflicts())?;
-        let message = MergeMessage::new(&self.pull, self.ask.message().as_deref());
-        let who = Signature::of(&self.user);
-        let commit = if self.style == MergeStyle::Squash {
+        let message = MergeMessage::new(self.pull, self.ask.message().as_deref());
+        let who = Signature::of(self.user);
+        let commit = if style == MergeStyle::Squash {
             let commits = if message.asked().is_none() {
                 git.log(&dir, Some(base), head, History::longest())
                     .unwrap_or_default()

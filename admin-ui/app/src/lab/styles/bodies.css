@@ -38,7 +38,7 @@
 }
 .dg-device-text span,
 .dg-file span {
-  color: var(--muted);
+  color: var(--ink);
   font-size: 12px;
 }
 .dg-machine {

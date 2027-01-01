@@ -10,12 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import { Group, Row, RowText } from "@/screens/settings/rows";
 import { getMailFilters, putMailFilters, type MailFilter, type MailFilterField, type MailFolder } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
@@ -215,9 +216,7 @@ export function FiltersDialog({
           </Group>
         )}
         {problem !== null && (
-          <p role="alert" className="text-sm text-crit">
-            {problem}
-          </p>
+          <FieldError>{problem}</FieldError>
         )}
       </DialogBody>
       <DialogFooter>
@@ -331,7 +330,7 @@ function FilterEditor({
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
-                <span className="text-sm text-muted">{t("mail.filters.contains")}</span>
+                <span className="text-sm text-ink">{t("mail.filters.contains")}</span>
                 <Input
                   aria-label={t("mail.filters.value")}
                   value={c.value}
@@ -381,20 +380,16 @@ function FilterEditor({
                 ))}
               </NativeSelect>
             </Field>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={f.markRead} onChange={(e) => set({ markRead: e.target.checked })} className="size-4 accent-accent" />
+            <CheckboxLabel checked={f.markRead} onChange={(e) => set({ markRead: e.target.checked })}>
               {t("mail.filters.markRead")}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={f.flag} onChange={(e) => set({ flag: e.target.checked })} className="size-4 accent-accent" />
+            </CheckboxLabel>
+            <CheckboxLabel checked={f.flag} onChange={(e) => set({ flag: e.target.checked })}>
               {t("mail.filters.flag")}
-            </label>
-            {nothing && <p className="text-[12.5px] text-muted">{t("mail.filters.nothing")}</p>}
+            </CheckboxLabel>
+            {nothing && <p className="text-[12.5px] text-ink">{t("mail.filters.nothing")}</p>}
           </fieldset>
           {problem !== null && (
-            <p role="alert" className="text-sm text-crit">
-              {problem}
-            </p>
+            <FieldError>{problem}</FieldError>
           )}
         </DialogBody>
         <DialogFooter>

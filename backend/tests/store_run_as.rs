@@ -1,4 +1,4 @@
-//! The account a Docker Hub service runs as: the owner's by default,
+//! The account a service runs as: the owner's by default,
 //! `shared` and `kindashared` only while their side is open, anything else
 //! refused before a record is written.
 
@@ -109,7 +109,7 @@ fn the_open_accounts_follow_the_two_sides() {
 #[test]
 fn the_service_list_names_the_open_accounts() {
     let mut fake = box_sharing(true, true, false);
-    let list = store::Catalogue::services_with_accounts(&mut fake, store::Look::Now).unwrap();
+    let list = store::Catalogue::services_with_accounts(&mut fake).unwrap();
     let doc = serde_json::to_value(&list).unwrap();
     assert_eq!(doc["runAs"], json!(["notshared", "shared"]));
     assert_eq!(doc["kind"], "service");

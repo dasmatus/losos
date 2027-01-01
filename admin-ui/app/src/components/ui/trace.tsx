@@ -56,7 +56,7 @@ function TraceLine({
       data-slot="trace-line"
       data-status={status}
       className={cn(
-        "flex w-fit max-w-full min-w-0 items-center gap-2 text-sm text-muted transition-colors in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-ink data-[status=error]:text-crit data-[status=error]:in-[a:hover,button:hover]:text-crit data-[status=pending]:opacity-60 data-[status=running]:*:data-[slot=trace-title]:animate-breathe data-[status=running]:*:data-[slot=trace-title]:motion-reduce:animate-none",
+        "flex w-fit max-w-full min-w-0 items-center gap-2 text-sm text-ink transition-colors in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-ink data-[status=error]:text-crit data-[status=error]:in-[a:hover,button:hover]:text-crit data-[status=pending]:opacity-60 data-[status=running]:*:data-[slot=trace-title]:animate-breathe data-[status=running]:*:data-[slot=trace-title]:motion-reduce:animate-none",
         className,
       )}
       {...props}
@@ -95,7 +95,7 @@ function TraceDescription({
   return (
     <span
       data-slot="trace-description"
-      className={cn("shrink-0 text-faint tabular-nums", className)}
+      className={cn("shrink-0 text-ink tabular-nums", className)}
       {...props}
     />
   );
@@ -132,7 +132,7 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-control text-left text-muted transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/30 has-[[data-status=error]]:text-crit",
+        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-control text-left text-ink transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/30 has-[[data-status=error]]:text-crit",
         className,
       )}
       {...props}
@@ -161,7 +161,7 @@ function TraceCollapsibleContent({
       <div
         data-slot="trace-collapsible-content-inner"
         className={cn(
-          "mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-l pr-1 pl-4 leading-relaxed wrap-break-word text-muted",
+          "mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-l pr-1 pl-4 leading-relaxed wrap-break-word text-ink",
           className,
         )}
       >

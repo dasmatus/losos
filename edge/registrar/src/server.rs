@@ -96,6 +96,7 @@ mod hardware;
 mod heartbeat;
 mod hosts;
 mod jobs;
+mod lan_swarm;
 mod passport;
 use heartbeat::HeartbeatReq;
 mod llm;
@@ -109,6 +110,7 @@ mod provider;
 mod publish;
 mod relayed;
 mod router;
+mod sign_in;
 mod storage;
 mod stores;
 mod t3code;
@@ -296,6 +298,8 @@ struct AppState {
     ech: Option<Arc<crate::ech::EchKey>>,
     /// T3 Code's door (`crate::t3code`); `None` without `--t3code-socket`.
     t3code: Option<Arc<crate::t3code::T3Code>>,
+    /// The sign-in address (`crate::sign_in`); `None` without `--sign-in-boxes`.
+    sign_in: Option<Arc<crate::sign_in::SignIn>>,
 }
 
 /// A gateway of this edge gateway's secondary cluster, and the ids it was warned
@@ -456,12 +460,12 @@ where
         None => None,
     };
     let recon = tokio::spawn(reconciler(app.state.clone()));
-    // The Statistics page's readings of Traefik (`crate::stats`).
+    // The Statistics page's readings of Traefik, and the boxes' settings.
     let scrape = app
         .state
         .manage
         .clone()
-        .map(|m| tokio::spawn(manage::scrape_loop(m)));
+        .map(|m| tokio::spawn(m.background(app.state.clone())));
     // The uplink is a loop of its own: it talks to another machine and must
     // never hold up the local reconcile.
     let uplink = app
@@ -843,7 +847,7 @@ async fn register(
     State(st): State<AppState>,
     Json(req): Json<RegisterReq>,
 ) -> Result<Json<RegisterResp>, ApiError> {
-    enrol_on_first_contact(&st, &req).await?;
+    enrol_on_first_contact(&st, &req.appliance_id, &req.hostname, &req.token).await?;
     let tenant = authenticate(&st, &req.appliance_id, &req.token).await?;
     // The registered hostname must match the whitelisted one — a tenant can't
     // claim an arbitrary public hostname, only its own. A box this edge
@@ -868,7 +872,7 @@ async fn register(
         }
     }
     let port = st.reg.register(&req.appliance_id, &req.hostname).await?;
-    remember_pass(&st, &req.appliance_id, req.relay_pass.as_deref());
+    st.remember_pass(&req.appliance_id, req.relay_pass.as_deref());
     tracing::info!(
         target: Action::Register.target(),
         "registered {} -> {} on port {port}",
@@ -936,27 +940,28 @@ async fn exit_leave(
 /// nobody listed, on an edge that enrols on first contact, creates the
 /// tenant with the token it presented. Validated like a whitelist row would
 /// be — a DNS-label id, a DNS hostname, a token that [`token_fault`] would
-/// accept — and never more than proxy membership. A known id, whitelisted or
-/// already enrolled, falls through to the ordinary check, so a second box
+/// accept. A known id falls through to the ordinary check, so a second box
 /// claiming an enrolled id is simply unauthorized.
-async fn enrol_on_first_contact(st: &AppState, req: &RegisterReq) -> Result<(), ApiError> {
+async fn enrol_on_first_contact(
+    st: &AppState,
+    id: &str,
+    hostname: &str,
+    token: &str,
+) -> Result<(), ApiError> {
     let Some(enrolment) = &st.enrolment else {
         return Ok(());
     };
     let tenants = st.tenants.load(st.opts.tenants_file()).await?;
-    if lookup_tenant(st, &tenants, &req.appliance_id)
-        .await?
-        .is_some()
-    {
+    if lookup_tenant(st, &tenants, id).await?.is_some() {
         return Ok(());
     }
-    let token = req.token.trim();
-    if !relay::dns_label(&req.appliance_id) || !relay::dns_name(&req.hostname) {
+    let token = token.trim();
+    if !relay::dns_label(id) || !relay::dns_name(hostname) {
         tracing::warn!(
             target: Action::Enrol.target(),
             "refusing to enrol {:?} as {:?}: not a DNS label and a DNS name",
-            req.appliance_id,
-            req.hostname,
+            id,
+            hostname,
         );
         return Err(ApiError::Unauthorized);
     }
@@ -964,46 +969,25 @@ async fn enrol_on_first_contact(st: &AppState, req: &RegisterReq) -> Result<(), 
         tracing::warn!(
             target: Action::Enrol.target(),
             "refusing to enrol {:?}: its token is {fault}",
-            req.appliance_id,
+            id,
         );
         return Err(ApiError::Unauthorized);
     }
-    if let Some(holder) = names::holder_besides(st, &req.appliance_id, &req.hostname).await? {
+    if let Some(holder) = names::holder_besides(st, id, hostname).await? {
         tracing::warn!(
             target: Action::Enrol.target(),
             "refusing to enrol {:?} as {:?}: {holder} holds that name",
-            req.appliance_id,
-            req.hostname,
+            id,
+            hostname,
         );
         return Err(crate::error::RegistryError::HostnameTaken {
-            hostname: req.hostname.clone(),
+            hostname: hostname.to_string(),
             holder,
         }
         .into());
     }
-    enrolment
-        .enrol(&req.appliance_id, &req.hostname, token)
-        .await?;
+    enrolment.enrol(id, hostname, token).await?;
     Ok(())
-}
-
-/// Keep (or forget) the relay pass a box of this edge just sent, for the
-/// uplink. Only a pass-shaped string is kept, so a heartbeat cannot park
-/// anything else in memory; this edge cannot check the pass itself, only the
-/// hub that issued it can.
-fn remember_pass(st: &AppState, id: &str, pass: Option<&str>) {
-    let mut passes = st
-        .passes
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    match pass.map(str::trim).filter(|p| routes::well_formed_pass(p)) {
-        Some(p) => {
-            passes.insert(id.to_string(), p.to_string());
-        }
-        None => {
-            passes.remove(id);
-        }
-    }
 }
 
 async fn heartbeat(
@@ -1021,7 +1005,7 @@ async fn heartbeat(
         .await;
     st.note_load(&req).await;
     if st.reg.heartbeat(req.appliance_id()).await {
-        remember_pass(&st, req.appliance_id(), req.relay_pass().as_deref());
+        st.remember_pass(req.appliance_id(), req.relay_pass().as_deref());
         if let Some(manage) = &st.manage {
             manage.record(req.appliance_id(), req.managed());
         }
@@ -1062,6 +1046,9 @@ async fn heartbeat(
             if !names.is_empty() {
                 answer.insert("names".into(), serde_json::json!(names));
             }
+        }
+        if st.asks_people(req.appliance_id()) {
+            answer.insert("signIn".into(), true.into());
         }
         if answer.is_empty() {
             return Ok(StatusCode::NO_CONTENT.into_response());
@@ -1190,10 +1177,8 @@ async fn cluster_join(
 }
 
 /// Whether `tenant` is a box of this edge gateway's secondary cluster: enrolled
-/// here (or at a peer and synced here) on a gateway that belongs to one.
-/// Such a box may join the cluster's mesh, which is what a secondary cluster
-/// is for. An enrolled box on a gateway in no cluster stays proxy-only, as
-/// open enrolment always was, and a whitelist row keeps its own `cluster` bit.
+/// here (or at a peer and synced here) on a gateway that belongs to one. An
+/// enrolled box on a gateway in no cluster stays proxy-only here.
 async fn secondary_member(st: &AppState, tenant: &TenantEntry) -> bool {
     let (Some(sec), Some(enrolment)) = (&st.secondary, &st.enrolment) else {
         return false;
@@ -3046,7 +3031,7 @@ async fn secondary_info(State(st): State<AppState>) -> Json<secondary::Info> {
         Some(sec) => read_cluster_file(sec.opts.file()).await,
         None => None,
     };
-    let role = if st.enrolment.is_some() || file.is_some() {
+    let role = if st.enrolment.is_some() || file.is_some() || st.manage.is_some() {
         secondary::Role::Gateway
     } else {
         secondary::Role::Hub

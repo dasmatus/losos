@@ -1,5 +1,5 @@
-// Finding the tools the hooks run: the flake's pinned cargo, programs from
-// the flake's nixpkgs when they are not on PATH, and bend.
+// Finding the tools the hooks run: the flake's pinned cargo and programs
+// from the flake's nixpkgs when they are not on PATH.
 
 import { constants as fsConstants, statSync } from "node:fs";
 import * as path from "node:path";
@@ -28,13 +28,12 @@ export async function hookCargo(args: string[]): Promise<number> {
   const found = findOnPath("cargo");
   if (found?.startsWith("/nix/store/")) return spawnC(["cargo", ...args]);
   if (findOnPath("nix")) {
-    // `cargo clippy` resolves rustc (and, via rustup, cargo-clippy can pick
-    // rustup's clippy-driver) from the environment it inherits; on a machine
+    // Clippy resolves rustc from the environment it inherits; on a machine
     // with rustup installed it can silently use the rustup toolchain instead
     // of the flake's, which misses targets such as wasm32-unknown-unknown and
-    // differs in version. Pin RUSTC and invoke the flake's cargo-clippy
-    // directly for clippy runs.
-    const prog = args[0] === "clippy" ? "cargo-clippy" : "cargo";
+    // differs in version. So RUSTC is pinned, and `cargo losos-rules` runs
+    // the cargo-clippy on the PATH.
+    const prog = "cargo";
     return spawnC([
       "nix",
       "develop",
@@ -78,15 +77,6 @@ export async function hookTool(prog: string, attr: string, ...args: string[]): P
 
 export function hookBun(args: string[]): Promise<number> {
   return hookTool("bun", "bun", ...args);
-}
-
-/** bend, the law gate's compiler (`bend PROOF.bend`, nix/bend.nix). Not in
- *  nixpkgs, so only the devenv shell — which pins the flake's 2.0.40 — puts
- *  it on PATH. A caller finding null fails loudly, never passes silently; a
- *  hand-installed bend may be newer than the pin and disagree with the gate. */
-export function hookBendArgv(args: string[]): string[] | null {
-  const found = findOnPath("bend");
-  return found ? [found, ...args] : null;
 }
 
 // Make the flake's GitHub-hosted inputs resolvable where GitHub's tarball

@@ -19,6 +19,7 @@ impl Retired {
             "proxy.bootstrapTokenFile",
             "proxy.noisePublicKeyFile",
             "proxy.rathole.",
+            "cache.ghcr.ephemeral",
             "tag.t3Bin",
             "tag.lososdBin",
             "tag.opencodeBin",

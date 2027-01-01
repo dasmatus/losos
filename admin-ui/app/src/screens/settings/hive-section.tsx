@@ -1,9 +1,7 @@
-import * as React from "react";
-
 import { Badge } from "@/components/ui/badge";
-import { isAbort } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { getHive, type HivePeer, type HiveView } from "./hive-api";
+import { partRead, usePartRead } from "./box-read";
 import { HivePairing } from "./hive-pairing";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
 
@@ -23,7 +21,7 @@ function PeerRow({ peer, last }: { peer: HivePeer; last: boolean }) {
   return (
     <Row last={last} data-testid="hive-peer">
       <RowText title={peer.name} hint={t("hive.peer.key", { key: peer.key.slice(0, 16) })} />
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
         {peer.moved && <Badge variant="warn">{t("hive.peer.moved")}</Badge>}
         <RowValue className="truncate font-mono text-[12.5px]" title={peer.url}>
           {peer.url}
@@ -71,36 +69,23 @@ function Peers({ view }: { view: HiveView | null }) {
   );
 }
 
+export const hiveRead = partRead<HiveView>("hive", {
+  ask: () => getHive(),
+  // A box without the plugin has no hive to show.
+  refused: () => ({ on: false, standby: false, key: null, peers: [] }),
+  next: () => Pace.Recheck,
+});
+
 export function HiveSection({ locked }: { locked: boolean }) {
   const t = useT();
-  const [view, setView] = React.useState<HiveView | null>(null);
-  const [round, setRound] = React.useState(0);
-
-  React.useEffect(() => {
-    if (locked) return;
-    const ctl = new AbortController();
-    const ask = () => {
-      getHive(ctl.signal)
-        .then(setView)
-        .catch((e: unknown) => {
-          // A box without the plugin has no hive to show.
-          if (!isAbort(e)) setView({ on: false, standby: false, key: null, peers: [] });
-        });
-    };
-    ask();
-    const timer = window.setInterval(ask, Pace.Recheck);
-    return () => {
-      ctl.abort();
-      window.clearInterval(timer);
-    };
-  }, [locked, round]);
+  const { state: view, refresh } = usePartRead(hiveRead);
 
   return (
     <PaneSection data-testid="mesh-hive" title={t("hive.title")} hint={t("hive.caption")}>
       <Group>
         <Peers view={view} />
       </Group>
-      {view?.on === true && <HivePairing locked={locked} onPaired={() => setRound((r) => r + 1)} />}
+      {view?.on === true && <HivePairing locked={locked} onPaired={refresh} />}
       <GroupCaption>{t("hive.caption")}</GroupCaption>
     </PaneSection>
   );

@@ -10,3 +10,11 @@ fn an_id_never_leaves_its_folder_and_a_name_never_its_header() {
         "attachment; filename=\"a_b_c__d.png\""
     );
 }
+
+#[test]
+fn a_name_outside_ascii_is_sent_encoded_too() {
+    assert_eq!(
+        Attached::disposition("výkres 1.pdf"),
+        "attachment; filename=\"v_kres 1.pdf\"; filename*=UTF-8''v%C3%BDkres%201.pdf"
+    );
+}

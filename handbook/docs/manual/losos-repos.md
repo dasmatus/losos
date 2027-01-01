@@ -56,6 +56,23 @@ who opens `/repos/` without signing in sees the public repositories and a
 
 ![A repository's Settings: its name and description, Who can see it set to This box, and the AI review switch.](../img/git-settings.png)
 
+### Import from GitHub
+
+**Import from GitHub** on the first page copies a repository to the box: the
+code with every branch and tag, the issues, the pull requests, the comments and
+the labels. Numbers, dates and authors stay the same, so `#12` still means
+the same issue. The reviews, the line comments and the checks come with the
+pull requests that are open. Assignees, the wiki and releases are not copied,
+and nothing changes on GitHub.
+
+Give it the repository's address, such as `https://github.com/owner/name`. A
+private repository also needs a
+[token](https://github.com/settings/personal-access-tokens) that can read its
+contents, issues, pull requests and checks. A large public one needs a token
+too, because without one GitHub answers only 60 questions an hour. The box does
+not store the token. A line above the repository says how far the import is. If
+it stops, delete the repository and import it again.
+
 ## Clone and push
 
 The address of a repository is at the top of its pages, with a button that
@@ -91,14 +108,43 @@ ideas of a repository, and of work that is not code. A repository's
 
 Push a branch, then press **Open a pull request** on the Code page or
 **Compare** on the Branches page. Pick the branch to merge into, give it a
-title and a description, and press **Open pull request**.
+title and a description, and press **Open pull request**. The title starts as
+the first line of the branch's oldest commit. The description starts as the
+repository's `pull_request_template.md`, if the branch you merge into has one in
+`.github/`, `docs/` or at the top.
+
+**Open as draft** opens one you are still working on. A draft cannot be merged,
+and code owners are asked only once you press **Ready for review**. **Turn back
+into a draft** does the opposite.
+
+**Pull requests** lists the open and the closed ones. Each row shows the
+number, the author, the age, the labels, how many checks passed, the state of
+the review, the comments, the linked issues and who it is assigned to. A
+cancelled check does not count as failed. Search by title, branch, label or
+number, narrow the list with the menus above it and sort it. The page's address
+keeps what you picked, so you can send it as a link.
+
+A pull request that merges into the branch of another open one is stacked on
+it. The list shows its place, such as 2/5, and its page lists the whole stack
+under **Stack**, in the order to merge it.
 
 A pull request has three tabs:
 
 - **Conversation** holds the description, the comments and the reviews in
   order, and the box to merge it.
 - **Commits** lists the commits on the branch.
-- **Files changed** shows the changes, file by file.
+- **Files changed** shows the changes, file by file. The list of files finds
+  one by name and takes you to it. **Unified** shows old and new lines under
+  each other, **Split** next to each other. A changed picture is shown before
+  and after.
+
+The author and everyone who can push can change the title, the branch it goes
+into and the description. The menu on a comment changes or deletes your own;
+an administrator of the repository can delete anyone's. A changed comment says
+**edited**. `#12` in a text links to that pull request or issue.
+
+**Assignees** and **Labels** are on the right, with the issues that merging
+closes under them.
 
 ### Review
 
@@ -116,10 +162,42 @@ A thread whose line has changed since is shown as outdated.
 **Reviewers** on the right asks people for a review and shows the state of
 each review.
 
+### Code owners
+
+A file named `CODEOWNERS` says who answers for which files. Put it in
+`.github/`, at the top of the repository or in `docs/`, on the branch that pull
+requests go into. LosOS Repos reads the format GitHub uses:
+
+```
+# Everything, unless a later line says otherwise
+*           @matus
+/website/   @eva @jana
+*.md        @jana
+```
+
+The last line that matches a file counts. When a pull request changes files
+with owners, LosOS Repos asks those owners for a review, and asks new ones when
+a push adds more files. A shield beside a reviewer's name marks a code owner.
+Files that no line names belong to the repository's owner, who is not asked.
+
+A code owner needs the right to push to the repository. Teams (`@org/team`) and
+email addresses in the file are skipped. A pull request can be merged without
+its code owners' approval.
+
 ### Checks
 
 When a tool reports on a branch's newest commit, for example a build or a
 test run, its result shows on the Conversation tab, above the merge box.
+
+The checks are grouped by result, the failed ones open. The merge box says
+when a check failed, was cancelled or is still running. You can still merge
+then.
+
+### Pictures from other sites
+
+A picture in a description or a comment may be on another site. Your box reads
+it and passes it on, so that site sees the box's address and not the reader's.
+The box reads no picture from its own network.
 
 ### Merge
 
@@ -132,8 +210,18 @@ The merge box offers three ways:
 
 **Delete `<branch>` afterwards** removes the branch once it is merged. The box
 refuses a merge that has conflicts; merge the base branch into yours, push,
-and try again. **Close without merging** closes a pull request and leaves its
-branch unmerged, and **Reopen** opens it again.
+and try again.
+
+While something is still in the way, **Merge when ready** lets the box merge by
+itself, as you, once every check has passed, no reviewer asks for changes and
+there is no conflict. A cancelled check has not passed. A push by someone who
+cannot push to the repository itself, or a change of the base branch, turns it
+off, and so does **Turn off**.
+
+**Close without merging** closes a pull request and leaves its
+branch unmerged, and **Reopen** opens it again. To close an older pull request
+when yours is merged, write [`Replaces #12`](./issues.md#commits-and-pull-requests)
+in the description.
 
 ![A merged pull request on the Conversation tab: the description, an approving review with one line comment, the passed checks and the merge, with the reviewer on the right.](../img/git-pull.png)
 

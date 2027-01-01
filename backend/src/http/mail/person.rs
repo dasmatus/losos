@@ -1,10 +1,10 @@
 //! Whose mailbox a call reads, and what a refusal says.
 
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::HttpResponse;
+use losos_admission_core::principal::Principal;
 
 /// Whose mailbox a call reads, and what a refusal says.
 pub(in crate::http) struct MailPerson;

@@ -1,11 +1,11 @@
 //! Reports: sending one, and the moderators' list of them.
 
 use crate::http::guard::Guard;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// Reports: sending one, and the moderators' list of them.
 pub(in crate::http) struct ModerationView;

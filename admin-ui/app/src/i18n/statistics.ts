@@ -6,11 +6,6 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "statistics.title": { en: "Statistics", sk: "Štatistiky", de: "Statistik" },
   "statistics.open": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
-  "statistics.loading": {
-    en: "Reading Traefik's counters…",
-    sk: "Čítajú sa počítadlá Traefiku…",
-    de: "Traefiks Zähler werden gelesen…",
-  },
   "statistics.failed": {
     en: "The statistics did not load: {message}",
     sk: "Štatistiky sa nenačítali: {message}",

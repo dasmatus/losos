@@ -58,7 +58,7 @@ Tag in ihrem Bootmenü, ihren Konsolenbannern und in os-release (`NAME=LosOS`,
   Appliance zeigt es nie.
 - **Wähle, wie sich die Festplatte öffnet, oder lass den Installer wählen.**
   Auf einem Rechner mit TPM-Chip folgt ein zweites Menü: Automatic, nur der
-  TPM-Chip, der Chip und ein Tang-Server zu Hause, ein Schlüssel auf der
+  TPM-Chip, ein Schlüssel auf der
   Boot-Partition und auf einem Medium für eine Edge der Chip und die Edge.
   Drücke die Zahl. Ohne Antwort innerhalb von 30 Sekunden nimmt es
   Automatic. [TPM und der Festplattenschlüssel](/reference/tpm.md#choosing-at-install)

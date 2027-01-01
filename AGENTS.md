@@ -45,16 +45,7 @@ There are also some pre-push changes THAT YOU SHOULD NEVER EVER SKIP UNDER ANY C
 - In TypeScript too, doc comments are at most five lines and there are no constants, only enums. `nix/check-rules.ts` enforces it with the baseline `nix/code-rules.json`, which may only shrink.
 - Tests live in their own files and struct and class fields are private. Old findings are counted in `nix/rule-debt/`; the total may only fall.
 - Never raise a baseline by hand and never add a dependency without its reason in `nix/tree-rules.json`. `bun nix/check-code.ts` checks both with every other rule that needs only Bun, and `.github/scripts/pr-rules.ts` checks a pull request's text. CI blocks a merge on all of them.
-- Use the repo's pinned bend (see below). A locally installed newer bend can pass locally and fail the pinned gate.
-
-# Bend
-
-Use Bend primarily for validation alongside existing scripts. Don't install it with the upstream `curl … | sh` script: use the pinned bend that comes with the devenv/flake environment (`nix/bend.nix` pins 2.0.40, with hashes, because it is not in nixpkgs). A locally installed newer bend can pass locally and fail the pinned gate (`checks.losos-bend-proofs`, and pre-commit's `bend-proofs`), so keep to the pin.
-
-- run `bend guide` to learn it
-- use `LAWS.bend` to keep important rules
-- run `bend PROOF.bend` before committing
-- parallelize the code whenever possible, with hard bans on build times since we don't have enough RAM right now (optimize within code and find redundant/compile-time-prolonging stuff that should be removed).
+- Parallelize the code whenever possible, with hard bans on build times since we don't have enough RAM right now (optimize within code and find redundant/compile-time-prolonging stuff that should be removed).
 
 ## Local instances only
 

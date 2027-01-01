@@ -13,7 +13,13 @@ import * as issues from "@/graph/repos/repo-issues";
 import * as repos from "@/graph/repos/repos";
 import * as reviews from "@/graph/repos/reviews";
 import * as wikis from "@/graph/repos/wiki";
-import { dropChatToken, GitError, keepChatToken } from "./ask";
+import { dropChatToken, GitError, keepChatToken, known } from "./ask";
+import type { Branch } from "./branch";
+import type { FileDiff } from "./diff/file";
+import type { Reviewer } from "./reviewer";
+import type { RepoImport } from "@/graph/repos/repos-types";
+import type { Edited, NewPull, PullEdit, PullTalk } from "./talk-api";
+export type { FileDiff, Reviewer };
 export { chatToken, dropChatToken, GitError, whenSignedOut } from "./ask";
 
 export interface User {
@@ -51,16 +57,13 @@ export interface Repo {
   created: string;
   updated: string;
   permissions: { admin: boolean; push: boolean; pull: boolean };
+  importing?: RepoImport | null;
   /** The repository's room in LosOS Chat, when its owner made one. */
   chat_room?: string | null;
   chat_via?: string | null;
 }
 
-export interface Branch {
-  name: string;
-  default: boolean;
-  commit: { sha: string; subject: string | null; date: string | null; author: string | null };
-}
+export type { Branch } from "./branch";
 
 export interface Commit {
   sha: string;
@@ -115,20 +118,10 @@ export interface Issue {
   updated_at: string;
   closed_at: string | null;
   html_url: string;
-  pull_request?: { head: string | null; base: string | null; merged: boolean; merge_commit_sha: string | null } | null;
+  pull_request?: { head: string | null; base: string | null; merged: boolean; draft?: boolean; merge_commit_sha: string | null } | null;
 }
 
 export type ReviewState = "approved" | "changes_requested" | "commented";
-
-export interface Reviewer {
-  login: string;
-  /** `requested` while they have been asked and not answered since. */
-  state: ReviewState | "requested";
-  requested: boolean;
-  is_bot?: boolean;
-  commit_id?: string | null;
-  previous?: ReviewState | null;
-}
 
 export interface Worktree {
   id: number;
@@ -142,7 +135,7 @@ export interface Worktree {
   updated_at: string;
 }
 
-export interface Pull extends Issue {
+export interface Pull extends Issue, PullTalk {
   merged: boolean;
   merged_by: Login | null;
   merged_at: string | null;
@@ -159,11 +152,12 @@ export interface Pull extends Issue {
   worktree: Worktree | null;
   comments: number;
   review_comments: number;
+  changed_files: number;
   can_merge: boolean;
   permission: Permission;
 }
 
-export interface Comment {
+export interface Comment extends Edited {
   id: number;
   user: Login;
   body: string;
@@ -182,7 +176,7 @@ export interface Review {
 
 export type Side = "old" | "new";
 
-export interface LineComment {
+export interface LineComment extends Edited {
   id: number;
   review_id: number | null;
   in_reply_to: number | null;
@@ -197,17 +191,6 @@ export interface LineComment {
   created_at: string;
 }
 
-export interface FileDiff {
-  filename: string;
-  previous_filename: string | null;
-  status: "added" | "modified" | "deleted" | "renamed" | "copied" | "changed";
-  additions: number;
-  deletions: number;
-  binary: boolean;
-  patch: string | null;
-  too_large: boolean;
-}
-
 export interface Compare {
   base: { ref: string; sha: string };
   head: { ref: string; sha: string };
@@ -217,9 +200,10 @@ export interface Compare {
   mergeable: boolean;
   commits: Commit[];
   files: FileDiff[];
+  template: string | null;
 }
 
-export type CheckState = "pending" | "success" | "failure" | "error";
+export type CheckState = "pending" | "running" | "success" | "warning" | "failure" | "error" | "cancelled" | "skipped";
 
 export interface Checks {
   state: CheckState;
@@ -384,7 +368,7 @@ export const git = {
   /** Every space the caller may read, and with `q` the pages that hold it. */
   wikis: (q: string, signal?: AbortSignal) =>
     wikis.wikis<{ wikis: WikiSpace[]; hits: WikiHit[] }>(q === "" ? {} : { q }, { signal }),
-  me: (signal?: AbortSignal) => accounts.me<User>({ signal }),
+  me: async (signal?: AbortSignal) => ((await known()) ? accounts.me<User>({ signal }) : Promise.reject(new GitError(401, "signed out"))),
   repos: (signal?: AbortSignal) => repos.myRepos<Repo[]>({ signal }),
   /** What a visitor may read: the public repositories. */
   publicRepos: (signal?: AbortSignal) =>
@@ -402,26 +386,22 @@ export const git = {
   branches: (owner: string, repo: string, signal?: AbortSignal) => code.branches<Branch[]>({ owner, repo }, { signal }),
   contents: (owner: string, repo: string, path: string, ref: string, signal?: AbortSignal) =>
     path === ""
-      ? code.rootFolder<Dir | File>({ owner, repo, ref }, { signal })
-      : code.contents<Dir | File>({ owner, repo, path, ref }, { signal }),
+      ? code.rootFolder<Dir | File>({ owner, repo, ref: ref || undefined }, { signal })
+      : code.contents<Dir | File>({ owner, repo, path, ref: ref || undefined }, { signal }),
   readme: (owner: string, repo: string, ref: string, signal?: AbortSignal) =>
-    code.readme<File>({ owner, repo, ref }, { signal }),
-  commits: (owner: string, repo: string, sha: string, signal?: AbortSignal) =>
-    code.commits<Commit[]>({ owner, repo, sha, limit: 50 }, { signal }),
+    code.readme<File>({ owner, repo, ref: ref || undefined }, { signal }),
+  commits: (owner: string, repo: string, ref: string, signal?: AbortSignal) =>
+    code.commits<Commit[]>({ owner, repo, sha: ref || undefined, limit: 50 }, { signal }),
   worktrees: (owner: string, repo: string, signal?: AbortSignal) => code.worktrees<Worktree[]>({ owner, repo }, { signal }),
   forgetWorktree: (owner: string, repo: string, id: number) => code.worktreeForget({ owner, repo, id }),
   pulls: (owner: string, repo: string, state: "open" | "closed" | "all", signal?: AbortSignal) =>
     pulls.pulls<Issue[]>({ owner, repo, state }, { signal }),
   pull: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
     pulls.pull<Pull>({ owner, repo, number }, { signal }),
-  createPull: (owner: string, repo: string, input: { title: string; body: string; head: string; base: string }) =>
+  createPull: (owner: string, repo: string, input: NewPull) =>
     pulls.pullCreate<Pull>({ owner, repo, input }),
-  editPull: (
-    owner: string,
-    repo: string,
-    number: number,
-    input: { title?: string; body?: string; state?: "open" | "closed" },
-  ) => pulls.pullEdit<Pull>({ owner, repo, number, input }),
+  editPull: (owner: string, repo: string, number: number, input: PullEdit) =>
+    pulls.pullEdit<Pull>({ owner, repo, number, input }),
   pullCommits: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
     pulls.pullCommits<Commit[]>({ owner, repo, number }, { signal }),
   pullFiles: (owner: string, repo: string, number: number, signal?: AbortSignal) =>

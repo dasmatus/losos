@@ -21,11 +21,11 @@ impl Routes {
             .route("/api/settings", web::get().to(BoxState::get_settings))
             .route("/api/status", web::get().to(BoxState::get_status))
             .route("/api/edge", web::get().to(EdgeRoutes::get_edge))
-            .route("/api/edge/watch", web::get().to(EdgeRoutes::get_edge_watch))
             .route(
-                "/api/edge/manage",
-                web::post().to(EdgeRoutes::post_edge_manage),
+                "/api/edge/changes",
+                web::get().to(EdgeRoutes::get_edge_changes),
             )
+            .route("/api/edge/watch", web::get().to(EdgeRoutes::get_edge_watch))
             .route(
                 "/api/edge/cluster",
                 web::post().to(EdgeRoutes::post_edge_cluster),

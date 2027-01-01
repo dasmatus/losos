@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import {
   ApiError,
   postMarketConfirm,
@@ -998,7 +999,7 @@ export function UsdcWallet({
         <Row last={false}>
           <RowText
             title={t("panes.market.usdc.howTitle")}
-            detail={
+            hint={
               t("panes.market.usdc.how", { chain: allNames }) +
               (coins.length > 0
                 ? ` ${t("panes.market.coins.also", {
@@ -1016,10 +1017,9 @@ export function UsdcWallet({
             <div className="grid w-full gap-2">
               <p className="text-[13px] text-ink">{t("panes.market.usdc.writeDown")}</p>
               <p className="font-mono text-[13px] break-all">{phrase}</p>
-              <label className="flex items-center gap-2 text-[13px]">
-                <input type="checkbox" checked={wroteItDown} onChange={(e) => setWroteItDown(e.target.checked)} />
+              <CheckboxLabel checked={wroteItDown} onChange={(e) => setWroteItDown(e.target.checked)}>
                 {t("panes.market.usdc.wroteItDown")}
-              </label>
+              </CheckboxLabel>
               <Input
                 type="password"
                 autoComplete="new-password"
@@ -1114,12 +1114,12 @@ export function UsdcWallet({
             <div className="grid w-full gap-1">
               <p className="text-[13px] font-medium text-ink">{t("panes.market.usdc.balancesTitle")}</p>
               {address && evmChains.length > 0 && (
-                <p className="text-[13px] text-muted break-all" data-private="">
+                <p className="text-[13px] text-ink break-all" data-private="">
                   {t("panes.market.usdc.evmAddress", { address: named(address) })}
                 </p>
               )}
               {solAddress && solChains.length > 0 && (
-                <p className="text-[13px] text-muted break-all" data-private="">
+                <p className="text-[13px] text-ink break-all" data-private="">
                   {t("panes.market.usdc.solanaAddress", { address: solAddress })}
                 </p>
               )}
@@ -1179,7 +1179,7 @@ export function UsdcWallet({
               />
               {otherMessage !== null && (
                 <>
-                  <p className="text-[13px] text-muted">{t("panes.market.usdc.otherSign")}</p>
+                  <p className="text-[13px] text-ink">{t("panes.market.usdc.otherSign")}</p>
                   <CodeBlock size="sm">
                     <CodeBlockHeader>
                       <CodeBlockActions>
@@ -1223,7 +1223,7 @@ export function UsdcWallet({
             <div className="grid w-full gap-2" data-testid="coin-fees">
               <p className="text-[13px] font-medium text-ink">{t("panes.market.coinFees.title")}</p>
               {coinFees.owed > 0 && (
-                <p className="text-[13px] text-muted">
+                <p className="text-[13px] text-ink">
                   {t("panes.market.coinFees.owed", { amount: formatMoney(coinFees.owed, coinFees.currency) })}
                 </p>
               )}
@@ -1236,7 +1236,7 @@ export function UsdcWallet({
                 coinFees.limit !== null &&
                 coinFees.since !== null &&
                 coinFees.graceSecs !== null && (
-                  <p className="text-[13px] text-muted">
+                  <p className="text-[13px] text-ink">
                     {t("panes.market.coinFees.limits", {
                       limit: formatMoney(coinFees.limit, coinFees.currency),
                       date: formatDay(coinFees.since + coinFees.graceSecs),
@@ -1245,20 +1245,20 @@ export function UsdcWallet({
                 )
               )}
               {coinFees.credit > 0 && (
-                <p className="text-[13px] text-muted">
+                <p className="text-[13px] text-ink">
                   {t("panes.market.coinFees.credit", { amount: formatMoney(coinFees.credit, coinFees.currency) })}
                 </p>
               )}
               {(coinFees.owed > 0 || feeTx !== null) && evmChains.length > 0 && (
                 <>
-                  <p className="text-[13px] text-muted">
+                  <p className="text-[13px] text-ink">
                     {!payout
                       ? t("panes.market.coinFees.noPayout")
                       : fromPayout || feeTx !== null
                         ? t("panes.market.coinFees.payFrom")
                         : t("panes.market.coinFees.notPayout", { address: named(payout) })}
                   </p>
-                  {feeTx !== null && <p className="text-[13px] text-muted">{t("panes.market.coinFees.counting")}</p>}
+                  {feeTx !== null && <p className="text-[13px] text-ink">{t("panes.market.coinFees.counting")}</p>}
                   <div className="flex flex-wrap items-center gap-2">
                     {feeTx === null && evmChains.length > 1 && (
                       <Select
@@ -1328,7 +1328,7 @@ export function UsdcWallet({
                 </Button>
               </div>
               {lastSent !== null && (
-                <p className="text-[13px] text-muted break-all">
+                <p className="text-[13px] text-ink break-all">
                   {lastSent.text}
                   {lastSent.href !== null && (
                     <>
@@ -1341,7 +1341,7 @@ export function UsdcWallet({
                 </p>
               )}
               {looksLikeName(sendTo) && sendChain?.family === "evm" && ens && (
-                <p className="text-[13px] text-muted break-all" aria-live="polite">
+                <p className="text-[13px] text-ink break-all" aria-live="polite">
                   {resolved === null
                     ? t("panes.market.usdc.resolving")
                     : resolved === ""
@@ -1388,7 +1388,7 @@ export function UsdcWallet({
               )}
               {invoice.tx && invoiceChain && explorerTx(invoiceChain.network, invoice.tx) !== null && (
                 <a
-                  className="text-[13px] text-muted underline underline-offset-2 hover:text-ink"
+                  className="text-[13px] text-ink underline underline-offset-2"
                   href={explorerTx(invoiceChain.network, invoice.tx)!}
                   target="_blank"
                   rel="noopener noreferrer"

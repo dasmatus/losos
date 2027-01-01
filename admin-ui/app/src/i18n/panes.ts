@@ -269,11 +269,6 @@ export default defineMessages({
     sk: "Pripojiť",
     de: "Verbinden",
   },
-  "panes.mesh.edge.forget": {
-    en: "Forget",
-    sk: "Zabudnúť",
-    de: "Vergessen",
-  },
   "panes.mesh.edge.info": {
     en: "About this edge gateway",
     sk: "O tejto okrajovej bráne",
@@ -329,20 +324,10 @@ export default defineMessages({
     sk: "Pripojené k {name}",
     de: "Verbunden mit {name}",
   },
-  "panes.mesh.edge.forgottenToast": {
-    en: "Stopped preferring {name}",
-    sk: "Prestalo sa preferovať {name}",
-    de: "Bevorzugung von {name} beendet",
-  },
   "panes.mesh.edge.connectFailed": {
     en: "Could not connect to that edge gateway",
     sk: "K tej okrajovej bráne sa nepodarilo pripojiť",
     de: "Konnte zu diesem Edge-Gateway nicht verbinden",
-  },
-  "panes.mesh.edge.forgetFailed": {
-    en: "Could not forget that edge gateway",
-    sk: "Tu okrajovú bránu sa nepodarilo zabudnúť",
-    de: "Konnte dieses Edge-Gateway nicht vergessen",
   },
   "panes.mesh.edge.looking": {
     en: "Searching for edge gateways…",
@@ -390,9 +375,9 @@ export default defineMessages({
     de: "Läuft ohne Edge",
   },
   "panes.mesh.edge.edgelessCaption": {
-    en: "The mesh runs on Docker Swarm and works without an edge: join a Swarm or start one on this network. Sharing storage through an edge, the tunnel and edge-routed compute stay off. Sharing files and editing together with people on other boxes of this network still works.",
-    sk: "Mesh beží na Docker Swarm a funguje bez okrajového servera: pripojte sa k Swarmu alebo ho v tejto sieti spustite. Zdieľanie úložiska cez okrajový server, tunel a výpočet cez okrajový server zostávajú vypnuté. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
-    de: "Das Mesh läuft auf Docker Swarm und funktioniert ohne Edge: Tritt einem Swarm bei oder starte einen in diesem Netzwerk. Speicher über einen Edge teilen, der Tunnel und Edge-geführtes Rechnen bleiben aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
+    en: "The mesh runs on Docker Swarm and works without an edge: turn on sharing with this network, and the paired boxes form a Swarm. Sharing storage through an edge, the tunnel and edge-routed compute stay off. Sharing files and editing together with people on other boxes of this network still works.",
+    sk: "Mesh beží na Docker Swarm a funguje bez okrajového servera: zapnite zdieľanie s touto sieťou a spárované zariadenia vytvoria Swarm. Zdieľanie úložiska cez okrajový server, tunel a výpočet cez okrajový server zostávajú vypnuté. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
+    de: "Das Mesh läuft auf Docker Swarm und funktioniert ohne Edge: Schalte das Teilen mit diesem Netzwerk ein, und die gekoppelten Boxen bilden einen. Speicher über einen Edge teilen, der Tunnel und Edge-geführtes Rechnen bleiben aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
   },
   "panes.mesh.edge.edgelessNeeded": {
     en: "This box runs without an edge, so that stays off.",
@@ -678,11 +663,6 @@ export default defineMessages({
     sk: "Zdieľať s bránami tejto siete",
     de: "Mit den Edge-Gateways dieses Netzwerks teilen",
   },
-  "panes.mesh.local.needed": {
-    en: "Needs a local edge gateway in reach. An official edge gateway is not enough.",
-    sk: "Vyžaduje dostupný lokálny edge gateway. Oficiálny edge gateway nestačí.",
-    de: "Braucht ein erreichbares lokales Edge-Gateway. Ein offizielles Edge-Gateway reicht nicht.",
-  },
   "panes.mesh.local.gateways": {
     en: "Local edge gateways",
     sk: "Lokálne brány",
@@ -703,85 +683,10 @@ export default defineMessages({
     sk: "Vypnuté",
     de: "Aus",
   },
-  "panes.mesh.local.paused": {
-    en: "Sharing with this network paused since {date}, {time}",
-    sk: "Zdieľanie s touto sieťou pozastavené od {date}, {time}",
-    de: "Teilen mit diesem Netzwerk pausiert seit {date}, {time}",
-  },
-  "panes.mesh.local.pausedDetail": {
-    en: "No local edge gateway answered for a while, so this box turned it off by itself. It turns it back on a minute after one answers again.",
-    sk: "Dlhší čas sa neozvala žiadna lokálna brána, preto ho toto zariadenie samo vyplo. Znova ho zapne minútu po tom, ako sa niektorá opäť ozve.",
-    de: "Eine Weile hat kein lokales Edge-Gateway geantwortet, also hat diese Box es selbst ausgeschaltet. Sie schaltet es wieder ein, eine Minute nachdem eines wieder antwortet.",
-  },
-  "panes.mesh.local.waiting": {
-    en: "Waiting for an edge gateway",
-    sk: "Čaká sa na bránu",
-    de: "Wartet auf ein Edge-Gateway",
-  },
   "panes.mesh.local.caption": {
-    en: "Kinda shared: the box keeps a third account, kindashared, with its own encrypted folder, for the edge gateways of the network it sits on, a company's or your own. Nothing in it goes to an official edge gateway or the wider mesh, and nothing in it is sold on the market. While it is on, mail and Mesh CI run as kindashared when the box is not in the mesh, and apps can be installed as kindashared. Your own files stay apart either way.",
-    sk: "Tak trochu zdieľané: zariadenie má tretí účet, kindashared, s vlastným šifrovaným priečinkom, pre edge gateway siete, v ktorej je, firemnej alebo vašej. Nič z neho nejde na oficiálny edge gateway ani do širšej siete mesh a nič z neho sa nepredáva na trhu. Kým je zapnuté, pošta a Mesh CI bežia ako kindashared, ak zariadenie nie je v sieti mesh, a aplikácie možno inštalovať ako kindashared. Vaše vlastné súbory zostávajú oddelené tak či tak.",
-    de: "Ein bisschen geteilt: Die Box führt ein drittes Konto, kindashared, mit einem eigenen verschlüsselten Ordner, für die Edge-Gateways des Netzwerks, in dem sie steht, das einer Firma oder dein eigenes. Nichts darin geht an ein offizielles Edge-Gateway oder ins weitere Mesh, und nichts darin wird auf dem Markt verkauft. Solange es an ist, laufen Mail und Mesh CI als kindashared, wenn die Box nicht im Mesh ist, und Apps lassen sich als kindashared installieren. Deine eigenen Dateien bleiben so oder so getrennt.",
-  },
-  "panes.mesh.manage.title": {
-    en: "Managed from the edge gateway",
-    sk: "Správa z edge gateway",
-    de: "Verwaltung durch das Edge-Gateway",
-  },
-  "panes.mesh.manage.switch": {
-    en: "Let the company edge gateway manage this box",
-    sk: "Nechať firemný edge gateway spravovať toto zariadenie",
-    de: "Das Firmen-Edge-Gateway diese Box verwalten lassen",
-  },
-  "panes.mesh.manage.switchNamed": {
-    en: "Let {name} manage this box",
-    sk: "Nechať {name} spravovať toto zariadenie",
-    de: "{name} diese Box verwalten lassen",
-  },
-  "panes.mesh.manage.offDetail": {
-    en: "Its admins could then change LosOS Cloud, LosOS Repos, the AI switches and the apps here from the edge gateway's page.",
-    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu zo stránky edge gateway.",
-    de: "Seine Admins könnten dann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier von der Seite des Edge-Gateways aus ändern.",
-  },
-  "panes.mesh.manage.active": {
-    en: "{name} can change LosOS Cloud, LosOS Repos, the AI switches and the apps here. It cannot see your files, add people, lend this box's memory or change anything else.",
-    sk: "{name} môže meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí, nepožičiava pamäť zariadenia a nič iné nemení.",
-    de: "{name} kann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu, verleiht keinen Speicher der Box und ändert sonst nichts.",
-  },
-  "panes.mesh.manage.elsewhere": {
-    en: "On for {url}, which this box does not use right now, so nothing manages it.",
-    sk: "Zapnuté pre {url}, ktorý toto zariadenie práve nepoužíva, takže ho nikto nespravuje.",
-    de: "An für {url}, den diese Box gerade nicht nutzt, also verwaltet sie niemand.",
-  },
-  "panes.mesh.manage.noLocalEdge": {
-    en: "Only an edge gateway on this network can manage the box, and this box uses none right now.",
-    sk: "Zariadenie môže spravovať iba edge gateway v tejto sieti a toto zariadenie teraz žiadny nepoužíva.",
-    de: "Nur ein Edge-Gateway in diesem Netz kann die Box verwalten, und diese Box nutzt gerade keines.",
-  },
-  "panes.mesh.manage.outsideNetwork": {
-    en: "The edge gateway this box uses is not on its own network, so it may not manage the box. Only an edge gateway on the same local network can.",
-    sk: "Edge gateway, ktorý toto zariadenie používa, nie je v jeho vlastnej sieti, takže ho nesmie spravovať. Môže to iba edge gateway v tej istej lokálnej sieti.",
-    de: "Das Edge-Gateway, das diese Box nutzt, ist nicht in ihrem eigenen Netz und darf sie daher nicht verwalten. Das kann nur ein Edge-Gateway im selben lokalen Netz.",
-  },
-  "panes.mesh.manage.caption": {
-    en: "For a company's own edge gateway. The switch is tied to the edge gateway it was turned on for, so a different edge gateway never inherits it. Turn it off and the edge gateway loses access at once.",
-    sk: "Pre vlastný edge gateway firmy. Prepínač patrí k edge gateway, pre ktorý bol zapnutý, takže iný ho nikdy nezdedí. Po vypnutí edge gateway stratí prístup okamžite.",
-    de: "Für das eigene Edge-Gateway einer Firma. Der Schalter gilt nur für das Edge-Gateway, für das er eingeschaltet wurde, ein anderes erbt ihn nie. Ausgeschaltet verliert das Edge-Gateway den Zugriff sofort.",
-  },
-  "panes.mesh.manage.turnedOn": {
-    en: "{name} can manage this box now",
-    sk: "{name} teraz môže spravovať toto zariadenie",
-    de: "{name} kann diese Box jetzt verwalten",
-  },
-  "panes.mesh.manage.turnedOff": {
-    en: "No edge gateway manages this box now",
-    sk: "Toto zariadenie teraz nespravuje žiadny edge gateway",
-    de: "Kein Edge-Gateway verwaltet diese Box mehr",
-  },
-  "panes.mesh.manage.failed": {
-    en: "Could not change who manages this box",
-    sk: "Nepodarilo sa zmeniť, kto spravuje toto zariadenie",
-    de: "Konnte nicht ändern, wer diese Box verwaltet",
+    en: "Kinda shared: the box keeps a third account, kindashared, with its own encrypted folder, for the network it sits on, a company's or your own. This also runs Hive and Docker Swarm: an edge gateway of this network manages the Swarm, and without one the paired boxes do. Nothing in it goes to an official edge gateway or the wider mesh, and nothing in it is sold on the market. While it is on, mail and Mesh CI run as kindashared when the box is not in the mesh, and apps can be installed as kindashared. Your own files stay apart either way.",
+    sk: "Tak trochu zdieľané: zariadenie má tretí účet, kindashared, s vlastným šifrovaným priečinkom, pre sieť, v ktorej je, firemnú alebo vašu. Toto spúšťa aj Úľ a Docker Swarm: Swarm spravuje edge gateway tejto siete a bez neho spárované zariadenia. Nič z neho nejde na oficiálny edge gateway ani do širšej siete mesh a nič z neho sa nepredáva na trhu. Kým je zapnuté, pošta a Mesh CI bežia ako kindashared, ak zariadenie nie je v sieti mesh, a aplikácie možno inštalovať ako kindashared. Vaše vlastné súbory zostávajú oddelené tak či tak.",
+    de: "Ein bisschen geteilt: Die Box führt ein drittes Konto, kindashared, mit einem eigenen verschlüsselten Ordner, für das Netzwerk, in dem sie steht, das einer Firma oder dein eigenes. Das betreibt auch Schwarm und Docker Swarm: Ein Edge-Gateway dieses Netzwerks verwaltet den Swarm, und ohne eines tun es die gekoppelten Boxen. Nichts darin geht an ein offizielles Edge-Gateway oder ins weitere Mesh, und nichts darin wird auf dem Markt verkauft. Solange es an ist, laufen Mail und Mesh CI als kindashared, wenn die Box nicht im Mesh ist, und Apps lassen sich als kindashared installieren. Deine eigenen Dateien bleiben so oder so getrennt.",
   },
   "panes.mesh.edge.needed": {
     en: "Needs an edge gateway in reach.",
@@ -3477,11 +3382,6 @@ export default defineMessages({
     en: "The disk becomes part of this box's storage and cannot be taken out again without losing data. Do not remove it or unplug it afterwards: the box needs it to start. Only blank, fixed disks are offered.",
     sk: "Disk sa stane súčasťou úložiska tohto zariadenia a nedá sa z neho vybrať bez straty údajov. Potom ho neodpájajte ani nevyberajte: zariadenie ho potrebuje na štart. Ponúkajú sa iba prázdne, pevné disky.",
     de: "Die Festplatte wird Teil des Speichers dieser Box und lässt sich nicht ohne Datenverlust wieder entfernen. Entferne oder trenne sie danach nicht: Die Box braucht sie zum Starten. Angeboten werden nur leere, fest verbaute Festplatten.",
-  },
-  "panes.storage.addDisk.loading": {
-    en: "Looking at the disks…",
-    sk: "Pozerám disky…",
-    de: "Die Festplatten werden angesehen…",
   },
   "panes.storage.addDisk.none": {
     en: "No blank disk was found. Connect an empty internal disk and open this again.",

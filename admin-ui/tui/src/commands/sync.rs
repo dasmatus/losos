@@ -89,6 +89,10 @@ impl Io {
             );
             let first = {
                 let _held = folder.lock()?;
+                // One pass asked for by hand is not held back by a pause.
+                if !watch {
+                    folder.pause(false)?;
+                }
                 ways.once(|status| self.passing(status))
             };
             match first {

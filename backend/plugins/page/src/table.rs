@@ -3,7 +3,7 @@
 //! the page.
 
 use crate::html::{el, El, Html};
-use alloc::vec::Vec;
+use alloc::{string::ToString, vec::Vec};
 
 /// A table being drawn: its columns first, then its rows.
 pub struct Table {
@@ -18,7 +18,7 @@ impl Table {
         let titles = columns.iter().map(|(title, classes)| {
             el("th")
                 .attr("data-slot", "table-head")
-                .class("h-9 px-3.5 text-left align-middle text-[12.5px] font-medium whitespace-nowrap text-muted")
+                .class("h-9 px-3.5 text-left align-middle text-[12.5px] font-medium whitespace-nowrap text-ink")
                 .class(classes)
                 .text(title)
         });
@@ -49,6 +49,21 @@ impl Table {
         el("tr")
             .attr("data-slot", "table-row")
             .class("border-b border-hair transition-colors duration-150 hover:bg-sunk/50")
+    }
+
+    /// A heading over the rows that follow, as wide as the table.
+    #[must_use]
+    pub fn group(title: &str, columns: usize) -> El {
+        el("tr")
+            .attr("data-slot", "table-row")
+            .class("border-b border-hair")
+            .child(
+                el("th")
+                    .attr("colspan", &columns.to_string())
+                    .attr("scope", "colgroup")
+                    .class("px-3.5 pt-7 pb-2 text-left text-[15px] font-semibold text-ink")
+                    .text(title),
+            )
     }
 
     /// One cell of a row.

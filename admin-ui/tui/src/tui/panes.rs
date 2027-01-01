@@ -623,7 +623,7 @@ fn gateway_row(found: &Value, in_use: bool, preferred: bool) -> Row {
         },
     ];
     let action = if preferred {
-        t("panes.mesh.edge.forget")
+        t("managed.joined.leave")
     } else {
         t("panes.mesh.edge.connect")
     };

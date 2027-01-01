@@ -1,6 +1,21 @@
+/* Git Markdown HTML (from losos-mdx renderMdx, "md" flavour) to React.
+ *
+ * The HTML comes from the crate's allowlist; it is read with DOMParser,
+ * which runs nothing, and turned into React elements through an explicit
+ * element/attribute allowlist. No markup reaches the page as markup.
+ *
+ * Interceptions preserve Git behaviour: suggestion fences, issue refs,
+ * @mentions, in-app links, table alignment as classes (CSP), and
+ * javascript: links unwrapped. */
+
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { gp } from "./paths";
+import { isRecording } from "./tracker/files";
+import type { Ctx } from "./markdown-ctx";
+import { MarkdownPicture, type PictureProps } from "./markdown-picture";
+import { refs } from "./markdown-refs";
+import { drawnTags } from "./markdown-tags";
 import { MentionChip } from "@/components/mention-chip";
 import { isMentionHref, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
@@ -13,98 +28,6 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
-
-/* Git Markdown HTML (from losos-mdx renderMdx, "md" flavour) to React.
- *
- * The HTML comes from the crate's allowlist; it is read with DOMParser,
- * which runs nothing, and turned into React elements through an explicit
- * element/attribute allowlist. No markup reaches the page as markup.
- *
- * Interceptions preserve Git behaviour: suggestion fences, issue refs,
- * @mentions, in-app links, table alignment as classes (CSP), and
- * javascript: links unwrapped. */
-
-export interface Ctx {
-  issueKeys: ReadonlySet<string> | null;
-  t: (key: string) => string;
-}
-
-const TAGS = new Set([
-  "a",
-  "abbr",
-  "aside",
-  "blockquote",
-  "br",
-  "caption",
-  "code",
-  "del",
-  "details",
-  "div",
-  "em",
-  "figcaption",
-  "figure",
-  "footer",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "header",
-  "hr",
-  "img",
-  "input",
-  "kbd",
-  "li",
-  "mark",
-  "math",
-  "mrow",
-  "mi",
-  "mn",
-  "mo",
-  "ms",
-  "mtext",
-  "mspace",
-  "msup",
-  "msub",
-  "msubsup",
-  "mfrac",
-  "msqrt",
-  "mroot",
-  "mtable",
-  "mtr",
-  "mtd",
-  "munderover",
-  "munder",
-  "mover",
-  "mpadded",
-  "mphantom",
-  "mstyle",
-  "merror",
-  "semantics",
-  "annotation",
-  "nav",
-  "ol",
-  "p",
-  "pre",
-  "s",
-  "section",
-  "small",
-  "span",
-  "strong",
-  "sub",
-  "summary",
-  "sup",
-  "table",
-  "tbody",
-  "td",
-  "th",
-  "thead",
-  "time",
-  "tr",
-  "u",
-  "ul",
-]);
 
 const VOID = new Set(["br", "hr", "img", "input"]);
 
@@ -164,58 +87,6 @@ function safeHref(url: string): string | null {
   return null;
 }
 
-const REFS =
-  /\b([A-Z][A-Z0-9]{1,5})-(\d+)\b|(^|[^\w.@])@([A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9]|[A-Za-z0-9])/gu;
-
-export function refs(text: string, key: string, ctx: Ctx): React.ReactNode[] {
-  if (ctx.issueKeys === null) return [text];
-  const keys = ctx.issueKeys;
-  const out: React.ReactNode[] = [];
-  let last = 0;
-  let n = 0;
-  for (const m of text.matchAll(REFS)) {
-    const k = `${key}-r${n++}`;
-    if (m[1] !== undefined && m[2] !== undefined) {
-      if (!keys.has(m[1])) continue;
-      if (m.index > last) out.push(text.slice(last, m.index));
-      out.push(
-        <Link key={k} to={gp(`/issues/${m[1]}-${m[2]}`)} className="font-medium text-accent hover:underline" data-issue-ref>
-          {m[0]}
-        </Link>,
-      );
-      last = m.index + m[0].length;
-    } else if (m[4] !== undefined) {
-      const at = m.index + (m[3]?.length ?? 0);
-      if (at > last) out.push(text.slice(last, at));
-      out.push(
-        <MentionChip
-          key={k}
-          mention={{
-            kind: "person",
-            id: `person:${m[4]}`,
-            label: m[4]!,
-            detail: `@${m[4]}`,
-            person: {
-              name: m[4]!,
-              displayName: m[4]!,
-              pronouns: "",
-              about: "",
-              accent: "teal",
-              accentChosen: false,
-              picture: null,
-              banner: null,
-            },
-          }}
-          interactive={false}
-        />,
-      );
-      last = at + 1 + m[4].length;
-    }
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
-}
-
 export function parse(html: string): ChildNode[] {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   return [...doc.body.childNodes];
@@ -243,7 +114,7 @@ function isSuggestion(pre: Element): boolean {
 function SuggestionFigure({ text, caption }: { text: string; caption: string }) {
   return (
     <figure className="overflow-hidden rounded-control border border-line" data-suggestion>
-      <figcaption className="border-b border-line bg-sunk px-3 py-1.5 text-[12px] font-medium text-muted">
+      <figcaption className="border-b border-line bg-sunk px-3 py-1.5 text-[12px] font-medium text-ink">
         {caption}
       </figcaption>
       <pre className="overflow-x-auto bg-ok/10 px-3 py-2 font-mono text-[12.5px] leading-snug">
@@ -277,7 +148,8 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent ?? "";
       if (top && text.trim() === "") return;
-      out.push(...refs(text, `t${key}`, ctx));
+      const names = node.parentElement?.closest("a, code") == null;
+      out.push(...(names ? refs(text, `t${key}`, ctx) : [text]));
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -296,7 +168,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
 
     const children = (): React.ReactNode[] => draw([...el.childNodes], ctx, false);
-    if (!TAGS.has(tag)) {
+    if (!drawnTags.has(tag)) {
       out.push(<React.Fragment key={key}>{children()}</React.Fragment>);
       return;
     }
@@ -326,26 +198,27 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
         return;
       }
       props.href = safe;
+      if (isRecording(safe)) {
+        out.push(<audio key={key} src={safe} controls preload="metadata" className="max-w-full" aria-label={el.textContent ?? ""} />);
+        return;
+      }
       if (isMentionHref(safe)) {
         const label = (el.textContent ?? "").replace(/^@/, "").trim() || safe;
         out.push(<MentionChip key={key} mention={mentionFromHref(safe, label)} href={safe} />);
         return;
       }
+      props.className = cn("text-accent underline underline-offset-2", props.className as string | undefined);
       if (/^https?:/iu.test(safe) || /^mailto:/iu.test(safe)) {
-        props.className = cn("text-accent underline underline-offset-2", props.className as string | undefined);
         props.rel = "noreferrer noopener";
         props.target = "_blank";
-      } else {
-        props.className = cn("text-accent underline underline-offset-2", props.className as string | undefined);
-        if (inApp(safe)) {
-          const { key: _k, href: _to, rel: _r, target: _t, ...rest } = props;
-          out.push(
-            <Link key={key} to={safe.startsWith("/") ? (isWikisRoute(safe) ? safe : gp(safe)) : safe} {...rest}>
-              {children()}
-            </Link>,
-          );
-          return;
-        }
+      } else if (inApp(safe)) {
+        const { key: _k, href: _to, rel: _r, target: _t, ...rest } = props;
+        out.push(
+          <Link key={key} to={safe.startsWith("/") ? (isWikisRoute(safe) ? safe : gp(safe)) : safe} {...rest}>
+            {children()}
+          </Link>,
+        );
+        return;
       }
     }
 
@@ -364,14 +237,13 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     if (tag === "td") props.className = cn("px-3 py-1.5 align-top", props.className as string | undefined);
     if (tag === "tr") props.className = cn("border-t border-line first:border-t-0", props.className as string | undefined);
 
-    if (tag === "blockquote") props.className = cn("border-l-2 border-line pl-3 text-muted", props.className as string | undefined);
+    if (tag === "blockquote") props.className = cn("border-l-2 border-line pl-3 text-ink", props.className as string | undefined);
     if (tag === "hr") props.className = cn("border-line", props.className as string | undefined);
     if (tag === "code" && el.parentElement?.localName !== "pre") {
       props.className = cn("rounded-sm bg-sunk px-1 py-0.5 font-mono text-[0.9em]", props.className as string | undefined);
     }
     if (/^h[1-6]$/u.test(tag)) {
-      const level = Number(tag[1]);
-      const shifted = Math.min(level + 1, 6);
+      const shifted = Math.min(Number(tag[1]) + 1, 6);
       const cls = ["text-[19px]", "text-[17px]", "text-[15px]", "text-[14px]", "text-[13.5px]", "text-[13px]"][shifted - 2] ?? "text-[13px]";
       props.className = cn("font-semibold tracking-tight", cls, props.className as string | undefined);
       out.push(React.createElement(`h${shifted}`, props, ...children()));
@@ -379,7 +251,6 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
     if (tag === "ul") props.className = cn("flex flex-col gap-1 pl-5 list-disc", props.className as string | undefined);
     if (tag === "ol") props.className = cn("flex flex-col gap-1 pl-5 list-decimal", props.className as string | undefined);
-    if (tag === "p") props.className = cn(props.className as string | undefined);
 
     if (tag === "input" && el.getAttribute("type") === "checkbox") {
       props.className = cn("task-box mr-1.5 align-middle", props.className as string | undefined);
@@ -389,8 +260,9 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
 
     if (tag === "img") {
-      props.loading = "lazy";
-      props.className = cn("inline-block max-w-full rounded-control align-middle", props.className as string | undefined);
+      const { src = "", alt = "", title, className } = props as Partial<PictureProps>;
+      out.push(<MarkdownPicture key={key} src={src} alt={alt} title={title} className={className} page={ctx.pictures} linked={el.closest("a") !== null} />);
+      return;
     }
 
     out.push(VOID.has(tag) ? React.createElement(tag, props) : React.createElement(tag, props, ...children()));

@@ -7,7 +7,7 @@
 
 import assert from './assert.ts';
 
-const { glassLevel, glassOptics } = await import('../src/native/settings.ts');
+const { glassLevel } = await import('../src/native/settings.ts');
 
 let passed = 0;
 const check = (name: string, fn: () => void) => {
@@ -32,10 +32,6 @@ check('Apple, Reduce Transparency: no blur, even with an override', () => {
 check('off Apple: the saved slider, as before, and Reduce Transparency ignored', () => {
   assert.equal(glassLevel(override, { apple: false, reduceTransparency: false }), 80);
   assert.equal(glassLevel(override, { apple: false, reduceTransparency: true }), 80);
-});
-check('0 is clear glass, 100 is 24 px of blur', () => {
-  assert.deepEqual(glassOptics(0), { blur: 0, variant: 'clear' });
-  assert.deepEqual(glassOptics(100), { blur: 24, variant: 'frosted' });
 });
 
 console.log(`${passed} passed`);

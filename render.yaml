@@ -1,0 +1,65 @@
+# Render Blueprint for the hosted GHCR-backed Nix cache proxy
+# (tools/ghcr-cache). Apply in the Render dashboard: New -> Blueprint ->
+# this repository. Developers and CI substitute from it (flake.nix's
+# nixConfig); the appliance and installer keep their own local copy
+# (modules/cache.nix). It stores nothing: it looks a path up in GHCR
+# and sends the download itself to GHCR's storage, because this plan's 0.1
+# of a CPU cannot carry it. Its totals live in a Key Value instance, because
+# this plan has no disk and starts over at every deploy.
+services:
+  - type: web
+    name: losos-ghcr-cache
+    runtime: docker
+    plan: free
+    region: frankfurt
+    domains:
+      - proxy.losos.dasmat.us
+    dockerfilePath: ./tools/ghcr-cache/Dockerfile
+    dockerContext: .
+    healthCheckPath: /nix-cache-info
+    buildFilter:
+      paths:
+        - tools/ghcr-cache/**
+        - tools/ghcr-cache-core/**
+        - Cargo.toml
+        - Cargo.lock
+        - render.yaml
+        # The stats page, built by the Dockerfile.
+        - admin-ui/app/cache-stats/**
+        - admin-ui/app/src/cache-stats/**
+        - admin-ui/app/src/i18n/cache-stats.ts
+        - admin-ui/app/src/statistics/**
+        - admin-ui/app/scripts/build-cache-stats.ts
+    envVars:
+      - key: LOSOS_GHCR_CACHE
+        value: ghcr.io/dasmatus/losos/nix-cache
+      - key: LOSOS_GHCR_CACHE_REDIRECT
+        value: "1"
+      # The plan stops a service nobody asked for 15 minutes, and the next
+      # build waits a minute for it. The proxy asks itself from 08:00 to 20:00
+      # in Bratislava in winter, 09:00 to 21:00 in summer. The hours are UTC.
+      # All day would use up the free hours the whole workspace shares.
+      - key: LOSOS_GHCR_CACHE_KEEPALIVE_URL
+        value: https://proxy.losos.dasmat.us/stats.json
+      - key: LOSOS_GHCR_CACHE_KEEPALIVE_HOURS
+        value: "7-19"
+      # A workspace has one free Key Value, so this one is shared. The proxy's
+      # keys all begin with losos-ghcr-cache:
+      - key: LOSOS_GHCR_CACHE_STORE_URL
+        fromService:
+          type: keyvalue
+          name: karticky-cache-imbv
+          property: connectionString
+      # Two Neon databases, entered in the dashboard so that no password is in
+      # the repository. The first has a copy of the totals, because the free
+      # Key Value is in memory only. The second lists what each release
+      # installs (publish-system.yml writes it) and the paths the proxy looks up.
+      # The proxy runs without either.
+      - key: LOSOS_GHCR_CACHE_POSTGRES_URL
+        sync: false
+      - key: LOSOS_GHCR_CACHE_LIST_URL
+        sync: false
+      # A Neon bucket, entered the same way: the small NARs asked for most,
+      # and a copy of the proxy's keys in the Key Value, made every minute.
+      - key: LOSOS_GHCR_CACHE_BUCKET_URL
+        sync: false

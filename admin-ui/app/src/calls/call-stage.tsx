@@ -77,7 +77,7 @@ export function CallTile({
           {title !== undefined ? (
             <p className="max-w-full truncate text-xl font-semibold tracking-tight text-ink">{title}</p>
           ) : null}
-          <p className="text-sm text-muted">{t("calls.calling")}</p>
+          <p className="text-sm text-ink">{t("calls.calling")}</p>
         </div>
       ) : (
         (tile.avatar ?? <Initials name={tile.name} />)

@@ -106,7 +106,7 @@ export async function tvRepos(signal?: AbortSignal): Promise<TvLoad<TvReposData>
   if (mine.state === "loading") return { state: "loading" };
   if (mine.state === "error") return { state: "error", status: mine.status };
 
-  const guest = await tvRead(repoSearch<{ data: readonly Repo[] }>({ limit: 200 }, { signal, sessionOnly: true }));
+  const guest = await tvRead(repoSearch<{ data: readonly Repo[] }>({ limit: 200 }, { signal, sessionOnly: true, visitors: true }));
   if (guest.state === "ready") return { state: "ready", data: { repos: guest.data.data, guest: true } };
   if (guest.state === "loading") return { state: "loading" };
   if (guest.state === "error") return { state: "error", status: guest.status };

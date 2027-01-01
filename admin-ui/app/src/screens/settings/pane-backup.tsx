@@ -14,9 +14,7 @@ import { Input, MonoInput } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
 import {
-  getMarket,
   getRecoveryCode,
-  isAbort,
   isUnauthorized,
   type BackupResponse,
   type BackupTarget,
@@ -36,6 +34,8 @@ import {
   RowValue,
   StackRow,
 } from "./rows";
+import { usePartRead } from "./box-read";
+import { marketRead } from "./market";
 import { useBackup, type BackupData } from "./use-backup";
 import { Alert } from "@keyline-icons/react";
 
@@ -63,21 +63,9 @@ import { Alert } from "@keyline-icons/react";
 
 export function BackupPane({ locked, rebuilding }: { locked: boolean; rebuilding: boolean }) {
   const t = useT();
-  const backup = useBackup(!locked);
+  const backup = useBackup();
   const { state } = backup;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("panes.backup.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "failed") {
     return (
       <PaneSection>
@@ -111,7 +99,7 @@ function Ready({
   rebuilding: boolean;
   running: boolean;
 }) {
-  const volumes = useBoughtVolumes(!locked);
+  const volumes = useBoughtVolumes();
   const disabled = locked || backup.busy || view.erase !== null;
   /* lososd refuses a backup or a restore while a change is being applied
    * (erase.rs, ensure_idle); the buttons say so before anyone clicks. */
@@ -193,27 +181,12 @@ function isBought(target: BackupTarget | null): boolean {
 /* The storage orders of this box's that have their volume and have not
  * lapsed, from the market account. A box with no market sees none, and the
  * pane is the bucket form alone, as before. */
-function useBoughtVolumes(enabled: boolean): MarketOrder[] {
-  const [orders, setOrders] = React.useState<MarketOrder[]>([]);
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const market = await getMarket({ signal: controller.signal });
-        if (!market.available) return;
-        setOrders(
-          market.account.purchases.filter(
-            (o) => o.kind === "storage" && o.status === "paid" && o.volume !== null && !o.expired,
-          ),
-        );
-      } catch (error) {
-        if (!isAbort(error)) setOrders([]);
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled]);
-  return orders;
+function useBoughtVolumes(): MarketOrder[] {
+  const { state } = usePartRead(marketRead);
+  if (state?.kind !== "ready") return [];
+  return state.account.purchases.filter(
+    (order) => order.kind === "storage" && order.status === "paid" && order.volume !== null && !order.expired,
+  );
 }
 
 /* A change is being applied: backups, restores and the erase wait for it. */
@@ -666,7 +639,7 @@ function BackupsSection({
           <StackRow data-testid="backup-failed">
             <p className="text-sm text-crit">{t("panes.backup.runs.failed")}</p>
             {job.message.length > 0 && (
-              <p className="text-[12.5px] leading-snug text-muted">{job.message}</p>
+              <p className="text-[12.5px] leading-snug text-ink">{job.message}</p>
             )}
           </StackRow>
         )}
@@ -738,7 +711,7 @@ function RestoreSection({
           <StackRow data-testid="restore-failed">
             <p className="text-sm text-crit">{t("panes.backup.restore.failed")}</p>
             {job.message.length > 0 && (
-              <p className="text-[12.5px] leading-snug text-muted">{job.message}</p>
+              <p className="text-[12.5px] leading-snug text-ink">{job.message}</p>
             )}
           </StackRow>
         )}
@@ -790,7 +763,7 @@ function RestoreSection({
           <DialogDescription id={bodyId}>{t("panes.backup.restore.dialogBody")}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-muted">
+          <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-ink">
             <li className="flex gap-2">
               <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-warn" />
               {t("panes.backup.restore.replaces")}

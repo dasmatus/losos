@@ -4,8 +4,7 @@
   ],
   "baseline": {
     "admin-ui/app/src-tauri/src/lib.rs": {
-      "free-function": 8,
-      "long-doc-comment": 1
+      "free-function": 8
     },
     "admin-ui/app/src-tauri/src/saved.rs": {
       "free-function": 3
@@ -107,8 +106,8 @@
       "short-name": 1
     },
     "admin-ui/tui/src/discover.rs": {
-      "constant": 6,
-      "free-function": 5,
+      "constant": 1,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "admin-ui/tui/src/envelope.rs": {
@@ -245,7 +244,7 @@
     },
     "backend/access/src/gateway/check.rs": {
       "constant": 3,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/access/src/gateway/ekcert.rs": {
@@ -271,14 +270,13 @@
       "long-doc-comment": 1
     },
     "backend/access/src/gateway/pin.rs": {
-      "free-function": 2,
+      "free-function": 1,
       "long-doc-comment": 1
     },
     "backend/access/src/gateway/tpm.rs": {
       "constant": 17,
-      "free-function": 7,
-      "long-doc-comment": 2,
-      "short-name": 2
+      "free-function": 5,
+      "long-doc-comment": 2
     },
     "backend/access/src/gateway/uki.rs": {
       "constant": 1,
@@ -374,8 +372,8 @@
     },
     "backend/plugins/basic/src/view.rs": {
       "constant": 3,
-      "free-function": 6,
-      "short-name": 4
+      "free-function": 5,
+      "short-name": 2
     },
     "backend/plugins/basic/src/web.rs": {
       "free-function": 15,
@@ -473,8 +471,8 @@
     },
     "backend/plugins/page/src/nav.rs": {
       "constant": 3,
-      "free-function": 5,
-      "short-name": 3
+      "free-function": 4,
+      "short-name": 1
     },
     "backend/plugins/page/src/shell.rs": {
       "constant": 13,
@@ -484,7 +482,7 @@
     },
     "backend/plugins/page/src/ui.rs": {
       "constant": 2,
-      "free-function": 39
+      "free-function": 38
     },
     "backend/plugins/pages/src/lib.rs": {
       "free-function": 5,
@@ -908,7 +906,7 @@
     },
     "backend/src/directory.rs": {
       "constant": 3,
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/erase.rs": {
@@ -928,7 +926,7 @@
     },
     "backend/src/forge/api.rs": {
       "constant": 1,
-      "free-function": 37,
+      "free-function": 35,
       "long-doc-comment": 1,
       "short-name": 4
     },
@@ -994,7 +992,7 @@
     },
     "backend/src/forge/server.rs": {
       "constant": 4,
-      "free-function": 9
+      "free-function": 8
     },
     "backend/src/forge/statuses.rs": {
       "constant": 1,
@@ -1006,8 +1004,8 @@
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/api.rs": {
-      "free-function": 62,
-      "short-name": 22
+      "free-function": 61,
+      "short-name": 21
     },
     "backend/src/forge/tracker/boards.rs": {
       "free-function": 4,
@@ -1088,10 +1086,8 @@
       "short-name": 1
     },
     "backend/src/guard.rs": {
-      "constant": 5,
-      "free-function": 4,
-      "long-doc-comment": 2,
-      "short-name": 1
+      "constant": 1,
+      "long-doc-comment": 1
     },
     "backend/src/host_name/clash.rs": {
       "short-name": 1
@@ -1112,7 +1108,7 @@
     },
     "backend/src/io_backend.rs": {
       "constant": 13,
-      "free-function": 53,
+      "free-function": 51,
       "long-doc-comment": 15,
       "short-name": 2
     },
@@ -1136,9 +1132,9 @@
     },
     "backend/src/losos.rs": {
       "constant": 5,
-      "free-function": 60,
-      "long-doc-comment": 28,
-      "short-name": 57
+      "free-function": 58,
+      "long-doc-comment": 26,
+      "short-name": 55
     },
     "backend/src/losos/mesh.rs": {
       "free-function": 4,
@@ -1229,7 +1225,7 @@
     },
     "backend/src/sections.rs": {
       "constant": 1,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/src/setup.rs": {
@@ -1638,7 +1634,7 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 21,
-      "free-function": 91,
+      "free-function": 90,
       "long-doc-comment": 18,
       "short-name": 3
     },
@@ -1656,8 +1652,8 @@
       "short-name": 1
     },
     "edge/registrar/src/server/manage.rs": {
-      "constant": 6,
-      "free-function": 19,
+      "constant": 5,
+      "free-function": 11,
       "long-doc-comment": 1
     },
     "edge/registrar/src/server/manage/gateway.rs": {

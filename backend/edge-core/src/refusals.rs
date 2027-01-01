@@ -1,6 +1,8 @@
 //! The refusals of the sharing gates, each a 409 whose message is the
 //! sentence the owner reads.
 
+use alloc::string::String;
+
 /// Refused: a network-dependent sharing setting was being turned on with no
 /// edge in reach.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
@@ -28,13 +30,17 @@ pub struct EdgelessRefusal {
     setting: &'static str,
 }
 
-/// Refused: `losos.sharingLocally` was being turned on with no local edge
-/// gateway in reach. Sharing as `kindashared` goes to the gateways of the
-/// box's own network and nowhere else, so an official edge does not open it.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+/// Refused: the box joined a local edge gateway, which sets this option the
+/// same on all its boxes. The HTTP layer adds `managedByEdge: true`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(get, new)]
 #[error(
-    "no local edge gateway is reachable from this box, so losos.sharingLocally cannot be \
-     turned on: sharing with this network goes only through a gateway on it, never \
-     through an official edge. Local use keeps working."
+    "{setting} is set on the edge gateway this box is joined to ({gateway}). Change it \
+     there, or leave the gateway on the Mesh page."
 )]
-pub struct LocalGatewayRequired;
+pub struct ManagedByEdge {
+    /// The first setting that was refused, in its `losos.*` spelling.
+    setting: String,
+    /// The gateway's address.
+    gateway: String,
+}

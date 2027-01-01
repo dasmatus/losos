@@ -16,6 +16,7 @@ members = [
   "backend/edge-path",
   "backend/fields",
   "backend/docker-ports",
+  "backend/gateway-core",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
@@ -32,7 +33,6 @@ members = [
   "edge/graph",
   "edge/registrar",
   "edge/vercel",
-  "tools/cargo-losos-rules",
   "tools/speedrun/speedrun",
   "tools/speedrun/speedrun-core",
   "tools/speedrun/speedrun-tests",
@@ -52,6 +52,7 @@ default-members = [
   "backend/documents-core",
   "backend/edge-path",
   "backend/docker-ports",
+  "backend/gateway-core",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
@@ -65,7 +66,6 @@ default-members = [
   "edge/graph",
   "edge/registrar",
   "edge/vercel",
-  "tools/cargo-losos-rules",
   "tools/speedrun/speedrun",
   "tools/speedrun/speedrun-core",
   "tools/speedrun/speedrun-tests",
@@ -74,7 +74,7 @@ default-members = [
 # version is the release in nix/version.nix; version.yml moves both, and
 # nix/check-crates.ts refuses a crate with a version of its own.
 [workspace.package]
-version = "0.9.0"
+version = "0.9.1"
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
@@ -83,7 +83,7 @@ license = "AGPL-3.0-or-later"
 [workspace.dependencies]
 # The SDK: the plugin host's imports as plain Rust, and the export macro,
 # losos-project/common's, shared with LosOS Desktop.
-losos-plugin = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-plugin = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 losos-widget = { path = "backend/plugins/widget" }
 losos-ai-guard = { path = "backend/plugins/ai-guard" }
 losos-names = { path = "backend/plugins/names" }
@@ -91,12 +91,12 @@ losos-page = { path = "backend/plugins/page" }
 losos-report = { path = "backend/plugins/report" }
 # What LosOS's reports share with LosOS Desktop's: the text, fingerprints,
 # redaction and GitHub's device flow, with no I/O.
-losos-report-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-report-core = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 losos-gate = { path = "backend/plugins/gate" }
 # Every state and status word, as one enum.
 losos-states = { path = "backend/states" }
 # MDX and Markdown to sanitized HTML, common's, for the page plugins.
-losos-mdx = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-mdx = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 # Without std, so a no_std crate can take them as they are; a std crate adds
 # `features = ["std"]` where it needs one (docs/decisions/0004-no-std-by-default.md).
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
@@ -108,15 +108,10 @@ thiserror = { version = "2", default-features = false }
 # `[lints] workspace = true` once it passes them, and until then forbids
 # unsafe_code under its own [lints.rust]; nix/check-crates.ts refuses a
 # member that does neither (docs/decisions/0003-one-cargo-workspace.md).
+# Clippy's are in no manifest: `cargo losos-rules --clippy` holds them.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"
-
-[workspace.lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
 
 # rPGP's main branch, pinned by rev: every pgp release (through 0.22.1)
 # still pins ml-dsa 0.0.4 (CVE-2026-24850) and rsa 0.9 (RUSTSEC-2023-0071);
@@ -137,7 +132,8 @@ debug = "line-tables-only"
 [profile.release]
 codegen-units = 1
 lto = "thin"
-
+strip = "symbols"
+opt-level = "s"
 [profile.release.package]
 losos = { strip = true }
 losos-app = { opt-level = "s", strip = true }

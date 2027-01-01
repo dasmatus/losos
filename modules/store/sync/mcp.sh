@@ -1,7 +1,12 @@
 # losos-store-sync, part two (modules/store/sync.nix): one MCP server's
 # launcher and its .container file. It reads $id, $data and $unit and sets
 # $socket for a server reached through one.
-#
+
+# What one server is made of, as one word: another word means a restart.
+mcp_sum() {
+  { cat "$qdir/$unit.container" "$state/credentials/$id/env" "$state/launchers/$id"/*.sh 2> /dev/null || true; } | sha256sum
+}
+
 # The launcher expands its own $HOME, so it is written unexpanded.
 # shellcheck disable=SC2016
 mcp_unit() {

@@ -29,13 +29,23 @@ input HeartbeatInput {
   "Memory lent to AI models, MiB."
   llm_mib: Float
   relay_pass: String
-  "The owner lets this edge manage the box."
+  "The box joined this edge, which manages it."
   managed: Boolean
   "The names this box ends TLS for itself; left out when the edge does."
   tls: [String!]
   "Load per core, in hundredths."
   load: Float
   hive: HiveInput
+  "The box's accounts. Sent only once the edge answered `signIn`."
+  sign_in: SignInInput
+}
+
+"What a box says about its accounts, for the edge's sign-in address."
+input SignInInput {
+  "Its name on the local network, without `.local`."
+  lan: String!
+  "An HMAC under the box's token for each account, no name in clear."
+  people: [String!]!
 }
 
 "What a box says about its hivemind."
@@ -52,6 +62,8 @@ type HeartbeatAnswer {
   candidates: [String!] @omitted
   "Every public name routed to a box that ends TLS itself."
   names: [String!] @omitted
+  "This edge has a sign-in address and asks which accounts the box has."
+  signIn: Boolean @omitted
 }
 
 type HiddenNames {

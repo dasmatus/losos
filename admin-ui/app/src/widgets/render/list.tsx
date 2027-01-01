@@ -35,7 +35,7 @@ export function ListView({ data }: { data: ListData }) {
   const t = useT();
   if (data.items.length === 0) {
     return (
-      <p className="text-[12.5px] leading-snug text-faint">
+      <p className="text-[12.5px] leading-snug text-ink">
         {data.empty ?? t("widgets.list.empty")}
       </p>
     );
@@ -62,7 +62,7 @@ export function ListView({ data }: { data: ListData }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13.5px] leading-snug text-ink">{item.label}</p>
               {item.detail !== undefined && (
-                <p className="truncate text-[12px] leading-snug text-muted">{item.detail}</p>
+                <p className="truncate text-[12px] leading-snug text-ink">{item.detail}</p>
               )}
             </div>
 
@@ -74,7 +74,7 @@ export function ListView({ data }: { data: ListData }) {
       </ul>
 
       {hidden > 0 && (
-        <p className="text-[11.5px] text-faint">
+        <p className="text-[11.5px] text-ink">
           {t("widgets.list.moreHidden", { count: hidden })}
         </p>
       )}

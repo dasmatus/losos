@@ -60,6 +60,8 @@ impl AppState {
         Router::new()
             // The edge as its boxes' Tang server (`tang`).
             .merge(super::tang::routes())
+            // The address that opens the box an account is on (`sign_in`).
+            .merge(super::sign_in::Routes::router())
             .route("/health", get(super::health))
             .route("/tunnel-pin", get(super::tunnel_pin))
             .route("/calls/relay", get(super::calls_relay_info))
@@ -88,6 +90,7 @@ impl AppState {
             // every other route: Traefik's `register.<domain>` router has no path
             // rule, so this one is on the public internet too.
             .route("/cluster/join", post(super::cluster_join))
+            .route("/cluster/lan", post(super::lan_swarm::LanJoin::answer))
             // Federation (crate::relay): a spoke lists the boxes it serves.
             .route("/relay", post(super::relay_route))
             // Secondary clusters (crate::secondary): what a box reads to learn

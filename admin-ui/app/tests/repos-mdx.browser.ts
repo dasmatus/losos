@@ -27,7 +27,7 @@ declare global {
 
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
-import { refs } from '../src/repos/markdown-html.tsx';
+import { refs } from '../src/repos/markdown-refs.tsx';
 
 const HEAD = 'b'.repeat(40);
 const BASE = 'a'.repeat(40);
@@ -213,7 +213,7 @@ async function open(path: string): Promise<{ page: Page; m: ReturnType<typeof mo
     if (p === `${r}/worktrees`) return json(route, 200, []);
     return json(route, 404, { message: `no stand-in for ${method} ${p}` });
   });
-  await page.goto(`${origin}/git${path}`);
+  await page.goto(`${origin}/repos${path}`);
   await page.waitForLoadState('networkidle');
   const atLoad = await page.evaluate(() => window.__violations);
   assert.deepEqual(atLoad, [], `CSP violations at load: ${JSON.stringify(atLoad)}`);
@@ -236,8 +236,8 @@ await check('issue refs and @mentions get their link and chip shapes with tracke
     React.createElement(MemoryRouter, null, ...refs('Hello @eva, see LOS-12.', 't0', ctx)),
   );
   assert.match(html, /data-issue-ref="true"/);
-  assert.match(html, /href="\/git\/issues\/LOS-12"/);
-  assert.match(html, /data-mention="true">@eva</);
+  assert.match(html, /href="\/repos\/issues\/LOS-12"/);
+  assert.match(html, /data-mention="true"[^]*>eva</);
 });
 
 await check('Git Markdown renders fences as CodeBlock, suggestions, safe tables, and unwraps unsafe links', async () => {
@@ -246,10 +246,9 @@ await check('Git Markdown renders fences as CodeBlock, suggestions, safe tables,
   await body.locator('[data-markdown]').waitFor();
   await body.getByText('Hello', { exact: false }).waitFor();
 
-  // Without tracker keys Git keeps these as text; the linked/chipped form is
-  // checked statically above.
+  // This box has no LOS project, so its name stays text. A person is a chip.
   await body.getByText('LOS-12').waitFor();
-  await body.getByText('@eva').waitFor();
+  await body.locator('[data-mention]', { hasText: 'Eva' }).waitFor();
 
   const codeBlock = body.locator('[data-code-block]');
   await codeBlock.waitFor();

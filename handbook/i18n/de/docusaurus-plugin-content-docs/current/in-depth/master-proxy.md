@@ -30,8 +30,8 @@ VPS und setze `losos.edgeGateway.*`:
   nur für die hier aufgeführten IDs an.
 - `losos.edgeGateway.cluster.enable` betreibt zusätzlich die Control Plane des
   [Mesh](/in-depth/mesh.md), einen Docker-Swarm-Manager mit gebündeltem
-  Hivemind-Speicher. Der Proxy funktioniert auch ohne sie, und ein LAN-Swarm
-  kann auch ganz ohne Edge starten oder beitreten.
+  Hivemind-Speicher. Der Proxy funktioniert auch ohne sie, und Boxen, die
+  mit ihrem Netzwerk teilen, bilden auch ganz ohne Edge einen Swarm.
 - `losos.edgeGateway.tang.enable` (standardmäßig an) lässt Boxen, die mit
   `--tang-edge` installiert wurden, ihre Festplatte über die Edge öffnen,
   mit einem Tang-Schlüsselpaar pro Box unter `/var/lib/losos-registrar/tang`
@@ -257,10 +257,9 @@ antwortet, und das Teilen lässt sich einschalten.
 
 So bündelt auch ein LAN ohne Internet seinen Speicher über eine Edge. Eine
 Box vergrößert ihre eigene Festplatte ganz ohne Edge (**Reserve nutzen** im
-Bereich Speicher, Modus Local), und ein Docker-Swarm-Mesh kann jetzt im LAN
-ganz ohne Edge starten oder beitreten (**Einstellungen → Mesh → Docker
-Swarm** oder [die API der Box](../reference/api.md)). Das Bündeln
-über mehrere Boxen hinweg durch
+Bereich Speicher, Modus Local), und Boxen, die mit ihrem Netzwerk teilen, bilden
+ganz ohne Edge einen Docker Swarm ([Der Schalter zum
+Teilen](docker.md#sharing-switch)). Das Bündeln über mehrere Boxen hinweg durch
 eine Edge ist jedoch das Mesh, und diese Edge betreibt den Swarm-Manager,
 Hivemind und den Registrar. Eine Edge auf einem PC im LAN ist also das, was
 edge-geroutetes Bündeln und den Tunnel an einem Offline-Standort ermöglicht.
@@ -275,8 +274,8 @@ einen Standard-Host gibt es nicht.
 :::
 
 `nix/demo/edge-lan/run.ts` startet das alles auf einem Rechner als VMs an einem
-virtuellen Switch: die Edge, die zugleich der Router des LAN ist, und zwei vom
-ISO installierte Boxen. Es arbeitet die Verifikations-Checkliste ab
+virtuellen Switch: die Edge, die zugleich der Router des LAN ist, und zwei
+Boxen, Kopien der vorinstallierten Demo-Festplatte. Es arbeitet die Verifikations-Checkliste ab
 (`nix/demo/edge-lan/CHECKLIST.md`). Ohne Edge verweigern beide Boxen das
 edge-geroutete Teilen, können aber trotzdem ein LAN-Swarm-Mesh bilden. Die Edge
 startet, beide finden sie und erlauben das Teilen. Die Edge stoppt, beide

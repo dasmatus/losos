@@ -34,6 +34,11 @@ impl Frame {
             losos::tr!("tui.app.switchBox"),
             "M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13",
         ));
+        let stay = if cfg!(mobile) {
+            "tui.tray.stayPhone"
+        } else {
+            "tui.tray.stay"
+        };
         json!({
             "bar": bar.look(),
             "setUp": Setup::published(),
@@ -41,6 +46,8 @@ impl Frame {
             "menus": cfg!(target_os = "macos"),
             // Whether the page measures the system's text size.
             "measures": cfg!(target_os = "ios"),
+            // Whether the page is what keeps itself from being pinched larger.
+            "locks": cfg!(target_os = "ios"),
             // As tall as the space the web UI keeps: styles/app-window.css.
             "grip": 40,
             "actions": actions,
@@ -54,6 +61,7 @@ impl Frame {
             "sync": {
                 "off": button("sync-on", losos::tr!("tui.sync.turnOn"), "M3 8a5 5 0 0 1 9-3M13 8a5 5 0 0 1-9 3M12 2v3H9M4 14v-3h3"),
                 "on": button("open-folder", String::new(), "M2 4h4l1.5 1.5H14v7H2z"),
+                "stay": button("stay", losos::i18n::t(stay), "M2.5 2.5h11v11h-11z"),
                 "stop": button("sync-off", losos::tr!("tui.sync.turnOff"), "M4 4l8 8M12 4l-8 8"),
             },
         })

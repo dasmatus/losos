@@ -74,8 +74,8 @@ pub struct State {
     /// that account's too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     owner: Option<String>,
-    /// The registrar URL of the company edge the owner let manage this box's
-    /// LosOS Cloud, LosOS Repos and app settings (lososd's `edge::Manager::active`).
+    /// The registrar URL of the local edge gateway this box joined, which
+    /// manages it while it is in use (lososd's `edge::Manager::active`).
     /// `None`, the default, is nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     managed_by: Option<String>,
@@ -84,11 +84,11 @@ pub struct State {
     /// or once it turned sharing back on or the owner switched it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sharing_paused_at: Option<u64>,
-    /// Whether an edge answered since each kind of sharing was turned on.
+    /// Whether an edge answered since sharing was turned on.
     #[serde(flatten)]
     edge_seen: EdgeSeen,
-    /// The same as `sharing_paused_at`, for `losos.sharingLocally`: when the
-    /// box turned sharing with its local edge gateways off because none answered.
+    /// When an older build turned `losos.sharingLocally` off because no edge
+    /// gateway answered. lososd turns it back on and clears this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     local_sharing_paused_at: Option<u64>,
     /// An admin set `losos.hostName`: the box never draws its name again

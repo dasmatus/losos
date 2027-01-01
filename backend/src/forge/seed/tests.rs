@@ -1,8 +1,10 @@
 use super::*;
 use crate::forge::db::Store;
 use crate::forge::gitcmd::{Git, Signature};
+use crate::forge::importing::Importing;
+use crate::forge::pictures::linked::LinkedPictures;
 use crate::forge::reviewer::worker::Handle;
-use crate::forge::{matrix, Config};
+use crate::forge::{matrix, Config, Outside};
 
 fn box_at(dir: &Path) -> State {
     std::fs::create_dir_all(dir).unwrap();
@@ -17,11 +19,14 @@ fn box_at(dir: &Path) -> State {
             push_create: false,
             base_path: "/repos".into(),
             matrix: matrix::MatrixConfig::default(),
+            outside: Outside::default(),
         })
         .store(Store::open(&dir.join("git.db")).unwrap())
         .git(Git::new("git", dir))
         .admin_hash("x".into())
         .reviewer(Handle::from_env())
+        .linked_pictures(LinkedPictures::default())
+        .importing(Importing::default())
         .done()
 }
 

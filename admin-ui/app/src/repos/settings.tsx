@@ -26,9 +26,9 @@ function Settings({ repo, reload }: { repo: Repo; reload: () => void }) {
   const t = useT();
   const id = React.useId();
   const navigate = useNavigate();
-  const [name, setName] = React.useState(repo.name);
-  const [description, setDescription] = React.useState(repo.description);
-  const [visibility, setVisibility] = React.useState(repo.visibility);
+  // What is not typed over yet stays as the box last said it.
+  const [typed, setTyped] = React.useState<Partial<Pick<Repo, "name" | "description" | "visibility">>>({});
+  const { name, description, visibility } = { ...repo, ...typed };
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const changed = name.trim() !== repo.name || description !== repo.description || visibility !== repo.visibility;
@@ -63,14 +63,14 @@ function Settings({ repo, reload }: { repo: Repo; reload: () => void }) {
           >
             <Field invalid={error !== null}>
               <FieldLabel htmlFor={`${id}-name`}>{t("git.repos.name")}</FieldLabel>
-              <Input id={`${id}-name`} value={name} autoComplete="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
+              <Input id={`${id}-name`} value={name} autoComplete="off" spellCheck={false} onChange={(e) => setTyped({ ...typed, name: e.target.value })} />
               {error !== null && <FieldError>{error}</FieldError>}
             </Field>
             <Field>
               <FieldLabel htmlFor={`${id}-description`}>{t("git.repos.description")}</FieldLabel>
-              <Textarea id={`${id}-description`} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Textarea id={`${id}-description`} rows={2} value={description} onChange={(e) => setTyped({ ...typed, description: e.target.value })} />
             </Field>
-            <VisibilityField value={visibility} onChange={setVisibility} />
+            <VisibilityField value={visibility} onChange={(next) => setTyped({ ...typed, visibility: next })} />
             <div className="flex justify-end">
               <Button type="submit" disabled={!changed || busy}>
                 {t("git.settings.save")}

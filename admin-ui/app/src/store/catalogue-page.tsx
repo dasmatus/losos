@@ -1,12 +1,11 @@
 import * as React from "react";
 import { PageHeader } from "@/components/page-header";
 import { useT } from "@/lib/i18n-react";
-import { listStoreMcps, listStoreServices } from "./api";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
 import { GateNotice, GateReading } from "./gate";
-import { useShop } from "./shop";
-import { useCatalogue } from "./use-catalogue";
+import { serviceGroups } from "./service-groups";
+import { mcpsRead, servicesRead, useCatalogue } from "./use-catalogue";
 import { useInstaller } from "./use-installer";
 import { useStoreActions } from "./use-store-actions";
 import type { StoreViewMeta } from "./views";
@@ -16,8 +15,7 @@ import type { StoreViewMeta } from "./views";
 
 export function McpPage({ view }: { view: StoreViewMeta }) {
   const t = useT();
-  const shop = useShop();
-  const catalogue = useCatalogue(shop.active ? listStoreMcps : null);
+  const catalogue = useCatalogue(mcpsRead);
   const installer = useInstaller();
   const gate = catalogue.answer?.gate;
   const blocked = GateReading.closed(gate);
@@ -36,11 +34,26 @@ export function McpPage({ view }: { view: StoreViewMeta }) {
   );
 }
 
-/** Every service, or the ones of the view's category. */
+/** Whose list the services are from, which its licence asks for. */
+function ListFrom() {
+  const t = useT();
+  return (
+    <a
+      href="https://awesome-selfhosted.net"
+      target="_blank"
+      rel="noreferrer"
+      className="self-start text-sm text-ink underline underline-offset-2"
+      data-testid="store-list-from"
+    >
+      {t("storeServices.listFrom")}
+    </a>
+  );
+}
+
+/** Every service, grouped by what it is for, or the ones of the view's category. */
 export function ServicesPage({ view }: { view: StoreViewMeta }) {
   const t = useT();
-  const shop = useShop();
-  const catalogue = useCatalogue(shop.active && shop.admin ? listStoreServices : null);
+  const catalogue = useCatalogue(servicesRead);
   const installer = useInstaller(catalogue.answer?.runAs ?? undefined);
   const category = view.serviceCategory;
   const items = React.useMemo(
@@ -52,7 +65,18 @@ export function ServicesPage({ view }: { view: StoreViewMeta }) {
     <>
       <PageHeader title={t(view.labelKey)} hint={t("storeServices.scopeHint")} />
       <CatalogueState catalogue={catalogue} items={items}>
-        {(shown) => <CatalogueTable items={shown} from="publisher" fromLabel={t("store.col.publisher")} installer={installer} />}
+        {(shown) => (
+          <>
+            <CatalogueTable
+              items={shown}
+              groups={category === undefined ? serviceGroups(shown) : undefined}
+              from="publisher"
+              fromLabel={t("store.col.publisher")}
+              installer={installer}
+            />
+            <ListFrom />
+          </>
+        )}
       </CatalogueState>
       {installer.dialogs}
     </>

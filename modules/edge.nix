@@ -791,8 +791,7 @@ let
       from = lib.toInt (lib.elemAt parts 0);
       to = lib.toInt (lib.elemAt parts 1);
     };
-  # Mesh CI's job queue (edge/registrar/src/ci.rs): the jobs boxes hand
-  # over, kept in the registrar's StateDirectory across restarts.
+  # Mesh CI's job queue (edge/registrar/src/ci.rs), kept across restarts.
   ciArgs = lib.optionals cfg.ci.enable [
     "--ci-dir"
     "/var/lib/losos-registrar/ci"
@@ -882,19 +881,20 @@ in
     ./edge-passport.nix
     ./edge-mesh.nix
     ./edge-ports.nix
+    ./edge-sign-in.nix
   ];
 
   config = lib.mkIf enabled {
-    # The edge module is only imported by the edge system, so wiring the
-    # registrar package here (gated on `enabled`, which is always true for the
-    # edge system) keeps edge.nix self-contained — mirrors defaults.nix wiring
-    # losos.backend.package on the appliance.
     losos.edgeGateway.registrar.package = self.packages.x86_64-linux.losos-registrar;
     losos.edgeGateway.manage.ui = lib.mkIf cfg.manage.enable (
       lib.mkDefault self.packages.x86_64-linux.losos-admin-ui
     );
 
     assertions = [
+      {
+        assertion = cfg.manage.enable -> cfg.official.cluster == null;
+        message = "losos.edgeGateway.manage.enable: an official edge never manages boxes.";
+      }
       {
         # A lending box's second tunnel service is `<id>:llm`
         # (edge/registrar/src/config.rs); a colon in an id could take it.
@@ -1105,7 +1105,7 @@ in
         '';
       }
       {
-        assertion = meshEnabled -> cfg.cluster.advertiseAddr != "";
+        assertion = meshEnabled -> cfg.cluster.advertiseAddr != "" || cfg.cluster.openJoin;
         message = ''
           losos.edgeGateway.cluster.enable requires losos.edgeGateway.cluster.advertiseAddr.
           It is what appliances are told to dial; a Swarm manager behind NAT

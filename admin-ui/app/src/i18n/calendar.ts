@@ -10,7 +10,6 @@ export default defineMessages({
     sk: "Vaše kalendáre, uložené v LosOS Cloud na tomto boxe a synchronizované s telefónom, spolu s tými, ktoré odoberáte.",
     de: "Deine Kalender, gespeichert in LosOS Cloud auf dieser Box und mit deinem Handy abgeglichen, dazu die, die du abonnierst.",
   },
-  "calendar.loading": { en: "Loading your calendar", sk: "Načítava sa kalendár", de: "Dein Kalender wird geladen" },
   "calendar.missing": {
     en: "There is no calendar on this box. Calendar runs wherever LosOS Cloud does.",
     sk: "Na tomto boxe nie je kalendár. Kalendár beží všade, kde beží LosOS Cloud.",
@@ -27,7 +26,6 @@ export default defineMessages({
     sk: "Kalendár sa nenačítal: {detail}",
     de: "Der Kalender wurde nicht geladen: {detail}",
   },
-  "calendar.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
 
   // ── the screen ──
   "calendar.new": { en: "New event", sk: "Nová udalosť", de: "Neuer Termin" },

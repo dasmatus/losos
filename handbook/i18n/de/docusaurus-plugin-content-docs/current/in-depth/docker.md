@@ -96,16 +96,21 @@ ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
 das Konto lesbar. Add-ons laufen weiter auf Podman als
 `notshared`.
 
-PostgreSQL, Redis, MariaDB und MySQL von Docker Hub laufen als
+PostgreSQL, Redis, MariaDB und MySQL laufen als
 Datenbankbenutzer ihres eigenen Images. Die Box prüft, ob sie antworten, bevor
 sie als laufend gelten, und übergibt ihnen ihr Passwort als Secret von Swarm.
 Bei jedem anderen Image nutzt die Box die eigene Zustandsprüfung des Images,
 falls es eine hat, und die Werte, die du eingibst, sind Einstellungen des
 Dienstes. Ein Image, das als root mit zusätzlichen Rechten starten muss, etwa
-`nginx`, läuft hier nicht. `nix/tests/store-docker.nix` startet so einen
+`nginx`, läuft hier nicht. `backend/store-core/data/services.json` führt die
+Dienste mit Image, Port, Datenordner, Benutzer und Einstellungen auf.
+`nix/store-list/update.ts` schreibt die Datei aus der Liste von
+awesome-selfhosted, den Rezepten daneben und den Regeln, die weglassen, was
+eine LosOS-App schon macht. Ein Dienst, der seine Sitzungen signiert, bekommt
+einen zufälligen Wert, der für diese Installation gemacht wird. `nix/tests/store-docker.nix` startet so einen
 Dienst und eine Datenbank.
 
-![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Paperless-ngx und Immich zum Installieren.](@site/docs/img/store-services-de.png)
+![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Audiobookshelf und FreshRSS zum Installieren.](@site/docs/img/store-services-de.png)
 
 ## Stacks
 
@@ -222,13 +227,53 @@ wenn sie einen Swarm startet oder einem beitritt. Die Ports, die ein Dienst
 veröffentlicht, öffnet die Firewall der Box von selbst
 ([Veröffentlichte Ports](#veröffentlichte-ports)).
 
-Eine Box kann ohne Edge-Gateway einen Swarm in ihrem LAN starten oder ihm
-beitreten, über **Einstellungen → Mesh → Docker Swarm** oder die
-[API der Box](../reference/api.md): Die Abfrage `swarmStatus` meldet Zustand und
-Knoten, und die Mutationen `swarmStart`, `swarmJoin` und `swarmLeave` starten
-einen Swarm, treten ihm bei oder verlassen ihn. Eine edge-verbundene Box holt
-stattdessen ihr Worker-Join-Token vom Registrar des Edge und tritt dem unter
+### Der Schalter zum Teilen {#sharing-switch}
+
+**Mit den Edge-Gateways dieses Netzwerks teilen** im Bereich Mesh
+(`losos.sharingLocally`) schaltet [Hivemind](hivemind.md) und die Teilnahme der
+Box an einem Swarm zusammen ein und aus. Welcher Swarm das ist, hängt vom
+Netzwerk ab:
+
+| Im Netzwerk der Box | Manager | Die Box |
+| --- | --- | --- |
+| ein Edge-Gateway | das Gateway | tritt als Worker bei, höchstens eine Minute nachdem sie es gefunden hat |
+| kein Gateway | die Boxen, höchstens drei davon | bildet einen Swarm mit den Boxen, mit denen sie [gekoppelt](hivemind.md#koppeln) ist |
+
+Ein Gateway gibt sein Worker-Token nur Boxen des eigenen Netzwerks, unter
+`POST /cluster/lan`. Die Box fragt jede Minute neu und folgt so einem Gateway,
+das eine neue Adresse oder einen neuen Swarm hat.
+`losos.edgeGateway.cluster.openJoin` schaltet das ein, und im
+[Gateway-Image](edge-federation.md) ist es an.
+
+Ein Manager entscheidet, was läuft. Wer in deinem Netzwerk ein Gateway
+betreibt, kann also in `docker-mesh` jeder Box, die mit ihm teilt, Container
+starten. Sie laufen getrennt vom Konto und den Daten des Besitzers.
+
+Taucht ein Gateway in einem Netzwerk auf, dessen Boxen schon einen eigenen Swarm
+haben, wechselt eine Box, die allein in einem leeren Swarm ist, in den des
+Gateways. Ein Swarm mit einer zweiten Box oder einem Dienst bleibt, wie er ist.
+
+Den Schalter auszuschalten löscht nichts:
+
+- Die Box wird geleert, gibt ihre Rolle als Manager ab und verlässt den Swarm.
+  Die anderen Boxen führen die Dienste weiter.
+- Bleibt kein anderer Manager übrig, wird der Swarm mit seinen Diensten und
+  Geheimnissen auf der Box beiseitegelegt. Er kommt zurück, wenn der Schalter
+  wieder an ist.
+- Hivemind hört auf. Seine Kopien von [Volumes](docker-volumes.md) bleiben auf
+  der Festplatte. Ein Volume läuft ohne diese Box weiter, solange die Mehrheit
+  seiner Kopien auf den anderen liegt; sonst wartet es, bis die Box wieder teilt.
+
+Eine Box im Mesh einer weiter entfernten Edge (`losos.cluster.enable` mit dem
+Tunnel) holt ihr Worker-Join-Token vom Registrar dieser Edge und tritt dem unter
 `losos.cluster.serverAddr` genannten Manager über `losos-mesh-join` bei.
+
+Die Abfrage `swarmStatus` der API meldet Zustand und Knoten. Die Mutationen
+`swarmStart`, `swarmJoin` und `swarmLeave` sind für eine Box, die nichts teilt.
+
+`nix/tests/kindashared.nix` startet ein Gateway und eine Box: der Schalter ohne
+Gateway, das Gateway übernimmt, seine Adresse ändert sich, und der Schalter geht
+aus. `nix/tests/sharing-toggle.nix` macht dasselbe mit zwei Boxen ohne Gateway.
 
 `nix/tests/docker-accounts.nix` startet zwei Boxen. Es prüft, welche Daemons
 laufen, wem sie gehören und wer ihre Sockets öffnen kann. Dann verbindet es die
@@ -279,18 +324,19 @@ nicht bis zum Edge selbst.
 
 ### Beitritt über Hivemind
 
-Eine Box im Mesh (`losos.cluster.enable`) bildet ihren Swarm auch selbst, mit
-den Boxen, mit denen sie über [Hivemind](hivemind.md) gekoppelt ist, ohne Edge
-und ohne eingetippten Token. Alle 20 Sekunden schreibt lososd das Angebot der
-Box in einen eigenen Hivemind-Ordner: in welchem Swarm sie ist, seine Manager
-und, bei einem Manager, die Beitritts-Token. Das Angebot ist mit dem
-Mesh-Schlüssel der Box signiert, demselben, der die Mesh-Konfiguration
-signiert, und eine Box nimmt nur Angebote an, die mit einem Schlüssel signiert
-sind, dem sie vertraut (`losos.autoprovision.trustedKeys`), und in den letzten
-drei Minuten signiert wurden. Eine Box in keinem Swarm tritt dem Swarm der Box
-mit dem niedrigsten Namen bei: als Manager, bis drei Manager bereit sind,
-danach als Worker. Wird kein Swarm angeboten, startet die Box mit dem
-niedrigsten Namen einen. Boxen, die jede einen eigenen Swarm gestartet haben,
+Ohne Gateway im Netzwerk bildet eine Box, die teilt, ihren Swarm selbst, mit den
+Boxen, mit denen sie über [Hivemind](hivemind.md) gekoppelt ist, ohne Edge und
+ohne eingetippten Token. Das tut auch eine Box im Mesh, die dessen Konfiguration
+führt ([Autoprovision](autoprovision.md)). Alle 20 Sekunden schreibt lososd das
+Angebot der Box in einen eigenen Hivemind-Ordner: in welchem Swarm sie ist, seine
+Manager und, bei einem Manager, die Beitritts-Token. Das Angebot ist mit dem
+Mesh-Schlüssel der Box signiert, und eine Box nimmt nur Angebote an, die in den
+letzten drei Minuten signiert wurden, und zwar mit dem Schlüssel, den die
+gekoppelte Box selbst über die gekoppelte Verbindung als ihren genannt hat, oder
+mit einem aus `losos.autoprovision.trustedKeys`. Eine Box in keinem Swarm tritt
+dem Swarm der Box mit dem niedrigsten Namen bei: als Manager, bis drei Manager
+bereit sind, danach als Worker. Wird kein Swarm angeboten, startet die Box mit
+dem niedrigsten Namen einen. Boxen, die jede einen eigenen Swarm gestartet haben,
 bevor sie das Angebot der anderen erhalten haben, sind am Ende in einem: Eine
 Box allein in einem Swarm ohne Dienste verlässt ihn und tritt dem größeren
 Swarm bei, bei gleicher Größe dem der Box mit dem niedrigsten Namen. Einen
@@ -379,10 +425,10 @@ Kopie dieser Box wieder öffnen. Dasselbe gilt, wenn beim ersten Sperren eines
 Swarms der Strom ausfällt, nachdem Docker den Schlüssel erzeugt und bevor
 lososd ihn versiegelt hat. Bietet eine gekoppelte Box einen Swarm an, verwirft
 die Box ihre gesperrte Kopie und tritt als neuer Knoten wieder bei. Eine Box,
-die allein ist, bleibt gesperrt. **Einstellungen → Mesh → Docker Swarm** sagt
-das, und du kannst dort den Swarm verlassen und einen neuen starten; die
-Dienste des alten sind dann weg. Auch bei einem Edge in diesem Zustand muss
-der Betreiber einen neuen Swarm starten.
+die allein ist, bleibt gesperrt, und **Einstellungen → Mesh → Docker Swarm** sagt
+das. Für einen neuen Swarm schaltest du den Schalter zum Teilen aus, wendest an
+und schaltest ihn wieder ein; die Dienste des alten sind dann weg. Auch bei
+einem Edge in diesem Zustand muss der Betreiber einen neuen Swarm starten.
 
 Die Swarms aus einer Box, in denen die Apps und die Dienste aus dem Store
 laufen ([Stacks](#stacks)), sind nicht so gesperrt. Sie liegen wie alles andere

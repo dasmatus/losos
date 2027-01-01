@@ -4,10 +4,28 @@ CI is `.github/workflows/ci.yml`. It runs the same commands as the devenv
 scripts, written out directly, because running jobs through `devenv shell`
 was too slow. After a change to one, change the other by hand.
 
-`.github/actions/setup-nix` installs Nix and writes the substituters to
-`/etc/nix/nix.conf` before the daemon starts. Nix ignores `NIX_CONFIG` from
-untrusted clients, and a build that misses the cache compiles from source
-without printing a message.
+The CI jobs that use Nix, and the two that publish to the cache
+(`publish-binaries.yml`, `publish-system.yml`), run in the CI image of
+losos-project/common, `ghcr.io/losos-project/common:latest` (its
+`ci/README.md` says what is in it). Three rules for such a job:
+
+- It needs `options: --privileged`. The image turns Nix's build sandbox off
+  and `setup-nix` turns it back on, because the paths built here are signed
+  and served to boxes. Without the option every build stops with an error.
+  The option also passes `/dev/kvm` in.
+- Everything runs as root and there is no `sudo` and no `apt`. Take a tool
+  from the flake (`nix build --inputs-from . nixpkgs#…`), or add it to the
+  list in `.github/actions/setup-nix/container.sh` when many steps call it.
+- `${{ runner.temp }}` names the host's folder. Use `$RUNNER_TEMP` in a step.
+  A service container is reached by its name, not on `127.0.0.1`.
+
+Some jobs stay on the bare runner: `release-media`, because it clears the
+runner's disk and calls its Docker; `solana-escrow`, because Anza's prebuilt
+compiler needs the runner's rustup and libstdc++; and the bots and the jobs
+that take a few seconds and need no Nix. There `.github/actions/setup-nix` installs Nix.
+On both it writes `.github/actions/setup-nix/nix.conf` into
+`/etc/nix/nix.conf`. Nix ignores `NIX_CONFIG` from untrusted clients, and a
+build that misses the cache compiles from source without printing a message.
 
 ## Jobs
 
@@ -170,7 +188,7 @@ under Settings, Rules, Rulesets, New branch ruleset:
   so one required check covers every lane, skipped ones included, and the
   up-to-date rule makes a pull request run against the `main` it is merged into.
   The Rust gates block: a failed or cancelled `test` (cargo test),
-  `clippy` (cargo clippy -D warnings, and cargo fmt --check on pull
+  `clippy` (`cargo losos-rules --clippy`, and cargo fmt --check on pull
   requests) or `clippy-wasm` makes `result` fail. A pull request run that
   GitHub cancelled because a newer push superseded it does not run
   `result` at all (`if: always() && !cancelled()`), so it does not leave a
@@ -348,14 +366,21 @@ this way, with the Stripe gate fix from `main` that makes
 ## Binary cache
 
 CI publishes signed Nix store paths as OCI artifacts at
-`ghcr.io/dasmatus/losos/nix-cache`. A separate deployment of the
-[LosOS Desktop proxy](https://github.com/dasmatus/losos-desktop/tree/main/proxy)
-serves them, with `GHCR_REPOSITORY=dasmatus/losos`.
+`ghcr.io/dasmatus/losos/nix-cache`. The hosted cache proxy,
+`losos-ghcr-cache` from
+[losos-project/common](https://github.com/losos-project/common/tree/main/crates/ghcr-cache),
+deployed on Render from
+`render.yaml` at the repo root (image: `tools/ghcr-cache/Dockerfile`),
+serves them at `https://proxy.losos.dasmat.us`. Developers and CI
+substitute from there, so no proxy has to run on a developer machine;
+the appliance and installer run the same binary (`modules/cache.nix`)
+for offline installs. `https://losos.dasmat.us/proxy` redirects to the
+Render instance (see "The /proxy redirect" below).
 
 The publisher stores one OCI artifact per Nix store path at
-`ghcr.io/dasmatus/losos/nix-cache:<store-hash>`. The appliance, installer ISO
-and CI runners pull these artifacts directly from GHCR with `oras`; no hosted
-cache proxy is needed for Nix substitutions.
+`ghcr.io/dasmatus/losos/nix-cache:<store-hash>`. The hosted proxy and
+the appliance's local copy pull these artifacts directly from GHCR; no
+oras or Python is needed for Nix substitutions.
 
 Setup:
 
@@ -366,15 +391,87 @@ Setup:
    `losos.cache.trustedPublicKeys`. It must match the signing secret or Nix
    will reject the signatures and fall back to building from source.
 
-The `setup-nix` action starts `tools/losos-ghcr-cache.py` on
-`127.0.0.1:8787` after installing Nix. The installer ISO and installed
-appliance run the same service from their system configuration. It pulls only
-the requested store-path artifact, caches the NAR on local disk, and rewrites
-only the unsigned `URL` field in narinfo; Nix still verifies the signed
-store path, NAR hash and references. `cache.nixos.org` remains enabled for
-upstream paths. The separate `LOSOS_PROXY_URL` deployment is still used by
+The `setup-nix` action trusts the hosted Render proxy in
+`/etc/nix/nix.conf`, with `fallback = true`, so a job builds a path itself
+when the proxy is down. The installer ISO and installed appliance run the
+same service from their system configuration, on loopback. Wherever it
+runs, it stores nothing:
+
+- For a narinfo it reads the path's manifest and narinfo from GHCR, never
+  the NAR, and rewrites only the unsigned `URL` field. Nix still verifies
+  the signed store path, NAR hash and references. A path GHCR does not have
+  is a 404, which Nix takes as final. When GHCR does not answer, the proxy
+  says 503 and Nix asks again.
+- For a NAR the hosted proxy (`LOSOS_GHCR_CACHE_REDIRECT=1`) answers with a
+  redirect to GHCR's storage, signed for a few minutes. Nix downloads from
+  there, so no download passes through Render's 0.1 of a CPU. On a box the
+  proxy streams the NAR, because the box's nginx keeps the copy.
+
+`nix-cache-info` says `Priority: 45`. `cache.nixos.org` says 40, and Nix
+asks the lowest number first, so the proxy is asked only for what
+`cache.nixos.org` does not have. `/stats` shows how many of those paths it
+had. For a path it does not hold, the proxy asks `cache.nixos.org` once in the
+background: a path that is there gets a count of its own, and only a path that
+neither cache has counts as missing. When `cache.nixos.org` does not answer,
+the path counts as missing. A registry that did not answer is counted apart.
+The page is React with the web UI's components
+(`admin-ui/app/src/cache-stats/`). `bun run build:cache-stats` builds it into a
+folder, and the proxy reads that folder (`LOSOS_GHCR_CACHE_PAGE`) once when it
+starts. It reads its numbers from `/stats.json`. The separate `LOSOS_PROXY_URL` deployment is still used by
 non-cache features such as update downloads, but it is not part of the
 binary-cache path.
+
+The proxy keeps its totals in Render's Key Value and copies them once an hour
+to a Neon database, because the free Key Value is in memory only. A second
+Neon database lists what each release installs, with the narinfo of every
+path GHCR holds. The proxy reads the three newest releases when it starts, so
+it finds their paths without asking GHCR, and looks up every other path as
+before. The files stay on GHCR. `publish-system.yml` writes the list on a tag.
+To list a release again, run that workflow on `main` with `release` set to its
+tag. The same database has a table of the paths the proxy looked up itself,
+`losos_ghcr_cache_seen`. The proxy fills it as they are asked for and reads it
+when it starts.
+
+The proxy asks GHCR for the signed link of a NAR as soon as it has served the
+narinfo, so the download does not wait for it. When no link is at hand, it
+sends the download to a Neon bucket if the NAR is there. The bucket holds the
+small NARs asked for most: the proxy counts the downloads of each hash and
+copies those NARs in the background. It sends at most 4,000 MB a month from
+the bucket, because the free plan ends at 5 GB. The bucket is in Frankfurt and
+GitHub's runners are in North America, so a link comes first. Every minute the
+proxy also copies its keys in the Key Value to the bucket (`clone/`).
+
+The addresses hold passwords, so they are entered by hand:
+
+| Address of | On Render | In GitHub |
+| ---------- | --------- | --------- |
+| `losos-cache-stats` | `LOSOS_GHCR_CACHE_POSTGRES_URL` | not needed |
+| `losos-release-list` | `LOSOS_GHCR_CACHE_LIST_URL` | secret `NIX_CACHE_LIST_URL` |
+| `losos-cache-nars` (the bucket) | `LOSOS_GHCR_CACHE_BUCKET_URL` | not needed |
+
+`publish-system.yml` (the `rust-binaries` environment) builds the whole
+`#install` toplevel on every push to `main` and tag, and publishes its full
+runtime closure the same way. That is the cache an install substitutes from:
+the eight `publish-cache` packages are a subset of it, while the paths only
+the system has (the hardening-config kernel and its modules, the initrd,
+the generated unit and config derivations) are in no other cache, so
+without this workflow a fresh install compiles them on the target machine.
+Its `inputs` jobs publish what CI builds with, through each package's
+`inputDerivation`, which refers to everything the package is built from: the
+vendored crates and Rust toolchains of `losos-ctl` and the two static
+binaries, the shell of `nix develop .#ci`, and the browsers and models of the
+page tests. No built package refers to those, so without the jobs one pull
+request looks up about 700 crates several times and is told each time that
+the cache does not have them. They publish the installer medium's system and
+initrd the same way.
+A weekly scheduled run backfills the closure if a push run was cancelled
+before it published. What still builds on the box is only what depends on
+the box: the derivations carrying its `install-target.nix` and
+`overrides.nix`. The weekly `cache-cleanup` keeps 30,000 `nix-cache`
+versions for the same reason: one closure is ~3,500 paths, still-live paths
+keep their first-push version date because the publisher skips tags GHCR
+already has, and a smaller window deletes the current closure's
+dependencies (pushed first) while keeping its top-level paths.
 Every job reports what it got from the cache. `setup-nix` puts a `nix` shim
 on `PATH` that counts nix's own `copying path '…' from '<url>'` and
 `building '…'` lines per invocation. It writes a **Nix binary cache use**
@@ -391,30 +488,21 @@ Check `<proxy-url>/nix-cache-info` and `nix copy --from <proxy-url>
 appliance waits 5 s and falls back to `cache.nixos.org` and building. Never
 put the secret key in the flake or on an appliance.
 
-### The copy on GitHub Pages
+### The /proxy redirect
 
-The GitHub Pages site that serves the handbook also keeps a copy of the cache
-at `https://losos.dasmat.us/proxy`. Pages runs no code, so the copy is a plain
-file cache, kept for browsing and for a machine that has no GHCR access; it is
-deliberately **not** a substituter. On each push to main, the `publish-cache`
-job writes the paths it publishes with `nix copy --to file://`, signs them with
-the same `losos-1` key and leaves out every path cache.nixos.org already
-serves. The `handbook` workflow runs again when `ci` finishes on main and
-deploys the newest copy under `/proxy`.
+The GitHub Pages site that serves the handbook carries
+`https://losos.dasmat.us/proxy` as a redirect stub to the hosted proxy on
+Render. Pages runs no code, so it cannot proxy Nix's per-path requests;
+machines therefore substitute from `https://proxy.losos.dasmat.us`
+directly (that is the URL in `flake.nix`'s `nixConfig` and in CI's
+`setup-nix`), and the stub is what a browser or a link to `/proxy` lands
+on. The `handbook` workflow writes the stub on every deploy; beside it,
+`/proxy/updates/` still serves the static copy of the update channel.
 
-It has three limits:
-
-- It holds the newest build of main only. A box on an older revision finds
-  its paths on the proxy alone.
-- A Pages site may be at most 1 GB, so the copy keeps under 800 MiB of NARs
-  and drops the largest paths first. The job's step summary names what it
-  left out.
-- Its `nix-cache-info` says `Priority: 45`, after the proxy (30) and
-  cache.nixos.org (40).
-
-Neither `losos.cache.substituters` nor `flake.nix`'s `nixConfig` names it:
-both carry the GHCR proxy alone. The repository's Pages source must be
-"GitHub Actions" (Settings, Pages), as for the handbook.
+The appliance's `losos.cache.substituters` still names only its local
+`http://127.0.0.1:8787` service, which pulls from GHCR itself: an install
+must work with no hosted dependency. The repository's Pages source must
+be "GitHub Actions" (Settings, Pages), as for the handbook.
 
 ### The flake configuration prompt
 

@@ -37,7 +37,7 @@ export const buttonVariants = cva(
         /** shadcn's name for `primary`, so a pasted component resolves. */
         default: "bg-accent text-surface hover:opacity-90",
         secondary: "border border-line bg-surface text-ink hover:bg-sunk",
-        ghost: "text-muted hover:bg-sunk hover:text-ink",
+        ghost: "text-ink hover:bg-sunk",
         outline: "border border-accent bg-transparent text-accent hover:bg-accent-wash",
         // Destructive is a state colour, not the accent: factory reset and
         // nothing else should be reaching for it. `text-surface`, not
@@ -56,6 +56,8 @@ export const buttonVariants = cva(
         icon: "size-9 p-0",
         "icon-xs": "size-6 p-0",
         "icon-sm": "size-8 p-0",
+        /** Text in a line of prose or a list: no box, the line's own size. */
+        inline: "h-auto gap-1 p-0 text-[length:inherit]",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

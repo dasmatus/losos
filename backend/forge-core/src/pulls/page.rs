@@ -2,6 +2,7 @@
 
 use super::Standing;
 use crate::records::{Issue, Permission};
+use alloc::vec::Vec;
 use serde_json::{json, Value};
 
 /// What the page shows beside what any issue has.
@@ -13,8 +14,13 @@ pub struct PullPage<'a> {
     /// The reviewers and the worktree, in their own shapes.
     reviewers: Value,
     worktree: Value,
+    /// Who has it merge by itself, or null.
+    auto_merge: Value,
+    /// The issues it finishes.
+    closes: Vec<Value>,
     comments: usize,
     review_comments: usize,
+    changed_files: usize,
     /// What the reader may do in the repository.
     permission: Permission,
 }
@@ -44,8 +50,12 @@ impl PullPage<'_> {
         doc["worktree"] = self.worktree;
         doc["comments"] = json!(self.comments);
         doc["review_comments"] = json!(self.review_comments);
-        doc["can_merge"] = json!(self.permission >= Permission::Write && !pull.closed());
+        doc["changed_files"] = json!(self.changed_files);
+        let ready = !pull.closed() && !pull.draft();
+        doc["can_merge"] = json!(self.permission >= Permission::Write && ready);
         doc["permission"] = json!(self.permission);
+        doc["auto_merge"] = self.auto_merge;
+        doc["closes"] = Value::Array(self.closes);
         doc
     }
 }

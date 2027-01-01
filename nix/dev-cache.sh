@@ -1,66 +1,36 @@
-# Start the GHCR-backed Nix cache proxy for local `nix build` / `devenv shell`.
-# CI does the same in .github/actions/setup-nix; this is the dev-machine half.
+# Point this shell's Nix at the hosted GHCR-backed cache proxy on Render
+# (render.yaml at the repo root; tools/ghcr-cache/Dockerfile). Nothing runs
+# locally any more: the appliance and installer keep their own local copy
+# (modules/cache.nix), and this is the developer-machine half. To run the
+# proxy by hand instead, start `losos-ghcr-cache` yourself and set
+# LOSOS_GHCR_CACHE_URL=http://127.0.0.1:8787.
 #
-# Source from devenv's enterShell or `nix develop` (see flake.nix). Idempotent:
-# a cache already listening on the port is left alone.
+# Source from devenv's enterShell or `nix develop` (see flake.nix). The
+# substituter URL and signing key are parsed out of flake.nix's nixConfig,
+# so the two cannot silently disagree; LOSOS_GHCR_CACHE_URL overrides the
+# URL. Only settings NIX_CONFIG does not already have are added, matched
+# at line start with the whole name, so sourcing twice stays idempotent.
 set -euo pipefail
 
 losos_dev_cache() {
-  local root port cache_dir script
+  local root subst flake_key flake_subst existing
   root="${LOSOS_ROOT:-${DEVENV_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
-  port="${LOSOS_GHCR_CACHE_PORT:-8787}"
-  cache_dir="${LOSOS_GHCR_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/losos-ghcr-cache}"
-  script="$root/tools/losos-ghcr-cache.py"
-
-  export LOSOS_GHCR_CACHE_DIR="$cache_dir"
-  mkdir -p "$cache_dir"
-
-  if curl -fsS "http://127.0.0.1:${port}/nix-cache-info" >/dev/null 2>&1; then
-    :
-  elif [ ! -f "$script" ]; then
-    echo "losos dev cache: $script missing, skipping" >&2
-    return 0
-  elif ! command -v oras >/dev/null 2>&1; then
-    echo "losos dev cache: oras not on PATH, skipping local GHCR proxy" >&2
-    return 0
-  else
-    nohup env LOSOS_GHCR_CACHE_PORT="$port" \
-      "${PYTHON:-python3}" "$script" \
-      >"$cache_dir/server.log" 2>&1 &
-    echo "$!" >"$cache_dir/server.pid"
-    local i
-    for i in $(seq 1 20); do
-      if curl -fsS "http://127.0.0.1:${port}/nix-cache-info" >/dev/null 2>&1; then
-        echo "losos dev cache: http://127.0.0.1:${port}/ ready"
-        break
-      fi
-      sleep 1
-    done
-    if ! curl -fsS "http://127.0.0.1:${port}/nix-cache-info" >/dev/null 2>&1; then
-      echo "losos dev cache: proxy did not start; see $cache_dir/server.log" >&2
-      tail -n 20 "$cache_dir/server.log" >&2 || true
-    fi
-  fi
-
-  local subst flake_subst flake_key existing
-  subst="http://127.0.0.1:${port}"
 
   # The client settings' source of truth is flake.nix's `nixConfig` (the
   # flake applies it itself for `nix develop`; devenv's own commands
   # evaluate against cachix/devenv, so this script copies the same values
-  # into NIX_CONFIG here). The key is parsed out of that block, so the two
-  # cannot silently disagree when the key or the port changes; the
-  # substituter is the proxy this script just launched.
+  # into NIX_CONFIG here).
   flake_key=$(sed -n 's/.*extra-trusted-public-keys = "\([^"]*\)".*/\1/p' "$root/flake.nix" | head -1)
   flake_subst=$(sed -n 's/.*extra-substituters = "\([^"]*\)".*/\1/p' "$root/flake.nix" | head -1)
-  if [ -n "$flake_subst" ] && [ "$flake_subst" != "$subst" ]; then
-    echo "losos dev cache: flake.nix nixConfig names $flake_subst, this proxy is $subst" >&2
+  subst="${LOSOS_GHCR_CACHE_URL:-$flake_subst}"
+  if [ -z "$subst" ]; then
+    echo "losos dev cache: flake.nix names no substituter and LOSOS_GHCR_CACHE_URL is unset; leaving NIX_CONFIG alone" >&2
+    return 0
+  fi
+  if [ -n "$flake_subst" ] && [ "$subst" != "$flake_subst" ]; then
+    echo "losos dev cache: using $subst instead of flake.nix's $flake_subst (LOSOS_GHCR_CACHE_URL)"
   fi
 
-  # Add only the settings NIX_CONFIG does not already have, matched at
-  # line start with the whole name: a mere mention of a setting's name
-  # somewhere else (a comment, another cache's URL) must not suppress
-  # the LosOS value.
   existing="${NIX_CONFIG:-}"
   add() {
     if [ -z "$existing" ] || ! printf '%s' "$existing" | grep -Eq "^$1[[:space:]]*="; then
@@ -75,6 +45,7 @@ losos_dev_cache() {
   add extra-substituters "$subst"
   add connect-timeout 5
   add always-allow-substitutes true
+  echo "losos dev cache: substituting from $subst"
 }
 
 losos_dev_cache
