@@ -133,21 +133,23 @@ On Windows and Mac the app always opens the box that way, since there is no
 
 ### Keep your files on this device \{#sync-with-the-app}
 
-In the app, open **Settings** > **Your account** > **Files on this device** and
-choose **Sync files to this device**. It keeps a `LosOS` folder in your home
+In the app, open **Settings** > **Your account**. The options of the
+app are first there, under **LosOS app**. Choose **Sync files to this device**. It keeps a `LosOS` folder in your home
 folder the same as your files in LosOS Cloud, both ways. It works on Linux,
 Windows and Mac, starts again when you sign in to the computer, and goes on
 with the window closed. The Flatpak uses `LosOS boxes` instead. The same place
 shows the sync status, a click on that opens the folder, and **Stop syncing**
 ends it and leaves the files where they are.
 
-While syncing is on, the app has an icon in the tray, or in the menu bar on a
-Mac: up to date, syncing, paused or stopped by an error. Its menu says how
-each box is doing and opens the app or the synced folder. There you can also:
+The app has an icon in the tray, or in the menu bar on a Mac. While syncing is
+off, its menu opens the app and quits it, and closing the window quits the app
+too. While syncing is on, the icon shows how that is going: up to date,
+syncing, paused or stopped by an error. Its menu then says how each box is
+doing and opens the app or the synced folder. There you can also:
 
 - **Pause syncing** and **Resume syncing**, for every box at once.
 - Turn off **Keep syncing when the window is closed**, which is also under
-  **Files on this device**. Syncing then ends with the window, and the app no
+  **LosOS app**. Syncing then ends with the window, and the app no
   longer starts when you sign in.
 - **Quit and stop syncing**, until you open the app or sign in to the computer
   again.
@@ -173,7 +175,7 @@ Each device has one entry under **Devices** in LosOS Cloud, and deleting it
 there ends the syncing. [`losos sync`](terminal#keep-a-folder-in-sync) does the
 same from a terminal.
 
-![The LosOS app: the window's buttons in its top right corner, and the sync status under Files on this device in Settings.](../img/app-sync.png)
+![The LosOS app: the window's buttons in its top right corner, and the options of the app, with the sync status, at the top of Your account in Settings.](../img/app-sync.png)
 
 ### The app's window \{#the-apps-window}
 

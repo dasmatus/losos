@@ -29,6 +29,7 @@ fn what_needs_the_person_is_what_the_icon_shows() {
     assert_eq!(mood(&[Synced, Paused]), Synced);
     assert_eq!(mood(&[Paused, Paused]), Paused);
     assert_eq!(mood(&[Off]), Syncing);
+    assert_eq!(mood(&[]), Off);
 }
 
 #[test]
@@ -59,4 +60,13 @@ fn a_box_that_is_stuck_says_why_in_a_line_that_fits() {
     assert!(rows
         .iter()
         .any(|row| matches!(row, Row::Check(Choice::Stay, _, false))));
+}
+
+#[test]
+fn with_nothing_synced_the_menu_opens_the_app_and_quits() {
+    let rows = Boxes::at(&[]).menu();
+    let [Row::Press(Choice::Open, _), Row::Line, Row::Press(Choice::Quit, quit)] = &rows[..] else {
+        panic!("{rows:?}")
+    };
+    assert_eq!(quit, "Quit LosOS");
 }

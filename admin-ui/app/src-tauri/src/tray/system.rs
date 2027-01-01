@@ -62,10 +62,6 @@ impl Shown {
         }
     }
 
-    pub(super) fn end(self, app: &AppHandle) {
-        let _ = app.remove_tray_by_id(self.icon.id());
-    }
-
     fn hint(report: &Report) -> String {
         // Windows shows 127 letters of it.
         let said = format!("LosOS\n{}", report.lines().join("\n"));
