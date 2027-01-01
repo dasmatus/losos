@@ -38,6 +38,17 @@ async fn an_account_never_reaches_anothers_volume() {
 }
 
 #[tokio::test]
+async fn a_volume_no_code_could_open_is_not_made() {
+    let hive = Hive::new(3);
+    std::fs::remove_file(hive.run().join("code")).expect("no code yet");
+    let refused = hive.create("notshared", "3").await.expect_err("no key");
+    assert!(refused.contains("no recovery code"), "{refused}");
+    let list = hive.call("notshared", "List", &json!({})).await;
+    assert_eq!(list.expect("list")["Volumes"], json!([]));
+    hive.create("mesh", "3").await.expect("not sealed");
+}
+
+#[tokio::test]
 async fn a_volume_on_a_box_that_is_off_gets_no_empty_stand_in() {
     let hive = Hive::new(3);
     hive.create("mesh", "3").await.expect("made");

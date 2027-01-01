@@ -1,4 +1,4 @@
-# losos-stack, part five (modules/stacks.nix): up, down and tidy. The last
+# losos-stack, part six (modules/stacks.nix): up, down and tidy. The last
 # line on stderr is the one the owner reads.
 
 up() {
@@ -95,6 +95,13 @@ root="$held/$name"
 DOCKER_CONFIG=$(mktemp -d)
 export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+# One at a time with whatever moves the app's files (modules/apps/pool.nix),
+# unless the caller holds that lock already.
+if [[ -z "${LOSOS_STACK_HELD:-}" && "$action" != clear ]]; then
+  mkdir -p /run/losos-app-pool
+  exec 7> "/run/losos-app-pool/$name.lock"
+  flock 7
+fi
 case "$action" in
   up)
     # Moved to another account: the old one's copy goes first.
@@ -112,6 +119,8 @@ case "$action" in
     down
     rm -rf "$root"
     ;;
+  halt) halt ;;
+  resume) resume ;;
   # Tidy's: the old account's copy of a stack that may run on another now.
   clear) down ;;
   *) say "unknown action $action"; exit 2 ;;

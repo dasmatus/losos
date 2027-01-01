@@ -41,7 +41,7 @@ type Slot = Arc<Mutex<Option<Active>>>;
 
 /// Every volume mounted here, and where things are.
 #[derive(losos_fields::Fields)]
-#[fields(get(run, root, picking, shares, rooms))]
+#[fields(get(run, root, code, picking, shares, rooms))]
 pub struct Mounts {
     /// hivemind's socket for volumes.
     hive: PathBuf,
@@ -49,6 +49,8 @@ pub struct Mounts {
     run: PathBuf,
     /// The folder the volumes are mounted in.
     root: PathBuf,
+    /// The file of the box's recovery code, which volumes are sealed with.
+    code: PathBuf,
     slots: Mutex<HashMap<String, Slot>>,
     /// Held while a device is picked and connected.
     picking: Mutex<()>,
@@ -59,11 +61,12 @@ pub struct Mounts {
 
 impl Mounts {
     #[must_use]
-    pub fn new(hive: PathBuf, run: PathBuf, root: PathBuf) -> Self {
+    pub fn new(hive: PathBuf, run: PathBuf, root: PathBuf, code: PathBuf) -> Self {
         Self {
             hive,
             run,
             root,
+            code,
             slots: Mutex::default(),
             picking: Mutex::default(),
             shares: Shares::default(),

@@ -5,6 +5,7 @@
 {
   imports = [
     ./options-ai.nix
+    ./options-app-pool.nix
     ./options-docker.nix
     ./options-installer.nix
     ./options-chat-gifs.nix

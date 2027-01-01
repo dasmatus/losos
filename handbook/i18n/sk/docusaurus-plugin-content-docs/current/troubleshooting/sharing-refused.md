@@ -32,7 +32,9 @@ odmietne s udaním dôvodu.
 :::note[Odmieta sa iba zapínanie]
 Zariadenie vždy odmieta iba *zapínanie*. Zariadenie, ktorého edge už
 neodpovedá, si zdieľanie, ktoré už malo, ponechá, môže ďalej meniť všetky
-ostatné nastavenia a zdieľanie môže kedykoľvek vypnúť.
+ostatné nastavenia a zdieľanie môže kedykoľvek vypnúť. Jedinou výnimkou sú
+[aplikácie, ktorých súbory sú na iných zariadeniach](../in-depth/docker-volumes.md#apps):
+zariadenie ich najprv skopíruje späť a vypnutie odmietne, kým to nejde.
 :::
 
 ## Čo zdieľanie nikdy nerobí \{#what-sharing-never-does}

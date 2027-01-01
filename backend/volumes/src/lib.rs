@@ -20,6 +20,7 @@ pub mod placing;
 pub mod plugin;
 pub mod relay;
 pub mod rooms;
+pub mod sealing;
 pub mod share;
 pub mod shelf;
 mod spare;

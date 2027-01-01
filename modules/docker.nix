@@ -147,7 +147,10 @@ let
   };
 in
 {
-  imports = [ ./docker/mesh-on-demand.nix ];
+  imports = [
+    ./docker/homes.nix
+    ./docker/mesh-on-demand.nix
+  ];
 
   config = lib.mkIf cfg.enable {
     users.users = lib.mapAttrs' user accounts;

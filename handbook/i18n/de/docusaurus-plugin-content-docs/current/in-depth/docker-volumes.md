@@ -149,6 +149,35 @@ Administratoren lesen dieselben Zahlen im Feld `hiveStorage` der
 gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen
 gekoppelt ist und ihren Speicher teilt.
 
+## Die Dateien Ihrer Apps {#apps}
+
+Ihre Apps und die Dienste aus dem Store, die unter Ihrem Konto laufen, legen
+ihre Dateien von selbst in solche Volumes. Jede App bekommt ein Volume in drei
+Kopien. Dafür braucht es mindestens drei Boxen, die ihren Speicher teilen und
+alle miteinander gekoppelt oder [hinter demselben Edge-Gateway](#same-gateway)
+sind, und 10 GB Platz für neue Daten. Mit weniger
+Boxen oder weniger Platz bleiben die Dateien auf dieser Box. Die Einstellung
+heißt `losos.apps.pool` und ist standardmäßig an.
+
+- **Eine App, die Sie installieren**, beginnt im gemeinsamen Speicher.
+- **Eine App, die es schon gab**, zieht von selbst dorthin um. Während der
+  ersten Kopie läuft sie weiter, für eine zweite, kurze hält sie an.
+  Funktioniert sie dort nicht, kehrt sie in ihren Ordner zurück und bleibt da
+  bis zu ihrer nächsten Version.
+- **Die App läuft nur auf Ihrer Box.** Die anderen Boxen halten Kopien und
+  starten nichts. Der Ordner der App hat denselben Pfad wie vorher.
+- **Ist eine der drei Boxen aus**, läuft die App weiter. Sind zwei aus, warten
+  ihre Schreibvorgänge, bis eine zurück ist. Kommen zwei nie wieder, lassen
+  sich die Dateien der App nicht mehr öffnen. Die Backups der Box enthalten sie
+  nicht. Exportieren Sie deshalb aus der App, was Sie nicht verlieren dürfen.
+- **Schalten Sie das Teilen aus**, kopiert die Box die Dateien zuerst zurück.
+  Passen sie nicht auf die Box oder sind zwei der drei Boxen aus, bleibt das
+  Teilen an, das Anwenden schlägt fehl und nichts geht verloren.
+- **Eine App, die Sie entfernen**, lässt ihre Dateien im gemeinsamen Speicher,
+  so wie sie sonst ihren Ordner auf der Box lässt.
+
+Höchstens 12 Apps nutzen den gemeinsamen Speicher gleichzeitig.
+
 ## Einen Dienst aktualisieren
 
 Ein Update eines Dienstes mit einem solchen Volume muss die alte Aufgabe
@@ -165,13 +194,19 @@ nachdem sie zurück ist.
 ## Wer es lesen kann
 
 Die Kopien werden über die versiegelten Verbindungen von Hivemind gesendet und
-liegen auf der verschlüsselten Platte jeder Box. Ein Volume, das seine eigene
-Box vorher verschlüsselt, kann keine andere Box lesen. Jedes andere Volume
-können die gekoppelten Boxen lesen: Eine, die ihren Speicher teilt, kann die
-Volumes lesen, die sie hält, und jede kann die Blöcke jedes Volumes
-anfordern. Bei den Dateien der Personen in einem Hive ist
-das anders. Koppeln Sie nur Boxen, deren Besitzern Sie die Daten der Dienste
-anvertrauen.
+liegen auf der verschlüsselten Platte jeder Box. Alles Weitere hängt davon ab,
+wessen Docker das Volume angelegt hat.
+
+- **Die eigenen Dienste des Mesh** können auf jeder der Boxen starten. Ihre
+  Volumes sind deshalb vor den Boxen, die sie halten, nicht versiegelt: Eine
+  gekoppelte Box, die ihren Speicher teilt, kann die lesen, die sie hält, und
+  eine gekoppelte Box kann die Blöcke jedes Volumes anfordern. Koppeln Sie nur
+  Boxen, deren Besitzern Sie die Daten der Dienste anvertrauen.
+- **Alles andere**, auch Ihre Apps, verschlüsselt Ihre Box vor dem Senden. Der
+  Schlüssel entsteht aus dem
+  [Wiederherstellungscode](../reference/credentials.md) der Box. Die anderen
+  Boxen halten also Blöcke, die sie nicht lesen können. Sie sehen, wie groß ein
+  Volume ist und welche Teile sich ändern.
 
 Auf einer Box liegt ein eingehängtes Volume in einem Ordner, den nur der
 Docker seines eigenen Kontos öffnen darf.
