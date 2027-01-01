@@ -10,19 +10,9 @@ impl Agent {
         format!("losos/{}", crate::VERSION)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn provider() -> rustls::crypto::CryptoProvider {
-        rustls::crypto::aws_lc_rs::default_provider()
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn provider() -> rustls::crypto::CryptoProvider {
-        rustls::crypto::ring::default_provider()
-    }
-
     #[must_use]
     pub(crate) fn agent() -> ureq::Agent {
-        let provider = std::sync::Arc::new(Agent::provider());
+        let provider = std::sync::Arc::new(crate::http::Http::provider());
         let mut roots = rustls::RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let config = rustls::ClientConfig::builder_with_provider(provider)

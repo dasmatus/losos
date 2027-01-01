@@ -12,11 +12,14 @@
 use std::io::Read;
 use std::sync::{Arc, Mutex};
 
-use rustls::{client::WebPkiServerVerifier, crypto::CryptoProvider, RootCertStore};
+use rustls::{client::WebPkiServerVerifier, RootCertStore};
 
 mod agent;
+#[cfg(target_arch = "wasm32")]
+mod browser;
 mod certificate;
 pub mod files;
+mod provider;
 mod session;
 mod verifier;
 use verifier::Verifier;
@@ -68,17 +71,6 @@ pub struct Http {
 const MAX_BODY: u64 = 4 << 20;
 
 impl Http {
-    /// aws-lc-rs puts the X25519MLKEM768 hybrid first; ring, in the browser.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn provider() -> CryptoProvider {
-        rustls::crypto::aws_lc_rs::default_provider()
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn provider() -> CryptoProvider {
-        rustls::crypto::ring::default_provider()
-    }
-
     /// # Panics
     /// Never: the bundled roots and default versions are valid.
     #[must_use]

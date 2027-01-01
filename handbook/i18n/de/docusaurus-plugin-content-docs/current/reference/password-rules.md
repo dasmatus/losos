@@ -88,7 +88,7 @@ Speichern Sie die Regeln in einer Datei mit der Endung `.rhai`.
 | Regeln | 30 |
 | Der Satz einer Regel | 160 Zeichen in einer Zeile |
 | Das Skript | 64 KiB |
-| Schritte für ein Passwort | 50.000 |
+| Schritte für ein Passwort | 250.000 |
 | Ein Text, den das Skript erzeugt | 4.096 Byte |
 | Einträge in einer Liste oder Map | 500 |
 | Verschiedene reguläre Ausdrücke | 40 mit je bis zu 1.000 Zeichen |

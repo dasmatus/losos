@@ -283,7 +283,7 @@
     "admin-ui/tui/src/cli.rs": 271,
     "admin-ui/tui/src/commands.rs": 1603,
     "admin-ui/tui/src/computer.rs": 505,
-    "admin-ui/tui/src/http.rs": 227,
+    "admin-ui/tui/src/http.rs": 219,
     "admin-ui/tui/src/i18n/messages.rs": 2186,
     "admin-ui/tui/src/i18n/mod.rs": 480,
     "admin-ui/tui/src/keychain.rs": 317,
