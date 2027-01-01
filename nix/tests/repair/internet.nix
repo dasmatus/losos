@@ -9,6 +9,8 @@ let
     "registry-1.docker.io"
     "auth.docker.io"
     "ghcr.io"
+    "hub.docker.com"
+    "raw.githubusercontent.com"
   ];
   tls = pkgs.runCommand "repair-tls" { nativeBuildInputs = [ pkgs.openssl ]; } ''
     mkdir $out

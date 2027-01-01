@@ -6,9 +6,10 @@ slug: /manual/repairs
 
 # Opravy pomocou OpenCode
 
-Keď sa aplikácia alebo služba z Obchodu nespustí, zariadenie sa môže
-[OpenCode](https://opencode.ai) opýtať, čo je zle v jej nastaveniach, zmeniť
-ich a skúsiť to znova. OpenCode je program, ktorý sa pýta jazykového modelu.
+Keď sa aplikácia alebo služba z Obchodu nespustí, zariadenie môže
+vyskúšať súbor Compose, ktorý zverejnil jej projekt. Ak nepomôže, môže sa
+[OpenCode](https://opencode.ai) opýtať, čo je zle v nastaveniach, zmeniť ich a
+skúsiť to znova. OpenCode je program, ktorý sa pýta jazykového modelu.
 Inú úlohu v LosOS nemá.
 
 Je to **vypnuté**, kým to nezapne správca, a to z jediného dôvodu: model
@@ -35,9 +36,31 @@ losos options set repair.automatic false   # len keď stlačím Opraviť
 Firemná brána opravy na zariadení zapnúť nemôže. Môžu to len jeho vlastní
 správcovia.
 
+## Najprv súbor od projektu \{#the-projects-own-file-comes-first}
+
+Väčšina projektov zverejňuje súbor Compose. Skôr než sa zariadenie opýta
+modelu, hľadá ho v popise obrazu na Docker Hube a potom v repozitári projektu
+na GitHube. Obe služby sa dozvedia názov obrazu a nič iné.
+
+Zariadenie taký súbor nikdy nespustí tak, ako je. Najprv ho celý prečíta a
+nepoužije ho, ak by niečo v ňom obišlo ochrany zariadenia: viac práv, prístup k
+hardvéru, procesy alebo priečinky hostiteľa, soket Dockera, príkaz, ktorý siaha
+na hostiteľa, alebo nastavenie Compose, ktoré zariadenie nepozná. Nepoužije ani
+súbor, ktorý vedľa seba potrebuje ďalšie súbory.
+
+Zo súboru, ktorý prejde, zariadenie prevezme, ako má byť program nastavený.
+Vaše heslá, adresy, dáta a verziu ponechá, namiesto vzorových hesiel vytvorí
+nové a vynechá nastavenia, ktoré vypínajú prihlasovanie. Výsledok prejde
+rovnakou kontrolou ako súbor, ktorý napíšete v editore.
+
+Ak služba potom funguje, beží podľa tohto súboru a zoznam **Opravy** odkazuje
+na stránku, z ktorej je. Ak nie, vrátia sa pôvodné nastavenia a ďalej sa
+zariadenie opýta OpenCode. Toto hľadanie sa modelu nepýta, takže limity nižšie
+ho nezdržia. Pre rovnaké nastavenia prebehne raz denne.
+
 ## Súkromné obrazy sa nikdy neodosielajú \{#private-images-are-never-sent}
 
-Skôr než sa OpenCode spustí, zariadenie sa pozrie na každý obraz, ktorý služba
+Skôr než sa čokoľvek z toho začne, zariadenie sa pozrie na každý obraz, ktorý služba
 používa. Opýta sa naň jeho registra bez účtu, ako cudzí človek. Oprava
 pokračuje, len ak je register jedným z verejných registrov nižšie **a** cudziemu
 odpovie:
@@ -47,8 +70,8 @@ Kubernetes, LinuxServer.io a Codeberg.
 
 Za súkromný sa počíta obraz z každého iného registra, obraz, ktorý vyžaduje
 účet, obraz zostavený na zariadení aj obraz, o ktorom register neodpovedal
-jasne. OpenCode sa vtedy vôbec nespustí a o službe sa nedozvie nič, ani jej
-názov. Nemení to žiadny prepínač.
+jasne. Súbor od projektu sa vtedy nehľadá, OpenCode sa nespustí a o službe sa
+nedozvie nič, ani jej názov. Nemení to žiadny prepínač.
 
 ## Čo OpenCode dostane \{#what-opencode-gets}
 
@@ -100,4 +123,6 @@ nesmelo, dôvod často hovorí, čo zmeniť ručne.
 **Upraviť** vedľa služby a pod pokusom, ktorý nepomohol, otvorí jej
 [súbor Compose](apps#edit-a-compose-file). Ak uložíte súbor aplikácie počas
 opravy, zostane vaša verzia a zariadenie nevráti starú. Službu z Obchodu,
-ktorá beží podľa vášho súboru, zariadenie neopravuje.
+ktorá beží podľa vlastného súboru, zariadenie neopravuje, či ste ho napísali vy,
+alebo ho oprava prevzala od projektu. V editore sa dá vrátiť k nastaveniam z
+Obchodu.

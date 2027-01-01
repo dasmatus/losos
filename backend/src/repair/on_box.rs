@@ -4,20 +4,23 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use losos_redact::{Redactor, Source};
-use losos_repair_core::{Ask, Book, Fault, Hands, Kind, Model, Proposal, Reply, Service};
+use losos_repair_core::{
+    Ask, Book, Fault, Hands, Kind, Model, ProjectFile, Proposal, Reply, Service,
+};
 use losos_states::State;
+use serde_json::Value;
 
 use super::fetch::Fetch;
 use super::opencode::OpenCode;
 use super::shelf::Shelf;
-use super::undo::{Undo, UndoFile};
+use super::undo::UndoFile;
 use super::OwnApi;
 use crate::io_backend::IoLosos;
 use crate::tag::Tag;
 
 /// What a repair works with.
 #[derive(losos_fields::Fields)]
-#[fields(get(backend, api, tag))]
+#[fields(get(backend, api, tag, undo))]
 pub(crate) struct OnBox {
     backend: IoLosos,
     api: OwnApi,
@@ -70,29 +73,6 @@ impl OnBox {
     pub(super) fn mark(settings: &str) -> String {
         losos_cloud_core::util::Hex::text(&crate::box_id::BoxId::sha256(settings.as_bytes()))
     }
-
-    fn change(&self, service: &Service, proposal: &Proposal) -> anyhow::Result<()> {
-        let now = self.service(service.kind(), service.id());
-        anyhow::ensure!(
-            now.is_some_and(|now| now.mark() == service.mark()),
-            "its settings changed while OpenCode was asked"
-        );
-        let (before, after) = match service.kind() {
-            Kind::App => self.app_change(service.id(), proposal)?,
-            Kind::Store => self.store_change(service, proposal)?,
-        };
-        let undo = Undo::new(service.kind().as_str().into(), service.id().clone(), before);
-        self.undo.write(&undo)?;
-        self.write(service.kind(), service.id(), &after)
-            .inspect_err(|_| self.undo.remove())
-    }
-
-    fn write(&self, kind: Kind, id: &str, settings: &serde_json::Value) -> anyhow::Result<()> {
-        match kind {
-            Kind::App => self.write_app(settings),
-            Kind::Store => self.write_store(id, settings),
-        }
-    }
 }
 
 impl Hands for OnBox {
@@ -144,10 +124,27 @@ impl Hands for OnBox {
     }
 
     fn save(&self, service: &Service, proposal: &Proposal) -> Result<(), Fault> {
-        self.change(service, proposal).map_err(|error| {
-            tracing::warn!(id = %service.id(), ?error, "a repair could not be saved");
-            Fault
-        })
+        Self::saved(service, self.change(service, proposal))
+    }
+
+    fn settled(&self, service: &Service) -> Option<Value> {
+        self.settled_file(service)
+            .inspect_err(|error| tracing::info!(id = %service.id(), ?error, "no file to fit to"))
+            .ok()
+    }
+
+    fn read(&self, text: &str) -> Option<Value> {
+        Self::read(text).ok()
+    }
+
+    fn fits(&self, service: &Service, compose: &Value) -> bool {
+        self.check(service, compose)
+            .inspect_err(|error| tracing::info!(id = %service.id(), %error, "a project's file"))
+            .is_ok()
+    }
+
+    fn adopt(&self, service: &Service, file: &ProjectFile) -> Result<(), Fault> {
+        Self::saved(service, self.run_project(service, file))
     }
 
     fn works(&self, kind: Kind, id: &str) -> bool {
@@ -169,7 +166,11 @@ impl Hands for OnBox {
             tracing::info!(id = %undo.id(), "a person changed it since, so it stays as it is");
             return self.undo.remove();
         }
-        match self.write(kind, undo.id(), undo.before()) {
+        let done = match undo.project() {
+            Some(revision) => self.drop_project(undo.id(), revision),
+            None => self.write(kind, undo.id(), undo.before()),
+        };
+        match done {
             Ok(()) => self.undo.remove(),
             Err(error) => tracing::error!(id = %undo.id(), ?error, "the old settings are not back"),
         }

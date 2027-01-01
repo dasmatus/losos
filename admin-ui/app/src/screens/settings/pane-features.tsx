@@ -6,7 +6,7 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import type { OptionDoc } from "@/lib/api";
 import { featurePaneOwns } from "@/lib/option-value";
-import { firstOff } from "./needs";
+import { firstOff, needsText } from "./needs";
 import { edgeMissing } from "./needs-edge";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type Slot } from "./site-settings";
@@ -39,7 +39,8 @@ import { Info } from "@keyline-icons/react";
  *
  * An option whose document `needs` another is greyed while that one, or one
  * it needs in turn, is off in the draft, with a line naming the first that
- * is off: the same rule the Advanced pane applies (needs.ts). One that
+ * is off: the same rule the Advanced pane applies (needs.ts). One that is
+ * on already can still be turned off. One that
  * works only through an edge is greyed while none is in reach (needs-edge.ts).
  */
 
@@ -88,11 +89,11 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
                   noEdge !== null
                     ? t(noEdge)
                     : off !== null
-                      ? t("advanced.needs", { name: off })
+                      ? t(needsText(form, off), { name: off })
                       : (featureText(id, "detail") ?? option.description.trim())
                 }
                 checked={on}
-                disabled={slot.disabled || off !== null || noEdge !== null}
+                disabled={slot.disabled || (off !== null && !on) || noEdge !== null}
                 onCheckedChange={(next) => slot.set(next ? "true" : "false")}
                 last={index === rows.length - 1}
               />

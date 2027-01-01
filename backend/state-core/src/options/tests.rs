@@ -5,6 +5,7 @@ use serde_json::json;
 mod gate;
 mod literals;
 mod managed;
+mod requires;
 
 /// A small document in the shape `nix/options-doc.nix` produces.
 fn sample() -> OptionsDoc {

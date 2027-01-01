@@ -29,6 +29,10 @@ in
   };
 }
 // lib.optionalAttrs after {
+  project = plan "project" {
+    inherit variants;
+    shots = [ (look "project" "/apps" [ { waitFor = id "repairs"; } settled { scroll = id "repairs"; } ]) ];
+  };
   press = plan "press" {
     shots = [
       (look "press" "/apps" (button ++ [

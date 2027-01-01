@@ -7,7 +7,9 @@
 #   2. such a file makes the same service the Store's version does;
 #   3. a changed one takes its place, with its own port in the route;
 #   4. one the box refuses leaves the version before it, and says why;
-#   5. without the file the service is the Store's again.
+#   5. without the file the service is the Store's again;
+#   6. a start that ends after another version was asked for says nothing
+#      about that one (modules/store/deploy-reported.sh).
 {
   pkgs,
   lososCtl ? (import ../packages.nix { inherit pkgs; }).losos-ctl,
@@ -42,5 +44,8 @@ pkgs.runCommand "losos-store-own-compose-test"
   ''
     listed=${../../backend/store-core/data/services.json}
     source ${./store-own-compose/run.sh}
+    source ${../../modules/store/deploy-report.sh}
+    source ${../../modules/store/deploy-reported.sh}
+    source ${./store-own-compose/reported.sh}
     touch "$out"
   ''

@@ -2,7 +2,9 @@
 
 use alloc::string::String;
 
-use super::{Ask, Book, Kind, Model, Proposal, Reply, Service};
+use serde_json::Value;
+
+use super::{Ask, Book, Kind, Model, ProjectFile, Proposal, Reply, Service};
 
 /// Something the box could not do. It has written why to its own log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -21,7 +23,7 @@ pub trait Hands {
     /// repair may not touch.
     fn service(&self, kind: Kind, id: &str) -> Option<Service>;
 
-    /// Makes one request to a registry: its answer and the answer's body.
+    /// Makes one request to a registry or a page anyone can open: its answer and the answer's body.
     fn fetch(&self, ask: &Ask) -> (Reply, String);
 
     /// The end of the service's log, empty when it has to stay on the box.
@@ -45,6 +47,23 @@ pub trait Hands {
     /// # Errors
     /// The settings changed meanwhile, or the box does not take the new ones.
     fn save(&self, service: &Service, proposal: &Proposal) -> Result<(), Fault>;
+
+    /// The whole Compose file the service runs from, with what the Store
+    /// adds to it.
+    fn settled(&self, service: &Service) -> Option<Value>;
+
+    /// A Compose file as data, nothing when it does not read.
+    fn read(&self, text: &str) -> Option<Value>;
+
+    /// Whether the box takes `compose` for this service.
+    fn fits(&self, service: &Service, compose: &Value) -> bool;
+
+    /// Runs the service from a project's file, after keeping what was there
+    /// before.
+    ///
+    /// # Errors
+    /// As [`Self::save`].
+    fn adopt(&self, service: &Service, file: &ProjectFile) -> Result<(), Fault>;
 
     /// Waits until it is known whether the service works now.
     fn works(&self, kind: Kind, id: &str) -> bool;
