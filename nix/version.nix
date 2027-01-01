@@ -9,4 +9,4 @@
 # push and on every push to main that finds them behind. Such a tag is
 # built with its own name anyway, because the jobs that build a release write
 # the tag over this value first (.github/actions/stamp-release).
-"v1.0.0"
+"v1.0.1"
