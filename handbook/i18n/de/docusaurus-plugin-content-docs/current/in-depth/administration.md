@@ -556,8 +556,8 @@ Verlauf, Release-Kanal (`losos.updates.channel`):
 Jeder Schritt nimmt den neuesten Commit von `main`, dessen CI-Lauf bestanden
 hat, den Upload in den Binär-Cache eingeschlossen. So baut eine Box nie eine
 Version, die ihre Prüfungen nicht bestanden hat, und kompiliert nie, was CI
-schon gebaut hat. Vor LosOS 1.0.0 folgt eine Box dem täglichen Kanal, danach
-dem wöchentlichen. „Jede Änderung“ (`main`) folgt `main` selbst, geprüft
+schon gebaut hat. Eine Box folgt dem wöchentlichen Kanal, bis der
+Besitzer einen anderen wählt. „Jede Änderung“ (`main`) folgt `main` selbst, geprüft
 oder nicht, und ist zum Testen von LosOS.
 
 Ein Pull Request mit dem Label `hotfix` erreicht jeden Kanal am selben Tag.
