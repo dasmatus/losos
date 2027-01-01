@@ -1,7 +1,13 @@
 import { defineMessages } from "./define";
 
-/* The Advanced pane as text (screens/settings/advanced-text.tsx). */
+/* The Advanced pane as text (screens/settings/advanced-text.tsx), and the
+ * row of an option that waits for a value (screens/settings/needs.ts). */
 export default defineMessages({
+  "advanced.needsValue": {
+    en: "Needs losos.{name}, which is empty. Set that on the Advanced pane first.",
+    sk: "Potrebuje losos.{name}, a to je prázdne. Najprv ho nastavte na paneli Rozšírené.",
+    de: "Braucht losos.{name}, und das ist leer. Trag es zuerst unter Erweitert ein.",
+  },
   "advanced.view.label": { en: "Show the options as", sk: "Zobraziť možnosti ako", de: "Optionen anzeigen als" },
   "advanced.view.list": { en: "List", sk: "Zoznam", de: "Liste" },
   "advanced.view.text": { en: "Text", sk: "Text", de: "Text" },

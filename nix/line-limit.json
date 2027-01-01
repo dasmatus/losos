@@ -523,7 +523,7 @@
     "nix/disk-images.nix": 494,
     "nix/fast-build.nix": 266,
     "nix/hooks/pre-push": 216,
-    "nix/options-doc.nix": 333,
+    "nix/options-doc.nix": 325,
     "nix/packages.nix": 560,
     "nix/tests/agents.nix": 390,
     "nix/tests/app-builder.nix": 323,

@@ -934,8 +934,7 @@
         losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
-          # Every option the install configuration declares: the check fails
-          # on a row the Advanced pane cannot draw (tests/advanced.browser.ts).
+          # The check fails on an option the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
           # The check is the shipped package with its browser checks added.
           ui = self.packages.${system}.losos-admin-ui;
@@ -943,6 +942,7 @@
           voice = self.packages.${system}.losos-voice;
         };
         losos-managed-options = import ./nix/tests/managed-options.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
+        losos-options-needs = import ./nix/tests/options-needs.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };

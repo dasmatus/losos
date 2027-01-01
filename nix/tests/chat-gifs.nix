@@ -7,7 +7,9 @@
 # is Chromium in the test driver (nix/tests/screens/capture.ts). It checks:
 #
 #   * lososd hands the chat page the key, the rating and Tenor's switch,
-#     and nothing while both are off (the specialisation `gifsOff`);
+#     and nothing while both are off (the specialisation `gifsOff`) or
+#     GIPHY is on without a key (`noKey`), which still builds;
+#   * Settings > Features names the key GIPHY's switch waits for;
 #   * the chat page's policy lets in GIPHY's API and pictures and Tenor's
 #     frame only while they are on;
 #   * the GIF button, GIPHY's attribution and its terms behind the salmon
@@ -39,6 +41,7 @@ pkgs.testers.nixosTest {
           ../../modules/identity.nix
           ../../modules/credentials.nix
           ../../modules/chat.nix
+          ../../modules/config-repo.nix
         ];
         losos = {
           hostName = "mattbox";
@@ -59,6 +62,11 @@ pkgs.testers.nixosTest {
         # The same box as main ships it: no GIFs at all.
         specialisation.gifsOff.configuration.losos.chat.gifs = {
           giphy.enable = lib.mkForce false;
+          tenor.enable = lib.mkForce false;
+        };
+        # GIPHY on with its key left empty, as the switch alone leaves it.
+        specialisation.noKey.configuration.losos.chat.gifs = {
+          giphy.key = lib.mkForce "";
           tenor.enable = lib.mkForce false;
         };
         networking.hostName = "mattbox";
