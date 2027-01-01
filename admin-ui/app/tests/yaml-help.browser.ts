@@ -80,6 +80,16 @@ await check('a script for a new machine is left alone', async () => {
   await page.context().close();
 });
 
+await check('a lone hash waits for a word before offering the cloud-init header', async () => {
+  const page = await machine();
+  await type(page, '#');
+  await page.waitForTimeout(300);
+  assert.equal(await list(page).count(), 0);
+  await page.keyboard.press('Control+Space');
+  await row(page, '#cloud-config').waitFor();
+  await page.context().close();
+});
+
 await check('a list at the foot of the user data lies over the card below it', async () => {
   const page = await machine();
   await type(page, '#cloud-config\n\n\n\n\n\np');
