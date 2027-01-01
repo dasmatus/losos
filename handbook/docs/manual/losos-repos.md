@@ -76,11 +76,11 @@ there, or remove them. A chat address of a box that is not paired, such as
 `eva@kitchenbox.local`, can be typed whole. How they then sign in is under
 [People of other boxes](#people-of-other-boxes).
 
-### Import from GitHub
+### Import from VCS
 
-**Import from GitHub** on the first page copies a repository to the box: the
-code with every branch and tag, the issues, the pull requests, the comments and
-the labels. Numbers, dates and authors stay the same, so `#12` still means
+**Import from VCS** on the first page copies a repository from GitHub to the box:
+the code with every branch and tag, the issues, the pull requests, the comments
+and the labels. Numbers, dates and authors stay the same, so `#12` still means
 the same issue. The reviews, the line comments and the checks come with the
 pull requests that are open. Assignees, the wiki and releases are not copied,
 and nothing changes on GitHub.
