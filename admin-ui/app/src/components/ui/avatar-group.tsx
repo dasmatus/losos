@@ -31,7 +31,7 @@ export function AvatarGroup({ size = "sm", max = 4, className, children, ...prop
         <Place size={size} first={shown.length === 0} grows>
           <span
             data-slot="avatar-group-count"
-            style={{ paddingLeft: `${(avatarRem(size) * 5) / 16}rem`, paddingRight: `${avatarRem(size) / 16}rem` }}
+            style={{ paddingLeft: `${(avatarRem(size) * 5) / 24}rem`, paddingRight: `${avatarRem(size) / 24}rem` }}
             className={cn(
               "flex h-full flex-1 items-center justify-center rounded-full bg-accent-wash font-medium text-ink tabular-nums select-none",
               size === "2xs" || size === "xs" ? "text-[10px]" : "text-xs",
@@ -49,8 +49,9 @@ export function AvatarGroup({ size = "sm", max = 4, className, children, ...prop
  *  lifted while the keyboard is on the face, so its focus ring is whole. */
 function Place({ size, first, grows = false, children }: { size: AvatarSize; first: boolean; grows?: boolean; children: React.ReactNode }) {
   const wide = avatarRem(size);
-  const overlap = wide / 4;
-  const gap = wide / 16;
+  // Any more, and the cut takes the first of a face's two letters.
+  const overlap = wide / 6;
+  const gap = wide / 24;
   const cut = `radial-gradient(circle ${wide / 2 + gap}rem at ${overlap - wide / 2}rem 50%, transparent 98%, black 100%)`;
   return (
     <span

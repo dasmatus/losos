@@ -15,7 +15,7 @@ import { boxOf, nameOf } from "./people";
 function FaceOf({ here, user, children }: { here: boolean; user: Presence["user"]; children: React.ReactNode }) {
   if (!here) return <>{children}</>;
   return (
-    <PersonPopover who={{ name: nameOf(user.address), displayName: user.name }} label className="rounded-full">
+    <PersonPopover who={{ name: nameOf(user.address), displayName: user.name }} label className="flex rounded-full">
       {children}
     </PersonPopover>
   );

@@ -17,7 +17,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 /** How far each circle of a group starts after the one before it, as a share
- *  of that one's width: three quarters, for they overlap by a quarter. */
+ *  of that one's width: five sixths, for they overlap by a sixth. */
 function steps(group: Locator): Promise<number[]> {
   return group.evaluate((element) => {
     const boxes = [...element.children].map((child) => child.getBoundingClientRect());
@@ -67,7 +67,7 @@ await check('a group chat shows the faces of the people typing, in the room and 
   const group = line(page).locator('[data-slot=avatar-group]');
   assert.equal(await group.locator('[data-slot=avatar]').count(), 3);
   assert.equal(await group.locator('[data-slot=avatar-group-count]').innerText(), '+2');
-  assert.deepEqual(await steps(group), [75, 75, 75]);
+  assert.deepEqual(await steps(group), [83, 83, 83]);
   const listed = row(page, 'Holiday').locator('[data-slot=avatar-group]');
   assert.equal(await listed.locator('[data-slot=avatar]').count(), 1);
   assert.equal(await listed.locator('[data-slot=avatar-group-count]').innerText(), '+4');
