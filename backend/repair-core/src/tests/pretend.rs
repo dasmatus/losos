@@ -5,19 +5,24 @@ use alloc::vec::Vec;
 use core::cell::{Cell, RefCell};
 
 use losos_states::State;
-use serde_json::json;
+use serde_json::{json, Value};
 
-use crate::{Ask, Book, Fault, Hands, Kind, Model, Proposal, Repair, Reply, Service};
+use crate::{Ask, Book, Fault, Hands, Kind, Model, ProjectFile, Proposal, Repair, Reply, Service};
 
 /// A box with one service, whose image is `image`.
 #[derive(losos_fields::Fields)]
-#[fields(get(book, did, answers, now), set(registry, works, is_stuck))]
+#[fields(
+    get(book, did, answers, now, pages),
+    set(registry, works, is_stuck, pages)
+)]
 pub(super) struct Pretend {
     image: &'static str,
     registry: u16,
     answers: RefCell<Vec<String>>,
     works: bool,
     is_stuck: bool,
+    /// What is behind each address that is no registry's.
+    pages: Vec<(&'static str, String)>,
     book: RefCell<Book>,
     prompts: RefCell<Vec<(Model, String)>>,
     did: RefCell<Vec<&'static str>>,
@@ -32,6 +37,7 @@ impl Pretend {
             answers: RefCell::new(answers.iter().rev().cloned().collect()),
             works: true,
             is_stuck: false,
+            pages: Vec::new(),
             book: RefCell::default(),
             prompts: RefCell::default(),
             did: RefCell::default(),
@@ -40,7 +46,7 @@ impl Pretend {
     }
 
     pub(super) fn run(&self) -> (State, String) {
-        Repair::new(self).run(Kind::App, "wiki", true);
+        let _ = Repair::new(self).run(Kind::App, "wiki", true);
         let book = self.book.borrow();
         let last = book.last(Kind::App, "wiki").unwrap();
         (last.state(), last.code().clone())
@@ -80,7 +86,13 @@ impl Hands for Pretend {
         )
     }
 
-    fn fetch(&self, _: &Ask) -> (Reply, String) {
+    fn fetch(&self, ask: &Ask) -> (Reply, String) {
+        if !ask.url().contains("/v2/") || ask.url().contains("hub.docker.com") {
+            let page = self.pages.iter().find(|(url, _)| ask.url() == url);
+            let status = if page.is_some() { 200 } else { 404 };
+            let body = page.map_or_else(String::new, |(_, body)| body.clone());
+            return (Reply::new(status, String::new()), body);
+        }
         self.did.borrow_mut().push("fetch");
         (Reply::new(self.registry, String::new()), String::new())
     }
@@ -108,6 +120,23 @@ impl Hands for Pretend {
     fn save(&self, _: &Service, proposal: &Proposal) -> Result<(), Fault> {
         assert_eq!(proposal.edits().len(), 1);
         self.did.borrow_mut().push("save");
+        Ok(())
+    }
+
+    fn settled(&self, service: &Service) -> Option<Value> {
+        Some(service.compose().clone())
+    }
+
+    fn read(&self, text: &str) -> Option<Value> {
+        serde_json::from_str(text).ok()
+    }
+
+    fn fits(&self, _: &Service, _: &Value) -> bool {
+        true
+    }
+
+    fn adopt(&self, _: &Service, _: &ProjectFile) -> Result<(), Fault> {
+        self.did.borrow_mut().push("adopt");
         Ok(())
     }
 

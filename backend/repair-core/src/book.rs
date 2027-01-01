@@ -138,7 +138,21 @@ impl Book {
             let is_later = last.at().saturating_add(Allowed::Again as u64) <= now;
             last.mark() != service.mark() || (last.may_pass() && is_later)
         });
-        is_new && self.paused_for(kind, id, now).is_none()
+        let is_next = self.last(kind, id).is_some_and(Attempt::is_for_models);
+        (is_new && self.may_look(service, now))
+            || ((is_new || is_next) && self.paused_for(kind, id, now).is_none())
+    }
+
+    /// Whether the project's own file may be looked for. That asks no model,
+    /// so no limit holds it back but this: once a day for the same settings.
+    #[must_use]
+    pub fn may_look(&self, service: &Service, now: u64) -> bool {
+        !self.attempts.iter().any(|one| {
+            one.looked()
+                && one.is_of(service.kind(), service.id())
+                && one.mark() == service.mark()
+                && one.at().saturating_add(Allowed::Day as u64) > now
+        })
     }
 
     fn recent(times: &[u64], now: u64) -> Vec<u64> {

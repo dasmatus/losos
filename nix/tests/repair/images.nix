@@ -1,4 +1,4 @@
-# The two broken apps' images: a web server that says on its log which
+# The broken services' images: a web server that says on its log which
 # setting it misses, and stops.
 { pkgs }:
 
@@ -9,7 +9,7 @@ let
       echo "error: $1 is not set, password is $NOTES_PASSWORD" >&2
       exit 1
     fi
-    exec ${pkgs.busybox}/bin/httpd -f -p "$2" -h /site
+    exec ${pkgs.busybox}/bin/httpd -f -p "''${PORT:-$2}" -h /site
   '';
   image =
     name: setting: port:
@@ -26,5 +26,6 @@ let
 in
 {
   notes = image "notes-site" "SITE_ROOT" 8091;
-  wiki = image "wiki-site" "PAGES_ROOT" 8092;
+  money = image "ihatemoney/ihatemoney" "SQLALCHEMY_DATABASE_URI" 8000;
+  wiki = image "pages/wiki-site" "PAGES_ROOT" 8092;
 }
