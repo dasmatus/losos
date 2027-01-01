@@ -10,7 +10,7 @@ Right before the first release from v1.0.0 on, v1.0.0-rc.1 included, turn on Git
 2. Find the **Releases** section.
 3. Tick **Enable release immutability**.
 
-GitHub applies the setting to every release published after it is turned on, whatever its version. Older releases stay as they are. A v1.0.0 or later release that GitHub did not lock is put back into a draft, and the workflow fails and says so.
+GitHub applies the setting to every release published after it is turned on, whatever its version. Older releases stay as they are until somebody edits one, its notes included: GitHub then locks it too. A v1.0.0 or later release that GitHub did not lock is put back into a draft, and the workflow fails and says so.
 
 ## Minor releases
 

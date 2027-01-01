@@ -5,9 +5,9 @@
 # on it, and publish-release.yml publishes it once every file is there. A
 # release published before v1.0.0 without immutability still takes files,
 # an immutable one takes none. This script waits for the release to exist,
-# folds its section into the release notes between its own marker comments
-# (the same merge pattern the github-release action's merge_body carries),
-# then uploads.
+# uploads, then folds its section into the release notes between its own
+# marker comments (the same merge pattern the github-release action's
+# merge_body carries).
 #
 # Usage: attach-release-asset.sh <section-id> <file> [<file> ...]
 #   RELEASE_BODY  the markdown notes section to fold in (required); each
@@ -95,28 +95,6 @@ case "$id" in ''|*[!0-9]*) echo "::error::no usable release id" >&2; exit 1;; es
 upload=$(jq -r '.upload_url // empty' /tmp/rel.json | sed 's/{.*}$//')
 echo "release id: $id"
 
-# The notes section, between this section-id's own markers, so a re-run
-# replaces only what sits between them and the ISO lane's block is
-# untouched (its markers are losos-release-media's).
-BEGIN="<!-- losos-mobile-${SECTION_ID}:begin -->"
-END="<!-- losos-mobile-${SECTION_ID}:end -->"
-jq --arg b "$BEGIN" --arg e "$END" --arg sec "$RELEASE_BODY" '
-  ($b + "\n" + $sec + "\n" + $e) as $block
-  | (.body // "") as $old
-  | ($old | split($b)) as $p
-  | if ($p | length) == 2 and ($p[1] | contains($e))
-      then {body: ($p[0] + $block + ($p[1] | split($e) | .[1:] | join($e)))}
-      else {body: ($old + "\n\n" + $block)}
-    end
-' /tmp/rel.json >/tmp/patch.json
-api PATCH "$API/releases/$id" -H 'content-type: application/json' \
-  --data-binary @/tmp/patch.json >/tmp/rel.json
-if [ "$CODE" != "200" ]; then
-  echo "::error::writing the release notes failed: HTTP $CODE" >&2
-  cat /tmp/rel.json >&2; exit 1
-fi
-echo "release notes written"
-
 drop_existing() {
   local want="$1" aid
   api GET "$API/releases/$id/assets?per_page=100" >/tmp/assets.json || true
@@ -151,3 +129,31 @@ for f in "$@"; do
   test -n "$ok" || { echo "::error::attaching $base failed after 3 attempts" >&2; exit 1; }
   echo "attached $base"
 done
+
+# The notes come last. While GitHub's lock is on, editing the notes of a
+# published release locks it, and it takes no file after that (v1.0.0).
+# Read again: another workflow may have written its section meanwhile.
+api GET "$API/releases/$id" >/tmp/rel.json
+[ "$CODE" = "200" ] || { echo "::error::reading the release notes failed: HTTP $CODE" >&2; exit 1; }
+
+# The notes section, between this section-id's own markers, so a re-run
+# replaces only what sits between them and the ISO lane's block is
+# untouched (its markers are losos-release-media's).
+BEGIN="<!-- losos-mobile-${SECTION_ID}:begin -->"
+END="<!-- losos-mobile-${SECTION_ID}:end -->"
+jq --arg b "$BEGIN" --arg e "$END" --arg sec "$RELEASE_BODY" '
+  ($b + "\n" + $sec + "\n" + $e) as $block
+  | (.body // "") as $old
+  | ($old | split($b)) as $p
+  | if ($p | length) == 2 and ($p[1] | contains($e))
+      then {body: ($p[0] + $block + ($p[1] | split($e) | .[1:] | join($e)))}
+      else {body: ($old + "\n\n" + $block)}
+    end
+' /tmp/rel.json >/tmp/patch.json
+api PATCH "$API/releases/$id" -H 'content-type: application/json' \
+  --data-binary @/tmp/patch.json >/tmp/rel.json
+if [ "$CODE" != "200" ]; then
+  echo "::error::writing the release notes failed: HTTP $CODE" >&2
+  cat /tmp/rel.json >&2; exit 1
+fi
+echo "release notes written"

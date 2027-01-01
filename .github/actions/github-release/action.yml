@@ -193,19 +193,6 @@ runs:
         upload=$(jq -r '.upload_url // empty' /tmp/rel.json | sed 's/{.*}$//')
         echo "release id: $id"
 
-        # An existing release found by GET keeps whatever body it had, so patch
-        # mode, a re-run over an existing tag, and a release made by hand all
-        # have to write it explicitly. PATCH replaces the field outright, which
-        # is why merge_body folds the existing body in first.
-        merge_body /tmp/rel.json >/tmp/patch.json
-        api PATCH "$API/releases/$id" -H 'content-type: application/json' \
-          --data-binary @/tmp/patch.json >/tmp/rel.json
-        if [ "$CODE" != "200" ]; then
-          echo "::error::updating the release body failed: HTTP $CODE" >&2
-          cat /tmp/rel.json >&2; exit 1
-        fi
-        echo "release body written"
-
         # Deletes any asset already attached under this name. GitHub answers a
         # duplicate name with 422 rather than replacing it, so without this a
         # re-run of a failed release lane cannot get past its first asset.
@@ -274,6 +261,19 @@ runs:
             echo "attached $base"
           done <<< "$IN_ASSETS"
         fi
+
+        # Last: while GitHub's lock is on, editing a published release locks it
+        # and it takes no more files. Read again: another workflow may have edited.
+        api GET "$API/releases/$id" >/tmp/rel.json
+        if [ "$CODE" = "200" ]; then
+          merge_body /tmp/rel.json >/tmp/patch.json
+          api PATCH "$API/releases/$id" -H 'content-type: application/json' \
+            --data-binary @/tmp/patch.json >/tmp/rel.json
+        fi
+        if [ "$CODE" != "200" ]; then
+          echo "::error::updating the release body failed: HTTP $CODE: $(cat /tmp/rel.json)" >&2; exit 1
+        fi
+        echo "release body written"
 
         {
           echo "id=${id}"
