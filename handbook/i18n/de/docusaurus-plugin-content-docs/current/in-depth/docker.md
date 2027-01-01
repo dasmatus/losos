@@ -136,6 +136,9 @@ Netzwerk-Namespace des Daemons geöffnet, ein Dienst im Host-Netz antwortet
 also weiter auf den Adressen der Box. Die Maschine eines Store-Dienstes
 bekommt eine virtuelle CPU und höchstens 512 MiB Speicher, und die Box gibt
 ihr eine Seite erst, wenn die Maschine sie benutzt.
+Für jede Datei, die die Maschine benutzt, hält die Box eine offen. Das
+Programm der Maschine darf deshalb so viele offen haben, wie das harte Limit
+des Daemons erlaubt.
 
 Eine Box ohne `/dev/kvm` (ein alter Prozessor oder eine virtuelle Maschine
 ohne verschachtelte Virtualisierung) startet ihre Container wie bisher mit
