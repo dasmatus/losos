@@ -19,6 +19,7 @@ import { paneHref } from "@/lib/routes";
 import { AdvancedText } from "./advanced-text";
 import { AdvancedToolbar, type AdvancedView } from "./advanced-toolbar";
 import { DangerDialog } from "./danger-dialog";
+import { foldHash } from "./fold-hash";
 import { firstOff, needsText } from "./needs";
 import { ValueEditor } from "./option-editor";
 import { fold, matches } from "./option-search";
@@ -318,7 +319,7 @@ function OptionRow({
             <RowValue className="text-ink">{describeLiteral(raw ?? defaultRaw, t)}</RowValue>
             <PaneLink
               pane={otherPane ?? "features"}
-              hash={otherPane === "apps" ? appFold(option.name) : undefined}
+              hash={foldHash(option.name, otherPane)}
               className="text-[12.5px] text-accent underline-offset-4 hover:underline"
             >
               {t("advanced.owned.changeIn", { pane: t(paneById(otherPane ?? "features").labelKey) })}
@@ -399,14 +400,6 @@ function groupBy(options: readonly OptionDoc[]): [string, OptionDoc[]][] {
   groups.delete("general");
   const rest = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
   return general === undefined ? rest : [["general", general], ...rest];
-}
-
-/* The Apps pane keeps each app's settings in its own fold (src/store/landing-page.tsx),
- * opened by the link's hash. */
-function appFold(name: string): string | undefined {
-  if (name.startsWith("cloud.")) return "cloud";
-  if (name.startsWith("repos.")) return "repos";
-  return undefined;
 }
 
 /* A link to another pane: the router's Link when there is a router above
