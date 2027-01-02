@@ -5,6 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${CONFIG:-$SCRIPT_DIR/config.json}"
 # shellcheck source=stage2-lib.sh
 source "$SCRIPT_DIR/stage2-lib.sh"
+# shellcheck source=stage2-fetch.sh
+source "$SCRIPT_DIR/stage2-fetch.sh"
 # shellcheck source=stage2-images.sh
 source "$SCRIPT_DIR/stage2-images.sh"
 # shellcheck source=stage2-vm.sh

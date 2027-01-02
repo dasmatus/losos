@@ -49,9 +49,11 @@ again on its own:
     bash stage2.sh host-mdns-off  remove the host network device
     bash stage2.sh clean          stop everything and delete the demo folder
 
-Images are downloaded into `<dir>/images` with `aria2c` when present. If
-`aria2c` is missing, stage two falls back to `curl -fSL -C -`; with neither
-tool it stops. A cached image is reused when its
+Images are downloaded into `<dir>/images` with `aria2c` over 16 connections,
+the most it opens to one server. Where `aria2c` is missing, the Bash script
+first fetches a standalone one into `<dir>/bin` with `curl` or `wget` and
+checks its SHA-256. If that fails, `curl` or `wget` downloads the images.
+A cached image is reused when its
 SHA-256 sidecar or expected size matches; downloads are verified against the
 sidecar when one exists. The edge gateway and the boxes run from CoW QCOW2
 overlays so the downloaded images stay unchanged.

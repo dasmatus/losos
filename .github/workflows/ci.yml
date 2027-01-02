@@ -1020,6 +1020,11 @@ jobs:
             echo "::error::losos links a shared library"
             exit 1
           fi
+      - name: aria2c for the demo scripts runs and links nothing
+        run: |
+          nix build .#aria2-static -o result-aria2 -L
+          ./result-aria2/bin/aria2c --version
+          if ldd result-aria2/bin/aria2c 2>/dev/null | grep -q '=>'; then exit 1; fi
       - name: the published binary in a pseudo-terminal
         run: |
           export LOSOS_BIN="$PWD/result-tui/bin/losos"
@@ -1027,7 +1032,7 @@ jobs:
       - name: stage the files the proxy serves
         run: |
           mkdir tui-out
-          cp -L result-tui/bin/losos tui-out/
+          cp -L result-tui/bin/losos result-aria2/bin/aria2c tui-out/
           # install.ts → install.mjs: the artifact end users run with plain
           # node on machines with no Nix, no Bun and no node_modules (the
           # file's own header says why it ships as a bundle). No compression
@@ -1085,8 +1090,8 @@ jobs:
             exit 1
           fi
           cd dev-machine
-          chmod 0755 losos-registrar losos
-          sha256sum losos-registrar losos install.mjs > SHA256SUMS
+          chmod 0755 losos-registrar losos aria2c
+          sha256sum losos-registrar losos aria2c install.mjs > SHA256SUMS
           cat SHA256SUMS
           repository="ghcr.io/${REPO,,}/images"
           trap 'oras logout ghcr.io || true' EXIT
@@ -1098,6 +1103,7 @@ jobs:
             --annotation "org.opencontainers.image.version=${channel}" \
             losos-registrar:application/octet-stream \
             losos:application/octet-stream \
+            aria2c:application/octet-stream \
             install.mjs:text/javascript \
             SHA256SUMS:text/plain
           case "$REF" in
@@ -2202,13 +2208,11 @@ jobs:
           FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
           UNSIGNED_REASON: ${{ steps.sign.outputs.unsignedReason }}
           ISO_NAME: ${{ steps.stage.outputs.isoName }}
-          ISO_REF: ${{ steps.ghcr.outputs.isoRef }}
           ISO_URL: ${{ steps.meta.outputs.isoUrl }}
           ISO_SUM: ${{ steps.stage.outputs.isoSha256 }}
           ISO_SIZE: ${{ steps.stage.outputs.isoSize }}
           ISO_STORE_PATH: ${{ steps.stage.outputs.isoStorePath }}
           QCOW2_NAME: ${{ steps.stage.outputs.qcow2Name }}
-          QCOW2_REF: ${{ steps.ghcr.outputs.qcow2Ref }}
           QCOW2_SUM: ${{ steps.stage.outputs.qcow2Sha256 }}
           QCOW2_SIZE: ${{ steps.stage.outputs.qcow2Size }}
           QCOW2_STORE_PATH: ${{ steps.stage.outputs.qcow2StorePath }}
@@ -2216,7 +2220,6 @@ jobs:
           EDGE_URL: ${{ steps.meta.outputs.edgeUrl }}
           EDGE_SUM: ${{ steps.stage.outputs.edgeSha256 }}
           EDGE_SIZE: ${{ steps.stage.outputs.edgeSize }}
-          EDGE_REF: ${{ steps.ghcr.outputs.edgeRef }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -2228,6 +2231,7 @@ jobs:
           pkgs="${GITHUB_SERVER_URL}/${REPO}/pkgs/container"
           iso_pkg="${pkgs}/${repo_name,,}-installer-iso"
           qcow2_pkg="${pkgs}/${repo_name,,}-demo-qcow2"
+          edge_pkg="${pkgs}/${repo_name,,}-edge-gateway-qcow2"
           # oras pushes a single file as one raw layer, not a tarball, so the
           # layer's digest is the file's own sha256 and the blob URL can be
           # written without asking the registry. GHCR still wants a bearer
@@ -2315,29 +2319,20 @@ jobs:
           sha256  ${QCOW2_SUM}
           \`\`\`
 
-          Download the layer directly with curl (the token is anonymous):
+          Download it with [aria2](https://aria2.github.io) (the token is anonymous):
 
           \`\`\`sh
           token=\$(curl -fsS "https://ghcr.io/token?scope=repository:${qcow2_repo}:pull" | jq -r .token)
-          curl -fL -H "Authorization: Bearer \$token" -o ${QCOW2_NAME} \\
-            ${qcow2_blob}
+          aria2c -x 16 -s 16 --header "Authorization: Bearer \$token" \\
+            -o ${QCOW2_NAME} ${qcow2_blob}
           echo "${QCOW2_SUM}  ${QCOW2_NAME}" | sha256sum -c
-          \`\`\`
-
-          Or pull it with [oras](https://oras.land), which fetches the
-          \`.sha256\` beside it:
-
-          \`\`\`sh
-          oras pull ${QCOW2_REF}
-          sha256sum -c ${QCOW2_NAME}.sha256
           \`\`\`
 
           This image is for demos and development only. It does **not** carry the
           appliance's TPM-sealed encrypted disk layout, so anyone who can read
           the file can read its data.
 
-          The installer ISO is on GHCR too ([package page](${iso_pkg})):
-          \`oras pull ${ISO_REF}\`
+          The installer ISO is on GHCR too: [package page](${iso_pkg}).
 
           ### Edge gateway QCOW2
 
@@ -2355,7 +2350,7 @@ jobs:
           an official edge gave you under Hub on that page to reach them
           from anywhere. See the
           [Edge federation](https://losos.dasmat.us/in-depth/edge-federation)
-          page. Also on GHCR: \`oras pull ${EDGE_REF}\`.
+          page. Also on GHCR: [package page](${edge_pkg}).
 
           ---
 

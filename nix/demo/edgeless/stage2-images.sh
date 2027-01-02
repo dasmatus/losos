@@ -12,7 +12,7 @@ sidecar_sha() {
   url="$(asset_sha_url_by_name "$name")"
   if [ -n "$url" ]; then
     local text
-    text="$(curl -fsSL -H 'User-Agent: losos-demo' "$url" 2>/dev/null || true)"
+    text="$(fetch "$url" - 2>/dev/null || true)"
     if [ -n "$text" ]; then
       printf '%s\n' "$text" > "$dest.sha256"
       printf '%s\n' "$text" | grep -Eo '[0-9a-fA-F]{64}' | head -n1 | tr 'A-F' 'a-f'
@@ -24,33 +24,24 @@ sidecar_sha() {
   fi
 }
 
-direct_url() {
-  local url="$1" sha="$2"
-  case "$url" in
-    https://ghcr.io/v2/*) ;;
-    *) printf '%s\n' "$url"; return 0 ;;
-  esac
-  local repo token location
-  repo="${url#https://ghcr.io/v2/}"
-  token="$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')"
-  location="$(curl -sSI -H "Authorization: Bearer $token" "https://ghcr.io/v2/${repo}/blobs/sha256:${sha}" | awk 'tolower($1)=="location:" {gsub("\r","",$2); print $2}' | tail -n1)"
-  [ -n "$location" ] || die "the registry answered without a location for $url"
-  printf '%s\n' "$location"
-}
-
 download_file() {
   local url="$1" dest="$2" name="$3" sha="$4"
-  local picked=""
-  if have aria2c; then picked=aria2c; elif have curl; then picked=curl; else die "need aria2c or curl to download $name"; fi
+  local repo="" pass header=()
+  find_aria2
+  case "$url" in
+    https://ghcr.io/v2/*)
+      [ -n "$sha" ] || die "no checksum for $name, and the registry names its files by checksum"
+      repo="${url#https://ghcr.io/v2/}"
+      url="$url/blobs/sha256:$sha"
+      ;;
+  esac
   local i
   for i in 1 2 3 4 5; do
-    local real
-    real="$(direct_url "$url" "$sha")"
-    if [ "$picked" = "aria2c" ]; then
-      aria2c -x 16 -s 16 -k 1M --continue=true --auto-file-renaming=false --allow-overwrite=true --summary-interval=5 -d "$(dirname "$dest")" -o "$name" "$real" && return 0
-    else
-      curl -fSL -C - -o "$dest" "$real" && return 0
+    if [ -n "$repo" ]; then
+      pass="$(registry_pass "$repo")" || { log "the registry gave no pass for $name (attempt $i), retrying"; continue; }
+      header=("Authorization: Bearer $pass")
     fi
+    download_once "$url" "$dest" "${header[@]}" && return 0
     log "download attempt $i failed for $name, retrying"
   done
   die "could not download $name"
