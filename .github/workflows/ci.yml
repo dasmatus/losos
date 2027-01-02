@@ -1052,9 +1052,7 @@ jobs:
     # run, and the tool it would publish is main's or a tag's.
     if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/hotfix/')
     needs: [registrar-and-ui, tui]
-    permissions:
-      contents: read
-      packages: write
+    permissions: { contents: read, packages: write, id-token: write, attestations: write }
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -1096,7 +1094,7 @@ jobs:
           repository="ghcr.io/${REPO,,}/images"
           trap 'oras logout ghcr.io || true' EXIT
           printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
-          oras push "${repository}:${channel}-x86_64" \
+          digest=$(oras push "${repository}:${channel}-x86_64" --format 'go-template={{.digest}}' \
             --artifact-type application/vnd.losos.tool.v1 \
             --annotation "org.opencontainers.image.source=https://github.com/${REPO}" \
             --annotation "org.opencontainers.image.revision=${SHA}" \
@@ -1105,7 +1103,8 @@ jobs:
             losos:application/octet-stream \
             aria2c:application/octet-stream \
             install.mjs:text/javascript \
-            SHA256SUMS:text/plain
+            SHA256SUMS:text/plain)
+          { cat SHA256SUMS; echo "${digest#sha256:}  ${repository}"; } > "$RUNNER_TEMP/attest-subjects"
           case "$REF" in
             refs/tags/*) oras tag "${repository}:${channel}-x86_64" stable-x86_64 ;;
           esac
@@ -1119,6 +1118,9 @@ jobs:
             fi
             echo "- $(cat SHA256SUMS)"
           } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest@v4
+        with:
+          subject-checksums: ${{ runner.temp }}/attest-subjects
       # The same files as one zip: the GitHub Pages copy of the proxy serves
       # main's at /proxy/updates/main/x86_64/. 90 days, so it outlives a
       # long red stretch on main.
@@ -1769,10 +1771,7 @@ jobs:
       max-parallel: 2
       matrix:
         tag: ${{ fromJSON(needs.release-plan.outputs.tags || '[]') }}
-    permissions:
-      contents: write
-      packages: write
-      issues: write
+    permissions: { contents: write, packages: write, issues: write, id-token: write, attestations: write }
     steps:
       # The tag's tree is what gets built. The workflow's own actions come
       # from this run's commit, checked out beside it in .ci, which nix's
@@ -2091,13 +2090,15 @@ jobs:
           base="ghcr.io/${REPO,,}"
           oras="nix run nixpkgs#oras --"
           echo "$GH_TOKEN" | $oras login ghcr.io -u "$ACTOR" --password-stdin
+          cp SHA256SUMS "$RUNNER_TEMP/attest-subjects"
           push() {
-            local pkg="$1" file="$2" type="$3"
-            $oras push "${base}-${pkg}:${TAG}" \
+            local pkg="$1" file="$2" type="$3" digest
+            digest=$($oras push "${base}-${pkg}:${TAG}" --format 'go-template={{.digest}}' \
               --artifact-type "$type" \
               --annotation "org.opencontainers.image.source=https://github.com/${REPO}" \
               --annotation "org.opencontainers.image.version=${TAG}" \
-              "${file}:${type}" "${file}.sha256:text/plain"
+              "${file}:${type}" "${file}.sha256:text/plain")
+            echo "${digest#sha256:}  ${base}-${pkg}" >> "$RUNNER_TEMP/attest-subjects"
           }
           push installer-iso "$ISO_NAME" application/vnd.losos.installer.iso.v1
           push demo-qcow2 "$QCOW2_NAME" application/vnd.losos.demo.qcow2.v1
@@ -2107,13 +2108,8 @@ jobs:
             echo "qcow2Ref=${base}-demo-qcow2:${TAG}"
             echo "edgeRef=${base}-edge-gateway-qcow2:${TAG}"
           } >> "$GITHUB_OUTPUT"
-      # The same demo disk as a container image with the disk under /disk/,
-      # which is where the rented machines' runner looks (backend/machine/src/
-      # unpack.rs). The edge's machine catalogue
-      # (edge/registrar/vm-images.json) starts LosOS replicas from its
-      # `stable` tag, and only the tag's own push moves it: a manual run for
-      # older tags pushes their versions and leaves `stable` where it is.
-      # Compressed, because every replica pulls it whole.
+      # Only the tag's own push moves `stable`: a manual run for older tags
+      # pushes their versions and leaves it where it is.
       - name: publish the demo disk as a container image
         env:
           TAG: ${{ matrix.tag }}
@@ -2122,25 +2118,13 @@ jobs:
           ACTOR: ${{ github.actor }}
           REPO: ${{ github.repository }}
           MOVES_STABLE: ${{ github.ref == format('refs/tags/{0}', matrix.tag) }}
-        run: |
-          set -euo pipefail
-          image="ghcr.io/${REPO,,}-demo-containerdisk"
-          mkdir containerdisk
-          nix shell nixpkgs#qemu-utils -c qemu-img convert -c -O qcow2 "$QCOW2_NAME" containerdisk/losos-demo.qcow2
-          printf '%s\n' 'FROM scratch' 'ADD --chown=107:107 losos-demo.qcow2 /disk/' > containerdisk/Dockerfile
-          trap 'docker logout ghcr.io || true; rm -rf containerdisk' EXIT
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
-          docker build \
-            --label "org.opencontainers.image.source=https://github.com/${REPO}" \
-            --label "org.opencontainers.image.version=${TAG}" \
-            --label "org.opencontainers.image.description=LosOS demo disk for rented virtual machines" \
-            --tag "${image}:${TAG}" containerdisk
-          docker push "${image}:${TAG}"
-          if [ "$MOVES_STABLE" = true ]; then
-            docker tag "${image}:${TAG}" "${image}:stable"
-            docker push "${image}:stable"
-          fi
-          docker image rm "${image}:${TAG}" "${image}:stable" 2>/dev/null || true
+        run: ./.ci/.github/scripts/publish-demo-disk.sh "$QCOW2_NAME" "$RUNNER_TEMP/attest-subjects"
+      # Before the files reach the release: a published one never changes, and
+      # without its attestation the draft stays a draft.
+      - name: attest the media and their GHCR packages
+        uses: actions/attest@v4
+        with:
+          subject-checksums: ${{ runner.temp }}/attest-subjects
       # The ISO's download is the GitHub release asset: at ~1.5 GB it fits under
       # GitHub's 2 GiB per-asset limit, which github-release checks before
       # uploading. The demo QCOW2 does not fit, so GHCR is its only home. The
@@ -2300,6 +2284,13 @@ jobs:
           curl -fsSLO ${ISO_URL}.sha256
           curl -fsSLO ${ISO_URL}
           sha256sum -c ${ISO_NAME}.sha256
+          \`\`\`
+
+          GitHub keeps a signed record of the workflow run and commit that
+          built each file here. Check one with the [GitHub CLI](https://cli.github.com):
+
+          \`\`\`sh
+          gh attestation verify ${ISO_NAME} --repo ${REPO}
           \`\`\`
 
           ${signing}

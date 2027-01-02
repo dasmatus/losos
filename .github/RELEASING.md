@@ -31,6 +31,8 @@ The workflow makes the draft, then an annotated tag at the current `main` commit
 
 **Publish release** runs each time one of those builds ends. It publishes the draft once every file in `.github/scripts/release-files.ts` is there, signatures included, and every file matches the checksum beside it. `GITHUB_REPOSITORY=dasmatus/losos bun .github/scripts/publish-release.ts --check v1.0.0` says what a release still lacks and changes nothing.
 
+Every file is attested before it reaches the draft: GitHub signs which workflow and commit built it. `gh attestation verify FILE --repo dasmatus/losos` checks one.
+
 ## When a build fails
 
 The release stays a draft. Re-run the failed job; its end starts the publication again. To go out without one of the apps, run **Publish release** by hand with the tag and `leave_out`, such as `ios`. That app can never be added to the release later.

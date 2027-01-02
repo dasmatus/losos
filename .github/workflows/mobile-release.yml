@@ -40,8 +40,7 @@ on:
         required: false
         default: false
 
-permissions:
-  contents: write
+permissions: { contents: write, id-token: write, attestations: write }
 
 concurrency:
   group: mobile-release-${{ inputs.tag || github.ref }}
@@ -96,15 +95,11 @@ jobs:
           fi
           echo "sign=true" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
-        if: >-
-          (matrix.platform == 'android' && steps.secrets.outputs.sign == 'true')
-          || matrix.platform == 'ios'
+        if: matrix.platform == 'ios' || steps.secrets.outputs.sign == 'true'
         with:
           bun-version-file: admin-ui/app/package.json
       - name: the workspace (the lockfile's tree)
-        if: >-
-          (matrix.platform == 'android' && steps.secrets.outputs.sign == 'true')
-          || matrix.platform == 'ios'
+        if: matrix.platform == 'ios' || steps.secrets.outputs.sign == 'true'
         working-directory: admin-ui/app
         run: bun install --frozen-lockfile
       - uses: dtolnay/rust-toolchain@stable
@@ -151,15 +146,11 @@ jobs:
             echo "LOSOS_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
       - name: generate the mobile project
-        if: >-
-          (matrix.platform == 'android' && steps.secrets.outputs.sign == 'true')
-          || matrix.platform == 'ios'
+        if: matrix.platform == 'ios' || steps.secrets.outputs.sign == 'true'
         working-directory: admin-ui/app
         run: bunx @tauri-apps/cli@2.13.0 ${{ matrix.platform }} init --ci
       - name: patch the generated project
-        if: >-
-          (matrix.platform == 'android' && steps.secrets.outputs.sign == 'true')
-          || matrix.platform == 'ios'
+        if: matrix.platform == 'ios' || steps.secrets.outputs.sign == 'true'
         working-directory: admin-ui/app
         run: scripts/tauri-mobile.sh ${{ matrix.platform }}
       - name: build the signed release APK (Gradle's cache, three tries)
@@ -200,6 +191,10 @@ jobs:
             ${{ steps.stage-apk.outputs.apk }}.sha256
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/attest@v4
+        if: steps.secrets.outputs.sign == 'true' && !inputs.dry_run
+        with:
+          subject-path: ${{ steps.stage-apk.outputs.apk }}
       # publish-release.yml publishes the draft once it is complete; this only
       # waits for the release to exist and adds the APK to it. A dry run
       # stops at the artifact above.
@@ -254,6 +249,10 @@ jobs:
             ${{ github.workspace }}/stage/${{ steps.stage-ios.outputs.ipa }}.sha256
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/attest@v4
+        if: matrix.platform == 'ios' && !inputs.dry_run
+        with:
+          subject-path: stage/${{ steps.stage-ios.outputs.ipa }}
       - name: attach the .ipa to the tag's release
         if: matrix.platform == 'ios' && !inputs.dry_run
         env:
