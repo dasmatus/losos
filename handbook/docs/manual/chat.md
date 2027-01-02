@@ -147,7 +147,8 @@ to open it, and the arrow at its top to go back.
 
 While someone writes, **Eva is typing…** shows above the messages, and three
 dots beside the conversation's name in the sidebar; both go away when they
-send or stop typing. Point at a conversation in the sidebar to read its last
+send or stop typing. In a room, the faces of the people writing stand beside
+both, and a number counts the ones that did not fit. Point at a conversation in the sidebar to read its last
 message.
 
 Attach pictures, videos and files with the paper clip, by pasting or by

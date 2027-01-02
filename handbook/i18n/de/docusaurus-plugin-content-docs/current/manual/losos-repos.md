@@ -78,7 +78,9 @@ ihrer Box. Wähle eine Person und was sie darf, und drücke **Hinzufügen**:
 - **Verwalten**: auch die Einstellungen ändern. Nur für Personen dieser Box.
 
 Die Liste unter dem Feld zeigt alle, die du hinzugefügt hast. Dort änderst du,
-was jemand darf, oder entfernst die Person. Eine Chat-Adresse einer Box, die
+was jemand darf, oder entfernst die Person. Ihre Gesichter stehen auch neben dem
+Namen des Repositorys, für alle, die dorthin pushen dürfen; zeig darauf, um die
+Namen zu lesen. Eine Chat-Adresse einer Box, die
 nicht gekoppelt ist, etwa `eva@kitchenbox.local`, kannst du ganz eintippen. Wie
 sie sich dann anmeldet, steht unter
 [Leute von anderen Boxen](#people-of-other-boxes).

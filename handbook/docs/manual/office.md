@@ -193,8 +193,9 @@ Waiting on <Issue id="LOS-12" />.
 
 When a second person opens the same document, both of you are in the same
 copy. Each sees the other's cursor and name, and each change shows up on
-the other screen as it is made. Nobody waits for anyone to finish, and one
-save keeps everyone's changes.
+the other screen as it is made. The faces at the top show who has it open,
+each edged in the colour of that person's cursor. Nobody waits for anyone to
+finish, and one save keeps everyone's changes.
 
 ## Markdown documents and presentations
 

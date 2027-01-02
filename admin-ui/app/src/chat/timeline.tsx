@@ -25,8 +25,7 @@ import { MessageToolbar, messageMenu, useMoves } from "./message-moves";
 import { callable, callEnded, callEvent, useCalls } from "./calls";
 import { MessageBody } from "./message-body";
 import { buildItems, continues, type Item, type Message, memberName, plainBody, shownName, useEmitted } from "./model";
-import { typingLabel, typingMembers } from "./typing";
-import { useTypingTick } from "./use-typing";
+import { TypingLine } from "./typing-line";
 import { ChatPerson } from "./who";
 import { FaceSmilePlus, MessageSquare } from "@keyline-icons/react";
 
@@ -450,7 +449,6 @@ export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
   const t = useT();
   const tick = useEmitted(room, TIMELINE_EVENTS);
   const tock = useEmitted(client, [MatrixEventEvent.Decrypted]);
-  const typing = useTypingTick(client);
   const timeline = room.getLiveTimeline();
   const events = timeline.getEvents();
   const items = React.useMemo(() => buildItems(events, me), [events, events.length, me, tick, tock]);
@@ -498,12 +496,6 @@ export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [client, room]);
 
-  const typers = React.useMemo(
-    () => typingMembers(room, me),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [room, me, typing],
-  );
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
@@ -524,9 +516,7 @@ export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
         )}
         <ItemList client={client} room={room} items={items} me={me} actions={actions} />
       </div>
-      <p className="h-5 truncate px-4 text-[12px] text-ink" aria-live="polite">
-        {typingLabel(typers, t)}
-      </p>
+      <TypingLine client={client} room={room} me={me} />
     </div>
   );
 }

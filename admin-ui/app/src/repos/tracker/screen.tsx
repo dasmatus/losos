@@ -36,6 +36,7 @@ import { useTrackerActions } from "./actions";
 import { NewButtons, newBoardPath } from "./new-board";
 import { Nothing } from "./nothing";
 import { AssigneeMenu, CATEGORY_NAME, LabelMenu, PRIORITIES, PRIORITY_NAME, PriorityIcon, StateIcon, StateMenu, currentCycle } from "./parts";
+import { IssuePeople } from "./people";
 import { PinButton } from "./pin";
 import { ProjectTabs } from "./projects";
 import { Reader } from "./reader";
@@ -254,6 +255,7 @@ export function ScopeScreen({ scope, asked = null }: { scope: Scope; asked?: str
             <ProjectTabs project={project} tab={scope.kind === "project" && scope.backlog ? "backlog" : "issues"} cycle={cycle?.id} />
           )}
         </div>
+        {scope.kind !== "mine" && <IssuePeople issues={shown} />}
         {project !== undefined && <PinButton pin={{ kind: "project", key: project.key }} name={project.name} />}
         <Button variant="ghost" size="icon-sm" onClick={() => setHelp(true)} aria-label={t("tracker.shortcuts.title")} title={t("tracker.shortcuts.title")}>
           <KeylineIcon icon={Keyboard} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
@@ -306,9 +308,7 @@ export function ScopeScreen({ scope, asked = null }: { scope: Scope; asked?: str
           {issues.data === null ? (
             <div className="m-3 flex flex-col gap-2">
               <ErrorAlert error={issues.error} />
-              <Button variant="secondary" size="sm" className="self-start" onClick={issues.reload}>
-                {t("tracker.retry")}
-              </Button>
+              <Button variant="secondary" size="sm" className="self-start" onClick={issues.reload}>{t("tracker.retry")}</Button>
             </div>
           ) : shown.length === 0 && layout === "list" ? (
             <Nothing scope={scope} filtered={Object.keys(extra).length > 0} onCreate={create} />

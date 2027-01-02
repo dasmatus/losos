@@ -52,7 +52,7 @@ export interface AvatarProps {
 }
 
 function sizeOf(px: number): AvatarSize {
-  return px <= 24 ? "xs" : px <= 32 ? "sm" : px <= 40 ? "md" : "lg";
+  return px <= 20 ? "2xs" : px <= 24 ? "xs" : px <= 32 ? "sm" : px <= 40 ? "md" : "lg";
 }
 
 /** A person's or room's picture, or their initials on their colour. */
@@ -66,7 +66,7 @@ export function Avatar({ client, id, name, mxc, size = 32, className }: AvatarPr
     return (
       <BotAvatar
         bot={bot}
-        className={cn(size <= 24 ? "size-6" : size <= 32 ? "size-8" : "size-9", className)}
+        className={cn(size <= 20 ? "size-5" : size <= 24 ? "size-6" : size <= 32 ? "size-8" : "size-9", className)}
       />
     );
   }

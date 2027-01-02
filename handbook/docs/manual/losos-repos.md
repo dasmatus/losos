@@ -76,7 +76,8 @@ each with the name of their box. Pick one, choose what they may do and press
 - **Administer**: change its settings too. Only for people of this box.
 
 The list below the field shows everyone you added. Change what someone may do
-there, or remove them. A chat address of a box that is not paired, such as
+there, or remove them. Their faces also stand beside the repository's name,
+for everyone who may push to it; point at them to read the names. A chat address of a box that is not paired, such as
 `eva@kitchenbox.local`, can be typed whole. How they then sign in is under
 [People of other boxes](#people-of-other-boxes).
 

@@ -13,28 +13,29 @@ import { TYPING_RESEND_MS, TYPING_TIMEOUT_MS, TypingNotifier, typingLabel, typin
 
 const ME = '@matus:b';
 const member = (userId: string, name: string, typing: boolean) => ({ userId, name, typing });
+const [eva, jan] = [member('@eva:b', 'Eva', true), member('@jan:b', 'Jan', true)];
 
 // Who counts: everyone but me, and only while the SDK says they are typing.
 const room = (members: ReturnType<typeof member>[]): Room => ({ getMembers: () => members }) as unknown as Room;
 assert.deepEqual(typingMembers(room([]), ME), []);
 assert.deepEqual(
-  typingMembers(room([member('@eva:b', 'Eva', true), member(ME, 'Matus', true), member('@jan:b', 'Jan', false)]), ME),
-  ['Eva'],
+  typingMembers(room([eva, member(ME, 'Matus', true), member('@jan:b', 'Jan', false)]), ME),
+  [eva],
 );
 assert.deepEqual(
-  typingMembers(room([member('@eva:b', 'Eva', true), member('@jan:b', 'Jan', true)]), ME),
-  ['Eva', 'Jan'],
+  typingMembers(room([eva, jan]), ME),
+  [eva, jan],
 );
 
 // The line says the same thing in all three languages, for one and for many.
 const translate = (locale: Locale) => (key: Parameters<typeof template>[0], vars: Record<string, string>) => interpolate(template(key, vars, locale), vars, locale);
 assert.equal(typingLabel([], translate('en')), '');
-assert.equal(typingLabel(['Eva'], translate('en')), 'Eva is typing…');
-assert.equal(typingLabel(['Eva'], translate('sk')), 'Eva píše…');
-assert.equal(typingLabel(['Eva'], translate('de')), 'Eva schreibt…');
-assert.equal(typingLabel(['Eva', 'Jan'], translate('en')), 'Eva, Jan are typing…');
-assert.equal(typingLabel(['Eva', 'Jan'], translate('sk')), 'Eva, Jan píšu…');
-assert.equal(typingLabel(['Eva', 'Jan'], translate('de')), 'Eva, Jan schreiben…');
+assert.equal(typingLabel([eva], translate('en')), 'Eva is typing…');
+assert.equal(typingLabel([eva], translate('sk')), 'Eva píše…');
+assert.equal(typingLabel([eva], translate('de')), 'Eva schreibt…');
+assert.equal(typingLabel([eva, jan], translate('en')), 'Eva, Jan are typing…');
+assert.equal(typingLabel([eva, jan], translate('sk')), 'Eva, Jan píšu…');
+assert.equal(typingLabel([eva, jan], translate('de')), 'Eva, Jan schreiben…');
 
 // What the composer sends: typing on once, renewed at most every 3 s while
 // it keeps being true, cleared at once when it stops, and sent again

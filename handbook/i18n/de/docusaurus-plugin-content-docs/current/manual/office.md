@@ -193,7 +193,8 @@ Wir warten auf <Issue id="LOS-12" />.
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in
 derselben Kopie. Jede sieht den Cursor und den Namen der anderen, und jede
 Änderung erscheint auf dem anderen Bildschirm, sobald sie gemacht ist.
-Niemand wartet, bis jemand fertig ist, und ein Speichern behält die
+Die Gesichter oben zeigen, wer es geöffnet hat, jedes mit einem Rand in der
+Farbe des Cursors dieser Person. Niemand wartet, bis jemand fertig ist, und ein Speichern behält die
 Änderungen aller.
 
 ## Markdown-Dokumente und Präsentationen \{#markdown-documents-and-presentations}

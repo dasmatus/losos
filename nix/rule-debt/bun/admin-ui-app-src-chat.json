@@ -15,7 +15,7 @@
     "lint-silencer": 2
   },
   "admin-ui/app/src/chat/timeline.tsx": {
-    "lint-silencer": 2
+    "lint-silencer": 1
   },
   "admin-ui/app/src/chat/unsloth-models.ts": {
     "em-dash": 1

@@ -17,6 +17,7 @@ import { explain, failed } from "./failed";
 import { ask } from "./questions";
 import { notFound, useMe } from "./store";
 import { ImportNotice } from "./import-notice";
+import { RepoPeople } from "./repo-people";
 import { RepoTitle } from "./repo-title";
 import { useRead } from "./use-read";
 import { Copy, Message } from "@keyline-icons/react";
@@ -48,6 +49,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
       <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
         <RepoTitle repo={repo} />
         <VisibilityBadge visibility={repo.visibility} />
+        <RepoPeople repo={repo} />
         <div className="ml-auto flex items-center gap-2">
           {children}
           {room !== null && me !== null && (
@@ -71,9 +73,7 @@ function ContributorNote({ login }: { login: string }) {
   const t = useT();
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink" data-contributor-note>
-      <span>
-        {t("git.remote.branches", { prefix: `${login}/` })}
-      </span>
+      <span>{t("git.remote.branches", { prefix: `${login}/` })}</span>
       <Button
         variant="ghost"
         size="sm"

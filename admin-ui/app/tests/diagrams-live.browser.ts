@@ -42,7 +42,12 @@ async function together(room: ReturnType<typeof yroom>) {
   const b = await openDiagrams(browser, origin, { routes: person('Eva', 'eva', 'violet'), query });
   for (const { page } of [a, b]) {
     await card(page, 'Inbox').waitFor();
-    await page.locator('[data-testid=live-people] [data-face]').nth(1).waitFor();
+    const group = page.locator('[data-testid=live-people] [data-faces]');
+    await group.locator('[data-face]').nth(1).waitFor();
+    // A picture inside a button must not sit off the group's line.
+    const off = await group.evaluate((element) =>
+      [...element.querySelectorAll('[data-slot=avatar]')].map((face) => Math.round(face.getBoundingClientRect().y - element.getBoundingClientRect().y)));
+    assert.deepEqual(off, [0, 0]);
   }
   return { a, b };
 }

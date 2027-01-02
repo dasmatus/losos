@@ -185,7 +185,8 @@ V súbore sú to samouzatváracie prvky:
 
 Keď ten istý dokument otvorí druhý človek, ste obaja v tej istej kópii.
 Každý vidí kurzor a meno toho druhého a každá zmena sa na druhej obrazovke
-objaví hneď, ako vznikne. Nikto nečaká, kým druhý skončí, a jedno uloženie
+objaví hneď, ako vznikne. Tváre hore ukazujú, kto má dokument otvorený,
+a okraj každej má farbu kurzora toho človeka. Nikto nečaká, kým druhý skončí, a jedno uloženie
 zachová zmeny všetkých.
 
 ## Dokumenty a prezentácie v Markdowne \{#markdown-documents-and-presentations}

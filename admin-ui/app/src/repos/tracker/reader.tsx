@@ -44,6 +44,7 @@ import {
 import { canHandTo, contactHref } from "@/lib/intents";
 import { CommentBox } from "./comment-box";
 import { Description } from "./description";
+import { TimelineTitle } from "./people";
 import { issueHandOvers, issueLink, PinButton } from "./pin";
 import { ReaderBar } from "./reader-bar";
 import { useIssueKeys, useNameOf, useTracker } from "./store";
@@ -776,9 +777,8 @@ function Links({ issue }: { issue: IssueDetail }) {
 /** What was said and what changed, oldest first, as one thread. */
 function Timeline({ issue, keys, onChanged }: { issue: IssueDetail; keys: ReadonlySet<string>; onChanged: () => void }) {
   const t = useT();
-  const { home } = useTracker();
   const nameOf = useNameOf();
-  const me = home?.me ?? null;
+  const me = useTracker().home?.me ?? null;
   type Entry = { at: string; id: string } & ({ comment: IssueDetail["comments"][number] } | { activity: IssueDetail["activity"][number] });
   const entries: Entry[] = [
     ...issue.comments.map((c) => ({ at: c.created, id: `c${c.id}`, comment: c })),
@@ -786,7 +786,7 @@ function Timeline({ issue, keys, onChanged }: { issue: IssueDetail; keys: Readon
   ].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   return (
     <section className="flex flex-col gap-2 border-t border-hair pt-4" aria-label={t("tracker.activity.heading")} data-timeline>
-      <h3 className="text-[13px] font-medium">{t("tracker.activity.heading")}</h3>
+      <TimelineTitle issue={issue} />
       <ol className="flex flex-col gap-2">
         {entries.map((e) =>
           "comment" in e ? (
