@@ -999,6 +999,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   shell) resolve the conflicted files, regenerates lock files, refuses a
   resolution that loses anything either side added
   (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
+  `known-flaws.yml` compares what a box and an edge run with the NVD's flaws
+  each day and keeps an issue per package with a serious one
+  (`.github/scripts/known-flaws/`); a flaw LosOS is not open to goes into
+  `nix/accepted-flaws.json` with its reason.
   `opencode-issues.yml` has OpenCode (`.github/actions/opencode`, free models,
   no shell, no web) fix the issues our own workflows file and the ones a
   maintainer wrote and labelled `opencode`, and opens `bot/issue-<n>-<run>`;
