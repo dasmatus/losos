@@ -65,7 +65,8 @@ export class FlawReport {
     return `| [${flaw.id()}](https://nvd.nist.gov/vuln/detail/${flaw.id()}) | ${score} | ${flaw.published()} | ${FlawReport.plain(flaw.summary())} |`;
   }
 
-  private nixpkgs(): string[] {
+  /** What nixpkgs is doing about it, as lines. */
+  nixpkgs(): string[] {
     if (this.pulls.length === 0) return ["No pull request there names these flaws or updates the package since they were published."];
     // GitHub would note a direct link on their pull request, every day.
     const list = this.pulls.map(({ number, title, state }) => `- [${number}](https://redirect.github.com/NixOS/nixpkgs/pull/${number}), ${state}: ${FlawReport.plain(title)}`);

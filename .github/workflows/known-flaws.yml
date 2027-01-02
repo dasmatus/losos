@@ -23,6 +23,8 @@ concurrency:
 permissions:
   contents: read
   issues: write
+  # Without it the search for nixpkgs' pull requests answers with issues.
+  pull-requests: read
 
 jobs:
   check:

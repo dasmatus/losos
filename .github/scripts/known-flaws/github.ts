@@ -24,12 +24,20 @@ export class GitHub {
     private readonly pause: number = Limit.SearchPauseMs,
   ) {}
 
-  /** nixpkgs' pull requests that match, newest first, at most five. */
+  /**
+   * nixpkgs' pull requests that match, newest first, without backports to its
+   * stable releases. A token with no right to read pull requests gets issues
+   * instead, so finding only those is an error and not "no fix yet".
+   */
   async nixpkgs(words: string): Promise<NixpkgsPull[]> {
     await Bun.sleep(this.pause);
     const query = encodeURIComponent(`repo:NixOS/nixpkgs is:pr ${words}`);
-    const { items } = await this.ask<{ items: SearchItem[] }>("GET", `/search/issues?q=${query}&sort=created&order=desc&per_page=5`);
-    return items.map(({ number, title, state, pull_request }) => ({ number, title, state: pull_request?.merged_at ? "merged" : state }));
+    const { items } = await this.ask<{ items: SearchItem[] }>("GET", `/search/issues?q=${query}&sort=created&order=desc&per_page=30`);
+    const pulls = items.filter(({ pull_request }) => pull_request);
+    if (items.length > 0 && pulls.length === 0) throw new Error(`asked for pull requests, got issues: ${words}`);
+    return pulls
+      .filter(({ title }) => !/^\[backport/i.test(title))
+      .map(({ number, title, state, pull_request }) => ({ number, title, state: pull_request?.merged_at ? "merged" : state }));
   }
 
   /** Issues this workflow opened. Anyone can copy the marker, so the author counts. */

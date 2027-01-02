@@ -40,9 +40,10 @@ class KnownFlaws {
     console.log(`${recent.length} flaws read. ${running.map(({ system, packages }) => `${system}: ${packages.length} packages`).join(", ")}.\n`);
     const reports = new Map<string, FlawReport>();
     for (const finding of findings) {
-      const report = new FlawReport(finding, issues ? await this.pulls(finding) : []);
+      const report = new FlawReport(finding, Bun.env.GH_TOKEN ? await this.pulls(finding) : []);
       reports.set(finding.name, report);
       console.log(`- ${report.title()}: ${finding.flaws.map((flaw) => `${flaw.id()} (${flaw.score()})`).join(", ")}`);
+      for (const line of report.nixpkgs()) console.log(`  ${line}`);
     }
     if (issues) await plan.apply(reports, this.github);
   }
@@ -57,10 +58,14 @@ class KnownFlaws {
   private async pulls({ name, flaws }: Finding): Promise<NixpkgsPull[]> {
     const first = flaws.map((flaw) => flaw.published()).sort()[0];
     const found = new Map<number, NixpkgsPull>();
-    for (const words of [...flaws.slice(0, 5).map((flaw) => flaw.id()), `in:title "${name}:" created:>=${first}`]) {
-      for (const pull of await this.github.nixpkgs(words)) found.set(pull.number, pull);
+    for (const flaw of flaws.slice(0, 5)) {
+      for (const pull of await this.github.nixpkgs(flaw.id())) found.set(pull.number, pull);
     }
-    return [...found.values()].sort((a, b) => b.number - a.number);
+    // The search ignores the colon, so the title is read again here.
+    for (const pull of await this.github.nixpkgs(`in:title "${name}:" created:>=${first}`)) {
+      if (pull.title.startsWith(`${name}:`)) found.set(pull.number, pull);
+    }
+    return [...found.values()].sort((a, b) => b.number - a.number).slice(0, 10);
   }
 }
 
