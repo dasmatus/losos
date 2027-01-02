@@ -20,6 +20,9 @@
 # of this closure, and publishing from ci.yml keeps those paths warm
 # for the jobs that build the packages, without waiting for this run.
 #
+# A program behind a switch is in neither. ci.yml's publish-switches
+# publishes those, from the systems of nix/every-switch.nix.
+#
 # The `rust-binaries` environment scopes the cache signing key to this
 # job, as in publish-binaries.yml; move NIX_CACHE_SIGNING_KEY into it
 # (Settings → Environments) and it applies here too. Until then the

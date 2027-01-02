@@ -27,6 +27,13 @@ der narinfo, und dem komprimierten Paket, dem NAR. Die CI signiert jeden Pfad
 vor der Veröffentlichung. Nix prüft die Signatur mit einem Schlüssel, den es
 schon hat. Ändert ein Server unterwegs ein Paket, lehnt Nix es ab.
 
+Manche Programme braucht die Box erst, wenn du eine Einstellung einschaltest,
+zum Beispiel die Speicherprogramme für das Mesh. Auch die veröffentlicht die CI:
+Sie baut LosOS mit allen Schaltern eingeschaltet und fragt dann den Cache nach
+jedem Programm. Eine Version, der ein Programm fehlt, kommt weder in den
+wöchentlichen noch in einen anderen Kanal. Ein Schalter löst also nur einen
+Download aus.
+
 ## Was passiert, wenn Nix fragt {#what-happens-when-nix-asks}
 
 1. Nix fragt zuerst `cache.nixos.org`. Den LosOS-Cache fragt es nur nach dem,

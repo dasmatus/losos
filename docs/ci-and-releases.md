@@ -186,7 +186,7 @@ Administration page is for the owner.
 
 - **Cuts**, at 00:17 UTC: daily every night, weekly on Mondays, monthly on
   the 1st. A cut takes the newest `main` commit whose `ci` run passed with
-  `publish-cache` among its jobs. It fast-forwards the channel, or, when the
+  `publish-switches` among its jobs. It fast-forwards the channel, or, when the
   channel carries a hotfix, makes a merge commit with main's tree. Run one by
   hand from the Actions tab (`task: cut`, `channels: all` to move every
   channel now).
@@ -560,7 +560,18 @@ the eight `publish-cache` packages are a subset of it, while the paths only
 the system has (the hardening-config kernel and its modules, the initrd,
 the generated unit and config derivations) are in no other cache, so
 without this workflow a fresh install compiles them on the target machine.
-Its `inputs` jobs publish what CI builds with, through each package's
+That closure is the default system's, and a program behind a switch is not in
+it: `losos-hivemind` and `losos-volumes` come with the mesh, `pm` with sharing.
+So `publish-switches` in `ci.yml` publishes the systems of
+`nix/every-switch.nix` too, in which every switch of the settings pages is on.
+It reads the switches from the option document, so a new one needs no entry
+there; one that cannot be on beside the others is named with its reason. Then
+`nix/check-cached.ts` asks the cache about those systems as a box with an empty
+store would, and fails on each program the cache does not have. A channel does
+not move to a commit whose `publish-switches` failed. To see what a box would
+still compile at the commit you are on, run `bun nix/check-cached.ts --once`.
+
+`publish-system.yml`'s `inputs` jobs publish what CI builds with, through each package's
 `inputDerivation`, which refers to everything the package is built from: the
 vendored crates and Rust toolchains of `losos-ctl` and the two static
 binaries, the shell of `nix develop .#ci`, and the browsers and models of the

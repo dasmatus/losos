@@ -809,13 +809,17 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - Release channels (`losos.updates.channel`, `channels.yml`,
   `.github/scripts/channels.py`): boxes follow `channel/weekly`
   unless the owner picks `channel/daily`, `channel/monthly` or `main`. A cut takes the newest main whose `ci` passed with
-  `publish-cache`, as a fast-forward or a merge commit with main's tree; a
+  `publish-switches`, as a fast-forward or a merge commit with main's tree; a
   merged PR labelled `hotfix` is cherry-picked onto each channel as
   `hotfix/<channel>/<n>`, CI is dispatched there, and the channel
   fast-forwards when it passes. All through the API, never a force push.
   Each channel commit carries `Channel-Base: <sha> <unix>`, and
   `FollowPlan::decide` holds a box that moved to a slower channel
   until the channel passes it. The installer clones the channel.
+- A box compiles nothing: `publish-switches` in `ci.yml` publishes the systems of
+  `nix/every-switch.nix` (each switch of the option document on), and
+  `nix/check-cached.ts` fails on a program the cache lacks. A switch that cannot
+  be on beside the others goes into its `apart` or `off`, with the reason.
 - `lockfile-updates.yml` (daily, 04:17 UTC) refreshes Nix, devenv, Cargo, Bun
   and Foundry locks, moves the tree to the next minor version
   (`next-minor.ts`), runs the Git hooks (`refresh-checks.ts`), has OpenCode fix
