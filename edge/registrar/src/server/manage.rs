@@ -28,6 +28,8 @@
 //! …      /manage/api/netboot…           Bearer <key>: new PCs that boot from the
 //!                                       network (`installs`)
 //! GET|POST /manage/api/sign-in…         an admin's way in (`sign_in`)
+//! POST /manage/api/setup…               the first admin, for the code on the
+//!                                       gateway's screen (`setup`)
 //! POST /manage/api/graphql              Bearer <key>: all but the relay, as GraphQL (`graph`)
 //! ```
 //!
@@ -49,24 +51,26 @@ use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use miette::{miette, Context, IntoDiagnostic, Result};
+use miette::{Context, IntoDiagnostic, Result};
 use tokio::sync::Semaphore;
 
 use super::{ct_eq, lookup_tenant, AppState};
 
 mod admins;
 mod box_call;
+mod first_start;
 mod fleet;
 mod gateway;
 mod graph;
 mod installs;
+mod key;
 mod page;
 mod people;
 mod relayed;
+mod setup;
 mod sign_in;
 mod staff;
 mod statistics;
-use crate::action::Action;
 use crate::opts::ManageOpts;
 use crate::stats::Ring;
 use box_call::{Answer, ManagedBox};
@@ -131,7 +135,7 @@ impl Manage {
     /// The key file cannot be read or written, or holds something that is
     /// not a key.
     pub(crate) fn load(opts: &ManageOpts) -> Result<Self> {
-        let key = load_or_make_key(Path::new(opts.key_file()))?;
+        let key = key::ManageKey::load_or_make(Path::new(opts.key_file()))?;
         let http = reqwest::Client::builder()
             .timeout(RELAY_TIMEOUT)
             // The box is on this host's loopback, through its tunnel; a proxy
@@ -202,56 +206,6 @@ impl Manage {
     }
 }
 
-fn load_or_make_key(path: &Path) -> Result<String> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => {
-            let key = text.trim().to_string();
-            if key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()) {
-                Ok(key)
-            } else {
-                Err(miette!(
-                    "{} does not hold a key (64 hex characters)",
-                    path.display()
-                ))
-            }
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            use ring::rand::SecureRandom;
-            use std::io::Write;
-            use std::os::unix::fs::OpenOptionsExt;
-            let mut bytes = [0u8; 32];
-            ring::rand::SystemRandom::new()
-                .fill(&mut bytes)
-                .map_err(|_| miette!("the system random source failed"))?;
-            let key = crate::identity::to_hex(&bytes);
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)
-                    .into_diagnostic()
-                    .wrap_err_with(|| format!("create {}", dir.display()))?;
-            }
-            let tmp = path.with_extension("new");
-            let mut f = std::fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&tmp)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("write {}", tmp.display()))?;
-            writeln!(f, "{key}").into_diagnostic()?;
-            f.sync_all().into_diagnostic()?;
-            std::fs::rename(&tmp, path)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("write {}", path.display()))?;
-            tracing::info!(target: Action::Serve.target(), "made the manage key at {}", path.display());
-            Ok(key)
-        }
-        Err(e) => Err(e)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("read {}", path.display())),
-    }
-}
-
 fn plain(status: StatusCode, message: &str) -> Response {
     (status, Json(serde_json::json!({ "error": message }))).into_response()
 }
@@ -283,6 +237,7 @@ pub(super) fn router(state: AppState) -> Router {
         .route("/assets/{*file}", get(page::Page::asset))
         .route("/theme-boot.js", get(page::Page::theme_boot))
         .merge(sign_in::SignIn::routes())
+        .merge(setup::Setup::routes())
         .merge(installs::Netboot::routes())
         .merge(graph::ManageApi::routes(&state))
         .layer(DefaultBodyLimit::max(MAX_RELAY_BODY))

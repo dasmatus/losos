@@ -117,8 +117,9 @@ In the full demo, an empty PC can join the network and install itself:
 
 1. Open box 1 on `https://127.0.0.1:18081/` and, on its Mesh page, turn on
    sharing with this network's edge gateways.
-2. Open the edge's page on `http://127.0.0.1:18443/manage/`, go to **New PCs**
-   and switch on **Install LosOS on new PCs**. Wait until a box shows **Image
+2. Open the link that `up` printed for the edge gateway. It holds the setup
+   code, which the gateway shows on a screen this VM does not have. Make an
+   administrator and save the manage key. Then go to **New PCs** and switch on **Install LosOS on new PCs**. Wait until a box shows **Image
    ready**. The first image takes as long as building a system on that box.
 3. Run `bash stage2.sh pc`. The VM boots from the network before its disk, like
    a PC somebody plugs in. It finds its disk empty and installs with the box's

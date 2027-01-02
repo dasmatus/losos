@@ -25,16 +25,48 @@ gateway that enrols the boxes of its own network
 official LosOS edge (`losos.edgeGateway.official.cluster`) cannot turn it on:
 the configuration does not build.
 
-On its first start the edge makes a manage key: 64 characters, `0` to `9`
-and `a` to `f`, kept in `/var/lib/losos-registrar/manage-key`. Anyone with the
-key can use the page, so keep it with the company's other admin passwords. An
-edge gateway machine shows the key and the page's address on its screen; it
-has no console login. To change the key on a plain edge, delete the file and
-restart the registrar; the edge makes a new one, and the old key stops
-working.
-
 The page answers at the edge's address on the local network, the one boxes
 find it by, for example `http://<edge>.local:8443/manage/`.
+
+## First-time setup
+
+![The first step of the setup, which asks for the code on the gateway's screen.](../img/edge-setup.png)
+
+A gateway with no administrator opens its setup instead of the sign-in form. It
+has five steps:
+
+1. **The code on the gateway's screen.** Eight characters, shown with the
+   page's address. An edge without a screen keeps the code in
+   `/var/lib/losos-registrar/setup-code`.
+2. **The first administrator**, a name and a password.
+3. **An authenticator app.** Scan the QR code and type the six digits. Every
+   later sign-in asks for them too.
+4. **The manage key.** The page hands it to the browser like a new password,
+   so the browser or a password manager offers to save it, under the name
+   `manage-key`. You can also copy or print it.
+5. **Your boxes**, and how they connect.
+
+Only someone who can read the gateway's screen can set it up. Being the first
+on the network is not enough. The code stops working as soon as there is an
+administrator, and after thirty wrong codes within two minutes the gateway takes
+none for five minutes. From then on the screen says who set the gateway up and
+when. If that was nobody you know, sign in with the manage key from the screen
+and remove that administrator.
+
+The page is plain `http`, so the code, the password and the key cross the local
+network unencrypted. Set the gateway up on a network you trust.
+
+If you close the page after step 2, sign in with the new name. The gateway shows
+the QR code again until a code from the app has worked once.
+
+### The manage key
+
+The edge makes the manage key on its first start: 64 characters, `0` to `9` and
+`a` to `f`, kept in `/var/lib/losos-registrar/manage-key`. Anyone with the key
+can use the page, so keep it with your other admin passwords. An edge gateway
+machine shows it on its screen once it is set up; the machine has no console
+login. To change the key on a plain edge, delete the file and restart the
+registrar. The edge makes a new one, and the old key stops working.
 
 Scripts can do the same with GraphQL at `POST /manage/api/graphql`, with the
 manage key or a session as a Bearer token: read the boxes, the statistics and the settings,
@@ -54,8 +86,9 @@ keeps the session in the browser tab only, so closing the tab signs out too.
 After thirty wrong passwords or codes within two minutes, the gateway refuses
 that name for five minutes.
 
-**Use the manage key** opens the page without a name. A new gateway has no
-administrators, so its page asks for the key.
+**Use the manage key** opens the page without a name, for when nobody has the
+password or the phone any more. If the last administrator is removed, the page
+opens the first-time setup again, with a new code.
 
 If the edge says it does not know the key, the key was mistyped or changed.
 If it says the edge does not manage boxes, `losos.edgeGateway.manage.enable` is off.

@@ -10,6 +10,10 @@ use serde_json::{json, Value};
 mod admins;
 #[path = "people.rs"]
 mod people;
+#[path = "phone.rs"]
+mod phone;
+#[path = "setup.rs"]
+mod setup;
 
 use super::common::{self, Edge};
 use super::{get, key};

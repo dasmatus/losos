@@ -4561,10 +4561,10 @@ in
       description = ''
         Manage the boxes joined to this edge gateway: keep one set of
         settings the same on all of them, set at `/manage/` on the registrar.
-        The page signs in with a key the registrar makes on its first start,
-        in /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
-        the page's address. An official edge never manages a box: the
-        build, the registrar and every box refuse it.
+        Whoever has the code in /var/lib/losos-registrar/setup-code, shown on
+        a gateway's tty1 with the page's address, makes the first
+        administrator there. The manage key beside that file opens it too. An
+        official edge never manages a box: build, registrar and box refuse it.
       '';
     };
 

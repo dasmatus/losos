@@ -232,10 +232,10 @@ pkgs.testers.nixosTest {
     for unit in ["getty@tty2.service", "serial-getty@ttyS0.service", "autovt@tty3.service"]:
         assert spoke.succeed(f"systemctl is-enabled {unit} || true").strip() == "masked", unit
 
-    # tty1 shows the manage page and the key that signs in there.
+    # tty1 shows the manage page and the code that sets it up (edge-setup.py).
     spoke.wait_for_unit("losos-edge-screen.service")
     manage_key = spoke.wait_until_succeeds("cat /var/lib/losos-registrar/manage-key").strip()
-    spoke.wait_until_succeeds(f"grep -q {manage_key[:16]} /dev/vcs1")
+    spoke.wait_until_succeeds("grep -qFf /var/lib/losos-registrar/setup-code /dev/vcs1")
     screen = spoke.succeed("cat /dev/vcs1")
     assert "http://spoke.local:8443/manage/" in screen, screen
     assert "no console login and no SSH" in screen, screen

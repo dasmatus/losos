@@ -116,24 +116,24 @@ betreut, ändert die Optionen aller Boxen einmal, auf einer Seite des Gateways, 
 jede Box übernimmt sie, auch eine, die aus war oder später beitritt.
 
 1. Setze auf der Edge `losos.edgeGateway.manage.enable` (ein Edge-Gateway-Rechner
-   hat es an). Die Edge erzeugt beim ersten Start einen Verwaltungsschlüssel
-   und legt ihn in `/var/lib/losos-registrar/manage-key` ab. Ein
-   Edge-Gateway-Rechner zeigt ihn mit der Adresse der Seite auf seinem
-   Bildschirm.
-2. Öffne auf jeder Box Einstellungen, dann Mesh, und verbinde sie mit dem Gateway.
+   hat es an). Sein Bildschirm zeigt die Adresse seiner Seite und einen
+   Einrichtungscode.
+2. Öffne diese Adresse, zum Beispiel `http://<edge>.local:8443/manage/`, und
+   folge der [Ersteinrichtung](../in-depth/edge-web-ui.md#first-time-setup):
+   Tippe den Code ein, lege dein Administratorkonto an und speichere den
+   Verwaltungsschlüssel.
+3. Öffne auf jeder Box Einstellungen, dann Mesh, und verbinde sie mit dem Gateway.
    Ab dann stehen die Seiten mit ihren Optionen in der Seitenleiste unter **Vom
    Edge verwaltet** und zeigen die Werte nur an.
 
    ![Die Mesh-Seite einer Box, die dem Edge-Gateway des Büros beigetreten ist, mit der Schaltfläche zum Verlassen.](@site/docs/img/mesh-manage-de.png)
 
-3. Öffne `/manage/` unter der Adresse der Edge, zum Beispiel
-   `http://<edge>.local:8443/manage/`, und melde dich mit dem Schlüssel an.
-   **Einstellungen** hält die Werte für alle Boxen. **Boxen** zeigt, wie weit jede
-   Box ist, und führt zu den Werten und Apps einer einzelnen Box.
-4. Füge unter **Administratoren** jede Person hinzu, die das Gateway betreut. Sie
+4. Zurück auf der Seite der Edge hält **Einstellungen** die Werte für alle Boxen.
+   **Boxen** zeigt, wie weit jede Box ist, und führt zu den Werten und Apps einer einzelnen Box.
+5. Füge unter **Administratoren** jede Person hinzu, die das Gateway betreut. Sie
    melden sich dann mit eigenem Namen, Passwort und eigener Authenticator-App an,
    und jede Box zeichnet auf, wer was geändert hat.
-5. Füge unter **Personen** die Leute hinzu, die die Boxen nutzen, oder übernimm das
+6. Füge unter **Personen** die Leute hinzu, die die Boxen nutzen, oder übernimm das
    Konto einer Box auf jede Box. Name, Passwort und Zugriff sind dann auf allen
    Boxen gleich, ebenso die Anmelderegeln, die du dort festlegst.
 

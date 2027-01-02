@@ -22,13 +22,37 @@ async function call<T>(path: string, body?: object): Promise<T> {
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (response.status === 204) return undefined as T;
   if (!response.ok) throw new ApiError(response.status, await response.text());
   return (await response.json()) as T;
 }
 
-/** Whether the gateway has admins, or only its manage key. */
-export async function hasAdmins(): Promise<boolean> {
-  return (await call<{ named: boolean }>("sign-in")).named;
+/** Whom the gateway lets in. */
+export interface Entrance {
+  /** It has admins, so it asks for a name. */
+  named: boolean;
+  /** It has none, and waits to be set up (src/manage/setup/). */
+  setup: boolean;
+}
+
+/** An edge of an older release says nothing about a setup. */
+export async function entrance(): Promise<Entrance> {
+  const said = await call<{ named: boolean; setup?: boolean }>("sign-in");
+  return { named: said.named, setup: said.setup === true };
+}
+
+/** What the setup gives the first admin: a sign-in begun, and the manage key. */
+export interface FirstAdmin extends Ticket {
+  key: string;
+}
+
+/** Whether `code` is the one on the gateway's screen; throws when it is not. */
+export function checkSetupCode(code: string): Promise<void> {
+  return call("setup/code", { code });
+}
+
+export function makeFirstAdmin(code: string, name: string, password: string): Promise<FirstAdmin> {
+  return call("setup", { code, name, password });
 }
 
 export function givePassword(name: string, password: string): Promise<Ticket> {

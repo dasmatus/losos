@@ -818,7 +818,7 @@
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
-        # One address on the edge that leads a person to the box their account is on.
+        losos-edge-setup = import ./nix/tests/edge-setup.nix { inherit pkgs; };
         losos-edge-sign-in = import ./nix/tests/edge-sign-in.nix { inherit pkgs; };
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };

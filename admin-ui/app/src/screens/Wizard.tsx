@@ -31,7 +31,7 @@ import { Closing } from "./wizard/Closing";
 import { Salmon } from "./wizard/Salmon";
 import { StepBody } from "./wizard/StepBody";
 import { StepRail } from "./wizard/StepRail";
-import { stepTitle } from "./wizard/steps";
+import { stepIndex, stepTitle } from "./wizard/steps";
 import { trustFulfilled } from "./wizard/useActiveSteps";
 import { useSetupRun } from "./wizard/useSetupRun";
 import { useSetupState } from "./wizard/useSetupState";
@@ -116,7 +116,7 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
         className={cn("wizard-page", previewing && "wizard-dock")}
       >
         <div className="wizard-step">
-          <StepRail current={step} steps={run.steps} />
+          <StepRail index={stepIndex(step, run.steps)} titles={run.steps.map(stepTitle)} />
           {noTpm && <NoTpmNotice className="mb-5" />}
           <section key={step} ref={panel} tabIndex={-1} aria-label={stepTitle(step)} className="outline-none">
             <StepBody step={step} setup={setup} {...answers} onSkip={run.goForward} back={back} forward={forward} />
