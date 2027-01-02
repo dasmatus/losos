@@ -74,7 +74,8 @@ await check('Enter after a whole word breaks the line, and no letter is lost', a
 await check('a script for a new machine is left alone', async () => {
   const page = await machine();
   await type(page, '#!/bin/sh\npack');
-  await page.waitForTimeout(300);
+  // Mistakes are marked half a second after the last key.
+  await page.waitForTimeout(900);
   assert.equal(await list(page).count(), 0);
   assert.equal(await page.locator('.cm-flaw').count(), 0);
   await page.context().close();
