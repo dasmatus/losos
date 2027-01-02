@@ -179,7 +179,7 @@
     "admin-ui/app/src/screens/settings/pane-look.tsx": 483,
     "admin-ui/app/src/screens/settings/pane-machines.tsx": 649,
     "admin-ui/app/src/screens/settings/pane-market.tsx": 679,
-    "admin-ui/app/src/screens/settings/pane-mesh.tsx": 452,
+    "admin-ui/app/src/screens/settings/pane-mesh.tsx": 423,
     "admin-ui/app/src/screens/settings/pane-moderation.tsx": 541,
     "admin-ui/app/src/screens/settings/pane-problems.tsx": 400,
     "admin-ui/app/src/screens/settings/pane-tag.tsx": 310,

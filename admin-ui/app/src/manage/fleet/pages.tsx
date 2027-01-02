@@ -1,13 +1,12 @@
 import * as React from "react";
-import { fleet, fleetBox, fleetBoxSet, fleetSet } from "@/graph/manage/fleet";
+import { fleetBox, fleetBoxSet, fleetSet } from "@/graph/manage/fleet";
 import type { Fleet, FleetBoxSettings } from "@/graph/manage/fleet-types";
 import { useT } from "@/lib/i18n-react";
 import { PaneHeader } from "@/screens/settings/rows";
+import { everyBoxRead } from "./every-box";
+import { MeshOffer } from "./mesh-offer";
 import { FleetOptions } from "./options";
 import { fleetRead, useFleet, type FleetSource } from "./use-fleet";
-
-/** The shared values, and how far each box is with them. */
-export const everyBoxRead = fleetRead<Fleet>("fleet", () => fleet());
 
 /** The values set for the box called `id`. */
 export const oneBoxRead = (id: string) => fleetRead<FleetBoxSettings>(`fleet of ${id}`, () => fleetBox({ id }));
@@ -25,6 +24,7 @@ export function FleetSettings() {
   return (
     <>
       <PaneHeader title={count > 0 ? t("fleet.titleCount", { count }) : t("fleet.title")} summary={t("fleet.summary")} />
+      <MeshOffer />
       <FleetOptions form={form} only={false} note={t("fleet.note")} />
     </>
   );

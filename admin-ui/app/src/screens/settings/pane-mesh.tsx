@@ -6,9 +6,10 @@ import { Rich, useT } from "@/lib/i18n-react";
 import { loadMe, postEdgeCluster, postEdgePath, useMe, type EdgeDiscoveryState, type EdgePath, type EdgeProxy, type EdgeResponse } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { heldWhy } from "./held-link";
+import { useGateway } from "@/lib/managed";
+import { JoinGroup } from "./join-group";
 import { LocalShareGroup } from "./local-share";
-import { isStockName } from "./mesh-names";
+import { MeshDetails, MeshSteps } from "./mesh-steps";
 import { TogetherSections } from "./mesh-together";
 import { SpareTime } from "./spare-time";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
@@ -18,7 +19,6 @@ import type { SettingsForm } from "./use-settings-form";
 import { JoinedGateway } from "./joined-gateway";
 import { GatewayDetail } from "./gateway-detail";
 import { GatewayRow } from "./gateway-row";
-import { NeedsNameRow } from "./needs-name-row";
 import { TlsRow } from "./tls-row";
 import { joinable, tierWord, type Standing } from "./edge-link";
 
@@ -399,54 +399,25 @@ export function ClusterGroup({ view, locked }: { view: EdgeView; locked: boolean
 }
 
 export function MeshPane({ form }: { form: SettingsForm }) {
-  const t = useT();
   const edge = useEdge();
+  const gateway = useGateway();
   const edgeless = edge.edge?.edgeless === true;
-  const joinId = React.useId();
-
-  const draft = form.draft;
-  const joined = draft?.clusterEnable ?? false;
-
-  const disabled = form.locked || !form.ready || form.fixed;
-  /* modules/cluster.nix asserts a name of the box's own before it may join,
-   * read off the draft so renaming the box in Network frees the switch for
-   * the same apply. lososd refuses the same apply (`MeshName::check`). Only
-   * turning on is held back: a box already joined can leave. The Swarm join
-   * itself needs no edge, whether the tunnel is on or not. */
-  const needs =
-    joined || (form.saved?.clusterEnable ?? false)
-      ? null
-      : isStockName(draft?.hostName ?? "")
-        ? t("panes.mesh.needsName")
-        : null;
-  const joinDisabled = disabled || needs !== null;
-
-  return (
+  const sections = (
     <>
       <EdgeGroup view={edge} />
       {!edgeless && <ClusterGroup view={edge} locked={form.locked} />}
       <LocalShareGroup view={edge} form={form} />
       {!edgeless && <JoinedGateway view={edge} />}
       <TogetherSections locked={form.locked} saved={form.saved} />
-
-      <PaneSection title={t("panes.mesh.otherBoxes")}>
-        <Group>
-          {needs !== null && form.ready && <NeedsNameRow why={needs} />}
-          <SwitchRow
-            id={joinId}
-            option="cluster.enable"
-            title={t("panes.mesh.join")}
-            why={heldWhy(form.fixed, "cluster.enable", form.locked ? undefined : needs)}
-            checked={joined}
-            disabled={joinDisabled}
-            onCheckedChange={(next) => form.set("clusterEnable", next)}
-            last
-          />
-        </Group>
-        <GroupCaption>{t("panes.mesh.joinCaption")}</GroupCaption>
-      </PaneSection>
-
+      {gateway === null && <JoinGroup form={form} />}
       <SpareTime form={form} />
+    </>
+  );
+  if (gateway === null) return sections;
+  return (
+    <>
+      <MeshSteps gateway={gateway} form={form} />
+      <MeshDetails>{sections}</MeshDetails>
     </>
   );
 }

@@ -41,8 +41,16 @@ const changes = [
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-export async function open(path: string, { joined = true, admin = true }: { joined?: boolean; admin?: boolean } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+interface Seen {
+  joined?: boolean;
+  admin?: boolean;
+  /** What the box has set otherwise than above. */
+  settings?: Partial<typeof settings>;
+  width?: number;
+}
+
+export async function open(path: string, { joined = true, admin = true, settings: own = {}, width = 1280 }: Seen = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'en-US' });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -55,7 +63,7 @@ export async function open(path: string, { joined = true, admin = true }: { join
     lanSearched: true,
     configuredUrl: null,
     checkedAt: 1,
-    path: { url, source: 'lan' },
+    path: { url, source: 'lan', name: 'Office edge' },
     manage: { candidate: { name: 'Office edge', url }, refused: null, managedBy: member ? url : null, active: member },
   });
   await page.route('**/api/**', (route) => json(route, 200, {}));
@@ -85,7 +93,7 @@ export async function open(path: string, { joined = true, admin = true }: { join
   );
   await page.route('**/api/password-rules', (route) => json(route, 200, { script: '' }));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
-  await page.route('**/api/settings', (route) => json(route, 200, settings));
+  await page.route('**/api/settings', (route) => json(route, 200, { ...settings, ...own }));
   await page.route('**/api/options', (route) => json(route, 200, options));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/edge', (route) => json(route, 200, edge()));

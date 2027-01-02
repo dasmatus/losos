@@ -147,6 +147,10 @@ aktualizácie, šifrovanie a súbory jeho kľúčov, jeho prihlasovacia služba,
 vlastné spojenie s edge gateway, adresy vonkajších služieb a priečinky na jeho
 disku.
 
+Kým zariadenia nie sú v meshi, **Zariadenia** a **Nastavenia** ponúkajú pripojiť
+ich všetky naraz. **Teraz nie** ponuku skryje, kým sa nepripojí ďalšie zariadenie.
+Zariadenie, ktoré má stále názov, s ktorým začínajú všetky, najprv dostane vlastný.
+
 ## Ľudia \{#people}
 
 **Ľudia** ukazujú, kto sa môže prihlásiť do zariadení a aké pravidlá platia pre

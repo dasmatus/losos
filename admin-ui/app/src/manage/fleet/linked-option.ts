@@ -1,6 +1,13 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 
+enum Follow {
+  /** A slow computer is still opening folds seconds after the page is drawn. */
+  Ms = 5000,
+}
+
+const moves = ["wheel", "touchstart", "pointerdown", "keydown"];
+
 /** For the row of one option: a box links here with the option's name as the
  *  hash, and the row it names comes into view, its fold opened by folds.tsx. */
 export function useLinkedOption(name: string): { place: React.RefObject<HTMLDivElement | null>; linked: boolean } {
@@ -9,14 +16,19 @@ export function useLinkedOption(name: string): { place: React.RefObject<HTMLDivE
   React.useEffect(() => {
     const row = place.current;
     if (!linked || row === null) return;
-    const show = () => row.scrollIntoView({ block: "center" });
-    // The fold grows open: until it has, the row has no place to scroll to.
-    const grown = new ResizeObserver(show);
-    grown.observe(row.closest('[data-slot="accordion-content"]') ?? row);
-    const settled = setTimeout(() => grown.disconnect(), 1000);
+    // Folds and cards above the row still grow, and each of them moves it.
+    const grown = new ResizeObserver(() => row.scrollIntoView({ block: "center" }));
+    grown.observe(document.body);
+    const fold = row.closest('[data-slot="accordion-content"]');
+    if (fold !== null) grown.observe(fold);
+    // Whoever scrolls by then has the page to themselves.
+    const stop = () => grown.disconnect();
+    for (const move of moves) window.addEventListener(move, stop, { once: true, passive: true });
+    const settled = setTimeout(stop, Follow.Ms);
     return () => {
       clearTimeout(settled);
-      grown.disconnect();
+      stop();
+      for (const move of moves) window.removeEventListener(move, stop);
     };
   }, [linked]);
   return { place, linked };
