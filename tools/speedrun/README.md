@@ -145,6 +145,20 @@ and the object's stored bytes, then 32 zero bytes. The receiver hashes every
 object before keeping it. The client runs curl, so TLS, proxies and
 certificates are curl's.
 
+### Bundles
+
+`speedrun bundle create DIR FILE` writes every file of `DIR`, ignored ones
+too, into one file: the pack format above, whose first object is the
+directory's tree. It names no commit and no time, so the same files give the
+same bytes. `speedrun bundle extract FILE DIR` checks the hash of every
+object, then writes the files into an empty `DIR` and makes no repository
+there.
+
+LosOS's offline installer medium (`nix/offline-flake.nix`) carries the
+configuration this way. One file matters on a compressed stick: a store of
+71,000 small objects has to be looked up file by file, and a bundle is read
+from start to end.
+
 ## Artifact caching
 
 There are three caches, all under `.speedrun/cache/` (shared by workspaces,
@@ -206,6 +220,8 @@ speedrun watch [--background|--stop]
 speedrun cache key|put|get|list|stats|prune
 speedrun mirror init|import|export --store <store> <git-dir>
 speedrun serve refs|upload|receive --store <store> [--git-dir <git-dir>]
+speedrun bundle create <dir> <file>
+speedrun bundle extract <file> <dir>
 ```
 
 ## Benchmark

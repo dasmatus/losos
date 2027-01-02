@@ -11,8 +11,8 @@
 # it, the test does through nix/packages.nix). The flake the installer builds from is
 # cloned at run time (LOSOS_FLAKE_URL, default the public GitHub repo). The
 # plain ISO needs network for that clone and for flake evaluation; the
-# closure-carrying medium (`losos.installer.bundledFlakeUrl`) carries this
-# tree and its inputs and needs none. It clones the release channel the box
+# closure-carrying medium (`losos.installer.bundledFlakeUrl`) carries its
+# inputs and this tree, as a speedrun bundle, and needs none. It clones the release channel the box
 # will follow (LOSOS_FLAKE_BRANCH, losos.configRepo.upstream.branch), and the
 # default branch where that channel does not exist.
 #
@@ -104,7 +104,7 @@ let
     pkgs.curl
     pkgs.aria2
     config.systemd.package
-  ];
+  ] + lib.optionalString (config.losos.installer.speedrun != null) ":${config.losos.installer.speedrun}/bin";
 
   plymouth = config.boot.plymouth.enable;
 

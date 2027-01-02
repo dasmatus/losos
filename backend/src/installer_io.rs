@@ -11,6 +11,7 @@
 //! readable command log. Outside the installer ISO, stdio is inherited normally.
 
 mod flags;
+mod repository;
 mod shown;
 
 pub use flags::Flags;
@@ -208,8 +209,7 @@ impl Console {
         Ok(())
     }
 
-    /// Clone the flake: `argv` is the plan's `git clone [--branch B] URL
-    /// WORK`, run with git's progress.
+    /// Clone the flake: `argv` is the plan's `git clone [--branch B] URL WORK`.
     ///
     /// The autorun ISO starts this from tty1's autologin, which getty reaches
     /// long before `NetworkManager` has a DHCP lease, so the first clone used to

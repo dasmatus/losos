@@ -13,9 +13,9 @@ use std::path::PathBuf;
 impl Repo {
     /// Write one file of a checkout (removal of whatever sits there,
     /// then stream the blob's chunks straight to disk).
-    pub(crate) fn write_checkout_file(
+    pub(crate) fn write_checkout_file<S: Store>(
         &self,
-        store: &mut FsStore,
+        store: &mut S,
         path: &str,
         mode: Mode,
         blob: ObjectId,

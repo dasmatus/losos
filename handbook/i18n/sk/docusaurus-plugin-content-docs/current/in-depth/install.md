@@ -203,10 +203,12 @@ nix build .#losos-disk-iso          # or: devenv shell build-media iso
 ```
 
 Bežné ISO necháva cieľový počítač stiahnuť a zostaviť celý systém, približne
-5.8 GiB. Toto ISO obsahuje zostavený closure, holé git zrkadlo tohto stromu a
-všetky vstupy flaku, proti ktorým to zrkadlo vyhodnocuje, takže inštalácia môže
-bežať bez siete: `nixos-install` skopíruje closure z kľúča a klonuje `file://…`
-namiesto verejného repozitára.
+5.8 GiB. Toto ISO obsahuje zostavený closure, tento strom ako jeden balík
+[speedrun](https://github.com/dasmatus/losos/blob/main/tools/speedrun/README.md)
+a všetky vstupy flaku, proti ktorým sa strom vyhodnocuje, takže inštalácia môže
+bežať bez siete: `nixos-install` skopíruje closure z kľúča a inštalátor rozbalí
+balík namiesto klonovania verejného repozitára. Snímky obrazovky z pull
+requestov v balíku nie sú.
 
 - Zostavte ho z commitu, ktorý naozaj chcete nainštalovať. Kľúč z jednej
   revízie a klon inej dajú iné cesty v store; priložené kópie sa nepoužijú a

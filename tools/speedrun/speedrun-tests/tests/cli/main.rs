@@ -4,6 +4,7 @@
 //! processes, so the run counts are small.
 
 #![forbid(unsafe_code)]
+mod bundle;
 mod checks;
 mod common;
 mod git;

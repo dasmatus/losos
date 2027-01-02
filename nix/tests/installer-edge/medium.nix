@@ -79,10 +79,11 @@ in
   boot.growPartition = true;
 
   virtualisation.additionalPaths = [
-    offlineFlake.repo
     formatScript
   ]
   ++ offlineFlake.inputSources;
 
-  losos.installer.bundledFlakeUrl = offlineFlake.flakeUrl;
+  losos.installer = {
+    inherit (offlineFlake.installer) bundledFlakeUrl speedrun;
+  };
 }

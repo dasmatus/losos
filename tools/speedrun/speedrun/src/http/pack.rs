@@ -30,11 +30,19 @@ pub(super) struct Carried {
     bytes: u64,
 }
 
-pub(super) struct Pack;
+/// Where one object's stored bytes lie in a pack.
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(copy)]
+pub(crate) struct Packed {
+    offset: u64,
+    len: usize,
+}
+
+pub(crate) struct Pack;
 
 impl Pack {
     /// Write the objects of `plan`, in order; returns the bytes sent.
-    pub(super) fn write<W: Write>(store: &FsStore, plan: &[ObjectId], out: &mut W) -> Result<u64> {
+    pub(crate) fn write<W: Write>(store: &FsStore, plan: &[ObjectId], out: &mut W) -> Result<u64> {
         out.write_all(Magic::Srp1.bytes())?;
         let mut bytes = 0u64;
         for id in plan {
@@ -53,22 +61,39 @@ impl Pack {
 
     /// Read a pack into `store`, checking every object's hash.
     pub(super) fn read<R: Read>(store: &mut FsStore, input: &mut R) -> Result<Carried> {
+        let mut carried = Carried::default();
+        Self::each(input, |id, _, raw| {
+            carried.bytes += store.put_raw(&id, raw)?;
+            carried.objects += 1;
+            Ok(())
+        })?;
+        Ok(carried)
+    }
+
+    /// Read a pack through and hand `take` every object: its id, where its
+    /// bytes lie, and the bytes. The names in its trees are checked first;
+    /// the hash is `take`'s to check.
+    pub(crate) fn each<R: Read>(
+        input: &mut R,
+        mut take: impl FnMut(ObjectId, Packed, &[u8]) -> Result<()>,
+    ) -> Result<()> {
         let bad = |_| Area::Http.fail("the pack is cut short or malformed");
         let mut magic = [0u8; 4];
         input.read_exact(&mut magic).map_err(bad)?;
         if &magic != Magic::Srp1.bytes() {
             return Err(Area::Http.fail("not a speedrun pack"));
         }
-        let mut carried = Carried::default();
+        let mut offset = magic.len() as u64;
         let mut buf = Vec::new();
         loop {
             let mut id = [0u8; 32];
             input.read_exact(&mut id).map_err(bad)?;
             if id == [0u8; 32] {
-                return Ok(carried);
+                return Ok(());
             }
             let mut len = [0u8; 4];
             input.read_exact(&mut len).map_err(bad)?;
+            offset += (id.len() + len.len()) as u64;
             // Grow with the bytes that arrive, never with what the header claims.
             let len = u64::from(u32::from_be_bytes(len));
             buf.clear();
@@ -81,8 +106,9 @@ impl Pack {
                 return Err(Area::Http.fail("the pack is cut short or malformed"));
             }
             Self::check_names(&buf)?;
-            carried.bytes += store.put_raw(&ObjectId::new(id), &buf)?;
-            carried.objects += 1;
+            let len = buf.len();
+            take(ObjectId::new(id), Packed { offset, len }, &buf)?;
+            offset += len as u64;
         }
     }
 

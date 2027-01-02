@@ -946,10 +946,10 @@ const DESTINATIONS: Array<[string, string, string?]> = [
   ['About', '/settings/about', 'Settings'],
   ['Reset', '/settings/reset', 'Settings'],
 ];
-/* Open a fold by its name, if it is not open already. */
+/* Open a fold by its name. The page's own fold can open between the look and the click, which then shuts it: look again. */
 async function unfold(page: Page, name: string) {
   const fold = nav(page).getByRole('button', { name, exact: true });
-  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+  while ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
 }
 await check('every sidebar entry, folded or not, lands on its own address', async () => {
   const { page } = await open({ stored: true });
