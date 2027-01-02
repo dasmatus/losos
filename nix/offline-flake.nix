@@ -26,6 +26,9 @@ let
     git add -A
     git -c user.name=losos -c user.email=losos@local commit -qm tree
     git clone -q --bare . $out
+    # One pack: a clone copies it as it is, where loose objects are compressed
+    # again. One thread, so that two builds make the same pack.
+    git -C $out -c pack.threads=1 repack -a -d -q
   '';
 
   inputSources = lib.unique (walk (removeAttrs self.inputs [ "self" ]));

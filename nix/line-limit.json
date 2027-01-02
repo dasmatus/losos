@@ -570,7 +570,6 @@
     "nix/tests/inference-payg-shots.ts": 320,
     "nix/tests/inference-payg.nix": 780,
     "nix/tests/install.nix": 265,
-    "nix/tests/installer-edge.nix": 246,
     "nix/tests/iso-boot.py": 252,
     "nix/tests/iso-install.nix": 248,
     "nix/tests/issue-shots.ts": 390,
