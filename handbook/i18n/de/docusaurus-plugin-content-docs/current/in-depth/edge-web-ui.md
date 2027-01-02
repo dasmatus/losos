@@ -158,6 +158,11 @@ kommen, die Verschlüsselung und die Dateien ihrer Schlüssel, ihr Anmeldedienst
 ihre eigene Verbindung zum Gateway, Adressen von Diensten außerhalb und Ordner auf
 ihrer Platte.
 
+Solange die Boxen in keinem Mesh sind, bieten **Boxen** und **Einstellungen** an,
+mit allen auf einmal beizutreten. **Nicht jetzt** blendet das Angebot aus, bis
+sich eine weitere Box verbindet. Eine Box, die noch den Namen hat, mit dem alle
+anfangen, bekommt zuerst einen eigenen.
+
 ## Personen \{#people}
 
 **Personen** zeigt, wer sich an den Boxen anmelden darf und welche Regeln für die

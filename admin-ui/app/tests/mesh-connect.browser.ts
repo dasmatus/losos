@@ -69,7 +69,7 @@ async function open({ hostName = 'losos', admin = true, joined = false, joining,
     return json(route, 404, { error: 'not served' });
   });
   await page.goto(`${origin}/mesh`);
-  await page.locator(`[data-edge-url="${gateway}"]`).waitFor();
+  await page.locator(`[data-edge-url="${gateway}"]`).waitFor({ state: 'attached' });
   return { page, posts, close: () => context.close() };
 }
 
@@ -120,7 +120,7 @@ await check('a box the gateway has not taken says what it waits for, keeps its s
 
 await check('the page follows once the gateway takes the box, with no reload', async () => {
   const { page, close } = await open({ hostName: 'kitchen', joining: 'waiting', takenAfter: 1 });
-  await page.getByText(`This box joined ${gatewayName}`).waitFor({ timeout: 20000 });
+  await page.getByText(`Connected to ${gatewayName}`).waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-joining]').count(), 0);
   await shot(page, 'mesh-joined');
   await close();

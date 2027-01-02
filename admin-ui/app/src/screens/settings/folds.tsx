@@ -49,11 +49,11 @@ export function PaneFolds({ children, className }: { children: React.ReactNode; 
 
   const folds = React.useMemo<Folds>(
     () => ({
-      register(value) {
+      register(value, closed = false) {
         setSeen((was) => {
           if (was.includes(value)) return was;
           // The first fold of the page, or every fold once "Open all" was chosen.
-          if (was.length === 0 || allOpen.current) setOpen((o) => (o.includes(value) ? o : [...o, value]));
+          if ((was.length === 0 && !closed) || allOpen.current) setOpen((o) => (o.includes(value) ? o : [...o, value]));
           return [...was, value];
         });
         return () => setSeen((was) => was.filter((v) => v !== value));
@@ -112,6 +112,7 @@ export function PaneFold({
   title,
   hint,
   badge,
+  closed,
   className,
   children,
   ...props
@@ -120,9 +121,10 @@ export function PaneFold({
   title: string;
   hint?: React.ReactNode;
   badge?: React.ReactNode;
+  closed?: boolean;
 }) {
   const panel = React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(() => folds.register(title), [folds, title]);
+  React.useLayoutEffect(() => folds.register(title, closed), [folds, title, closed]);
   /* A fold the page opens as it draws is open at once, not grown open:
    * the height transition waits two frames past the first paint. */
   const [still, setStill] = React.useState(true);

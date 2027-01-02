@@ -113,7 +113,7 @@ function useMeshReading(): MeshReading {
 
 export function MeshNotice() {
   const t = useT();
-  useMe(); // what the person may use decides what is drawn
+  const me = useMe(); // what the person may use decides what is drawn
   const { pathname } = useLocation();
   const reading = useMeshReading();
   const [dismissed, setDismissed] = React.useState(readDismissed);
@@ -129,6 +129,8 @@ export function MeshNotice() {
 
   const pane: SettingsPaneId = reading === "notJoined" ? "mesh" : "market";
   const href = paneHref(pane);
+  // A managed box's Mesh page says it in steps (screens/settings/mesh-steps.tsx).
+  if (me?.managedBy != null && pane === "mesh" && /^(\/settings)?\/mesh\/?$/.test(pathname)) return null;
   // No link to the page the owner is already on, nor to one this person
   // cannot open; they get the sentence for someone who cannot change it.
   const canOpen = paneOpen(pane);

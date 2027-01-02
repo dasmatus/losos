@@ -16,13 +16,15 @@ export interface PaneSectionProps extends Omit<React.ComponentPropsWithoutRef<"s
   hint?: React.ReactNode;
   /** A count beside the title, such as "3 of 8". */
   badge?: React.ReactNode;
+  /** Under a PaneFolds, start closed even as the first fold of the page. */
+  closed?: boolean;
 }
 
-export function PaneSection({ className, title, hint, badge, children, ...props }: PaneSectionProps) {
+export function PaneSection({ className, title, hint, badge, closed, children, ...props }: PaneSectionProps) {
   const folds = React.useContext(FoldsContext);
   if (title !== undefined && folds !== null) {
     return (
-      <PaneFold folds={folds} title={title} hint={hint} badge={badge} className={className} {...props}>
+      <PaneFold folds={folds} title={title} hint={hint} badge={badge} closed={closed} className={className} {...props}>
         {children}
       </PaneFold>
     );

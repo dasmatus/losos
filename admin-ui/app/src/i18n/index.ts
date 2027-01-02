@@ -76,6 +76,7 @@ import pagesDesk from "./pages-desk";
 import palette from "./palette";
 import features from "./features";
 import managed from "./managed";
+import meshSteps from "./mesh-steps";
 import panes from "./panes";
 import pictures from "./pictures";
 import agents from "./agents";
@@ -116,6 +117,7 @@ export const MESSAGES = {
   ...sheets,
   ...features,
   ...managed,
+  ...meshSteps,
   ...panes, ...featureGroups,
   ...inference,
   ...widgets,
