@@ -32,6 +32,7 @@ import details from "./details";
 import collab from "./collab";
 import compose from "./compose";
 import contacts from "./contacts";
+import featureGroups from "./feature-groups";
 import folds from "./folds";
 import forum from "./forum";
 import games from "./games";
@@ -112,7 +113,7 @@ export const MESSAGES = {
   ...settings,
   ...sheets,
   ...managed,
-  ...panes,
+  ...panes, ...featureGroups,
   ...inference,
   ...widgets,
   ...apps,
