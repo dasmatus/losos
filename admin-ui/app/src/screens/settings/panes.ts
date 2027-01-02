@@ -1,6 +1,7 @@
 import { canUse, getMe, heldBy, runsOwnSignIn } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import type { IconComponent } from "@/lib/icon";
+import { onlyShowIn, type Tag } from "@/lib/only-show-in";
 import { Alert, ChartLine, CircleUser, CloudCog, CloudUpload, Cpu, Flag, GitCommitHorizontal, Globe, Grid2x2, HardDrive, Info, Key, Lock, Palette, RefreshCcw, Share, Shield, ShoppingCart, SlidersHorizontal, Sparkles, SquareTerminal, Star, Users, WandSparkles } from "@keyline-icons/react";
 
 /* The sidebar's list of panes, in order.
@@ -62,25 +63,22 @@ export interface SettingsPane {
   icon: IconComponent;
   /** English search words. Always searched, whatever the language. */
   keywords: readonly string[];
+  /** The first release that shows it (lib/only-show-in.ts). */
+  onlyShowIn: Tag | undefined;
 }
 
 /* The text lives in the catalogue under keys, never as a string here: this
  * list is built at import time, and a string would freeze in whichever
  * language was on screen then. A caller translates the key as it renders. */
-function pane(
-  id: SettingsPaneId,
-  icon: IconComponent,
-  keywords: readonly string[],
-): SettingsPane {
-  const labelKey = `settings.panes.${id}.label` as const;
-  const summaryKey = `settings.panes.${id}.summary` as const;
+function pane(id: SettingsPaneId, icon: IconComponent, keywords: readonly string[], onlyShowIn?: Tag): SettingsPane {
   return {
     id,
-    labelKey,
-    summaryKey,
+    labelKey: `settings.panes.${id}.label`,
+    summaryKey: `settings.panes.${id}.summary`,
     keywordsKey: `settings.panes.${id}.keywords`,
     icon,
     keywords,
+    onlyShowIn,
   };
 }
 
@@ -515,6 +513,7 @@ export function paneSection(id: SettingsPaneId): string {
  *  account is a person's, so the spare key does not see it. Someone a rule
  *  of LosOS Login holds sees Your account and nothing else. */
 export function paneOpen(id: SettingsPaneId): boolean {
+  if (!isSettingsPaneId(id)) return false;
   if ((id === "users" || id === "account" || id === "moderation") && !runsOwnSignIn()) return false;
   if (id === "account") return getMe()?.spareKey !== true && canUse("account");
   if (heldBy().length > 0) return false;
@@ -522,11 +521,10 @@ export function paneOpen(id: SettingsPaneId): boolean {
   return section === "signed-in" || canUse(section);
 }
 
-/** Parse a URL segment into the id of a pane that can be opened. For an
- *  integrator wiring `/settings/:pane`; an unknown segment falls back rather
- *  than 404s. */
+/** Parse a URL segment into the id of a pane that can be opened. An unknown
+ *  segment, or a pane of a later release, falls back rather than 404s. */
 export function isSettingsPaneId(value: unknown): value is SettingsPaneId {
-  return SETTINGS_PANES.some((pane) => pane.id === value);
+  return SETTINGS_PANES.some((pane) => pane.id === value && onlyShowIn(pane.onlyShowIn));
 }
 
 export function paneById(id: SettingsPaneId): SettingsPane {

@@ -3,7 +3,7 @@
  * way in both:
  *
  *   - `losos:build`, a module of the build's settings (BASE, the public
- *     path the page is built for);
+ *     path the page is built for, and RELEASE, the tag it is built as);
  *   - `losos:pages`, the default pages' HTML (pages.ts);
  *   - `<file>?url`, which the wasm-bindgen packages are imported as: the
  *     file is copied into assets/ and the import is its URL;
@@ -19,6 +19,7 @@
  * rather than shipping the old behaviour again. */
 import type { BunPlugin, PluginBuilder } from "bun";
 import type { KeepAsWritten } from "./compiler/keep-as-written";
+import { lososTag } from "./losos-version.cjs";
 import { NamesOfItsOwn } from "./names-of-its-own";
 import { compilePages } from "./pages";
 
@@ -112,7 +113,7 @@ export function losos(options: Options): BunPlugin {
     setup(build: PluginBuilder) {
       build.onResolve({ filter: /^losos:build$/ }, () => ({ path: "losos:build", namespace: "losos-build" }));
       build.onLoad({ filter: /.*/, namespace: "losos-build" }, () => ({
-        contents: Object.entries({ BASE: options.publicPath })
+        contents: Object.entries({ BASE: options.publicPath, RELEASE: lososTag() })
           .map(([k, v]) => `export const ${k} = ${JSON.stringify(v)};`)
           .join("\n"),
         loader: "js",
