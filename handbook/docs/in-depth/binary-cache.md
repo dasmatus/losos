@@ -26,6 +26,12 @@ compressed package, the NAR. CI signs every path before it is published. Nix
 checks the signature against a key it already has, so no server on the way can
 change a package without Nix refusing it.
 
+Some programs are needed only once you turn a setting on, such as the storage
+programs behind **Join the mesh**. CI publishes those too: it builds LosOS with
+every switch on, then asks the cache for each program. A version with a program
+missing does not go out to the weekly channel or any other, so turning a switch
+on is a download.
+
 ## What happens when Nix asks
 
 1. Nix asks `cache.nixos.org` first. It asks the LosOS cache only for what is
