@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
+import { heldWhy } from "./held-link";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 
@@ -22,8 +23,10 @@ export function HardwarePane({ form }: { form: SettingsForm }) {
       <Group>
         <SwitchRow
           id={gpuId}
+          option="gpu.enable"
           title={t("panes.hardware.gpu.title")}
           description={t("panes.hardware.gpu.detail")}
+          why={heldWhy(form.fixed, "gpu.enable")}
           checked={form.draft?.gpuEnable ?? false}
           disabled={disabled}
           onCheckedChange={(next) => form.set("gpuEnable", next)}

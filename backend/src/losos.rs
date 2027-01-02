@@ -19,6 +19,7 @@ use losos_states::State as Word;
 use serde_json::{json, Value};
 
 pub mod device_backups;
+mod edge_link;
 mod heal;
 mod local_sharing;
 pub use local_sharing::LocalSharing;
@@ -26,6 +27,7 @@ mod manage;
 mod mesh;
 mod pull;
 pub(crate) mod sync;
+pub use edge_link::EdgeLink;
 pub(crate) use manage::Managed;
 pub(crate) use mesh::cmd_mesh_sync;
 
@@ -202,6 +204,10 @@ pub trait Losos: crate::compose::ComposeSources {
     /// The registrar URL the owner last connected to, if they did
     /// (`POST /api/edge/path`). The Mesh pane's Forget only names this one.
     fn edge_preferred(&self) -> Option<String> {
+        None
+    }
+    /// What the edge last said to this box; `None` before it has.
+    fn edge_answer(&self) -> Option<crate::edge::EdgeAnswer> {
         None
     }
     /// The box's own TLS on its public names (`crate::edge::PublicTls`):
@@ -1708,83 +1714,6 @@ pub fn valid_relay_pass(s: &str) -> bool {
         && tag
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
-/// What the daemon knows about edge proxies: `GET /api/edge`.
-pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
-    let status = l.edge_status()?;
-    let state = l.load_state()?;
-    let mut out = status.to_json();
-    out["manage"] = Managed::json(state.managed_by().as_deref(), &status);
-    // Sharing the box turned off itself while no edge answered, and turns
-    // back on once one does (`sharing_tick`).
-    out["sharingPausedAt"] = json!(state.sharing_paused_at());
-    // Whether the edge can read what passes through it.
-    out["publicTls"] = serde_json::to_value(l.public_tls()?)?;
-    // Built with no edge at all (modules/edgeless.nix): the Mesh pane says
-    // so instead of "no edge gateway found".
-    out["edgeless"] = json!(l.edgeless());
-    // Searching / found / none, plus when the last browse finished. The
-    // UI draws the animated look from this, never from a baked-in host.
-    out["discovery"] = crate::edge::Discovery::json(&status, l.edge_scanning(), l.edgeless());
-    // The gateway the owner connected to, if they did. Forget only names
-    // this one; an auto-chosen path has none.
-    out["preferredUrl"] = json!(l.edge_preferred());
-    Ok(out)
-}
-
-/// The owner connects to a discovered edge gateway, which then manages the
-/// box, or leaves the one in use (`POST /api/edge/path`, `{"url": "http://office.local:8443"}`
-/// or `{"url": null}`). Connecting to a local gateway also moves the box
-/// into that gateway's cluster. The path is chosen again from the last
-/// scan and the tunnel units follow at once.
-///
-/// # Errors
-/// [`crate::edge::PathNotInReach`] when `url` did not answer,
-/// [`crate::edge::PathNotUsable`] when it cannot be the path, and
-/// [`crate::edge::HeldByDomain`] while a custom domain holds the box
-/// elsewhere.
-pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<Value> {
-    if let Some(u) = url {
-        crate::edge::Reach::connect(&l.edge_status()?, u)?;
-    } else if let Some(held) = l.edge_status()?.held() {
-        return Err(crate::edge::HeldByDomain::new(held.clone()).into());
-    }
-    let status = l.set_edge_path(url)?;
-    match url {
-        Some(picked) => Managed::join(l, &status, &[picked.to_string()])?,
-        None => Managed::leave(l)?,
-    }
-    Ok(json!({
-        "cluster": status.cluster(),
-        "path": status.path(),
-        "preferredUrl": l.edge_preferred(),
-    }))
-}
-
-/// The owner moves the box to another secondary cluster in reach, or lets it
-/// settle anew (`POST /api/edge/cluster`, `{"cluster": "office"}` or
-/// `{"cluster": null}`). The box then takes a gateway of that cluster as its
-/// path, and its mesh joins that cluster's control plane.
-///
-/// # Errors
-/// [`crate::edge::ClusterNotInReach`] for a cluster none of whose gateways
-/// answered the last scan.
-pub fn cmd_edge_cluster<L: Losos>(l: &mut L, cluster: Option<&str>) -> anyhow::Result<Value> {
-    let status = l.edge_status()?;
-    match cluster {
-        Some(c) => crate::edge::Reach::join(&status, c)?,
-        None => {
-            if let Some(url) = status.held() {
-                return Err(crate::edge::HeldByDomain::new(url.clone()).into());
-            }
-        }
-    }
-    let status = l.set_edge_cluster(cluster)?;
-    if let (Some(_), Some(path)) = (cluster, status.path()) {
-        Managed::join(l, &status, &[path.url().clone()])?;
-    }
-    Ok(json!({ "cluster": status.cluster(), "path": status.path() }))
 }
 
 /// Every `losos.*` option the box declares, with what `overrides.nix` sets

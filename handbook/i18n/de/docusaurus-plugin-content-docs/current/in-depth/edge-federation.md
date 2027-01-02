@@ -265,8 +265,9 @@ einzuschalten, wenn keine da ist. Es wählt einen Pfad nach dieser Regel:
 tier}`, mit `cluster` und `member` auf einer sekundären Verbindung und
 `officialCluster` auf einer tertiären, oder `null`), neben dem
 `tunnel`-Endpunkt jeder Edge, den erreichbaren Clustern und dem eigenen
-`cluster` der Box. Mit eingeschaltetem
-`losos.edgeGateway.tunnel.enable` schreibt `lososd` den Pfad nach
+`cluster` der Box. Ist `losos.edgeGateway.tunnel.enable` eingeschaltet, oder hat
+ein Administrator die Box mit dem genutzten Gateway verbunden, schreibt `lososd`
+den Pfad nach
 `/run/losos/edge-path.env` (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`,
 `_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) und steuert danach
 die beiden Tunnel-Units: Ein Wechsel des Pfads startet `losos-tunnel-client`

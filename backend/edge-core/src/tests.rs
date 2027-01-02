@@ -10,6 +10,7 @@ mod edge_only;
 mod edgeless;
 mod gates;
 mod hold;
+mod joining;
 mod ledger;
 mod left;
 mod manage;

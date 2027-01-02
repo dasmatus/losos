@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
-
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import { AdvancedText } from "./advanced-text";
 import { AdvancedToolbar, type AdvancedView } from "./advanced-toolbar";
 import { DangerDialog } from "./danger-dialog";
 import { foldHash } from "./fold-hash";
+import { heldWhy } from "./held-link";
 import { firstOff, needsText } from "./needs";
 import { ValueEditor } from "./option-editor";
 import { fold, matches } from "./option-search";
@@ -206,8 +206,6 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
   );
 }
 
-// ── Rows ──────────────────────────────────────────────────────────────────
-
 type Guard = (option: OptionDoc, commit: () => void) => void;
 
 function OptionRow({
@@ -301,6 +299,7 @@ function OptionRow({
         title={<span className="numeric text-[13px]">losos.{option.name}</span>}
         hint={option.description.trim() === "" ? undefined : <span className="block whitespace-pre-line">{option.description.trim()}</span>}
         detail={detail}
+        why={heldWhy(heldByGateway(form, option), option.name)}
       />
       <div className="flex shrink-0 flex-col items-end gap-1.5 max-sm:items-stretch">
         {option.readOnly ? (

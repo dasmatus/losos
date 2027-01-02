@@ -744,8 +744,8 @@
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };
         # A box with no registrarUrl finds an edge over mDNS (nix/tests/mdns-discovery.nix).
         losos-mdns-discovery = import ./nix/tests/mdns-discovery.nix { inherit pkgs; };
-        # Two boxes that drew one name on a LAN (nix/tests/host-name.nix).
         losos-host-name = import ./nix/tests/host-name.nix { inherit pkgs; };
+        losos-edge-connect = import ./nix/tests/edge-connect.nix { inherit pkgs; };
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
         losos-edge-people = import ./nix/tests/edge-people.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
@@ -929,8 +929,7 @@
         # Not a VM: a store MCP's quadlet in Podman's dry-run mode.
         losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
-          inherit pkgs;
-          # The check fails on an option the Advanced pane cannot draw (tests/advanced.browser.ts).
+          inherit pkgs; # The check fails on an option the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
           ui = self.packages.${system}.losos-admin-ui; # the shipped package, its browser checks added
           callsPackage = self.packages.${system}.losos-ctl;
@@ -939,6 +938,7 @@
         losos-managed-options = import ./nix/tests/managed-options.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-needs = import ./nix/tests/options-needs.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-only-show-in = import ./nix/tests/only-show-in.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
+        losos-every-switch = import ./nix/every-switch.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };

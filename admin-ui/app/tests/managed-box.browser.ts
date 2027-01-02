@@ -48,6 +48,34 @@ await check('their controls are locked, all but the options that stay the box\'s
   }
 });
 
+await check('every greyed switch says who sets it, and links to that switch there', async () => {
+  const pages: [string, string[]][] = [
+    ['/settings/mesh', ['cluster.enable', 'cluster.shareCompute', 'sharingLocally']],
+    ['/settings/security', ['hardening.usbguard', 'hardening.malloc', 'hardening.nosmt']],
+    ['/settings/hardware', ['gpu.enable']],
+    ['/settings/features', []],
+    ['/settings/ai', []],
+  ];
+  for (const [path, expected] of pages) {
+    const { page, context } = await open(path);
+    await strip(page).waitFor();
+    const folds = page.getByTestId('folds-toggle-all');
+    if ((await folds.count()) > 0 && (await folds.getAttribute('aria-pressed')) !== 'true') await folds.click();
+    for (const one of await page.locator('main').getByRole('switch').all()) {
+      if (!(await one.isDisabled())) continue;
+      const row = page.locator('main [data-option]').filter({ has: page.locator(`[id="${await one.getAttribute('id')}"]`) });
+      const option = await row.getAttribute('data-option');
+      const link = row.locator('a[data-held]');
+      assert.equal(await link.getAttribute('href'), `${url}/manage/settings#${option}`, `${path}: ${option}`);
+      assert.match(await link.innerText(), /Set on Office edge/);
+      const why = await row.locator('[data-why]').getAttribute('id');
+      assert.ok((await one.getAttribute('aria-describedby'))?.split(' ').includes(why ?? ''), `${option} is read with its reason`);
+    }
+    for (const option of expected) assert.equal(await page.locator(`a[data-held="${option}"]`).count(), 1, option);
+    await context.close();
+  }
+});
+
 await check("the box's own link out of the home network stays open", async () => {
   const { page, context } = await open('/settings/network');
   await strip(page).waitFor();

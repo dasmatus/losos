@@ -123,6 +123,14 @@ type EdgeManage {
   managedBy: String
   "That edge is the one in use, so it manages the box now."
   active: Boolean!
+  "The gateway an administrator connected the box to that does not manage it yet, or null."
+  joining: EdgeJoining
+}
+
+type EdgeJoining {
+  url: String!
+  "`waiting` for its answer, `silent`, `nameTaken`, `refused` or `managesNone`."
+  state: String!
 }
 
 type EdgeManageCandidate {

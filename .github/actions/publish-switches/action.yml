@@ -1,0 +1,36 @@
+# A box downloads only what CI published and compiles the rest, and a program
+# behind a switch is in no default system: losos-hivemind and losos-volumes
+# come with the mesh, pm with sharing. So this publishes the closure of the
+# systems with every switch on (nix/every-switch.nix), then asks the cache as a
+# box would and fails on a program that is missing (nix/check-cached.ts).
+#
+# ci.yml's publish-switches runs it after publish-cache, whose packages it
+# takes from the cache. It expects /usr/local/lib and /usr/share of the runner
+# under /runner, to make room: the systems and their builds do not fit the
+# runner's default free space.
+name: "Publish the programs behind every switch"
+description: "Publish the systems with every switch on to the GHCR Nix cache and check that nothing is missing."
+
+inputs:
+  signing-key:
+    description: "NIX_CACHE_SIGNING_KEY, matching the configured trusted public key."
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+    - name: free runner disk
+      shell: bash
+      run: |
+        rm -rf /runner/lib/android /runner/share/dotnet || true
+        df -h /
+    # publish-cache may have published a path seconds after it was looked up.
+    - uses: ./.github/actions/proxy-push
+      with:
+        installables: ".#checks.x86_64-linux.losos-every-switch"
+        signing-key: ${{ inputs.signing-key }}
+        build-args: "-L --narinfo-cache-negative-ttl 0"
+    - name: a box compiles nothing, whichever switch is on
+      shell: bash
+      run: bun nix/check-cached.ts

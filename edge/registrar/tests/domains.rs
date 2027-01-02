@@ -546,7 +546,7 @@ async fn a_mesh_box_behind_a_gateway_gets_its_domain_routed() {
             json!({ "appliance_id": "mattbox", "token": GOOD_TOKEN, "relay_pass": pass }),
         )
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     assert!(
         hub.wait_for(|| hub.traefik_yaml().is_some_and(|y| router_service(
             &y,

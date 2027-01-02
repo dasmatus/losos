@@ -249,7 +249,8 @@ cestu vyberie podľa tohto pravidla:
 tier}`, s `cluster` a `member` na sekundárnom spojení a `officialCluster` na
 terciárnom, alebo `null`) vedľa koncového bodu `tunnel` každého edge,
 klastrov v dosahu a vlastného `cluster` zariadenia. So zapnutým
-`losos.edgeGateway.tunnel.enable` zapíše `lososd` cestu do `/run/losos/edge-path.env`
+`losos.edgeGateway.tunnel.enable`, alebo keď správca pripojil zariadenie k edge
+gateway, ktorý používa, zapíše `lososd` cestu do `/run/losos/edge-path.env`
 (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`, `_TIER`, `_CLUSTER`,
 `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) a podľa nej riadi dve jednotky tunela:
 zmena cesty reštartuje `losos-tunnel-client` a `losos-registrar-announce`,

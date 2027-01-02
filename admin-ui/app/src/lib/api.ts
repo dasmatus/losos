@@ -14,6 +14,7 @@
  * after it. Per-tab is the point: closing the tab logs the box out.
  */
 
+import type { EdgeManage } from "./edge-manage";
 import { present } from "@/graph/present";
 import { accessTokenCreate, accessTokenRevoke, accessTokens } from "@/graph/box/access";
 import { accountRead, accountUpdate, whoami, windowsShares, windowsSharesSet } from "@/graph/box/account";
@@ -880,19 +881,6 @@ export interface PublicTls {
   /** RFC 3339 time of the last look from outside, or null. */
   checkedAt: string | null;
   seen: Record<string, TlsSeen>;
-}
-
-/** The local edge gateway that sets this box's options, and whether it can
- *  now (backend/edge-core/src/manage.rs). */
-export interface EdgeManage {
-  /** The edge in use that could manage the box, or null. */
-  candidate: { name: string; url: string } | null;
-  /** Why none can: the box uses no edge on this network. */
-  refused: "noLocalEdge" | "outsideNetwork" | "officialEdge" | null;
-  /** The registrar URL of the gateway the box joined, or null. */
-  managedBy: string | null;
-  /** That edge is the one in use, so it manages the box now. */
-  active: boolean;
 }
 
 /** GET /api/edge — the last edge scan. */

@@ -29,6 +29,11 @@ const box = defineMessages({
     sk: "Zmeniť na edge gateway",
     de: "Auf dem Gateway ändern",
   },
+  "managed.held": {
+    en: "Set on {name}. Change it there",
+    sk: "Nastavuje sa na {name}. Zmeňte to tam",
+    de: "Wird auf {name} festgelegt. Dort ändern",
+  },
   "managed.text.refused": {
     en: "The edge gateway sets {names}. Change it there.",
     sk: "{names} nastavuje edge gateway. Zmeňte to tam.",
@@ -62,6 +67,42 @@ const box = defineMessages({
     sk: "Od edge gateway sa nepodarilo odpojiť",
     de: "Konnte das Edge-Gateway nicht verlassen",
   },
+  "managed.joining.asked": {
+    en: "Connecting to {name}",
+    sk: "Pripája sa k {name}",
+    de: "Wird mit {name} verbunden",
+  },
+  "managed.joining.row": {
+    en: "This box is connecting to {name}",
+    sk: "Zariadenie sa pripája k {name}",
+    de: "Diese Box verbindet sich mit {name}",
+  },
+  "managed.joining.waiting": {
+    en: "Waiting for the gateway to take this box",
+    sk: "Čaká sa, kým edge gateway zariadenie prijme",
+    de: "Wartet, bis das Gateway diese Box aufnimmt",
+  },
+  "managed.joining.silent": {
+    en: "The gateway does not answer. The box keeps asking.",
+    sk: "Edge gateway neodpovedá. Zariadenie sa pýta ďalej.",
+    de: "Das Gateway antwortet nicht. Die Box fragt weiter.",
+  },
+  "managed.joining.nameTaken": {
+    en: "Another box on this gateway has the same name. Rename this one in Network.",
+    sk: "Na tomto edge gateway už je zariadenie s rovnakým názvom. Premenujte toto v časti Sieť.",
+    de: "Eine andere Box an diesem Gateway heißt genauso. Benenne diese unter Netzwerk um.",
+  },
+  "managed.joining.refused": {
+    en: "The gateway refused this box. Its administrator has to let the box in.",
+    sk: "Edge gateway zariadenie odmietol. Musí ho povoliť správca edge gateway.",
+    de: "Das Gateway hat diese Box abgelehnt. Seine Verwaltung muss sie zulassen.",
+  },
+  "managed.joining.managesNone": {
+    en: "The box is connected, but this gateway has its management page turned off, so it manages no boxes.",
+    sk: "Zariadenie je pripojené, ale tento edge gateway má vypnutú stránku správy, takže žiadne zariadenia nespravuje.",
+    de: "Die Box ist verbunden, aber an diesem Gateway ist die Verwaltungsseite aus, also verwaltet es keine Boxen.",
+  },
+  "managed.joining.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
   "managed.connect.what": { en: "If you connect", sk: "Po pripojení", de: "Nach dem Verbinden" },
   "managed.connect.answer": {
     en: "This gateway sets this box's options",

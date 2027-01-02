@@ -2,8 +2,10 @@ import * as React from "react";
 
 import { HelpLink } from "@/components/ui/help-link";
 import { useT } from "@/lib/i18n-react";
+import { heldWhy } from "./held-link";
 import { LocalShareOff } from "./local-share-off";
 import { isStockName } from "./mesh-names";
+import { NeedsNameRow } from "./needs-name-row";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, SwitchRow } from "./rows";
 import type { EdgeView } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
@@ -38,10 +40,12 @@ export function LocalShareGroup({ view, form }: { view: EdgeView; form: Settings
   return (
     <PaneSection data-section="local-share" title={t("panes.mesh.local.title")}>
       <Group>
+        {unnamed && form.ready && <NeedsNameRow why={t("localShare.needsName")} />}
         <SwitchRow
           id={id}
           title={t("panes.mesh.local.switch")}
-          description={unnamed && !form.locked && form.ready ? t("localShare.needsName") : undefined}
+          option="sharingLocally"
+          why={heldWhy(form.fixed, "sharingLocally", unnamed && !form.locked && form.ready ? t("localShare.needsName") : undefined)}
           checked={on}
           disabled={form.locked || !form.ready || form.fixed || unnamed}
           onCheckedChange={flip}
