@@ -723,7 +723,7 @@
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
-        losos-iso-install = import ./nix/tests/iso-install.nix { inherit pkgs self; };
+        inherit (import ./nix/tests/iso-installs.nix { inherit pkgs self; }) losos-iso-install losos-iso-install-medium;
         losos-tpm-unlock = import ./nix/tests/tpm.nix { inherit pkgs common; };
         # losos.tpm.tang: the TPM2 and a Tang server on the network, the
         # recovery code at the console without one.

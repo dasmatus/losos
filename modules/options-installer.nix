@@ -15,6 +15,17 @@
       '';
     };
 
+    speedrun = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      internal = true;
+      description = ''
+        The speedrun that unpacks the repository of a medium whose
+        `losos.installer.bundledFlakeUrl` is a `speedrun+file://` bundle
+        (nix/offline-flake.nix sets both).
+      '';
+    };
+
     firmware = lib.mkOption {
       type = lib.types.enum [
         "auto"

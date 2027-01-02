@@ -31,11 +31,10 @@
 # SeaBIOS. Everything the installer runs on is the medium's: the installer
 # module, losos-ctl, disko, the cache settings and the boot screen.
 #
+# With `carried` the medium holds the tree as a speedrun bundle, not in Git.
+#
 #   nix build .#checks.x86_64-linux.losos-iso-install -L
-{
-  pkgs,
-  self,
-}:
+{ pkgs, self, carried ? false }:
 let
   inherit (pkgs) lib;
 
@@ -64,7 +63,7 @@ let
   };
 in
 pkgs.testers.runNixOSTest {
-  name = "losos-iso-install";
+  name = "losos-iso-install${lib.optionalString carried "-medium"}";
   # The installed closure is too many inodes for virtiofsd under a
   # 20000-descriptor limit (nix/tests/virtiofs.nix).
   defaults.imports = [ (import ./virtiofs.nix pkgs) ];
@@ -96,6 +95,8 @@ pkgs.testers.runNixOSTest {
         pkgs.git
       ];
       losos.installer.package = self.packages.${pkgs.stdenv.hostPlatform.system}.losos-ctl;
+      losos.installer.bundledFlakeUrl = if carried then offlineFlake.installer.bundledFlakeUrl else null;
+      losos.installer.speedrun = if carried then offlineFlake.installer.speedrun else null;
       # The test runs losos-install itself, so its exit code and output
       # reach the log; the tty1 unit runs the same command under the splash.
       losos.installer.autorun = false;
@@ -133,9 +134,8 @@ pkgs.testers.runNixOSTest {
       virtualisation.additionalPaths = [
         installed.config.system.build.toplevel
         installed.config.system.build.destroyFormatMount
-        repo
       ]
-      ++ inputSources;
+      ++ inputSources ++ lib.optional (!carried) repo;
     };
 
   # The installed disk, booted by its own boot loader. The node's NixOS
@@ -171,7 +171,7 @@ pkgs.testers.runNixOSTest {
     ${builtins.readFile ./iso-install/no-ssh.py}
     with subtest("the installer clones this tree, formats the disk and installs it"):
         installer.succeed(
-            "LOSOS_FLAKE_URL=file://${repo} losos-install --bios --host-name ${hostName} >&2"
+            "${lib.optionalString (!carried) "LOSOS_FLAKE_URL=file://${repo} "}losos-install --bios --host-name ${hostName} >&2"
         )
 
     with subtest("it installed onto the disk it found, from the target it wrote"):
