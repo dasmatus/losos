@@ -75,7 +75,7 @@ impl Console {
     /// One command of the plan, by what it does.
     fn command(&mut self, argv: &[String], activity: Activity) -> anyhow::Result<()> {
         match activity {
-            Activity::Fetch => self.clone_flake(argv),
+            Activity::Fetch => self.fetch_flake(argv),
             Activity::Format if argv.first().is_some_and(|exe| exe == "disko") => {
                 let models = Predownload::begin();
                 let done = self.live("Partitioning, encrypting and mounting disks", argv);

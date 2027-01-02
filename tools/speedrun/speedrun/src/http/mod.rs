@@ -12,5 +12,6 @@ mod scratch;
 mod server;
 mod target;
 
+pub(crate) use pack::{Pack, Packed};
 pub(crate) use server::Server;
 pub(crate) use target::Target;

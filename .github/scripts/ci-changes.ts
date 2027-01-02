@@ -156,7 +156,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/console.nix",
     "modules/defaults.nix",
     "modules/autoprovision.nix", "modules/netboot-offer.nix",
-    "nix/tests/iso-install.nix", "nix/offline-flake.nix",
+    "nix/tests/iso-install.nix", "nix/tests/iso-installs.nix", "nix/offline-flake.nix",
     ...pkgs,
   ],
   discovery: [
@@ -239,7 +239,7 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "modules/console.nix",
     "modules/defaults.nix",
     "modules/autoprovision.nix", "modules/netboot-offer.nix",
-    "nix/tests/iso-install.nix", "nix/offline-flake.nix",
+    "nix/tests/iso-install.nix", "nix/tests/iso-installs.nix", "nix/offline-flake.nix",
     ...pkgs,
   ],
   discovery: [

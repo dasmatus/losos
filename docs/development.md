@@ -71,6 +71,9 @@ boot path) add `losos-iso-install`, which runs the real installer offline
 onto an empty disk and boots it. That check builds the full appliance first
 and needs about 20 GB of free disk; under TCG without KVM, its two VMs take
 about 40 minutes for the install and another 40 minutes for the first boot.
+`losos-iso-install-medium` is the same install from a medium that carries the
+tree as a speedrun bundle, as `losos-disk-iso` does; no hook adds it, so run it
+by hand after a change to `nix/offline-flake.nix`.
 
 Every check writes its log to `.git/losos-hooks/logs/<time>-<hook>/`, and a
 failing one prints its last 40 lines. A check that passed is recorded with the

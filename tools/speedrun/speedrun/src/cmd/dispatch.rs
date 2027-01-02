@@ -67,6 +67,7 @@ impl Cli {
                 Repo::run_open(|repo, store| repo.run_check(store, session.jobs(), all, force))
             }
             Cmd::Cache { cmd } => cmd.run(),
+            Cmd::Bundle { cmd } => cmd.run(),
             Cmd::Verify => Repo::run_open(Repo::verify),
             Cmd::Gc => Repo::run_open(Repo::gc),
             Cmd::Watch { background, stop } => {
