@@ -271,6 +271,20 @@ conflict marker is left, nothing either side added was lost
 comment names the files OpenCode wrote, for the reviewer. The label
 `no-conflict-bot` makes it skip a pull request.
 
+`known-flaws.yml` looks each morning for known security flaws in what a box
+and an edge gateway run. It reads the packages from the two systems'
+derivations without building them, and the flaws of the last 119 days from the
+NVD. A flaw counts with a CVSS score of 7 or more, or once attacks with it have
+been seen. Each package with one gets an issue listing its flaws, their
+scores and the nixpkgs pull requests that name them or update the package. The
+issue is updated daily and closes when nothing is left. Only versions are
+compared, so read whether LosOS uses the part with the flaw. If it does not, or
+something already stops it, put the flaw and the reason in
+`nix/accepted-flaws.json`. Rust crates and npm packages are left to Dependabot,
+and downloaded container images are not checked.
+`bun .github/scripts/known-flaws/known-flaws.ts` prints the list without
+touching an issue.
+
 `opencode-issues.yml` has OpenCode fix issues. Every hour, and after
 `package-freshness.yml`, it takes up to two of these:
 

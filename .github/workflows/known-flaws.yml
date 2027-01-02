@@ -1,0 +1,51 @@
+name: known-flaws
+
+# Compares the packages a box and an edge gateway run with the flaws published
+# in the last 119 days (the NVD), and keeps one issue per package that has a
+# serious one. The code and its rules are in .github/scripts/known-flaws/.
+# Nothing is built.
+
+on:
+  schedule:
+    # Daily at 08:41 UTC. The lockfile refresh of 04:17 takes about 3.5 hours.
+    - cron: "41 8 * * *"
+  workflow_dispatch:
+    inputs:
+      issues:
+        description: "Open, update and close issues. Off: only print what it finds."
+        type: boolean
+        default: true
+
+concurrency:
+  group: known-flaws
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: "bot: known flaws in what LosOS runs"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-nix
+        with:
+          github-token: ${{ github.token }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: admin-ui/app/package.json
+
+      - name: Compare the packages with the known flaws
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUES: ${{ inputs.issues != false && '--issues' || '' }}
+        run: |
+          set -euo pipefail
+          bun .github/scripts/known-flaws/known-flaws.ts $ISSUES | tee -a "$GITHUB_STEP_SUMMARY"
