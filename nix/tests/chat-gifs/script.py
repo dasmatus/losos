@@ -72,8 +72,10 @@ with subtest("off, as main ships it: no GIFs offered and none let in"):
 
 with subtest("GIPHY on without a key: none offered, none let in, and Settings names the key"):
     row = {"selector": "[data-option='chat.gifs.giphy.enable'] label"}
-    capture("features", [{"live": True, "name": "giphy", "path": "/settings/features", "waitFor": row,
-                          "steps": [{"hover": row}, {"waitFor": {"selector": "[data-slot=hint-popup]"}}, {"sleep": 800}]}])
+    # The switch is in the folded group of the chat features.
+    fold = {"selector": "[data-group=talk] [data-slot=accordion-trigger]"}
+    capture("features", [{"live": True, "name": "giphy", "path": "/settings/features", "waitFor": fold,
+                          "steps": [{"click": fold}, {"waitFor": row}, {"hover": row}, {"waitFor": {"selector": "[data-slot=hint-popup]"}}, {"sleep": 800}]}])
     box.succeed(NO_KEY)
     box.wait_for_unit("lososd.service")
     box.wait_for_open_port(8082)

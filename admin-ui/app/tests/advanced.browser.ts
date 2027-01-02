@@ -267,7 +267,7 @@ await check('every option in the document is drawn, with an editor kind the pane
     } else if (option.name in ON_PANE) {
       assert.equal(controls, 0, `losos.${option.name} has a second editor beside the ${ON_PANE[option.name]} pane's`);
       const href = await r.getByRole('link').getAttribute('href');
-      const hash = ON_PANE[option.name] === 'apps' && fold(option.name) !== null ? `#${fold(option.name)}` : '';
+      const hash = ON_PANE[option.name] === 'features' ? `#feature-${option.name.replace(/\.enable$/, '').replaceAll('.', '-')}` : ON_PANE[option.name] === 'apps' && fold(option.name) !== null ? `#${fold(option.name)}` : '';
       assert.ok(href!.endsWith(`/${ON_PANE[option.name]}${hash}`), `losos.${option.name} links to ${href}`);
     } else {
       assert.ok(controls >= 1, `losos.${option.name} (${option.editor.kind}) has no editor`);

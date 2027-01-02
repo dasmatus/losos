@@ -6,6 +6,8 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import type { OptionDoc } from "@/lib/api";
 import { featurePaneOwns } from "@/lib/option-value";
+import { groupFeatures } from "./feature-groups";
+import { featureSwitchId } from "./fold-hash";
 import { firstOff, needsText } from "./needs";
 import { edgeMissing } from "./needs-edge";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
@@ -14,7 +16,8 @@ import { useEdge } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
 import { Info } from "@keyline-icons/react";
 
-/* The box's features, on and off.
+/* The box's features, on and off, each group of them one fold of the
+ * page's accordion (feature-groups.ts, folds.tsx).
  *
  * A view over the option document, not a list: one switch per bool
  * `losos.<name>.enable` the box declares that no other pane owns, less the
@@ -44,6 +47,13 @@ import { Info } from "@keyline-icons/react";
  * works only through an edge is greyed while none is in reach (needs-edge.ts).
  */
 
+interface Feature {
+  option: OptionDoc;
+  slot: Slot;
+  /** The first option it needs that is off. */
+  off: string | null;
+}
+
 export function FeaturesPane({ form }: { form: SettingsForm }) {
   const t = useT();
   const edge = useEdge();
@@ -63,7 +73,7 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
 
   /* What the box declares, in the document's order (sorted by name). A
    * feature the box does not declare draws no row. */
-  const rows: { option: OptionDoc; slot: Slot; off: string | null }[] = [];
+  const rows: Feature[] = [];
   for (const option of options.options) {
     if (!featurePaneOwns(option)) continue;
     const slot = slotFor(form, option.name);
@@ -73,38 +83,55 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
 
   return (
     <>
-      <PaneSection data-testid="features-pane">
-        <Group>
-          {rows.map(({ option, slot, off }, index) => {
-            const id = option.name.replace(/\.enable$/, "");
-            const on = slot.raw === "true";
-            const noEdge = edgeMissing(option.name, on, edge);
-            return (
-              <SwitchRow
-                key={option.name}
-                id={`feature-${cssId(id)}`}
-                option={option.name}
-                title={featureText(id, "title") ?? prettify(id)}
-                description={
-                  noEdge !== null
-                    ? t(noEdge)
-                    : off !== null
-                      ? t(needsText(form, off), { name: off })
-                      : (featureText(id, "detail") ?? option.description.trim())
-                }
-                checked={on}
-                disabled={slot.disabled || (off !== null && !on) || noEdge !== null}
-                onCheckedChange={(next) => slot.set(next ? "true" : "false")}
-                last={index === rows.length - 1}
-              />
-            );
-          })}
-        </Group>
-      </PaneSection>
+      <div data-testid="features-pane" className="flex flex-col gap-4">
+        {groupFeatures(rows).map(({ id, titleKey, features }) => (
+          <PaneSection
+            key={id}
+            data-group={id}
+            title={t(titleKey)}
+            badge={t("panes.features.group.on", {
+              on: features.filter(({ slot }) => slot.raw === "true").length,
+              all: features.length,
+            })}
+          >
+            <Group>
+              {features.map((feature) => (
+                <FeatureRow key={feature.option.name} feature={feature} form={form} edge={edge} />
+              ))}
+            </Group>
+          </PaneSection>
+        ))}
+      </div>
       <PaneSection>
         <GroupCaption className="pt-0">{t("panes.features.caption")}</GroupCaption>
       </PaneSection>
     </>
+  );
+}
+
+/** One feature's switch. */
+function FeatureRow({ feature, form, edge }: { feature: Feature; form: SettingsForm; edge: ReturnType<typeof useEdge> }) {
+  const t = useT();
+  const { option, slot, off } = feature;
+  const id = option.name.replace(/\.enable$/, "");
+  const on = slot.raw === "true";
+  const noEdge = edgeMissing(option.name, on, edge);
+  return (
+    <SwitchRow
+      id={featureSwitchId(option.name)}
+      option={option.name}
+      title={featureText(id, "title") ?? prettify(id)}
+      description={
+        noEdge !== null
+          ? t(noEdge)
+          : off !== null
+            ? t(needsText(form, off), { name: off })
+            : (featureText(id, "detail") ?? option.description.trim())
+      }
+      checked={on}
+      disabled={slot.disabled || (off !== null && !on) || noEdge !== null}
+      onCheckedChange={(next) => slot.set(next ? "true" : "false")}
+    />
   );
 }
 
@@ -126,10 +153,4 @@ function prettify(id: string): string {
     .split(" ")
     .map((word) => (word.length === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)))
     .join(" ");
-}
-
-/* The option's name in a DOM id: dots out, since querySelector would read
- * them as class separators. */
-function cssId(id: string): string {
-  return id.replace(/[.]/g, "-");
 }
