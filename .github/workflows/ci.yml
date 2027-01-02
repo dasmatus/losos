@@ -85,10 +85,11 @@ on:
 # Superseded runs are cancelled on pull requests only, where the newest push
 # is all that matters. Never on tags or on a run that publishes release media
 # for older tags: the release-media job is not something to interrupt half way
-# through multi-gigabyte builds and uploads. A newer push to a pull request's branch cancels the run before it. On main
-# every merge runs to the end: when one merge cancelled the last, merges a
-# few minutes apart left main with no finished run for an afternoon, and two
-# broken merges went unseen.
+# through multi-gigabyte builds and uploads. A newer push to a pull request's
+# branch cancels the run before it, and merged-runs.yml uses this group's name to
+# stop it when the pull request closes. On main a started run goes on to the end
+# and only the one waiting behind it is replaced by a newer merge: when merges
+# cancelled started runs, two broken ones went unseen for an afternoon.
 concurrency:
   group: ci-${{ github.ref }}${{ inputs.release_tags && format('-release-{0}', inputs.release_tags) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
