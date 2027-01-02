@@ -1,6 +1,9 @@
 use super::super::known::Known;
 use super::*;
+use crate::System;
 use alloc::{borrow::ToOwned, format, vec};
+
+mod rebuild;
 
 fn crash() -> Problem {
     Problem {
@@ -58,8 +61,9 @@ fn a_report_says_what_and_when_and_fits_on_github() {
         .count(3)
         .first(1_761_706_800)
         .last(1_761_710_400)
+        .rebuild(None)
         .done();
-    let report = build(&crash(), &system, &evidence, &["kitchen".into()]);
+    let report = crash().report(&system, &evidence, &["kitchen".into()]);
     assert!(report
         .title
         .starts_with("losos-cloud.service crashed (SIGSEGV) ["));
@@ -86,9 +90,10 @@ fn a_box_named_box_keeps_the_words_around_its_log() {
         .count(1)
         .first(1_761_706_800)
         .last(1_761_706_800)
+        .rebuild(None)
         .done();
     let names = ["box".to_owned(), "matus".to_owned()];
-    let report = build(&crash(), &System::default(), &evidence, &names);
+    let report = crash().report(&System::default(), &evidence, &names);
     assert!(report
         .body
         .contains("eva-sync on [name]: [name] asked [IP]"));

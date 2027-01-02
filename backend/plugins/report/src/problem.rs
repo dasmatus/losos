@@ -11,17 +11,19 @@
 //! nowhere, because one of lososd's would hold the admin token. The signal,
 //! the unit and the lines before it are what the report has instead.
 
-use crate::{known, Known, Limit, LogLines, Report, ReportText, Source, System};
-use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
-use core::fmt::Write as _;
+use crate::{known, Known, Limit, ReportText};
+use alloc::{borrow::ToOwned, format, string::String};
 
 mod evidence;
 mod sentence;
+mod written;
 pub use evidence::Evidence;
 
 mod family;
 mod kind;
+mod rebuild;
 pub use kind::Kind;
+pub use rebuild::{Rebuild, RebuildLog};
 
 /// How many journal lines a report carries.
 pub const JOURNAL_LINES: usize = 200;
@@ -144,67 +146,6 @@ pub fn utc(secs: u64) -> String {
         rest / 3600,
         rest % 3600 / 60
     )
-}
-
-/// The report for `problem` on `system`, from `evidence`, with `private`
-/// (the box's name, the people on it) taken out.
-#[must_use]
-pub fn build(
-    problem: &Problem,
-    system: &System,
-    evidence: &Evidence,
-    private: &[String],
-) -> Report {
-    let fingerprint = problem.fingerprint();
-    // The box's name and its people come out of what the box said (the
-    // sentence, the unit, the program and their logs), not out of this
-    // text around it: a box named `box` keeps "a LosOS box". Addresses
-    // and the like come out of everything, at the end.
-    let private_out = |t: &str| t.redacted(private);
-    let lines = |ls: &[String]| ls.iter().map(|l| private_out(l)).collect::<Vec<_>>();
-    let mut body = format!("{}\n\n", private_out(&problem.sentence()));
-    if evidence.count() > 1 {
-        let _ = write!(
-            body,
-            "It happened {} times, first at {} and last at {}.\n\n",
-            evidence.count(),
-            utc(evidence.first()),
-            utc(evidence.last())
-        );
-    } else if evidence.last() > 0 {
-        let _ = write!(body, "It happened at {}.\n\n", utc(evidence.last()));
-    }
-    let unit = problem.unit.as_deref().map(private_out);
-    body.push_str(&system.table(&[
-        ("Unit", unit.as_deref().unwrap_or("")),
-        (
-            "Program",
-            &private_out(problem.process.as_deref().unwrap_or("")),
-        ),
-    ]));
-    let mut remaining = Limit::Body.chars().saturating_sub(body.len() + 600);
-    if !evidence.state().is_empty() {
-        let block = lines(evidence.state()).details(
-            &format!("State of {}", unit.as_deref().unwrap_or("the unit")),
-            remaining / 4,
-        );
-        remaining = remaining.saturating_sub(block.len());
-        body.push_str(&block);
-    }
-    let from = unit.clone().unwrap_or_else(|| "the kernel".to_owned());
-    body.push_str(&lines(evidence.journal()).details(
-        &format!(
-            "Journal of {from} around it ({})",
-            evidence.journal().counted()
-        ),
-        remaining,
-    ));
-    body.push_str(&Source::Box.footer(&fingerprint, "problem"));
-    Report {
-        title: problem.title().redacted(private),
-        body: body.redacted(&[]),
-        fingerprint,
-    }
 }
 
 #[cfg(test)]

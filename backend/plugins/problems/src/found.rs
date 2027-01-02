@@ -6,7 +6,7 @@ use crate::model::{event_of, Event};
 use crate::sender::Sender;
 use crate::stall::Stall;
 use alloc::vec::Vec;
-use losos_report::problem::{Kind, Problem};
+use losos_report::problem::{Kind, Problem, Rebuild};
 use serde_json::Value;
 
 /// A scan's events.
@@ -28,8 +28,8 @@ impl Found {
     }
 
     /// Whether `event` only repeats another: the failure after a crash, the
-    /// SIGABRT systemd ends a hung unit with, or the kernel's line for a
-    /// crash systemd reports a moment later.
+    /// SIGABRT systemd ends a hung unit with, the switch inside a rebuild, or
+    /// the kernel's line for a crash systemd reports a moment later.
     fn repeats(&self, event: &Event) -> bool {
         let same_unit = |other: &Event| *other.problem().unit() == *event.problem().unit();
         let crashes = || {
@@ -37,6 +37,7 @@ impl Found {
             units.filter(|e| e.problem().kind() == Kind::Crashed)
         };
         match (event.problem().kind(), event.problem().unit()) {
+            (Kind::Failed, Some(unit)) if Rebuild::switches_in(unit) => true,
             (Kind::Failed, Some(_)) => {
                 matches!(
                     event.problem().result().as_deref(),
@@ -78,6 +79,7 @@ impl Found {
                     .result(None)
                     .done(),
                 stall.to(),
+                None,
             ));
         }
         rest
