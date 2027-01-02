@@ -28,3 +28,13 @@ with subtest("only the setuid programs something needs are left"):
     # Rootless Docker and Podman map their sub-ids with these.
     hardened.succeed("getcap /run/wrappers/bin/newuidmap | grep -q cap_setuid")
     hardened.succeed("getcap /run/wrappers/bin/newgidmap | grep -q cap_setgid")
+
+with subtest("a setuid program does not see the variables that make it unsafe"):
+    handed = "OUTPUT_CHARSET=UTF-7 LD_PRELOAD=/none.so KEPT=1"
+    seen = plain.succeed(
+        "runuser -u nobody -- /run/current-system/sw/bin/env -i "
+        f"{handed} /run/wrappers/bin/show-environment"
+    ).splitlines()
+    # KEPT shows that the program ran and got the rest. CVE-2026-136270 is
+    # the first one: with it in a setuid program, any local user becomes root.
+    assert seen == ["KEPT=1"], seen
