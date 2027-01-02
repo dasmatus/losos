@@ -19,9 +19,8 @@
 # `flake.nix` builds it two ways: `nixosConfigurations.edge-gateway` plus the
 # QCOW2 in nix/disk-images.nix (`nix build .#losos-disk-edge-qcow2`, attached
 # to every tagged release), and `nixosModules.edge` for an existing NixOS
-# machine, which imports this file and sets the one option. The option takes
-# that machine's logins away too: run the plain edge (`losos.edgeGateway.enable`)
-# on a machine that should keep them.
+# machine, which imports this file and sets the one option. That takes the
+# machine's logins away too: the plain edge (`losos.edgeGateway.enable`) keeps them.
 {
   config,
   lib,
@@ -98,6 +97,7 @@ let
 
 in
 {
+  imports = [ ./edge-memory.nix ];
   config = lib.mkIf cfg.enable {
     losos.edgeGateway = {
       enable = true;

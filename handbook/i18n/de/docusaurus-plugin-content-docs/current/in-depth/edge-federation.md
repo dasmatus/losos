@@ -435,6 +435,13 @@ Registrars noch da ist.
 
 ## Auslieferung: das Edge-Gateway auf einem eigenen Rechner {#delivery-the-gateway-on-a-machine-of-its-own}
 
+Das Gateway läuft mit 512 MB Arbeitsspeicher, sein Installer auch. Es hat
+nur ein Docker, das des Mesh, wo eine Box mehrere hat, und komprimiert den
+Speicher, den gerade nichts benutzt (`modules/edge-memory.nix`).
+`nix/tests/edge-memory.nix` prüft das mit einer verbundenen Box, fünfzig
+Personen auf ihrer Seite und acht großen Downloads. Virtuelle Maschinen,
+KI-Modelle, Tor und I2P brauchen zusätzlichen Speicher.
+
 Drei Formen, eine Konfiguration:
 
 1. **Ein VM-Image**, `nix build .#losos-disk-edge-qcow2` (`nix run

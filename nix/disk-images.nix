@@ -456,7 +456,7 @@ let
     env = "LOSOS_EDGE_VM";
     file = "${edgeImage}/losos-edge-gateway.qcow2";
     cpus = 2;
-    mem = 2048;
+    mem = 512;
     fwd = "hostfwd=tcp::8443-:8443";
     banner = ''echo "console:   root / losos (change it at first login); registrar API on localhost:8443"'';
   };

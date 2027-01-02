@@ -21,8 +21,8 @@ if not BIOS:
 
 
 def pc(name, extra):
-    """The PC under test: the same disks, chip and firmware at every start."""
-    cmd = f"{QEMU} -m 4096 -smp 4 -machine q35,smm=on,accel=kvm:tcg -cpu max {extra}"
+    """The PC under test: 512 MB, the same disks, chip and firmware at every start."""
+    cmd = f"{QEMU} -m 512 -smp 4 -machine q35,smm=on,accel=kvm:tcg -cpu max {extra}"
     for n, disk in enumerate(disks):
         cmd += f" -drive if=none,id=d{n},format=raw,cache=unsafe,file={disk}"
         cmd += f" -device virtio-blk-pci,drive=d{n},bootindex={n + 1}"

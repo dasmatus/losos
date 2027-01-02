@@ -12,7 +12,7 @@ The daemon runs rootless, as a system user made only for it:
 
 | Account | Daemon user | Runs while |
 | --- | --- | --- |
-| `notshared` | `docker-notshared` | always |
+| `notshared` | `docker-notshared` | always on a box, never on an edge |
 | `shared` | `docker-shared` | the box shares its storage in a mesh |
 | `kindashared` | `docker-kindashared` | the box shares with its local gateways |
 | the mesh | `docker-mesh` | the box is in a mesh |
