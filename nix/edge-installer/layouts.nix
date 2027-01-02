@@ -41,9 +41,20 @@ let
       ];
     }).config.disko.devices;
 
+  # cryptsetup sizes a key's cost by the memory of the PC it formats on, up
+  # to 1 GB, and a gateway moved to less could not open its disk. The key
+  # file is 2048 random bytes, which a cost does nothing for, so it gets the
+  # cheapest kind, as systemd-cryptenroll gives the TPM's.
+  cheapKey.lvm_vg.persist-vg.lvs.persist.content.extraFormatArgs = [
+    "--pbkdf=pbkdf2"
+    "--pbkdf-force-iterations=1000"
+  ];
+
   script =
     bios: count:
-    (import disko { inherit lib; })._cliDestroyFormatMount { disko.devices = layout bios count; } pkgs;
+    (import disko { inherit lib; })._cliDestroyFormatMount {
+      disko.devices = lib.recursiveUpdate (layout bios count) cheapKey;
+    } pkgs;
 
   entry = bios: count: {
     name = "${if bios then "bios" else "uefi"}-${toString count}";

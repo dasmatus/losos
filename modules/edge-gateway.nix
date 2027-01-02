@@ -12,16 +12,15 @@
 #
 # Like the appliance, the gateway has no shell: no console login, no SSH, no
 # root password. Its screen shows where its web UI is (`<lan.url>/manage/`) and
-# the code that sets it up there (edge-gateway-screen.nix). Everything its owner does happens on that
-# page (edge/registrar/src/server/manage/gateway.rs): the owner's signed
+# the code that sets it up there (edge-gateway-screen.nix). Everything its
+# owner does happens on that page (edge/registrar/src/server/manage/gateway.rs): the owner's signed
 # settings, the hub, the secondary cluster, forgetting a box that left.
 #
 # `flake.nix` builds it two ways: `nixosConfigurations.edge-gateway` plus the
 # QCOW2 in nix/disk-images.nix (`nix build .#losos-disk-edge-qcow2`, attached
 # to every tagged release), and `nixosModules.edge` for an existing NixOS
-# machine, which imports this file and sets the one option. The option takes
-# that machine's logins away too: run the plain edge (`losos.edgeGateway.enable`)
-# on a machine that should keep them.
+# machine, which imports this file and sets the one option. That takes the
+# machine's logins away too: the plain edge (`losos.edgeGateway.enable`) keeps them.
 {
   config,
   lib,
@@ -41,9 +40,10 @@ let
 
 in
 {
-  # What tty1 shows instead of a login prompt.
-  imports = [ ./edge-gateway-screen.nix ];
-
+  imports = [
+    ./edge-gateway-screen.nix # what tty1 shows instead of a login prompt
+    ./edge-memory.nix
+  ];
   config = lib.mkIf cfg.enable {
     losos.edgeGateway = {
       enable = true;

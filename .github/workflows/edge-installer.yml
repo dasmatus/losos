@@ -34,6 +34,9 @@ on:
 
 permissions:
   contents: write
+  # A signed record of the workflow and commit that built each file.
+  id-token: write
+  attestations: write
 
 concurrency:
   group: edge-installer-${{ inputs.tag || github.ref }}
@@ -134,6 +137,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+      - uses: actions/attest@v4
+        if: ${{ !inputs.dry_run }}
+        with:
+          subject-path: out/${{ steps.stage.outputs.file }}
       - name: attach it to the tag's release
         if: ${{ !inputs.dry_run }}
         env:

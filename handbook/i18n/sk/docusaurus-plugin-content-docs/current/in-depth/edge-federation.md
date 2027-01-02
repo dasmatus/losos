@@ -401,6 +401,13 @@ registrara stále existuje.
 
 ## Dodanie: brána na vlastnom počítači {#delivery-the-gateway-on-a-machine-of-its-own}
 
+Brána aj jej inštalátor bežia s 512 MB pamäte. Brána má jediný Docker, ten
+pre mesh, kým zariadenie ich má viac, a pamäť, ktorú práve nič nepoužíva,
+komprimuje (`modules/edge-memory.nix`). `nix/tests/edge-memory.nix` to
+overuje s pripojeným zariadením, päťdesiatimi ľuďmi na jeho stránke a ôsmimi
+veľkými sťahovaniami. Virtuálne stroje, modely AI, Tor a I2P potrebujú pamäť
+navyše.
+
 Tri podoby, jedna konfigurácia:
 
 1. **Obraz VM**, `nix build .#losos-disk-edge-qcow2` (`nix run

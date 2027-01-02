@@ -153,6 +153,25 @@ nix run github:dasmatus/losos#losos-sign-iso -- verify --cert losos-secure-boot-
 Vergleiche den Fingerabdruck des Zertifikats mit dem in den Release Notes und
 mit `nix/keys/secure-boot-db.pem` im Repository. Alle drei sind dieselbe Datei.
 
+## Prüfen, wo eine Datei gebaut wurde \{#checking-where-a-file-was-built}
+
+GitHub signiert für jedes Programm, jede App und jedes Disk-Image in einem
+Release nach v1.1.0 einen Nachweis. Er nennt den Workflow und den Commit, aus
+dem die Datei gebaut wurde, und gilt damit auch für die Apps, die das
+LosOS-Zertifikat nicht signiert. Prüfe einen Download mit der
+[GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify losos-installer-<tag>.iso --repo dasmatus/losos --source-ref refs/tags/<tag>
+```
+
+Der Befehl schlägt fehl, wenn die Datei verändert wurde oder nicht von diesem
+Repository aus diesem Tag gebaut wurde. Eine Datei, die später von Hand neu
+gebaut wurde, nennt `refs/heads/main` statt des Tags. Die Container-Pakete
+haben denselben Nachweis: Setz dafür
+`oci://ghcr.io/dasmatus/losos-installer-iso:<tag>` an die Stelle des
+Dateinamens.
+
 ## Wo der Schlüssel liegt \{#where-the-key-lives}
 
 Der private Schlüssel kommt nie in einen Nix-Build oder auf eine Box. Der

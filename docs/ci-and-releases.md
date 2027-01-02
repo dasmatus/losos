@@ -271,6 +271,20 @@ conflict marker is left, nothing either side added was lost
 comment names the files OpenCode wrote, for the reviewer. The label
 `no-conflict-bot` makes it skip a pull request.
 
+`known-flaws.yml` looks each morning for known security flaws in what a box
+and an edge gateway run. It reads the packages from the two systems'
+derivations without building them, and the flaws of the last 119 days from the
+NVD. A flaw counts with a CVSS score of 7 or more, or once attacks with it have
+been seen. Each package with one gets an issue listing its flaws, their
+scores and the nixpkgs pull requests that name them or update the package. The
+issue is updated daily and closes when nothing is left. Only versions are
+compared, so read whether LosOS uses the part with the flaw. If it does not, or
+something already stops it, put the flaw and the reason in
+`nix/accepted-flaws.json`. Rust crates and npm packages are left to Dependabot,
+and downloaded container images are not checked.
+`bun .github/scripts/known-flaws/known-flaws.ts` prints the list without
+touching an issue.
+
 `opencode-issues.yml` has OpenCode fix issues. Every hour, and after
 `package-freshness.yml`, it takes up to two of these:
 
@@ -381,6 +395,18 @@ ahead of them, so CI catches up:
   the key is missing. For an older tag it applies
   `.github/release-fixes/<tag>/` first. *Run workflow* with `dry_run` only
   builds.
+
+Each of these jobs runs `actions/attest` on its file before attaching it, so
+GitHub holds a signed record of the workflow and commit that built it. The
+release job attests its media, the GHCR packages and the demo disk's container
+image in one step, and `publish-tool` attests what it pushes to GHCR. The job
+needs `id-token: write` and `attestations: write`. If the attestation fails,
+the file is not attached and the release stays a draft: re-run the job. A
+`dry_run` makes none. A new workflow that attaches a file to a release has to
+attest it too. Check a file with
+`gh attestation verify FILE --repo dasmatus/losos`. A build started by hand
+for an older tag names `main` and its commit, not the tag. The paths of the
+Nix cache have no attestation; Nix checks their own signatures.
 
 The release job:
 

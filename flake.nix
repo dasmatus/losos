@@ -4,11 +4,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-    # Both follow nixpkgs. They are pure Nix libraries — a module set and a
-    # partitioner — so they build nothing of their own and gain nothing from a
-    # separate cache, while an unfollowed input drags a second nixpkgs (and,
-    # via impermanence, a whole home-manager) into flake.lock to be fetched
-    # and evaluated for no benefit.
+    # Both follow nixpkgs. They are pure Nix libraries, a module set and a
+    # partitioner, so they gain nothing from a separate cache, while an
+    # unfollowed input drags a second nixpkgs (and, via impermanence, a whole
+    # home-manager) into flake.lock to be fetched and evaluated.
     impermanence.url = "github:nix-community/impermanence";
     impermanence.inputs.nixpkgs.follows = "nixpkgs";
     disko.url = "github:nix-community/disko";
@@ -723,7 +722,7 @@
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
-        losos-iso-install = import ./nix/tests/iso-install.nix { inherit pkgs self; };
+        inherit (import ./nix/tests/iso-installs.nix { inherit pkgs self; }) losos-iso-install losos-iso-install-medium;
         losos-tpm-unlock = import ./nix/tests/tpm.nix { inherit pkgs common; };
         # losos.tpm.tang: the TPM2 and a Tang server on the network, the
         # recovery code at the console without one.
@@ -750,6 +749,7 @@
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
         losos-edge-people = import ./nix/tests/edge-people.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
+        losos-edge-memory = import ./nix/tests/edge-memory.nix { inherit pkgs; };
         losos-edge-federation = import ./nix/tests/edge-federation.nix { inherit pkgs; };
         # Primary, secondary and tertiary links: two official edges, two
         # gateways in one secondary cluster, a box; failover, bans, the hold.

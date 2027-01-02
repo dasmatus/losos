@@ -19,6 +19,10 @@
   nix.settings.substituters = lib.mkForce [ ];
   system.installer.channel.enable = false;
 
+  # The medium runs from memory, and a small PC has little.
+  zramSwap.enable = true;
+  zramSwap.memoryPercent = 100;
+
   # NixOS's installer image starts an SSH server.
   services.openssh.enable = false;
 
