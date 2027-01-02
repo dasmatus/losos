@@ -317,9 +317,12 @@ anything.
 which GitHub blocks on public repositories until the owner allows it in
 the repository's Actions event policy (Settings, Actions, General).
 
-Runs on `main` are never cancelled by a newer push (`concurrency` in
-`ci.yml`), so every merge gets a finished run. Only a pull request's
-superseded runs are cancelled. The site's deploy (`handbook.yml`) keeps its
+A run on `main` that has started is never cancelled by a newer push
+(`concurrency` in `ci.yml`). Only one more can wait behind it, and a newer
+merge takes that place, so the merges made during a run are tested together
+by the next one. The merges in between show as cancelled. On a pull request a
+newer push cancels the run before it, and `merged-runs.yml` cancels what still
+runs once the pull request is closed. The site's deploy (`handbook.yml`) keeps its
 place in the queue the same way: a newer push waits behind it, and only the
 newest waiting push is kept.
 

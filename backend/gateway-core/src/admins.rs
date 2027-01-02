@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::refusal::Refusal;
+use home::Home;
+
+mod home;
 
 /// An authenticator app, and the step of the last code taken from it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +36,9 @@ struct Admin {
     factor: Option<Factor>,
     added_at: u64,
     added_by: String,
+    /// The box whose passkey signs them in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    home: Option<Home>,
 }
 
 /// Every admin, by name.
@@ -102,6 +108,7 @@ impl Admins {
             factor: None,
             added_at: now,
             added_by: by.to_string(),
+            home: None,
         };
         self.admins.insert(name.to_string(), admin);
         Ok(())
@@ -118,7 +125,7 @@ impl Admins {
     }
 
     /// A new password. With `forget_app` they set up an authenticator app
-    /// again at the next sign-in, for someone who lost their phone.
+    /// again at the next sign-in (a lost phone), and their box is unlinked.
     ///
     /// # Errors
     /// There is no such admin.
@@ -130,6 +137,7 @@ impl Admins {
         admin.hash = hash;
         if forget_app {
             admin.factor = None;
+            admin.home = None;
         }
         Ok(())
     }
@@ -177,6 +185,7 @@ impl Admins {
                 "secondFactor": admin.factor.is_some(),
                 "addedAt": admin.added_at,
                 "addedBy": admin.added_by,
+                "box": admin.home.as_ref().map(Home::id),
             })
         };
         self.admins.iter().map(row).collect()

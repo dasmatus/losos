@@ -995,6 +995,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Render deploys the demo edge from (`KEEP`).
   `failed-runs.yml` deletes, each day, unsuccessful workflow runs whose
   commit is no longer a branch tip or an open PR's head.
+  `merged-runs.yml` cancels the runs of a pull request that closes.
   `branch-update.yml` merges `main` (or the branch below, in a stack)
   into each open PR that is behind, once its checks have finished, with
   a subject the scrub keeps; it needs the `BRANCH_UPDATE_TOKEN` secret.

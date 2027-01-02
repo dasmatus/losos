@@ -1,0 +1,51 @@
+name: merged-runs
+
+on:
+  pull_request:
+    types: [closed]
+
+# ── What this is ────────────────────────────────────────────────────────────
+#
+# A pull request merged before its checks ended used to keep them running: on
+# 2 January 2027 the runs of nine merged ones held the runners for hours, and
+# main's own run waited for them. Once a pull request closes, its runs say
+# nothing that main's next run does not, so this cancels them.
+#
+# It happens twice. This workflow shares the concurrency group of ci.yml's run
+# for the same pull request, so GitHub cancels that one the moment this is
+# made, before any runner is free. The step below then cancels the rest
+# (CodeQL, handbook, webui latency) by the head commit. main's runs have
+# commits and a group of their own and are never touched.
+
+concurrency:
+  group: ci-refs/pull/${{ github.event.pull_request.number }}/merge
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  cancel:
+    name: "bot: stop a closed pull request's checks"
+    # A fork's pull request gets a token that cannot cancel.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: cancel the runs on its head commit
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${HEAD_SHA}&per_page=100" \
+            --jq ".workflow_runs[]
+              | select(.status != \"completed\" and .id != ${GITHUB_RUN_ID})
+              | select(.event == \"pull_request\" or .event == \"dynamic\")
+              | \"\(.id) \(.name)\"" >runs
+          while read -r id name; do
+            # A run that ended meanwhile answers 409.
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/cancel" >/dev/null \
+              && echo "cancelled ${name} (${id})" || echo "${name} (${id}) had ended"
+          done <runs

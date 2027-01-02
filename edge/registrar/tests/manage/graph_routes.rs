@@ -55,6 +55,7 @@ fn every_manage_route_is_a_field_or_kept() {
         include_str!("../../src/server/manage/people/rules.rs"),
         include_str!("../../src/server/manage/setup.rs"),
         include_str!("../../src/server/manage/sign_in.rs"),
+        include_str!("../../src/server/manage/through_box.rs"),
     ]
     .into_iter()
     .flat_map(served)

@@ -124,6 +124,35 @@ anderen Administrator ändern. Die Liste liegt auf dem Gateway in
 Sie gehört nur zu diesem Gateway: Die [Personen der Boxen](#people) sind eine
 eigene Liste.
 
+### Mit dem Passkey einer Box anmelden \{#passkey}
+
+Die Seite des Gateways läuft in deinem Netzwerk über einfaches http, und Browser
+bieten Passkeys nur über https an. Eine Box hat https und vielleicht schon deinen
+Passkey, deshalb lässt das Gateway die Box sagen, wer du bist.
+
+1. Melde dich am Gateway mit Name, Passwort und Code an.
+2. Drücke unter **Administratoren** auf den Namen einer Box mit **verwenden**, auf
+   der du ein Konto hast. Dein Konto dort braucht einen Passkey oder eine
+   Authenticator-App.
+3. Die Anmeldung der Box öffnet sich. Verwende deinen Passkey und drücke dann
+   **Weiter**.
+
+Danach hat das Anmeldeformular eine Schaltfläche **Deinen Passkey auf … verwenden**
+mit dem Namen dieser Box. Passwort und Code funktionieren weiterhin, etwa wenn die
+Box ausgeschaltet ist. **Nicht mehr verwenden** beendet die Verknüpfung, ebenso ein
+neues Passwort mit **Authenticator-App neu einrichten**.
+
+Das Gateway erfährt den Namen deines Kontos auf der Box und sonst nichts. Die Box
+antwortet nur dem Gateway, mit dem sie verbunden ist, und jede Antwort gilt einmal,
+höchstens zehn Minuten lang. Sie unterschreibt die Antwort mit dem Geheimnis, mit
+dem sie sich registriert hat. Nach einer neuen Registrierung musst du die Box also
+neu verknüpfen. Ein Administrator einer Box kann sich dort als jede Person anmelden.
+Verknüpfe deshalb nur eine Box, deren Administratoren auch das Gateway verwalten
+dürfen.
+
+Dein Browser muss im selben Netzwerk sein wie die Box, die er unter ihrem Namen mit
+`.local` öffnet.
+
 ## Einstellungen für alle Boxen
 
 ![Die Einstellungen, die ein Edge-Gateway für seine Boxen hält, in Gruppen nach den Seiten der Box.](@site/docs/img/edge-manage-settings-de.png)
@@ -157,6 +186,11 @@ Einige Optionen bleiben bei der Box, und die Seite zeigt sie nicht: woher Update
 kommen, die Verschlüsselung und die Dateien ihrer Schlüssel, ihr Anmeldedienst,
 ihre eigene Verbindung zum Gateway, Adressen von Diensten außerhalb und Ordner auf
 ihrer Platte.
+
+Solange die Boxen in keinem Mesh sind, bieten **Boxen** und **Einstellungen** an,
+mit allen auf einmal beizutreten. **Nicht jetzt** blendet das Angebot aus, bis
+sich eine weitere Box verbindet. Eine Box, die noch den Namen hat, mit dem alle
+anfangen, bekommt zuerst einen eigenen.
 
 ## Personen \{#people}
 

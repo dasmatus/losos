@@ -56,6 +56,7 @@ import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
 import machines from "./machines-all";
+import gatewayPasskey from "./gateway-passkey";
 import gatewaySetup from "./gateway-setup";
 import manage from "./manage";
 import menu from "./menu";
@@ -76,6 +77,7 @@ import pagesDesk from "./pages-desk";
 import palette from "./palette";
 import features from "./features";
 import managed from "./managed";
+import meshSteps from "./mesh-steps";
 import panes from "./panes";
 import pictures from "./pictures";
 import agents from "./agents";
@@ -116,6 +118,7 @@ export const MESSAGES = {
   ...sheets,
   ...features,
   ...managed,
+  ...meshSteps,
   ...panes, ...featureGroups,
   ...inference,
   ...widgets,
@@ -161,6 +164,7 @@ export const MESSAGES = {
   ...pagesDesk,
   ...palette,
   ...pins, ...calls, ...incomingCalls,
+  ...gatewayPasskey,
   ...gatewaySetup,
   ...manage,
   ...chat,

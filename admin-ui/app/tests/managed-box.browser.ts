@@ -50,7 +50,7 @@ await check('their controls are locked, all but the options that stay the box\'s
 
 await check('every greyed switch says who sets it, and links to that switch there', async () => {
   const pages: [string, string[]][] = [
-    ['/settings/mesh', ['cluster.enable', 'cluster.shareCompute', 'sharingLocally']],
+    ['/settings/mesh', ['cluster.shareCompute', 'sharingLocally']],
     ['/settings/security', ['hardening.usbguard', 'hardening.malloc', 'hardening.nosmt']],
     ['/settings/hardware', ['gpu.enable']],
     ['/settings/features', []],

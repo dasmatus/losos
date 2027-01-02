@@ -15,6 +15,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::staff::{Staff, System};
+use super::through_box::ThroughBox;
 use super::{off, unix_now, AppState};
 use crate::action::Action;
 
@@ -39,16 +40,22 @@ impl SignIn {
             .route("/manage/api/sign-in", get(Self::form).post(Self::password))
             .route("/manage/api/sign-in/code", post(Self::code))
             .route("/manage/api/session", delete(Self::leave))
+            .merge(ThroughBox::routes())
     }
 
     /// `GET`: whether there are admins to sign in as, and whether the first
-    /// one is still to be made (`super::setup`).
+    /// one is still to be made (`super::setup`), and the boxes one of them
+    /// can sign in through (`super::through_box`).
     async fn form(State(st): State<AppState>) -> Response {
         let Some(manage) = st.manage.clone() else {
             return off();
         };
-        let named = !manage.staff.admins().lock().await.is_empty();
-        Json(json!({ "named": named, "setup": manage.staff.first().waits() })).into_response()
+        let admins = manage.staff.admins().lock().await;
+        let boxes = ThroughBox::rows(&st, &manage, admins.homes().into_iter());
+        let named = !admins.is_empty();
+        drop(admins);
+        let setup = manage.staff.first().waits();
+        Json(json!({ "named": named, "setup": setup, "boxes": boxes })).into_response()
     }
 
     async fn password(State(st): State<AppState>, Json(asked): Json<Password>) -> Response {

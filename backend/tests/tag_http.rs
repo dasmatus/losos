@@ -6,18 +6,22 @@
 use assert_fs::TempDir;
 use std::fmt::Write as _;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+#[path = "plugins/held_port.rs"]
+mod held_port;
 #[path = "tag_http/voice_ask.rs"]
 mod voice_ask;
+
+use held_port::HeldPort;
 
 const BOOT_TIMEOUT: Duration = Duration::from_secs(20);
 
 struct Daemon {
     child: Child,
-    port: u16,
+    port: HeldPort,
     _dir: TempDir,
     token_file: std::path::PathBuf,
 }
@@ -27,11 +31,6 @@ impl Drop for Daemon {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
-}
-
-fn free_port() -> u16 {
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    probe.local_addr().unwrap().port()
 }
 
 impl Daemon {
@@ -44,13 +43,13 @@ impl Daemon {
             r#"{"users": {"jan": {"displayname": "Jan", "password": "$argon2id$x", "groups": []}}}"#,
         )
         .unwrap();
-        let port = free_port();
+        let port = HeldPort::new();
         let child = Command::new(env!("CARGO_BIN_EXE_lososd"))
             .env("LOSOS_NO_DBUS", "1")
             .env("LOSOS_STATE_DIR", dir.path().join("state"))
             .env("LOSOS_OVERRIDES", dir.path().join("overrides.nix"))
             .env("LOSOS_ADMIN_TOKEN_FILE", &token_file)
-            .env("LOSOS_ADMIN_PORT", port.to_string())
+            .env("LOSOS_ADMIN_PORT", port.number().to_string())
             .env("LOSOS_PEOPLE_DIR", dir.path())
             .env("LOSOS_PEOPLE_FILE", dir.path().join("users.yml"))
             .env("LOSOS_IDENTITY", "losos-login")
@@ -82,7 +81,7 @@ impl Daemon {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        panic!("lososd never answered on 127.0.0.1:{}", self.port);
+        panic!("lososd never answered on 127.0.0.1:{}", self.port.number());
     }
 
     fn token(&self) -> String {
@@ -107,7 +106,7 @@ impl Daemon {
         let body = body.unwrap_or_default();
         let _ = write!(request, "Content-Length: {}\r\n\r\n", body.len());
         request.push_str(body);
-        let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
+        let mut socket = TcpStream::connect(("127.0.0.1", self.port.number())).ok()?;
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
@@ -138,7 +137,7 @@ impl Daemon {
             "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         );
-        let mut socket = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        let mut socket = TcpStream::connect(("127.0.0.1", self.port.number())).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();

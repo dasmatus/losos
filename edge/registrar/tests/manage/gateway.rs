@@ -14,6 +14,8 @@ mod people;
 mod phone;
 #[path = "setup.rs"]
 mod setup;
+#[path = "through_box.rs"]
+mod through_box;
 
 use super::common::{self, Edge};
 use super::{get, key};

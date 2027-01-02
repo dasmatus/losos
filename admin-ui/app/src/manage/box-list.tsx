@@ -7,6 +7,7 @@ import { Group, PaneHeader, PaneSection, StackRow } from "@/screens/settings/row
 import { StatisticsWidget } from "@/statistics/widget";
 import { Alert as AlertIcon } from "@keyline-icons/react";
 import { BoxRow, type Listed } from "./box-row";
+import { MeshOffer } from "./fleet/mesh-offer";
 import { GatewaySection } from "./gateway";
 import { boxesRead, edgeStatistics, type BoxesState } from "./reads";
 
@@ -35,6 +36,7 @@ export function BoxList() {
       </PaneSection>
       <GatewaySection />
       <PaneHeader title={t("manage.boxes.title")} summary={t("manage.boxes.summary")} />
+      <MeshOffer />
       <PaneSection>
         <Group>
           {state.kind === "failed" && (

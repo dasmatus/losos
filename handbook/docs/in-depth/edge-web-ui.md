@@ -114,6 +114,32 @@ every other administrator. The list is in `/var/lib/losos-registrar/admins.json`
 on the gateway, with the passwords as argon2id hashes. It belongs to this
 gateway alone: the [people of the boxes](#people) are a separate list.
 
+### Sign in with the passkey you have on a box \{#passkey}
+
+The gateway's page is plain http on your network, and browsers offer passkeys on
+https only. A box has https and may have your passkey already, so the gateway lets
+the box say who you are.
+
+1. Sign in to the gateway with your name, password and code.
+2. Under **Administrators**, press **Use** with the name of a box you have an
+   account on. Your account there needs a passkey or an authenticator app.
+3. The box's own sign-in opens. Use your passkey, then press **Continue**.
+
+After that the sign-in form has the button **Use your passkey on** with the name
+of that box. Your password and code keep working too, for when the box is
+switched off. **Stop using it** ends the link, and so does a new password with
+**Set up the authenticator app again**.
+
+The gateway learns your account's name on the box and nothing else. The box
+answers only the gateway it joined, and each answer works once, within ten
+minutes. It signs the answer with the secret it enrolled with, so a box that is
+enrolled again has to be linked again. An administrator of a box can sign in
+there as anyone on it, so link only a box whose administrators may also run the
+gateway.
+
+Your browser must be on the same network as the box, which it opens by its
+`.local` name.
+
 ## Settings for all boxes
 
 ![The settings an edge gateway keeps for its boxes, in groups named after the box's own pages.](../img/edge-manage-settings.png)
@@ -143,6 +169,10 @@ Some options stay with the box, and the page does not show them: where updates
 come from, encryption and the files of its keys, its sign-in service, its own
 connection to the gateway, addresses of outside services, and folders on its
 disk.
+
+While the boxes are not in a mesh, **Boxes** and **Settings** offer to join it
+with all of them at once. **Not now** hides the offer until another box connects.
+A box that still has the name all boxes start with gets its own name first.
 
 ## People
 

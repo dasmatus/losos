@@ -71,6 +71,7 @@ mod setup;
 mod sign_in;
 mod staff;
 mod statistics;
+mod through_box;
 use crate::opts::ManageOpts;
 use crate::stats::Ring;
 use box_call::{Answer, ManagedBox};
@@ -99,9 +100,8 @@ pub(crate) struct Manage {
     key: String,
     graph: losos_graph::Schema,
     ui: Option<PathBuf>,
-    /// Box id to when it last said on a heartbeat that it joined this edge. Live state only, like the relay passes: every box
-    /// repeats it on each heartbeat, and a box that stops saying it drops
-    /// off within one heartbeat TTL.
+    /// Box id to when a heartbeat last said it joined this edge. Live state
+    /// only: a box that stops saying it drops off within one heartbeat TTL.
     managed: std::sync::Mutex<HashMap<String, Instant>>,
     relays: Semaphore,
     http: reqwest::Client,
