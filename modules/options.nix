@@ -551,7 +551,7 @@ in
       description = ''
         Extra Nix substituters, added to the appliance *and* to the installer
         medium. The local `http://127.0.0.1:8787` service pulls signed
-        per-store-path artifacts from GHCR with `oras`. `trustedPublicKeys`
+        per-store-path artifacts from GHCR with `aria2c`. `trustedPublicKeys`
         carries the key used to sign those paths. Set this to `[ ]` to use
         cache.nixos.org alone.
 

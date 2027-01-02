@@ -604,8 +604,9 @@ pushes it to GHCR as the OCI artifact
 `ghcr.io/dasmatus/losos/images:<channel>-x86_64`, one layer per file:
 `losos-registrar`, `losos` (the terminal client, `.#losos-static`, built
 the same way by the `tui` job), its `install.mjs` (the bundle CI builds from
-`admin-ui/tui/install.ts` with `bun build --target=node`), and `SHA256SUMS`
-over all three. That is the layout the proxy's
+`admin-ui/tui/install.ts` with `bun build --target=node`), `aria2c`
+(`.#aria2-static`), which the Bash demo scripts in `nix/demo` fetch on a
+machine without one, and `SHA256SUMS` over all four. That is the layout the proxy's
 `/updates/<channel>/<arch>/<file>` route serves. It picks the layer whose
 title is the file name and redirects to GHCR's storage, except `SHA256SUMS`,
 which it serves inline. LosOS Desktop's sysupdate reads the same route. The
@@ -613,11 +614,9 @@ channel is `main` for a push to main, the tag for a release (which also moves
 `stable`), and a cleaned-up branch name for a manual run elsewhere. Pull
 requests never publish.
 
-```sh
-oras pull ghcr.io/dasmatus/losos/images:main-x86_64 && sha256sum -c --ignore-missing SHA256SUMS && chmod +x losos-registrar
-```
-
-That needs no sign-in and no proxy. The job's step summary carries the
+[The runbook for gateway operators](./provisioning/edge-identity/README.md#getting-the-tool)
+has the commands that fetch it with aria2.
+They need no sign-in and no proxy. The job's step summary carries the
 artifact reference, the URL and the sum.
 
 `cli-release.yml` puts the terminal client on each tag's GitHub release:

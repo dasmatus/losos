@@ -3,6 +3,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${CONFIG:-$SCRIPT_DIR/config.json}"
 source "$SCRIPT_DIR/stage2-lib.sh"
+source "$SCRIPT_DIR/stage2-fetch.sh"
 source "$SCRIPT_DIR/stage2-images.sh"
 source "$SCRIPT_DIR/stage2-vm.sh"
 
