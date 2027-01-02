@@ -26,6 +26,12 @@ skomprimovaný balík, NAR. CI každú cestu pred zverejnením podpíše. Nix
 kontroluje podpis kľúčom, ktorý už má, takže žiadny server po ceste nemôže
 balík zmeniť bez toho, aby ho Nix odmietol.
 
+Niektoré programy treba až vtedy, keď zapnete nejaké nastavenie, napríklad
+programy pre úložisko po zapnutí siete mesh. CI zverejňuje aj tie: zostaví
+LosOS so všetkými prepínačmi zapnutými a potom sa cache opýta na každý program.
+Verzia, ktorej nejaký program chýba, sa nedostane do týždenného ani iného
+kanála, takže zapnutie prepínača znamená len sťahovanie.
+
 ## Čo sa stane, keď sa Nix opýta {#what-happens-when-nix-asks}
 
 1. Nix sa najprv opýta `cache.nixos.org`. Cache LosOS sa pýta len na to, čo
