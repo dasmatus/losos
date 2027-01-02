@@ -17,6 +17,13 @@ verleihen und dafür bezahlt zu werden eine einzige Entscheidung ist. Der
 Schalter funktioniert, ob die Edge dieser Box den Marktplatz anbietet oder
 nicht.
 
+Auf einer Box, die einem [Edge-Gateway](/in-depth/edge-web-ui.md) beigetreten ist,
+liegen diese Schalter auf dem Gateway, je einer für alle seine Boxen. Der Bereich
+Mesh zeigt dann drei Schritte: mit dem Gateway verbunden, dem Mesh beitreten und
+die Box verleihen, während du schläfst. Der nächste Schritt hat eine
+Schaltfläche, die seinen Schalter auf dem Gateway öffnet. Der Rest des Bereichs
+steht unter **Details**.
+
 ## Docker-Swarm-Mesh {#docker-swarm-mesh}
 
 Jede Box betreibt rootless Docker pro Konto (`notshared`, `shared`,

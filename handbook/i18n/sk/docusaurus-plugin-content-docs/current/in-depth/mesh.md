@@ -16,6 +16,12 @@ výkon. Tretí prepínač, zdieľanie disku tohto zariadenia, je na paneli
 rozhodnutie. Prepínač funguje bez ohľadu na to, či edge tomuto zariadeniu trh
 ponúka.
 
+Na zariadení pripojenom k [edge gateway](/in-depth/edge-web-ui.md) sú tieto
+prepínače na edge gateway, jeden pre všetky jeho zariadenia. Panel Mesh potom
+ukazuje tri kroky: pripojené k edge gateway, pripojiť do meshu a požičiavať
+zariadenie, kým spíte. Krok, ktorý je na rade, má tlačidlo, ktoré otvorí jeho
+prepínač na edge gateway. Zvyšok panela je pod **Podrobnosti**.
+
 ## Sieť Docker Swarm {#docker-swarm-mesh}
 
 Každé zariadenie prevádzkuje rootless Docker pre každý účet (`notshared`,

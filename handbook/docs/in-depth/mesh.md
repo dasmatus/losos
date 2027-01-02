@@ -15,6 +15,12 @@ third switch, sharing this box's disk, is on the [Market](market.md) pane,
 because lending disk and being paid for it are one decision. The switch works
 whether or not the edge offers the market to this box.
 
+On a box that joined an [edge gateway](edge-web-ui.md), these switches are on the
+gateway, one for all its boxes. The Mesh pane then shows three steps: connected
+to the gateway, join the mesh, and lend the box while you sleep. The step to do
+next has a button that opens its switch on the gateway. The rest of the pane is
+under **Details**.
+
 ## Docker Swarm mesh {#docker-swarm-mesh}
 
 Each box runs rootless Docker per account (`notshared`, `shared`,

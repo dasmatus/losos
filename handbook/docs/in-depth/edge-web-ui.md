@@ -144,6 +144,10 @@ come from, encryption and the files of its keys, its sign-in service, its own
 connection to the gateway, addresses of outside services, and folders on its
 disk.
 
+While the boxes are not in a mesh, **Boxes** and **Settings** offer to join it
+with all of them at once. **Not now** hides the offer until another box connects.
+A box that still has the name all boxes start with gets its own name first.
+
 ## People
 
 **People** holds the people who may sign in to the boxes, and the rules for
