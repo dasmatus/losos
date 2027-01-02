@@ -967,6 +967,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`backend/src/t3code_edge.rs`, `/api/t3code/edge`): no plugin gets the box's
   token. `nix/tests/t3code.nix` boots a box with a stand-in guest,
   `nix/tests/t3code-edge.nix` an edge and two boxes.
+- "Only show in" (`nix/only-show-in.nix`, `modules/only-show-in.nix`,
+  `admin-ui/app/src/lib/only-show-in.ts`): a feature whose code lands before
+  its release names it, and its settings, switch and pages wait until
+  `nix/version.nix` reaches it (`docs/development.md`). lososd's routes do
+  not wait.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.

@@ -5,6 +5,8 @@ declare module "losos:build" {
   /* The public path the page is built for: "/" on the box, "/calls/guest/"
    * for the guest call page. */
   export const BASE: string;
+  /* The release the page is built as, such as "v1.1.0" (nix/version.nix). */
+  export const RELEASE: string;
 }
 
 /* A file imported for its URL: copied into assets/ under a hashed name. */
