@@ -10,14 +10,18 @@
 use assert_fs::TempDir;
 use std::fmt::Write as _;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 #[path = "admin_api/audit.rs"]
 mod audit;
+#[path = "plugins/held_port.rs"]
+mod held_port;
 #[path = "admin_api/throttled.rs"]
 mod throttled;
+
+use held_port::HeldPort;
 
 /// How long to wait for the daemon to answer on `/api/health`.
 const BOOT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -26,6 +30,7 @@ const BOOT_TIMEOUT: Duration = Duration::from_secs(20);
 struct Daemon {
     child: Child,
     port: u16,
+    _held: HeldPort,
     /// Held only so the daemon's throwaway directory outlives it.
     _dir: TempDir,
     token_file: std::path::PathBuf,
@@ -38,13 +43,6 @@ impl Drop for Daemon {
     }
 }
 
-/// A loopback port nothing is listening on. Racy in principle; the window
-/// between the probe closing and `lososd` binding is microseconds.
-fn free_port() -> u16 {
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    probe.local_addr().unwrap().port()
-}
-
 impl Daemon {
     /// Start `lososd` against a throwaway directory, with `token_file_seed`
     /// written to the token file first when given.
@@ -54,7 +52,8 @@ impl Daemon {
         if let Some(seed) = token_file_seed {
             std::fs::write(&token_file, seed).unwrap();
         }
-        let port = free_port();
+        let held = HeldPort::new();
+        let port = held.number();
 
         let child = Command::new(env!("CARGO_BIN_EXE_lososd"))
             // No system bus in the test environment, and none needed: this is
@@ -76,6 +75,7 @@ impl Daemon {
         let daemon = Daemon {
             child,
             port,
+            _held: held,
             _dir: dir,
             token_file,
         };

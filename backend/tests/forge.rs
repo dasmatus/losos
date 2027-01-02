@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 
 #[path = "forge/accounts.rs"]
 mod accounts;
+#[path = "plugins/held_port.rs"]
+mod held_port;
 #[path = "forge/review.rs"]
 mod review;
 #[path = "forge/review_merges.rs"]
@@ -28,11 +30,13 @@ mod tracker_work;
 
 mod repos_graph;
 use accounts::{owner_token, person_token};
+use held_port::HeldPort;
 use repos_graph::Question;
 
 struct Server {
     child: Child,
     port: u16,
+    _held: HeldPort,
     state: PathBuf,
     admin: String,
 }
@@ -44,22 +48,14 @@ impl Drop for Server {
     }
 }
 
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
-/// Start `losos-repos` on a free port. The tests run in parallel, so another
-/// test's server can take the port between `free_port` and the bind: ours
-/// then exits, the port still answers, and it is someone else's. A server
-/// that is gone once the port answers is started again on another port.
+/// Start `losos-repos` on a port no other test here is given. A program
+/// outside the tests can still take it first: our server then exits, and it
+/// is started again on another port.
 fn start(dir: &Path, extra: &[&str]) -> Server {
     let state = dir.join("state");
     for _ in 0..5 {
-        let port = free_port();
+        let held = HeldPort::new();
+        let port = held.number();
         let mut child = Command::new(env!("CARGO_BIN_EXE_losos-repos"))
             .args(["serve", "--state-dir"])
             .arg(&state)
@@ -86,6 +82,7 @@ fn start(dir: &Path, extra: &[&str]) -> Server {
         return Server {
             child,
             port,
+            _held: held,
             state,
             admin: admin.trim().to_string(),
         };
