@@ -382,6 +382,18 @@ ahead of them, so CI catches up:
   `.github/release-fixes/<tag>/` first. *Run workflow* with `dry_run` only
   builds.
 
+Each of these jobs runs `actions/attest` on its file before attaching it, so
+GitHub holds a signed record of the workflow and commit that built it. The
+release job attests its media, the GHCR packages and the demo disk's container
+image in one step, and `publish-tool` attests what it pushes to GHCR. The job
+needs `id-token: write` and `attestations: write`. If the attestation fails,
+the file is not attached and the release stays a draft: re-run the job. A
+`dry_run` makes none. A new workflow that attaches a file to a release has to
+attest it too. Check a file with
+`gh attestation verify FILE --repo dasmatus/losos`. A build started by hand
+for an older tag names `main` and its commit, not the tag. The paths of the
+Nix cache have no attestation; Nix checks their own signatures.
+
 The release job:
 
 1. writes the tag into the version files, then builds the installer ISO

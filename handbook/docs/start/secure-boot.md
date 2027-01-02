@@ -144,6 +144,23 @@ Compare the certificate's fingerprint with the one in the release notes,
 and with `nix/keys/secure-boot-db.pem` in the repository. All three are the same
 file.
 
+## Checking where a file was built
+
+GitHub signs a record for every program, app and disk image in a release after
+v1.1.0. It names the workflow and the commit that built the file, so it also
+covers the apps, which the LosOS certificate does not sign. Check a download
+with the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify losos-installer-<tag>.iso --repo dasmatus/losos --source-ref refs/tags/<tag>
+```
+
+The command fails if the file was changed, or was not built by this
+repository from that tag. A file that was built again later, by hand, names
+`refs/heads/main` instead of the tag. The container packages have the same
+record: use `oci://ghcr.io/dasmatus/losos-installer-iso:<tag>` in place of the
+file name.
+
 ## Where the key is kept \{#where-the-key-lives}
 
 The private key never enters a Nix build or a box. The owner makes it once, on

@@ -147,6 +147,22 @@ nix run github:dasmatus/losos#losos-sign-iso -- verify --cert losos-secure-boot-
 Odtlačok certifikátu porovnajte s tým v poznámkach k vydaniu a s
 `nix/keys/secure-boot-db.pem` v repozitári. Všetky tri sú ten istý súbor.
 
+## Overenie, kde bol súbor zostavený \{#checking-where-a-file-was-built}
+
+GitHub podpisuje záznam ku každému programu, aplikácii a obrazu disku vo
+vydaniach po v1.1.0. Uvádza workflow a commit, z ktorého bol súbor zostavený,
+takže platí aj pre aplikácie, ktoré certifikát LosOS nepodpisuje. Stiahnutý
+súbor overíte pomocou [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify losos-installer-<tag>.iso --repo dasmatus/losos --source-ref refs/tags/<tag>
+```
+
+Príkaz zlyhá, ak bol súbor zmenený alebo ak ho nezostavil tento repozitár
+z daného tagu. Súbor, ktorý bol neskôr ručne zostavený znova, uvádza namiesto
+tagu `refs/heads/main`. Kontajnerové balíky majú rovnaký záznam: namiesto
+názvu súboru použite `oci://ghcr.io/dasmatus/losos-installer-iso:<tag>`.
+
 ## Kde je kľúč \{#where-the-key-lives}
 
 Súkromný kľúč sa nikdy nedostane do zostavenia Nix ani na zariadenie. Vlastník

@@ -34,6 +34,9 @@ on:
 
 permissions:
   contents: write
+  # A signed record of the workflow and commit that built each file.
+  id-token: write
+  attestations: write
 
 concurrency:
   group: cli-release-${{ inputs.tag || github.ref }}
@@ -132,6 +135,10 @@ jobs:
           path: out
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/attest@v4
+        if: ${{ !inputs.dry_run }}
+        with:
+          subject-path: out/${{ steps.stage.outputs.file }}
       - name: attach it to the tag's release
         if: ${{ !inputs.dry_run }}
         env:
