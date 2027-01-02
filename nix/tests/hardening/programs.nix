@@ -1,7 +1,22 @@
-# The two programs nix/tests/hardening/surface.py runs on both nodes.
-{ pkgs, ... }:
+# The programs nix/tests/hardening/surface.py runs: two on both nodes, and on
+# `plain` a setuid one that prints the environment it was handed.
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 
 {
+  security.wrappers = lib.mkIf (!config.losos.hardening.enable) {
+    show-environment = {
+      setuid = true;
+      owner = "root";
+      group = "root";
+      source = "${pkgs.coreutils}/bin/env";
+    };
+  };
+
   environment.systemPackages = [
     pkgs.libcap
     (pkgs.writeShellScriptBin "hello-32" "exec ${pkgs.pkgsi686Linux.hello}/bin/hello")
