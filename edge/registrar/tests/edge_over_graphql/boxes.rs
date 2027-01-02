@@ -39,6 +39,7 @@ pub(crate) fn announce_opts(dir: &TempDir, base: &str) -> AnnounceOpts {
         .idle_load_threshold(0.25)
         .relay_pass_file(None)
         .managed_file(None)
+        .answer_file(None)
         .llm_lend_file(None)
         .hidden_file(None)
         .tls_ready_file(None)

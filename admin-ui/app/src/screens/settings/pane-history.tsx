@@ -1,7 +1,6 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import { KeylineIcon } from "@/lib/icon";
-
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +25,8 @@ import type { MessageKey } from "@/lib/i18n";
 import { nixUnquote } from "@/lib/option-value";
 import { pageRead, usePageRead } from "./box-read";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
-import { SelectRow, slotFor } from "./site-settings";
+import { SelectRow } from "./select-row";
+import { slotFor } from "./site-settings";
 import type { SettingsForm } from "./use-settings-form";
 import { Alert as AlertIcon } from "@keyline-icons/react";
 

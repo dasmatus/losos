@@ -54,7 +54,10 @@ async fn a_box_comes_beats_and_leaves() {
     assert_eq!(matt.same("/register", stolen).await.0, 409);
 
     let beat = json!({ "idle": true, "load": 10, "llm_mib": 0, "managed": false });
-    assert_eq!(matt.same("/heartbeat", beat).await, (204, json!("")));
+    assert_eq!(
+        matt.same("/heartbeat", beat).await,
+        (200, json!({ "manages": false }))
+    );
     assert_eq!(matt.same("/deregister", json!({})).await.0, 204);
     assert_eq!(matt.same("/heartbeat", json!({})).await.0, 404);
     edge.shutdown().await;

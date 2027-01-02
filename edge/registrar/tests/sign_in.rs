@@ -135,7 +135,7 @@ async fn the_page_leads_on_to_the_box() {
 #[tokio::test]
 async fn an_edge_without_it_asks_for_nothing() {
     let edge = edge(None).await;
-    assert_eq!(beat(&edge, "home", &["anna"]).await.0, 204);
+    assert_eq!(beat(&edge, "home", &["anna"]).await.0, 200);
     assert_eq!(
         edge.post("/sign-in/find", json!({ "name": "anna" }))
             .await

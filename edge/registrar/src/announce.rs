@@ -15,6 +15,7 @@ use tracing::warn;
 use crate::action::Action;
 use crate::opts::AnnounceOpts;
 
+mod answer;
 mod client;
 mod dial;
 mod requests;
@@ -108,7 +109,7 @@ pub async fn run(opts: AnnounceOpts) -> Result<()> {
         } else {
             jitter(backoff)
         };
-        tokio::time::sleep(sleep).await;
+        announcer.rest(sleep).await;
         if !healthy {
             backoff = (backoff * 2).min(BACKOFF_MAX);
         }

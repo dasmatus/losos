@@ -1427,9 +1427,9 @@ await check('every settings toggle is a React Aria Switch, named by its row and 
         inSlot: el.closest('[data-slot="switch"]') !== null,
         inField: el.closest('[data-slot="field"][data-orientation="horizontal"]') !== null,
         label: document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.getAttribute('data-slot') ?? null,
-        description: el.getAttribute('aria-describedby')
-          ? document.getElementById(el.getAttribute('aria-describedby')!)?.getAttribute('data-slot') ?? 'dangling'
-          : null,
+        // The line under the title, and the reason of a greyed one.
+        described: (el.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id !== '').map((id) => document.getElementById(id))
+          .every((line) => line !== null && (line.dataset.slot === 'field-description' || line.dataset.why !== undefined)),
       })),
     );
     for (const shape of shapes) {
@@ -1438,7 +1438,7 @@ await check('every settings toggle is a React Aria Switch, named by its row and 
         { tag: 'INPUT', type: 'checkbox', inSlot: true, inField: true, label: 'field-label' },
         `${path}: ${JSON.stringify(shape)}`,
       );
-      assert.ok(shape.description === null || shape.description === 'field-description', `${path}: ${JSON.stringify(shape)}`);
+      assert.ok(shape.described, `${path}: ${JSON.stringify(shape)}`);
     }
     if (names !== null) {
       for (const name of names) {
@@ -1504,13 +1504,13 @@ await check('a switch flips from its label, from Space and from its track, and a
   assert.ok(await lend.isDisabled(), 'lending is offered without the mesh');
   const field = mesh.page.locator('[data-slot="field"]').filter({ has: lend });
   assert.equal(await field.getAttribute('data-disabled'), 'true', 'the lend row does not read as disabled');
-  assert.match(await field.locator('[data-slot="field-description"]').textContent(), /Join the mesh first/);
+  assert.match(await field.locator('[data-why]').textContent(), /Join the mesh first/);
   // React Aria's input is visually hidden under its <label>; a pointer lands on the track.
   const join = mesh.page.getByRole('switch', { name: 'Join the mesh' });
   await mesh.page.locator('[data-slot="switch"]').filter({ has: join }).click();
   assert.equal(await join.isChecked(), true, 'clicking the track did not join');
   assert.ok(await lend.isEnabled(), 'joining did not free the lend switch');
-  assert.equal(await field.locator('[data-slot="field-description"]').count(), 0, 'the "join first" line stayed');
+  assert.equal(await field.locator('[data-why]').count(), 0, 'the "join first" line stayed');
   assert.deepEqual([...errors, ...mesh.errors], []);
   await mesh.page.close();
 });
@@ -2440,8 +2440,8 @@ await check('the info button opens a gateway\'s address, version and latency, an
   await detail.waitFor();
   assert.match(await detail.innerText(), /http:\/\/garage\.local:8443/);
   assert.match(await detail.innerText(), /48 ms/);
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
-  await page.locator('[data-toast]').filter({ hasText: /Connected to garage/ }).waitFor({ timeout: 5000 });
+  await detail.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.locator('[data-toast]').filter({ hasText: /Connecting to garage/ }).waitFor({ timeout: 5000 });
   assert.deepEqual(posts, [{ url: 'http://garage.local:8443' }]);
   assert.deepEqual(errors, []);
   await page.close();

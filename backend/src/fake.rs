@@ -16,6 +16,7 @@ use crate::overrides::Overrides;
 
 mod commits;
 mod fresh;
+mod gateway;
 mod history;
 mod quirk;
 mod sources;
@@ -111,6 +112,8 @@ pub struct FakeLosos {
     quirks: std::collections::BTreeSet<Quirk>,
     /// The registrar URL the owner last connected to (`POST /api/edge/path`).
     preferred_url: Option<String>,
+    /// What the edge in use said to this box last, without its address.
+    edge_said: &'static str,
     /// How often the status was asked for: the gate must read it on every
     /// turn-on, and a read-only command must not.
     edge_asked: usize,
@@ -346,32 +349,11 @@ impl Losos for FakeLosos {
     }
 
     fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
-        if let Some(u) = url {
-            let (preferred, cluster) = {
-                let edge = crate::edge::Reach::connect(&self.edge, u)?;
-                let cluster = (edge.tier() == crate::edge::Tier::Secondary)
-                    .then(|| crate::edge::cluster_key(edge));
-                (edge.url().clone(), cluster)
-            };
-            let member_of = cluster.or_else(|| self.edge.cluster().clone());
-            self.preferred_url = Some(preferred);
-            self.edge.route(
-                &crate::edge::PathRule::default()
-                    .with_member_of(member_of.as_deref())
-                    .with_current(Some(u))
-                    .with_seed("box"),
-            );
-        } else {
-            self.preferred_url = None;
-            let member_of = self.edge.cluster().clone();
-            self.edge.route(
-                &crate::edge::PathRule::default()
-                    .with_member_of(member_of.as_deref())
-                    .with_current(None)
-                    .with_seed("box"),
-            );
-        }
-        Ok(self.edge.clone())
+        self.connect_edge(url)
+    }
+
+    fn edge_answer(&self) -> Option<crate::edge::EdgeAnswer> {
+        self.gateway_answer()
     }
 
     fn edge_preferred(&self) -> Option<String> {

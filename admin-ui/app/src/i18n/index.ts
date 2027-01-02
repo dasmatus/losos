@@ -74,6 +74,7 @@ import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
+import features from "./features";
 import managed from "./managed";
 import panes from "./panes";
 import pictures from "./pictures";
@@ -113,6 +114,7 @@ export const MESSAGES = {
   ...wizard, ...wizardPage,
   ...settings,
   ...sheets,
+  ...features,
   ...managed,
   ...panes, ...featureGroups,
   ...inference,

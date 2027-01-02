@@ -1,12 +1,13 @@
 import * as React from "react";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { nixString, type OptionDoc } from "@/lib/api";
+import { type OptionDoc } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { heldByGateway } from "@/lib/managed";
-import { nixUnquote, toLiteral } from "@/lib/option-value";
+import { toLiteral } from "@/lib/option-value";
+import { heldWhy } from "./held-link";
 import { NumberRow } from "./number-row";
-import { Group, GroupCaption, PaneSection, Row, RowText, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
+import { SelectRow } from "./select-row";
 import type { SettingsForm } from "./use-settings-form";
 
 /* The box-wide settings of LosOS Cloud and LosOS Repos, on the Apps pane,
@@ -40,6 +41,8 @@ export interface Slot {
   /** The literal in force: the draft's line, else the default's. */
   raw: string | null;
   disabled: boolean;
+  /** Whether the gateway this box joined sets it. */
+  held: boolean;
   problem: string | null;
   set: (next: string | null) => void;
 }
@@ -59,6 +62,7 @@ export function slotFor(form: SiteForm, name: string): Slot | null {
     option,
     raw: form.extra[name] ?? defaultRaw,
     disabled: form.locked || !form.ready || heldByGateway(form, option),
+    held: heldByGateway(form, option),
     problem: form.extraProblems[name] ?? null,
     // The default is no line at all, so a default that changes with an
     // update is followed.
@@ -180,52 +184,11 @@ export function BoolRow({
       option={slot.option.name}
       title={title}
       description={description}
+      why={heldWhy(slot.held, slot.option.name)}
       checked={slot.raw === "true"}
       disabled={slot.disabled || off}
       onCheckedChange={(on) => slot.set(on ? "true" : "false")}
       last={last}
     />
-  );
-}
-
-/* A choice from a fixed list. `nullable`: the first choice, "", is null. */
-export function SelectRow({
-  id,
-  slot,
-  title,
-  hint,
-  choices,
-  nullable = false,
-  last,
-}: {
-  id: string;
-  slot: Slot;
-  title: string;
-  hint?: string;
-  choices: readonly (readonly [string, string])[];
-  nullable?: boolean;
-  last?: boolean;
-}) {
-  const value = slot.raw === null || slot.raw === "null" ? "" : (nixUnquote(slot.raw) ?? "");
-  return (
-    <Row last={last} data-option={slot.option.name} className="max-sm:flex-col max-sm:items-stretch">
-      <RowText htmlFor={id} title={title} hint={hint} />
-      <NativeSelect
-        id={id}
-        value={value}
-        disabled={slot.disabled}
-        aria-invalid={slot.problem !== null}
-        onChange={(event) => {
-          const next = event.target.value;
-          slot.set(nullable && next === "" ? "null" : nixString(next));
-        }}
-      >
-        {choices.map(([choice, label]) => (
-          <NativeSelectOption key={choice} value={choice}>
-            {label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </Row>
   );
 }

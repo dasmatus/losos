@@ -1,5 +1,6 @@
 import { HelpLink } from "@/components/ui/help-link";
 import { useT } from "@/lib/i18n-react";
+import { heldWhy } from "./held-link";
 import { Group, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type SiteForm } from "./site-settings";
 
@@ -11,6 +12,7 @@ export function AiRepairs({ form, masterOn }: { form: SiteForm; masterOn: boolea
   const automatic = slotFor(form, "repair.automatic");
   if (enable === null) return null;
   const isOn = enable.raw === "true";
+  const needsMaster = masterOn ? t("settings.ai.needsMaster") : undefined;
   return (
     <PaneSection data-testid="ai-repairs" title={t("repairs.settings.group")} hint={t("repairs.settings.hint")}>
       <Group>
@@ -18,7 +20,8 @@ export function AiRepairs({ form, masterOn }: { form: SiteForm; masterOn: boolea
           id="ai-repair-enable"
           option="repair.enable"
           title={t("repairs.settings.enable.title")}
-          description={t(masterOn ? "settings.ai.needsMaster" : "repairs.settings.enable.detail")}
+          description={t("repairs.settings.enable.detail")}
+          why={heldWhy(enable.held, "repair.enable", needsMaster)}
           checked={isOn}
           disabled={enable.disabled || masterOn}
           onCheckedChange={(on) => enable.set(on ? "true" : "false")}
@@ -29,7 +32,8 @@ export function AiRepairs({ form, masterOn }: { form: SiteForm; masterOn: boolea
             id="ai-repair-automatic"
             option="repair.automatic"
             title={t("repairs.settings.automatic.title")}
-            description={t(masterOn ? "settings.ai.needsMaster" : "repairs.settings.automatic.detail")}
+            description={t("repairs.settings.automatic.detail")}
+            why={heldWhy(automatic.held, "repair.automatic", needsMaster)}
             checked={automatic.raw === "true"}
             disabled={automatic.disabled || masterOn || !isOn}
             onCheckedChange={(on) => automatic.set(on ? "true" : "false")}

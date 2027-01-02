@@ -45,7 +45,10 @@ let
 in
 {
   # The credential store every secret here lives in.
-  imports = [ ./credentials.nix ];
+  imports = [
+    ./credentials.nix
+    ./proxy/lososd.nix
+  ];
 
   config = lib.mkIf enabled {
     # Callers of the facade (root plus any future in-container tooling) send
@@ -250,34 +253,7 @@ in
           (config.losos.edgeGateway.tunnel.enable && config.losos.edgeGateway.registrarUrl != null)
           {
             LOSOS_REGISTRAR_URL = config.losos.edgeGateway.registrarUrl;
-          }
-      // lib.optionalAttrs config.losos.edgeGateway.tunnel.enable {
-        LOSOS_APPLIANCE_ID = config.losos.edgeGateway.applianceId;
-        LOSOS_PROXY_TOKEN_FILE = toString config.losos.edgeGateway.tokenFile;
-        # The path (handbook/docs/in-depth/edge-federation.md, "The box"): with
-        # the master proxy on, every scan ends by telling modules/proxy.nix's
-        # two units which edge to dial. The env file carries the chosen edge,
-        # the marker says there is none, and the daemon restarts or stops the
-        # units on a change. Both files are on /run, so a boot starts clean.
-        # Only with the proxy on: without it there are no units to drive, and
-        # the scan only answers GET /api/edge.
-        LOSOS_EDGE_PATH_FILE = "/run/losos/edge-path.env";
-        LOSOS_EDGE_NONE_FILE = "/run/losos/edge-none";
-        # The relay pass the official edge issues with the domains view, for
-        # announce to hand a local edge (modules/proxy.nix reads the same
-        # path). Root-only, on /run: it is good for hours, not across a boot.
-        LOSOS_RELAY_PASS_FILE = "/run/losos/relay-pass";
-        # Present while the edge gateway the box joined is in use and
-        # manages it; announce says so on its heartbeats (modules/proxy.nix).
-        LOSOS_EDGE_MANAGED_FILE = "/run/losos/edge-managed";
-        LOSOS_EDGE_PIN_DIR = "/var/secrets/losos-edge-pins";
-        # The configured edge's tunnel pin; a LAN edge's goes under
-        # LOSOS_EDGE_PIN_DIR. lososd also mints the proxy token (64 hex
-        # characters, 0600) when absent, so a stock box can enrol with a LAN
-        # gateway that takes any box on first contact; an official edge
-        # still has to be given it out of band.
-        LOSOS_EDGE_TUNNEL_PIN_FILE = toString config.losos.edgeGateway.tunnelPinFile;
-      };
+          };
       # What `losos-ctl grow` shells out to. A systemd unit's default PATH does
       # not include these, and the failure is the unhelpful kind: the grow
       # reports "No such file or directory" for lvextend after the admin has

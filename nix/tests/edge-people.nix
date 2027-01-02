@@ -96,7 +96,6 @@ pkgs.testers.nixosTest {
         configRepo.enable = false;
         mdns.enable = true;
         edgeGateway = {
-          tunnel.enable = true;
           tunnelEndpoint = "edge:2333";
           registrarUrl = "http://edge:8443";
           hostname = "office-box.example.test";

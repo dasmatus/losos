@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn the_edge_document_names_what_was_found_and_what_was_tried() {
     let mut fake = FakeLosos::new();
-    let doc = cmd_edge(&mut fake).unwrap();
+    let doc = EdgeLink::document(&mut fake).unwrap();
     assert_eq!(doc["reachable"], true);
     assert_eq!(doc["edges"][0]["name"], "edge");
     assert_eq!(doc["edges"][0]["url"], "http://edge.local:8443");
@@ -11,7 +11,7 @@ fn the_edge_document_names_what_was_found_and_what_was_tried() {
     assert_eq!(doc["lanSearched"], true);
 
     let mut fake = FakeLosos::new().without_edge();
-    let doc = cmd_edge(&mut fake).unwrap();
+    let doc = EdgeLink::document(&mut fake).unwrap();
     assert_eq!(doc["reachable"], false);
     assert_eq!(doc["edges"], serde_json::json!([]));
     assert_eq!(doc["discovery"]["state"], "none");
@@ -26,13 +26,13 @@ fn the_edge_document_names_what_was_found_and_what_was_tried() {
 #[test]
 fn the_edge_document_says_when_the_box_is_searching_for_a_gateway() {
     let mut fake = FakeLosos::new();
-    let doc = cmd_edge(&mut fake).unwrap();
+    let doc = EdgeLink::document(&mut fake).unwrap();
     assert_eq!(doc["discovery"]["state"], "found");
     assert_eq!(doc["discovery"]["lastLookedAt"], 1);
     assert_eq!(doc["edges"][0]["url"], "http://edge.local:8443");
 
     let mut fake = FakeLosos::new().searching_for_edge();
-    let doc = cmd_edge(&mut fake).unwrap();
+    let doc = EdgeLink::document(&mut fake).unwrap();
     assert_eq!(doc["discovery"]["state"], "searching");
     assert_eq!(doc["discovery"]["lastLookedAt"], Value::Null);
     assert_eq!(doc["reachable"], false);
@@ -44,7 +44,7 @@ fn the_edge_document_says_when_the_box_is_searching_for_a_gateway() {
 
     let mut fake = FakeLosos::new().without_edge();
     fake.set_quirk(crate::fake::Quirk::Edgeless, true);
-    let doc = cmd_edge(&mut fake).unwrap();
+    let doc = EdgeLink::document(&mut fake).unwrap();
     assert_eq!(doc["edgeless"], true);
     assert_eq!(doc["discovery"]["state"], "none");
 }
@@ -90,7 +90,7 @@ fn the_edge_document_lists_every_discovered_gateway() {
         None,
     ));
     fake.edge_mut().set_checked_at(Some(1));
-    let doc = cmd_edge(&mut fake).unwrap();
+    let doc = EdgeLink::document(&mut fake).unwrap();
     assert_eq!(doc["edges"].as_array().map(Vec::len), Some(2));
     assert_eq!(doc["edges"][0]["url"], "http://office.local:8443");
     assert_eq!(doc["edges"][1]["name"], "garage");
@@ -101,18 +101,18 @@ fn the_edge_document_lists_every_discovered_gateway() {
         "the list must not invent a host, got {body}"
     );
 
-    cmd_edge_path(&mut fake, Some("http://garage.local:8443")).unwrap();
+    EdgeLink::path(&mut fake, Some("http://garage.local:8443")).unwrap();
     assert_eq!(
         fake.preferred_url().as_deref(),
         Some("http://garage.local:8443")
     );
     assert_eq!(
-        cmd_edge(&mut fake).unwrap()["path"]["url"],
+        EdgeLink::document(&mut fake).unwrap()["path"]["url"],
         "http://garage.local:8443"
     );
-    cmd_edge_path(&mut fake, None).unwrap();
+    EdgeLink::path(&mut fake, None).unwrap();
     assert_eq!(*fake.preferred_url(), None);
-    assert!(cmd_edge_path(&mut fake, Some("http://gone.local:8443"))
+    assert!(EdgeLink::path(&mut fake, Some("http://gone.local:8443"))
         .unwrap_err()
         .downcast_ref::<crate::edge::PathNotInReach>()
         .is_some());

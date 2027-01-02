@@ -24,14 +24,13 @@ import { toast } from "@/components/ui/toast";
 import type { MarketKind, MarketOrder, MarketShelfListing, UsdcPublic } from "@/lib/api";
 import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { heldWhy } from "./held-link";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import {
-  formatDay, formatMoney,
-  minorDigits,
+  formatDay, formatMoney, minorDigits,
   toMinorUnits,
   useMarket,
-  type MarketData, ORDER_STATUS,
-} from "./market";
+  type MarketData, ORDER_STATUS } from "./market";
 import { mostPerOrder } from "./order-most";
 import { useEdge } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
@@ -296,12 +295,13 @@ function SharingSection({ form }: { form: SettingsForm }) {
       <Group>
         <SwitchRow
           id={shareId}
+          option="sharingMyStorage"
           title={t("panes.market.share.switch")}
-          description={
-            refused && !form.locked
-              ? t(edge.edge?.edgeless ? "panes.mesh.edge.edgelessNeeded" : "panes.mesh.edge.needed")
-              : undefined
-          }
+          why={heldWhy(
+            form.fixed,
+            "sharingMyStorage",
+            refused && !form.locked ? t(edge.edge?.edgeless ? "panes.mesh.edge.edgelessNeeded" : "panes.mesh.edge.needed") : undefined,
+          )}
           checked={sharing}
           disabled={form.locked || !form.ready || form.fixed || refused}
           onCheckedChange={(next) => form.set("sharingMyStorage", next)}

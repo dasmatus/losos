@@ -32,7 +32,7 @@ async fn a_whitelisted_appliance_with_its_token_registers() {
     );
 
     let (status, _) = edge.heartbeat("mattbox", GOOD_TOKEN).await;
-    assert_eq!(status, 204);
+    assert_eq!(status, 200);
 
     edge.shutdown().await;
 }

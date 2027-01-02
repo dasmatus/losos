@@ -68,7 +68,7 @@ async fn one_broken_tenant_does_not_stop_the_pass() {
 
     // A tenant the reconciler skipped is still a tenant: it authenticates
     // again the moment the operator puts the secret back.
-    assert_eq!(edge.heartbeat("alpha", GOOD_TOKEN).await.0, 204);
+    assert_eq!(edge.heartbeat("alpha", GOOD_TOKEN).await.0, 200);
 
     edge.shutdown().await;
 }
