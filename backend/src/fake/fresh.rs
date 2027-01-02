@@ -77,6 +77,7 @@ impl FakeLosos {
             edge: Self::first_edge(),
             quirks: Self::no_quirks(),
             preferred_url: None,
+            edge_said: r#""taken":true,"manages":true"#,
             edge_asked: 0,
             user_apps: crate::user_apps::UserApps::default(),
             app_data: std::collections::BTreeMap::new(),

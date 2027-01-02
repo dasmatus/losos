@@ -64,6 +64,8 @@ type HeartbeatAnswer {
   names: [String!] @omitted
   "This edge has a sign-in address and asks which accounts the box has."
   signIn: Boolean @omitted
+  "False when this edge manages no boxes, so a box that connects to it keeps its own settings."
+  manages: Boolean @omitted
 }
 
 type HiddenNames {

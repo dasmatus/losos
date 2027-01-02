@@ -41,6 +41,11 @@ export function useGateway(): Gateway | null {
   return { url: joined.url, name: joined.name ?? hostOf(url), page: `${url}/manage/settings`, people: `${url}/manage/people` };
 }
 
+/** That one option on the gateway's page of settings. */
+export function optionPage(gateway: Gateway, option: string): string {
+  return `${gateway.page}#${option}`;
+}
+
 /** Whether the gateway holds this one option on this box. */
 export function heldByGateway(form: { fixed: boolean }, option: OptionDoc): boolean {
   return form.fixed && option.managed === true;

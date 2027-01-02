@@ -18,6 +18,13 @@ Gateway verbindet. Ab dann verwaltet das Gateway sie. Einen eigenen Schalter
 dafür gibt es nicht: Eine Box, die nicht verwaltet werden soll, verlässt das
 Gateway.
 
+Auch sonst muss zum Beitreten nichts eingeschaltet sein. Die Box öffnet eine
+Verbindung zum Gateway, und durch sie kommen nur die Aufrufe des Gateways. Erst
+**Auch von außerhalb erreichbar** veröffentlicht die Namen der Box, und dieser
+Schalter bleibt, wie du ihn gesetzt hast. Bis das Gateway die Box aufgenommen
+hat, behält sie ihre eigenen Einstellungen, und ihre Mesh-Seite sagt, worauf sie
+wartet.
+
 ## Einschalten
 
 Setze auf der Edge `losos.edgeGateway.manage.enable`. Von selbst ist es auf einem
@@ -252,7 +259,10 @@ Boxen. **Gemeinsamen Wert nehmen** nimmt sie zurück.
 Ein Administrator der Box findet die Seiten, deren Optionen das Gateway festlegt,
 in der Seitenleiste unter **Vom Edge verwaltet**, auch Benutzer. Sie zeigen die aktuellen Werte
 und können sie nicht ändern. Eine Zeile über jeder nennt das Gateway und führt zu
-seiner Seite. Eine Änderung an der Seite vorbei lehnt die Box mit Status 409 ab.
+seiner Seite. Bei jeder gesperrten Option steht, dass sie auf dem Gateway
+festgelegt wird, und diese Zeile ist ein Link zu derselben Option dort, schon
+geöffnet und markiert. Eine Änderung an der Seite vorbei lehnt die Box mit Status
+409 ab.
 
 Der Beitritt hängt nicht davon ab, ob das Gateway erreichbar ist. Solange es aus
 ist, behält die Box ihre Werte, und sie bleiben gesperrt.

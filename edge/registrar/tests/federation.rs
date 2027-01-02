@@ -274,7 +274,7 @@ async fn a_lan_edge_enrols_boxes_on_first_contact() {
     let (status, body) = open.register("newbox", "newbox.local", GOOD_TOKEN).await;
     assert_eq!(status, 200, "{body}");
     let (status, _) = open.heartbeat("newbox", GOOD_TOKEN).await;
-    assert_eq!(status, 204);
+    assert_eq!(status, 200);
     let token_file = open.dir().join("enrolled").join("newbox.token");
     assert_eq!(
         std::fs::read_to_string(&token_file).unwrap().trim(),

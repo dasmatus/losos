@@ -61,16 +61,22 @@ fn a_pause_of_an_older_build_ends_with_sharing_back_on() {
 #[test]
 fn edge_status_says_when_sharing_was_paused() {
     let mut fake = FakeLosos::new();
-    assert_eq!(cmd_edge(&mut fake).unwrap()["sharingPausedAt"], Value::Null);
+    assert_eq!(
+        EdgeLink::document(&mut fake).unwrap()["sharingPausedAt"],
+        Value::Null
+    );
     fake.state_mut().set_sharing_paused_at(Some(42));
-    assert_eq!(cmd_edge(&mut fake).unwrap()["sharingPausedAt"], json!(42));
+    assert_eq!(
+        EdgeLink::document(&mut fake).unwrap()["sharingPausedAt"],
+        json!(42)
+    );
 }
 
 #[test]
 fn edge_status_says_whether_the_edge_can_read_the_traffic() {
     let mut fake = FakeLosos::new();
     assert_eq!(
-        cmd_edge(&mut fake).unwrap()["publicTls"],
+        EdgeLink::document(&mut fake).unwrap()["publicTls"],
         json!({ "own": null, "checkedAt": null, "seen": {} })
     );
     fake.set_public_tls(crate::edge::PublicTls::from_files(
@@ -78,7 +84,7 @@ fn edge_status_says_whether_the_edge_can_read_the_traffic() {
         Some(r#"{"checkedAt":"2026-10-28T21:00:00Z","names":{"box.losos.cfd":"ok"}}"#),
     ));
     assert_eq!(
-        cmd_edge(&mut fake).unwrap()["publicTls"],
+        EdgeLink::document(&mut fake).unwrap()["publicTls"],
         json!({
             "own": ["box.losos.cfd"],
             "checkedAt": "2026-10-28T21:00:00Z",

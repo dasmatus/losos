@@ -16,6 +16,12 @@ A box joins when an administrator connects it to the gateway on the box's Mesh
 page. From then on the gateway manages it. There is no separate switch for
 this: a box that should not be managed leaves the gateway.
 
+Joining needs no other switch either. The box opens a connection to the gateway,
+and only the gateway's own calls come through it. **Reachable from outside your
+home** is what publishes the box's names, and it stays as you set it. Until the
+gateway has taken the box, the box keeps its own settings and its Mesh page says
+what it waits for.
+
 ## Turning it on
 
 Set `losos.edgeGateway.manage.enable` on the edge. It is on by itself on a
@@ -229,8 +235,10 @@ boxes. **Use the shared value** takes it back.
 
 An administrator of the box finds the pages whose options the gateway sets under
 **Managed by the edge** in the sidebar, Users among them. They show the current values and cannot
-change them. A line above each names the gateway and leads to its page. A change
-sent past the page is refused with status 409.
+change them. A line above each names the gateway and leads to its page. Every locked
+option says that it is set on the gateway, and that line is a link to the same
+option there, already open and marked. A change sent past the page is refused
+with status 409.
 
 Joining does not depend on the gateway being in reach. While it is off, the box
 keeps its values and they stay locked.

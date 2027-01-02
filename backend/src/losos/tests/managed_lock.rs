@@ -19,7 +19,7 @@ fn joined() -> FakeLosos {
     let mut fake = FakeLosos::new()
         .with_company_edge()
         .with_options_doc(Some(doc));
-    cmd_edge_path(&mut fake, Some("http://edge.local:8443")).unwrap();
+    EdgeLink::path(&mut fake, Some("http://edge.local:8443")).unwrap();
     fake
 }
 
@@ -59,7 +59,7 @@ fn what_the_gateway_may_not_set_stays_with_the_box() {
 #[test]
 fn a_box_that_left_sets_everything_itself_again() {
     let mut fake = joined();
-    cmd_edge_path(&mut fake, None).unwrap();
+    EdgeLink::path(&mut fake, None).unwrap();
     let body = with_line(&mut fake, "losos.chat.enable = true;");
     cmd_apply(&mut fake, &body).unwrap();
 }

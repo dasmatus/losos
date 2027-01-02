@@ -1,6 +1,7 @@
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { MESSAGES } from "@/i18n";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -8,8 +9,10 @@ import type { OptionDoc } from "@/lib/api";
 import { featurePaneOwns } from "@/lib/option-value";
 import { groupFeatures } from "./feature-groups";
 import { featureSwitchId } from "./fold-hash";
+import { heldWhy } from "./held-link";
 import { firstOff, needsText } from "./needs";
 import { edgeMissing } from "./needs-edge";
+import { idleWhy } from "./runs-with";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type Slot } from "./site-settings";
 import { useEdge } from "./use-edge";
@@ -45,6 +48,8 @@ import { Info } from "@keyline-icons/react";
  * is off: the same rule the Advanced pane applies (needs.ts). One that is
  * on already can still be turned off. One that
  * works only through an edge is greyed while none is in reach (needs-edge.ts).
+ * One that is on and waits for the box to share something says that it is not
+ * running, and what starts it (runs-with.ts).
  */
 
 interface Feature {
@@ -116,18 +121,17 @@ function FeatureRow({ feature, form, edge }: { feature: Feature; form: SettingsF
   const id = option.name.replace(/\.enable$/, "");
   const on = slot.raw === "true";
   const noEdge = edgeMissing(option.name, on, edge);
+  const idle = on ? idleWhy(form, option.name) : null;
+  const waits =
+    noEdge !== null ? t(noEdge) : off !== null ? t(needsText(form, off), { name: off }) : idle !== null ? t(idle) : undefined;
   return (
     <SwitchRow
       id={featureSwitchId(option.name)}
       option={option.name}
       title={featureText(id, "title") ?? prettify(id)}
-      description={
-        noEdge !== null
-          ? t(noEdge)
-          : off !== null
-            ? t(needsText(form, off), { name: off })
-            : (featureText(id, "detail") ?? option.description.trim())
-      }
+      description={featureText(id, "detail") ?? option.description.trim()}
+      why={heldWhy(slot.held, option.name, waits)}
+      status={idle !== null ? <Badge variant="warn">{t("features.idle.badge")}</Badge> : undefined}
       checked={on}
       disabled={slot.disabled || (off !== null && !on) || noEdge !== null}
       onCheckedChange={(next) => slot.set(next ? "true" : "false")}

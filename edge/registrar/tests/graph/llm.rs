@@ -55,7 +55,7 @@ async fn start(tag: &str) -> (Edge, Chain) {
     }
     let seller = Twin::new(&edge, "seller-box", GOOD_TOKEN);
     let lent = seller.same("/heartbeat", json!({ "llm_mib": 2048 })).await;
-    assert_eq!(lent.0, 204);
+    assert_eq!(lent.0, 200);
     set_payout(&edge, 1).await;
     (edge, chain)
 }

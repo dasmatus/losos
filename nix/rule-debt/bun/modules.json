@@ -48,7 +48,7 @@
     "em-dash": 3
   },
   "modules/proxy.nix": {
-    "em-dash": 4
+    "em-dash": 3
   },
   "modules/quadlets.nix": {
     "em-dash": 5

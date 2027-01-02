@@ -17,6 +17,12 @@ Zariadenie sa pripojí, keď ho jeho správca na stránke Mesh spojí s edge gat
 Odvtedy ho edge gateway spravuje. Samostatný prepínač na to nie je: zariadenie,
 ktoré nemá byť spravované, sa od edge gateway odpojí.
 
+Na pripojenie netreba zapnúť nič ďalšie. Zariadenie otvorí spojenie s edge
+gateway a prechádzajú ním len volania samotného edge gateway. Názvy zariadenia
+zverejňuje až prepínač **Dostupné aj mimo domova** a ten zostane tak, ako ste ho
+nastavili. Kým edge gateway zariadenie neprijme, nastavenia zostávajú na
+zariadení a jeho stránka Mesh hovorí, na čo čaká.
+
 ## Zapnutie
 
 Na edge nastavte `losos.edgeGateway.manage.enable`. Samo je zapnuté na edge
@@ -234,8 +240,10 @@ zariadenia. **Použiť spoločnú hodnotu** ju vráti.
 
 Správca zariadenia nájde stránky, ktorých voľby nastavuje edge gateway, v bočnom
 paneli pod **Spravuje edge gateway**, aj stránku Používatelia. Ukazujú aktuálne hodnoty a meniť ich
-nemôžu. Riadok nad každou menuje edge gateway a vedie na jeho stránku. Zmenu
-poslanú mimo stránky zariadenie odmietne so stavom 409.
+nemôžu. Riadok nad každou menuje edge gateway a vedie na jeho stránku. Pri
+každej zamknutej voľbe stojí, že sa nastavuje na edge gateway, a tento riadok je
+odkaz na tú istú voľbu tam, už otvorenú a označenú. Zmenu poslanú mimo stránky
+zariadenie odmietne so stavom 409.
 
 Pripojenie nezávisí od toho, či je edge gateway dostupný. Kým je vypnutý,
 zariadenie si hodnoty necháva a zostávajú zamknuté.

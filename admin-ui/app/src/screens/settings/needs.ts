@@ -8,7 +8,7 @@ import type { SettingsForm } from "./use-settings-form";
  * need another itself: T3 Code needs hosted machines, and those need the
  * box to share its disk. */
 
-type Draft = Pick<SettingsForm, "draft" | "extra" | "options">;
+export type Draft = Pick<SettingsForm, "draft" | "extra" | "options">;
 
 /* Whether a literal of overrides.nix turns its option on or fills it in. */
 function holds(raw: string): boolean {
@@ -21,7 +21,7 @@ function holds(raw: string): boolean {
  * box runs with, or the default once the draft took its line away. An option
  * the document does not have counts as on, so a stale `needs` never locks a
  * row. */
-function draftOn(form: Draft, name: string): boolean {
+export function draftOn(form: Draft, name: string): boolean {
   const owned = OWNED[name];
   if (owned !== undefined && form.draft !== null) return form.draft[owned.key] === true;
   const raw = form.extra[name];
