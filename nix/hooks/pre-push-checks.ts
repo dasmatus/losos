@@ -69,6 +69,8 @@ export const botsTriggers = [
   ".github/scripts/test_channels.py",
   ".github/scripts/package_versions.py",
   ".github/scripts/test_package_versions.py",
+  ".github/scripts/attach-release-asset.sh",
+  ".github/scripts/test_attach_release_asset.py",
   ".github/workflows/channels.yml",
   ".github/workflows/ci.yml",
 ];

@@ -1,10 +1,13 @@
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 import urllib.request
 
-work = os.getcwd()
+# Not the working folder: that is the test's output, which would keep the disks.
+scratch = tempfile.TemporaryDirectory()
+work = scratch.name
 disks = [os.path.join(work, f"disk{n}.raw") for n in range(1 if BIOS else 2)]
 for disk in disks:
     with open(disk, "wb") as f:
