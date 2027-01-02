@@ -2,9 +2,9 @@
 # Docker Swarm is LosOS's mesh cluster layer: the cluster joins or starts on
 # the LAN on these daemons, with no edge required. Each of the box's three
 # accounts that runs containers gets a Docker of its own, run by a homeless
-# system user beside it:
+# system user beside it. An edge has no such accounts and runs docker-mesh only:
 #
-#   docker-notshared    always, for the owner's apps
+#   docker-notshared    always on a box, for the owner's apps
 #   docker-shared       while the shared side is live (lososInternal.sharedSide)
 #   docker-kindashared  while the box shares with its local gateways
 #   docker-mesh         the mesh Swarm's tasks only, labelled with the node
@@ -50,18 +50,22 @@ let
   cfg = config.losos.docker;
   internal = config.lososInternal;
 
+  # Only a box has an owner whose apps need a Docker: an edge runs the
+  # mesh's alone.
+  box = !config.losos.edgeGateway.enable;
+
   # The accounts with a daemon on this box, and each one's sub-id base.
   accounts = lib.filterAttrs (_: a: a.live) {
     notshared = {
-      live = true;
+      live = box;
       subIds = 500000;
     };
     shared = {
-      live = internal.sharedSide;
+      live = box && internal.sharedSide;
       subIds = 600000;
     };
     kindashared = {
-      live = internal.kindasharedSide;
+      live = box && internal.kindasharedSide;
       subIds = 700000;
     };
     # Always set up; started at boot only in the mesh (meshAtBoot),

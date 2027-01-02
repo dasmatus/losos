@@ -395,6 +395,12 @@ still being there after the registrar restarts.
 
 ## Delivery: the gateway on a machine of its own
 
+The gateway runs in 512 MB of memory, and so does its installer. It keeps
+one Docker, the mesh's, where a box has several, and compresses the memory
+nothing is using (`modules/edge-memory.nix`). `nix/tests/edge-memory.nix`
+holds it to that with a box attached, fifty people on its page and eight
+large downloads. Virtual machines, AI models, Tor and I2P need more on top.
+
 Three forms, one configuration:
 
 1. **A VM image**, `nix build .#losos-disk-edge-qcow2` (`nix run

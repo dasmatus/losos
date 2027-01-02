@@ -13,7 +13,7 @@ angelegt wird:
 
 | Konto | Daemon-Benutzer | Läuft, solange |
 | --- | --- | --- |
-| `notshared` | `docker-notshared` | immer |
+| `notshared` | `docker-notshared` | auf einer Box immer, auf einem Edge nie |
 | `shared` | `docker-shared` | die Box ihren Speicher in einem Mesh teilt |
 | `kindashared` | `docker-kindashared` | die Box mit ihren lokalen Gateways teilt |
 | das Mesh | `docker-mesh` | die Box in einem Mesh ist |

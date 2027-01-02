@@ -12,6 +12,6 @@
     "em-dash": 1
   },
   "flake.nix": {
-    "em-dash": 21
+    "em-dash": 19
   }
 }

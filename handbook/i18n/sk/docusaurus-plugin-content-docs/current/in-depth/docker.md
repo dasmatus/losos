@@ -12,7 +12,7 @@ Démon beží bez roota, ako systémový používateľ vytvorený len preň:
 
 | Účet | Používateľ démona | Beží, keď |
 | --- | --- | --- |
-| `notshared` | `docker-notshared` | vždy |
+| `notshared` | `docker-notshared` | na zariadení vždy, na bráne nikdy |
 | `shared` | `docker-shared` | zariadenie zdieľa úložisko v sieti |
 | `kindashared` | `docker-kindashared` | zariadenie zdieľa so svojimi lokálnymi bránami |
 | mesh | `docker-mesh` | zariadenie je v sieti mesh |
