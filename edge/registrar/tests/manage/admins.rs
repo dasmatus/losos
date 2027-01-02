@@ -1,13 +1,11 @@
 //! The gateway's named admins end to end: added with the manage key, signed
 //! in with a password and an authenticator app, and turned out.
 
-mod phone;
-use phone::Phone;
-
 use serde_json::{json, Value};
 
 use super::super::common::Edge;
 use super::super::{get, key, start};
+use super::phone::Phone;
 
 /// An edge with one admin, eva, added with the manage key.
 struct Office {
@@ -75,7 +73,7 @@ impl Office {
 async fn an_admin_signs_in_with_a_password_and_a_code() {
     let office = Office::start().await;
     let (_, form) = get(&office.edge, "/manage/api/sign-in", None).await;
-    assert_eq!(form, r#"{"named":true}"#);
+    assert_eq!(form, r#"{"named":true,"setup":false}"#);
 
     let (status, said) = office.password_step("Wrong-horse-42").await;
     assert_eq!((status, &said["ticket"]), (403, &Value::Null));

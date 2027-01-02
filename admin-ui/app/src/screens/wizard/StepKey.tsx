@@ -6,13 +6,13 @@
 
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-import { Copy, Key, Printer } from "@keyline-icons/react";
+import { Copy, Printer } from "@keyline-icons/react";
 import { Button } from "@/components/ui/button";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import { toast } from "@/components/ui/toast";
-import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { copyText } from "./copy";
+import { KeySheet } from "./KeySheet";
 import { ReadoutRow, StepActions, StepHead, type StepNav } from "./parts";
 
 export interface StepKeyProps extends StepNav {
@@ -66,40 +66,12 @@ export function StepKey({ value, boxName, account, back, forward }: StepKeyProps
           {forward}
         </StepActions>
       </div>
-      <KeySheet boxName={boxName} value={value} />
+      <KeySheet
+        title={t("wizard.signin.key.sheetTitle", { name: boxName })}
+        body={t("wizard.signin.key.sheetBody")}
+        label={t("wizard.signin.key.sheetKey")}
+        value={value}
+      />
     </>
-  );
-}
-
-/* What comes out of the printer: the key, what it is for, and the date, in
- * the interface language, so the sheet still makes sense in a drawer in two
- * years with no wizard around it. */
-function KeySheet({ boxName, value }: { boxName: string; value: string }) {
-  const t = useT();
-  return (
-    <section className="wizard-print-sheet hidden print:block">
-      <h1 className="text-lg font-semibold">
-        {t("wizard.signin.key.sheetTitle", { name: boxName })}
-      </h1>
-      <p className="mt-1 text-sm">
-        {t("wizard.signin.key.sheetPrinted", {
-          date: new Date().toLocaleDateString(intlTag(), { dateStyle: "long" }),
-        })}
-      </p>
-      <p className="numeric mt-6 text-xl break-all">{value}</p>
-      <p className="mt-6 max-w-prose text-sm leading-relaxed">
-        {t("wizard.signin.key.sheetBody")}
-      </p>
-      <p className="mt-4 flex items-center gap-2 text-sm">
-        <KeylineIcon
-          icon={Key}
-          size={16}
-          strokeWidth={1.5}
-          color="currentColor"
-          aria-hidden="true"
-        />
-        {t("wizard.signin.key.sheetKey")}
-      </p>
-    </section>
   );
 }

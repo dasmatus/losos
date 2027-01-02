@@ -19,7 +19,6 @@ import {
 import { Toaster } from "@/components/ui/toast";
 import { Ground } from "@/kept/no-page";
 import { PageBoundary } from "@/kept/page-boundary";
-import { getToken, subscribeAuth } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { start, usePageRead } from "@/screens/settings/box-read";
@@ -29,6 +28,7 @@ import { AdminsPage } from "./admins";
 import { BackToBoxes } from "./back-to-boxes";
 import { BoxList } from "./box-list";
 import { BoxView } from "./box-view";
+import { Door } from "./door";
 import { everyBoxRead, FleetSettings } from "./fleet/pages";
 import { PeoplePage } from "./people/page";
 import { NewPcsPage } from "./new-pcs";
@@ -36,6 +36,7 @@ import { peopleRead } from "./people/read";
 import { adminsRead, boxesRead, edgeStatistics, newPcsRead } from "./reads";
 import { signOut } from "./session";
 import { forgetPerson, SignIn, signInRead } from "./sign-in";
+import { useSignedIn } from "./use-signed-in";
 import { ChartLine, Key, Laptop, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
 
 /* An edge gateway's page for the boxes that joined it (served by the gateway
@@ -50,14 +51,12 @@ import { ChartLine, Key, Laptop, Server, SlidersHorizontal, Users } from "@keyli
 export function ManageRoot() {
   return (
     <BrowserRouter basename="/manage">
-      <Shell />
+      <Door>
+        <Shell />
+      </Door>
       <Toaster />
     </BrowserRouter>
   );
-}
-
-function useSignedIn(): boolean {
-  return React.useSyncExternalStore(subscribeAuth, () => getToken() !== null);
 }
 
 function Shell() {

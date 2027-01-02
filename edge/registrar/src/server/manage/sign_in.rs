@@ -41,13 +41,14 @@ impl SignIn {
             .route("/manage/api/session", delete(Self::leave))
     }
 
-    /// `GET`: whether there are admins to sign in as, or only the key.
+    /// `GET`: whether there are admins to sign in as, and whether the first
+    /// one is still to be made (`super::setup`).
     async fn form(State(st): State<AppState>) -> Response {
         let Some(manage) = st.manage.clone() else {
             return off();
         };
         let named = !manage.staff.admins().lock().await.is_empty();
-        Json(json!({ "named": named })).into_response()
+        Json(json!({ "named": named, "setup": manage.staff.first().waits() })).into_response()
     }
 
     async fn password(State(st): State<AppState>, Json(asked): Json<Password>) -> Response {
@@ -84,7 +85,7 @@ impl SignIn {
     }
 
     /// What an authenticator app lists the gateway under.
-    async fn host() -> String {
+    pub(super) async fn host() -> String {
         let name = tokio::fs::read_to_string("/proc/sys/kernel/hostname").await;
         name.map_or_default(|name| name.trim().to_string())
     }

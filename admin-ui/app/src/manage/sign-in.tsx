@@ -1,6 +1,5 @@
 import * as React from "react";
-import { QrCode } from "@/chat/secure/qr";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,28 +9,29 @@ import type { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { pageRead, usePageRead } from "@/screens/settings/box-read";
 import { Group, PaneHeader, StackRow } from "@/screens/settings/rows";
+import { AppPicture } from "./app-picture";
 import { KeyForm } from "./key-form";
-import { giveCode, givePassword, hasAdmins, type Ticket } from "./session";
+import { entrance, giveCode, givePassword, type Entrance, type Ticket } from "./session";
 
-/** Whether the gateway asks for a name. */
-export const signInRead = pageRead<boolean>("edge sign-in", {
-  ask: hasAdmins,
+/** Whether the gateway asks for a name, or waits to be set up. */
+export const signInRead = pageRead<Entrance>("edge sign-in", {
+  ask: entrance,
   // An answer that is not one leaves the key, which says what is wrong.
-  refused: (_error, last) => last ?? false,
+  refused: (_error, last) => last ?? { named: false, setup: false },
 });
 
 /** Someone signed out: nothing of theirs stays but the way back in. */
 export function forgetPerson(): void {
-  const named = lastKept<boolean>(signInRead.key);
+  const last = lastKept<Entrance>(signInRead.key);
   forgetAll();
-  if (named !== undefined) keep(signInRead.key, named);
+  if (last !== undefined) keep(signInRead.key, last);
 }
 
 /** The way in: an admin's name, password and code, or the manage key. */
 export function SignIn() {
-  const { state: named } = usePageRead(signInRead);
+  const { state: way } = usePageRead(signInRead);
   const [byKey, setByKey] = React.useState(false);
-  return named && !byKey ? <AdminForm onKey={() => setByKey(true)} /> : <KeyForm />;
+  return way.named && !byKey ? <AdminForm onKey={() => setByKey(true)} /> : <KeyForm />;
 }
 
 function whyNot(t: typeof translate, error: unknown): string {
@@ -93,7 +93,12 @@ function AdminForm({ onKey }: { onKey: () => void }) {
           </>
         ) : (
           <>
-            {ticket.app !== null && <SetUp secret={ticket.app.secret} uri={ticket.app.uri} />}
+            {ticket.app !== null && (
+              <StackRow>
+                <p className="mb-3 text-sm text-ink">{t("admins.signIn.setUp")}</p>
+                <AppPicture app={ticket.app} />
+              </StackRow>
+            )}
             <StackRow last>
               <Label htmlFor={`${id}-code`} className="mb-1.5 block">{t("ownFactors.app.code")}</Label>
               <Input
@@ -120,29 +125,5 @@ function AdminForm({ onKey }: { onKey: () => void }) {
         </Button>
       </div>
     </form>
-  );
-}
-
-/** A first sign-in: the key for the app, as a picture, a link and text. */
-function SetUp({ secret, uri }: { secret: string; uri: string }) {
-  const t = useT();
-  return (
-    <StackRow>
-      <p className="mb-3 text-sm text-ink">{t("admins.signIn.setUp")}</p>
-      <div className="flex flex-wrap items-start gap-4">
-        <QrCode text={uri} label={t("admins.signIn.qr")} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-ink">
-            {t("ownFactors.app.key")}{" "}
-            <span data-testid="admin-app-secret" data-private="" className="numeric font-medium tracking-wider break-all select-all">
-              {secret}
-            </span>
-          </p>
-          <a href={uri} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
-            {t("ownFactors.app.link")}
-          </a>
-        </div>
-      </div>
-    </StackRow>
   );
 }

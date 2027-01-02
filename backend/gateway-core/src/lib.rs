@@ -10,6 +10,7 @@ extern crate std;
 
 pub mod admins;
 pub mod door;
+pub mod first_time;
 pub mod installs;
 pub mod next;
 pub mod refusal;

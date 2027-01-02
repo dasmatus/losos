@@ -54,6 +54,11 @@ export async function stubEdgePages(page: Page, document: Option[]): Promise<voi
   await page.route('**/manage/api/gateway**', (route) =>
     route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no such route"}' }),
   );
+  // A page opened with ?new is a gateway's that nobody has set up.
+  await page.route('**/manage/api/sign-in', (route) => {
+    const fresh = new URL(page.url()).search === '?new';
+    return json(route, { named: !fresh, setup: fresh });
+  });
   await page.route('**/manage/api/statistics', (route) => json(route, { available: false }));
 }
 
@@ -67,6 +72,7 @@ export const edgeShots = (edge: object, me: object) => [
     crop: { selector: '[data-testid="joined-gateway"]', pad: 16 },
     langs: true,
   },
+  { name: 'edge-setup', path: '/manage/?new', signedIn: false, me: {}, langs: true },
   { name: 'edge-manage-boxes', path: '/manage/', full: true, langs: true },
   { name: 'edge-manage-settings', path: '/manage/settings', langs: true },
   { name: 'edge-manage-box', path: '/manage/boxes/mattbox', langs: true },

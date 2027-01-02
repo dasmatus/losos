@@ -97,7 +97,7 @@ with subtest("the disks boot, and the gateway's page answers"):
             assert time.monotonic() < deadline, f"no manage page within an hour: {e}"
             time.sleep(10)
 
-with subtest("its screen says where the page is, and gives the key"):
-    gateway.wait_for_text("Sign in there with this key", timeout=600)
+with subtest("its screen says where the page is, and gives the setup code"):
+    gateway.wait_for_text("The page asks for this code", timeout=600)
     gateway.screenshot("gateway")
     gateway.crash()

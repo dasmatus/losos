@@ -50,8 +50,19 @@ start_dhcp() {
   echo $! > "$STATE_DIR/dhcp.pid"
 }
 
+# The code the gateway's page asks for at its first setup. Nobody sees the
+# VM's screen, so the demo chooses it and puts it in the link.
+edge_setup_code() {
+  local file="$STATE_DIR/edge-setup-code"
+  if [ ! -s "$file" ]; then
+    python3 -c 'import secrets; c = [secrets.choice("23456789ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(8)]; print("".join(c[:4]) + "-" + "".join(c[4:]))' > "$file" || die "could not make the gateway's setup code"
+    chmod 600 "$file"
+  fi
+  cat "$file"
+}
+
 start_edge() {
-  local disk="$STATE_DIR/edge.qcow2"
+  local disk="$STATE_DIR/edge.qcow2" code; code="$(edge_setup_code)"
   overlay_disk "$(asset_path edge-gateway)" "$disk"
   local args=()
   while IFS= read -r a; do args+=("$a"); done < <(base_args "losos-edge" 2048)
@@ -59,8 +70,9 @@ start_edge() {
   args+=(-drive "file=$disk,if=virtio,format=qcow2,discard=unmap")
   args+=(-netdev "user,id=wan,hostfwd=tcp:127.0.0.1:18443-:8443,hostfwd=tcp:127.0.0.1:19443-:443" -device "virtio-net-pci,netdev=wan,mac=52:54:00:ed:9e:00")
   args+=(-netdev "socket,id=lan,mcast=230.0.0.1:${LAN_PORT},localaddr=127.0.0.1" -device "virtio-net-pci,netdev=lan,mac=52:54:00:ed:9e:01")
+  args+=(-smbios "type=11,value=io.systemd.credential:losos.edge-setup-code=$code")
   launch_vm "edge" "${args[@]}"
-  log "edge gateway: manage page forwarded to http://127.0.0.1:18443/manage/"
+  log "edge gateway: set it up at http://127.0.0.1:18443/manage/#code=$code (later just /manage/)"
 }
 
 box_nets() {

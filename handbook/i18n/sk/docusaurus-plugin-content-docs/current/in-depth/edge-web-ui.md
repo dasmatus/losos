@@ -26,16 +26,48 @@ gateway, ktorý prijíma zariadenia vlastnej siete
 (`losos.edgeGateway.official.cluster`) ho zapnúť nemôže: konfigurácia sa
 nezostaví.
 
-Edge si pri prvom spustení vytvorí kľúč na správu: 64 znakov, `0` až `9` a
-`a` až `f`, uložený v `/var/lib/losos-registrar/manage-key`. Stránku môže
-používať každý, kto kľúč má, preto ho držte spolu s ostatnými
-administrátorskými heslami firmy. Počítač s edge bránou ho ukazuje na
-obrazovke spolu s adresou stránky; prihlásenie na konzolu nemá. Ak chcete
-kľúč na obyčajnom edge zmeniť, súbor zmažte a registrar reštartujte. Edge vytvorí nový kľúč a
-starý prestane platiť.
-
 Stránka odpovedá na adrese edge v lokálnej sieti, na tej, podľa ktorej ho
 zariadenia nachádzajú, napríklad `http://<edge>.local:8443/manage/`.
+
+## Prvé nastavenie {#first-time-setup}
+
+![Prvý krok nastavenia, ktorý si pýta kód z obrazovky edge gateway.](@site/docs/img/edge-setup-sk.png)
+
+Edge gateway bez administrátora otvorí namiesto prihlásenia svoje nastavenie.
+Má päť krokov:
+
+1. **Kód z obrazovky edge gateway.** Osem znakov, ktoré ukazuje spolu s adresou
+   stránky. Edge bez obrazovky má kód v súbore
+   `/var/lib/losos-registrar/setup-code`.
+2. **Prvý administrátor**, meno a heslo.
+3. **Overovacia aplikácia.** Naskenujte QR kód a napíšte šesť číslic. Pýta si
+   ich aj každé ďalšie prihlásenie.
+4. **Kľúč na správu.** Stránka ho prehliadaču odovzdá ako nové heslo, takže
+   prehliadač alebo správca hesiel ponúkne, že ho uloží pod menom
+   `manage-key`. Môžete ho aj skopírovať alebo vytlačiť.
+5. **Vaše zariadenia** a to, ako sa pripájajú.
+
+Nastaviť edge gateway môže len ten, kto prečíta jeho obrazovku. Byť v sieti prvý
+nestačí. Kód prestane platiť, len čo existuje administrátor, a po tridsiatich
+nesprávnych kódoch v priebehu dvoch minút edge gateway päť minút žiadny
+neprijme. Potom obrazovka ukazuje, kto a kedy edge gateway nastavil. Ak to nebol
+nikto známy, prihláste sa kľúčom na správu z obrazovky a toho administrátora
+odoberte.
+
+Stránka ide cez obyčajné `http`, takže kód, heslo aj kľúč prejdú lokálnou sieťou
+nešifrované. Edge gateway nastavujte v sieti, ktorej dôverujete.
+
+Ak stránku zavriete po druhom kroku, prihláste sa novým menom. Edge gateway
+ukazuje QR kód dovtedy, kým raz neprijme kód z aplikácie.
+
+### Kľúč na správu {#the-manage-key}
+
+Kľúč na správu si edge vytvorí pri prvom spustení: 64 znakov, `0` až `9` a `a`
+až `f`, uložený v `/var/lib/losos-registrar/manage-key`. Stránku môže používať
+každý, kto kľúč má, preto ho držte spolu s ostatnými administrátorskými heslami.
+Počítač s edge bránou ho po nastavení ukazuje na obrazovke; prihlásenie na
+konzolu nemá. Ak chcete kľúč na obyčajnom edge zmeniť, súbor zmažte a registrar
+reštartujte. Edge vytvorí nový kľúč a starý prestane platiť.
 
 Skripty môžu to isté cez GraphQL na `POST /manage/api/graphql`, s kľúčom na
 správu alebo s reláciou ako tokenom Bearer: čítať zariadenia, štatistiky a nastavenia, meniť
@@ -56,8 +88,9 @@ karty.
 Po tridsiatich nesprávnych heslách alebo kódoch v priebehu dvoch minút edge
 gateway dané meno na päť minút odmieta.
 
-**Použiť kľúč na správu** otvorí stránku bez mena. Nový edge gateway nemá
-žiadnych administrátorov, preto si jeho stránka pýta kľúč.
+**Použiť kľúč na správu** otvorí stránku bez mena, keď už nikto nemá heslo alebo
+telefón. Ak odoberiete posledného administrátora, stránka znova otvorí prvé
+nastavenie s novým kódom.
 
 Ak edge odpovie, že kľúč nepozná, kľúč je preklepnutý alebo zmenený. Ak
 odpovie, že nespravuje zariadenia, je `losos.edgeGateway.manage.enable` vypnuté.
