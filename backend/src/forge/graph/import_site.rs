@@ -1,10 +1,10 @@
-//! A stand-in for GitHub: a git repository on this disk and a curl that
-//! answers from files.
+//! A stand-in for GitHub and the other sites: a git repository on this disk
+//! and a curl that answers from files.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// GitHub, for one test box.
+/// The sites, for one test box.
 pub(super) struct Site {
     dir: PathBuf,
 }
@@ -43,11 +43,19 @@ impl Site {
             "early",
             "early:refs/pull/2/head",
             "fork:refs/pull/5/head",
+            "fork:refs/merge-requests/1/head",
         ]);
         let from = dir.join("github").display().to_string();
+        let hosts = [
+            "github.com",
+            "gitlab.com",
+            "bitbucket.org",
+            "git.example.org",
+        ];
+        let hosts = hosts.map(|host| format!("-c url.{from}/.insteadOf=https://{host}/"));
         site.program(
             "git",
-            &format!("while [ -e {from}.held ]; do : > {from}.asked; sleep 0.05; done\nexec git -c url.{from}/.insteadOf=https://github.com/ \"$@\""),
+            &format!("while [ -e {from}.held ]; do : > {from}.asked; sleep 0.05; done\nexport GIT_ALLOW_PROTOCOL=file\nexec git {} \"$@\"", hosts.join(" ")),
         );
         // The path below api.github.com names the file, `?` and all.
         let answers = dir.join("api").display().to_string();
@@ -55,7 +63,7 @@ impl Site {
             "curl",
             &format!(
                 "for last; do :; done\ncat >> {answers}.settings\n\
-                 if [ -e {answers}.silent ] && case \"$last\" in *issues*) true;; *) false;; esac; then rm {answers}.silent; exit 7; fi\nfile=$(printf %s \"$last\" | sed 's,https://api.github.com/repos/octo/garden,at,; s,[/?&],_,g')\n\
+                 if [ -e {answers}.silent ] && case \"$last\" in *issues*) true;; *) false;; esac; then rm {answers}.silent; exit 7; fi\nfile=$(printf %s \"$last\" | sed 's,https://api.github.com/repos/octo/garden,at,; s,https://,,; s,[/?&],_,g')\n\
                  if [ -e \"{answers}/$file\" ]; then cat \"{answers}/$file\"; code=200; else case $file in *page=*) printf '[]'; code=200;; *) code=404;; esac; fi\n\
                  printf '\\n<<losos-outside>>%s' $code"
             ),
@@ -101,10 +109,15 @@ impl Site {
         crate::stand_in::StandIn::write(&path, &format!("#!/bin/sh\n{script}\n"));
     }
 
-    /// What the API answers on `path`.
+    /// What GitHub's API answers on `path` of the repository.
     fn says(&self, path: &str, answer: &Value) {
-        let file = format!("at{path}").replace(['/', '?', '&'], "_");
-        std::fs::write(self.dir.join("api").join(file), answer.to_string()).unwrap();
+        self.answers(&format!("at{path}"), &answer.to_string());
+    }
+
+    /// What is at `address`, which has no `https://`.
+    pub(super) fn answers(&self, address: &str, answer: &str) {
+        let file = address.replace(['/', '?', '&'], "_");
+        std::fs::write(self.dir.join("api").join(file), answer).unwrap();
     }
 
     pub(super) fn commit(&self, branch: &str) -> String {
@@ -117,7 +130,7 @@ impl Site {
         let octo = json!({ "login": "octocat" });
         self.says(
             "",
-            &json!({ "name": "garden", "description": "Beds", "default_branch": "main" }),
+            &json!({ "full_name": "octo/garden", "description": "Beds", "default_branch": "main" }),
         );
         let list = "state=all&sort=created&direction=asc&per_page=100&page=1";
         self.says(&format!("/issues?{list}"), &json!([

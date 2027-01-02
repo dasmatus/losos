@@ -1,6 +1,7 @@
 //! curl's arguments for one question, and what its output says.
 
 use super::{Answer, Ask, Limit};
+use crate::import::{Site, Token};
 use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -15,17 +16,22 @@ impl Curl {
         "\n<<losos-outside>>"
     }
 
-    /// Everything curl is told for `ask`: http and https only, redirects
-    /// too, and within the limits. No cookie and no referrer goes along.
+    /// Everything curl is told for `ask`: http and https only, and https
+    /// alone for what a token may go with, redirects too, and within the
+    /// limits. No cookie and no referrer goes along.
     #[must_use]
     pub fn arguments(ask: &Ask) -> Vec<String> {
+        let schemes = match ask {
+            Ask::Picture { .. } => "=http,https",
+            _ => "=https",
+        };
         let mut out: Vec<String> = [
             "--silent",
             "--show-error",
             "--proto",
-            "=http,https",
+            schemes,
             "--proto-redir",
-            "=http,https",
+            schemes,
             "--location",
             "--max-redirs",
             "5",
@@ -49,7 +55,14 @@ impl Curl {
                 "image/avif, image/webp, image/png, image/*;q=0.8",
                 url.clone(),
             ),
-            Ask::Github { path, .. } => ("application/vnd.github+json", Self::github(path)),
+            Ask::Page { source, path, .. } => (
+                match source.site() {
+                    Site::Github => "application/vnd.github+json",
+                    Site::Git => "*/*",
+                    _ => "application/json",
+                },
+                source.api(path),
+            ),
             Ask::Code { source, .. } => ("*/*", source.clone_url()),
         };
         // The token comes on stdin: arguments are for everyone to read.
@@ -62,18 +75,16 @@ impl Curl {
         out
     }
 
-    fn github(path: &str) -> String {
-        format!("https://api.github.com{path}")
-    }
-
-    /// The settings curl reads from its stdin. It sends the token to
-    /// GitHub alone, not to where GitHub may redirect.
+    /// The settings curl reads from its stdin. It sends the token to the
+    /// site it was asked about, not to where that may redirect.
     #[must_use]
     pub fn settings(ask: &Ask) -> String {
         match ask {
-            Ask::Github {
-                token: Some(token), ..
-            } => format!("oauth2-bearer = \"{token}\"\n"),
+            Ask::Page {
+                source,
+                token: Some(token),
+                ..
+            } => Token::setting(source, token),
             _ => String::new(),
         }
     }

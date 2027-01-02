@@ -1,6 +1,6 @@
 //! A repository as the API shows it.
 
-use crate::github::Progress;
+use crate::import::Progress;
 use crate::records::{Permission, Repo};
 use alloc::format;
 use alloc::string::String;

@@ -19,7 +19,14 @@ pub(super) async fn ended(tour: &mut Tour) -> Value {
     panic!("the import never ended");
 }
 
-fn garden(more: &Value) -> Value {
+/// The issue `number` with its comments.
+pub(super) async fn issue(tour: &mut Tour, number: i64) -> Value {
+    let project = tour.eva("repoProject", garden(&json!({}))).await;
+    let key = format!("{}-{number}", project["key"].as_str().unwrap());
+    tour.eva("trackerIssue", json!({ "key": key })).await
+}
+
+pub(super) fn garden(more: &Value) -> Value {
     let mut all = json!({ "owner": "eva", "repo": "garden" });
     all.as_object_mut()
         .unwrap()
@@ -73,9 +80,7 @@ async fn everything_comes_over_as_it_was() {
         .await;
     assert_eq!(checks["statuses"].as_array().unwrap().len(), 2);
 
-    let project = tour.eva("repoProject", garden(&json!({}))).await;
-    let key = format!("{}-1", project["key"].as_str().unwrap());
-    let issue = tour.eva("trackerIssue", json!({ "key": key })).await;
+    let issue = issue(&mut tour, 1).await;
     assert_eq!(issue["title"], "Slugs");
     assert_eq!(issue["comments"][0]["body"], "Beer traps.");
     let next = json!({ "input": { "title": "Again", "head": "early", "base": "main" } });
@@ -106,7 +111,10 @@ async fn what_stops_it_is_said() {
     let input = json!({ "input": { "address": "octo/garden" } });
     let refused = tour.on().ask_as("eva", ask, input.clone()).await;
     let words = refused["errors"][0]["message"].as_str().unwrap();
-    assert!(words.contains("no such repository"), "{words}");
+    assert!(
+        words.contains("GitHub has nothing at that address"),
+        "{words}"
+    );
 
     site.fill();
     std::fs::remove_dir_all(tmp.path().join("github")).unwrap();

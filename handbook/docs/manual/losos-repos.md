@@ -78,22 +78,63 @@ there, or remove them. A chat address of a box that is not paired, such as
 
 ### Import from VCS
 
-**Import from VCS** on the first page copies a repository from GitHub to the box:
-the code with every branch and tag, the issues, the pull requests, the comments
-and the labels. Numbers, dates and authors stay the same, so `#12` still means
-the same issue. The reviews, the line comments and the checks come with the
-pull requests that are open. Assignees, the wiki and releases are not copied,
-and nothing changes on GitHub.
+**Import from VCS** on the first page copies a repository from another site to
+the box. Give it the address, such as `https://gitlab.com/group/name`, or only
+`owner/name` for one on GitHub.
 
-Give it the repository's address, such as `https://github.com/owner/name`. A
-private repository also needs a
-[token](https://github.com/settings/personal-access-tokens) that can read its
-contents, issues, pull requests and checks. A large public one needs a token
-too, because without one GitHub answers only 60 questions an hour. The box does
-not store the token. A line above the repository says how far the import is. If
-GitHub does not answer, the box asks again three times, over about three minutes.
-If the import still stops, [delete the repository](#delete-a-repository) and
-import it again.
+| From | What comes over |
+|---|---|
+| GitHub | The code, issues, pull requests, comments and labels |
+| GitLab, also your own server | The same, with merge requests as pull requests |
+| Codeberg, Forgejo and Gitea, also your own server | The same as from GitHub |
+| Bitbucket | The code, pull requests and comments |
+| Any other Git server | The code |
+
+The code comes with every branch and tag. Dates and authors stay the same. The
+reviews and the checks come with the pull requests that are open. Assignees, the
+wiki and releases are not copied, and nothing changes on the other site.
+
+Numbers stay the same too, so `#12` still means the same issue. GitLab counts
+merge requests on their own, and here each number exists once. When a GitLab
+project has issues, its merge requests therefore get higher numbers: in a project
+with 340 issues, `!12` becomes `#1012`. Confidential issues and internal notes on
+GitLab are left out, and so are open pull requests from forks on Bitbucket.
+
+#### Import everything a person or a group has
+
+Give the address of a person, a group or an organisation, such as
+`https://github.com/owner`. The box lists their repositories. Untick the ones
+you don't want and press **Import**. They come over one after another. A
+repository that is private there stays private here. One whose name you already
+use here can't be ticked. When two projects in a GitLab group have the same name,
+the second one gets its subgroup's name in front.
+
+#### Tokens
+
+A private repository needs a token that can read it: its contents, issues, pull
+requests and checks on
+[GitHub](https://github.com/settings/personal-access-tokens), or `read_api` and
+`read_repository` on
+[GitLab](https://gitlab.com/-/user_settings/personal_access_tokens). Two sites
+need one for public repositories as well:
+
+- GitHub answers only 60 questions an hour without one, which is too few for a
+  large repository.
+- GitLab shows comments, approvals and checks only to someone with a token.
+
+If the site wants a name with it, write `name:token`. Bitbucket wants your
+e-mail address as the name. The box does not store the token.
+
+#### While it runs
+
+A line above the repository says how far the import is. If the site does not
+answer, the box asks again three times, over about three minutes. If the import
+still stops, [delete the repository](#delete-a-repository) and import it again.
+The restart at 00:07 each night stops an import too, so start a large one in the
+morning.
+
+The box does not import from addresses in your own network, because anyone with an
+account here could then use it to look around there.
 
 ### Delete a repository
 

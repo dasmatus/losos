@@ -1,6 +1,6 @@
 # The one part of LosOS Repos that reads other sites: the pictures people
-# link in descriptions and comments, and GitHub for an import
-# (backend/src/forge/outside.rs).
+# link in descriptions and comments, and GitHub, GitLab and other Git servers
+# for an import (backend/src/forge/outside.rs).
 #
 # losos-repos holds everyone's code and cannot reach another site itself
 # (its IPAddressDeny, modules/repos.nix). It asks this socket instead, and
@@ -76,7 +76,7 @@ in
 
     # A whole repository, for an import; losos-repos does one at a time.
     systemd.sockets.losos-repos-code = {
-      description = "Code of GitHub for LosOS Repos";
+      description = "Code of other Git servers for LosOS Repos";
       wantedBy = [ "sockets.target" ];
       socketConfig = {
         ListenStream = "/run/losos-repos-outside/code.sock";
@@ -87,7 +87,7 @@ in
       };
     };
     systemd.services."losos-repos-code@" = {
-      description = "Read one repository from GitHub for LosOS Repos";
+      description = "Read one repository from another Git server for LosOS Repos";
       environment = {
         SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
         # On the disk: a repository can be larger than the memory.

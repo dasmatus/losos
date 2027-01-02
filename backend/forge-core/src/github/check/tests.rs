@@ -1,4 +1,5 @@
 use super::{CheckRuns, Marks};
+use crate::import::{Address, Site, Source};
 use losos_states::State;
 use serde_json::json;
 
@@ -23,10 +24,16 @@ fn a_run_ends_as_one_of_our_states() {
 #[test]
 fn statuses_come_over_as_they_are() {
     let marks: Marks = serde_json::from_value(json!({
-        "statuses": [{ "context": "review", "state": "error", "description": null, "target_url": null }],
+        "statuses": [{ "context": "review", "state": "error", "description": null, "target_url": null },
+                     { "context": "ci", "status": "success", "target_url": "/a/b/actions/runs/1" }],
     }))
     .unwrap();
-    let kept = marks.statuses();
+    let address = Address::new("codeberg.org", "a/b").unwrap();
+    let kept = marks.statuses(&Source::new(Site::Forgejo, &address));
+    assert_eq!(
+        kept[1].target_url(),
+        "https://codeberg.org/a/b/actions/runs/1"
+    );
     assert_eq!(
         (kept[0].kept_context(), *kept[0].state()),
         ("review", State::Error)

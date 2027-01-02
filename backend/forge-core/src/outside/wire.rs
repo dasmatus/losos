@@ -2,7 +2,7 @@
 //! in, one JSON line and the bytes out.
 
 use super::Linked;
-use crate::github::Source;
+use crate::import::{Source, Token};
 use alloc::string::String;
 use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
@@ -30,10 +30,13 @@ impl Limit {
 pub enum Ask {
     /// The picture at an address.
     Picture { url: String },
-    /// One page of GitHub's API: `path` below `https://api.github.com`.
-    Github { path: String, token: Option<String> },
-    /// Every branch, tag and pull request of a repository on GitHub, as a
-    /// git bundle.
+    /// One page of the API of `source`'s site ([`Source::api`]).
+    Page {
+        source: Source,
+        path: String,
+        token: Option<String>,
+    },
+    /// Every branch, tag and pull request of a repository, as a git bundle.
     Code {
         source: Source,
         token: Option<String>,
@@ -55,17 +58,26 @@ impl Ask {
             .filter(Self::is_sound)
     }
 
-    /// Whether nothing in it leads elsewhere than GitHub or ends a line of
-    /// curl's settings.
+    /// Whether nothing in it leads to another site than its source's, or
+    /// ends a line of curl's settings.
     fn is_sound(&self) -> bool {
-        let known = |token: &Option<String>| token.as_deref().is_none_or(Source::takes_token);
+        let known = |source: &Source, token: &Option<String>| {
+            source.is_sound()
+                && token
+                    .as_deref()
+                    .is_none_or(|token| Token::fits(source, token))
+        };
         match self {
             Ask::Picture { .. } => true,
-            Ask::Github { path, token } => {
+            Ask::Page {
+                source,
+                path,
+                token,
+            } => {
                 let plain = |letter: char| letter.is_ascii_graphic();
-                path.starts_with("/repos/") && path.chars().all(plain) && known(token)
+                path.starts_with('/') && path.chars().all(plain) && known(source, token)
             }
-            Ask::Code { source, token } => source.is_whole() && known(token),
+            Ask::Code { source, token } => known(source, token),
         }
     }
 

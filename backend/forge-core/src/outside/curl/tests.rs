@@ -1,4 +1,5 @@
 use super::Curl;
+use crate::import::{Address, Site, Source};
 use crate::outside::{Answer, Ask};
 use alloc::format;
 use alloc::string::String;
@@ -36,12 +37,17 @@ fn what_curl_wrote() {
 #[test]
 fn the_token_is_no_argument() {
     let token = "ghp_0123456789abcdefghij";
-    let ask = Ask::Github {
+    let source = Source::new(Site::Github, &Address::parse("a/b").unwrap());
+    let ask = Ask::Page {
+        source,
         path: "/repos/a/b".into(),
         token: Some(token.into()),
     };
     let arguments = Curl::arguments(&ask);
     assert!(arguments.iter().all(|one| !one.contains(token)));
+    assert!(arguments
+        .windows(2)
+        .any(|two| two == ["--proto-redir", "=https"]));
     assert_eq!(
         arguments.last().map(String::as_str),
         Some("https://api.github.com/repos/a/b")

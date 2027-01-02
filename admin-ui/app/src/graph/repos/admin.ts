@@ -17,7 +17,7 @@ export function adminAccountEnsure<T = Account>(given: { login: string; input: A
 
 /** Makes sure an account has a repository of this name. */
 export function adminRepoEnsure<T = Repo>(given: { login: string; repo: string; input: EnsuredRepoInput }, options: AskOptions = {}): Promise<T> {
-  return repos.ask("adminRepoEnsure", "mutation adminRepoEnsure($login: String!, $repo: String!, $input: EnsuredRepoInput!) { adminRepoEnsure(login: $login, repo: $repo, input: $input) { id owner { login is_bot full_name } name full_name description private visibility default_branch ai_review chat_room chat_via importing { source phase count trouble } empty fork parent_id html_url clone_url created updated permission permissions { admin push pull } } }", given, options);
+  return repos.ask("adminRepoEnsure", "mutation adminRepoEnsure($login: String!, $repo: String!, $input: EnsuredRepoInput!) { adminRepoEnsure(login: $login, repo: $repo, input: $input) { id owner { login is_bot full_name } name full_name description private visibility default_branch ai_review chat_room chat_via importing { source site phase count trouble } empty fork parent_id html_url clone_url created updated permission permissions { admin push pull } } }", given, options);
 }
 
 /** Makes a token for an account. */

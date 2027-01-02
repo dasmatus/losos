@@ -19,7 +19,7 @@ impl Rows<'_> {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![
                     issue_id,
-                    review.author(),
+                    rows.source.somebody(review.author()),
                     state.as_str(),
                     review.body(),
                     review.commit(),
@@ -50,7 +50,7 @@ impl Rows<'_> {
                     issue_id,
                     review.and_then(|id| rows.reviews.get(&id).copied()),
                     reply_to,
-                    line.author(),
+                    rows.source.somebody(line.author()),
                     line.path(),
                     line.line(),
                     line.side().as_str(),

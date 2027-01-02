@@ -1,20 +1,18 @@
-//! Somebody on GitHub.
+//! Somebody on GitHub or Forgejo.
 
-use alloc::format;
 use alloc::string::String;
 use serde::Deserialize;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(new)]
 pub struct Person {
     login: String,
 }
 
 impl Person {
-    /// The name kept with what they wrote: `octocat@github`. No account of
-    /// the box can be called that, so nobody here is taken for its author.
+    /// The name they have there.
     #[must_use]
-    pub fn name(person: Option<&Person>) -> String {
-        let login = person.map_or("ghost", |known| known.login.as_str());
-        format!("{login}@github")
+    pub fn name(person: Option<&Person>) -> &str {
+        person.map_or("ghost", |known| known.login.as_str())
     }
 }

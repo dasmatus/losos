@@ -1,8 +1,8 @@
-//! The fetcher's side of an import: everything a repository on GitHub has,
-//! as one git bundle.
+//! The fetcher's side of an import: everything git can fetch of a
+//! repository on another site, as one git bundle.
 
 use base64::Engine as _;
-use losos_forge_core::github::Source;
+use losos_forge_core::import::{Site, Source, Token};
 use losos_forge_core::outside::Answer;
 use std::io::Write;
 use std::path::Path;
@@ -58,6 +58,7 @@ impl Code<'_> {
             "+refs/heads/*:refs/heads/*",
             "+refs/tags/*:refs/tags/*",
             "+refs/pull/*/head:refs/pull/*/head",
+            "+refs/merge-requests/*/head:refs/merge-requests/*/head",
         ];
         self.run(dir, &everything)?;
         let refs = self.run(dir, &["for-each-ref", "--count=1"])?;
@@ -79,7 +80,8 @@ impl Code<'_> {
     }
 
     /// git in `dir`. The token goes in the environment, which only this
-    /// user can read, and to GitHub alone.
+    /// user can read, and to the source's host alone; git speaks nothing
+    /// but https, whatever that host redirects to.
     fn command(&self, dir: &Path) -> Command {
         let mut command = Command::new(self.git);
         command
@@ -88,15 +90,21 @@ impl Code<'_> {
             .stdin(Stdio::null())
             .env("HOME", dir)
             .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_ALLOW_PROTOCOL", "https")
             .env("GIT_TERMINAL_PROMPT", "0");
         // Little memory at once: the box may have only 4 GiB.
-        let mut settings = vec![("pack.threads", "1".to_owned())];
-        settings.push(("pack.windowMemory", "64m".to_owned()));
+        let mut settings = vec![("pack.threads".to_owned(), "1".to_owned())];
+        settings.push(("pack.windowMemory".into(), "64m".into()));
         if let Some(token) = self.token {
-            let pair = format!("x-access-token:{token}");
+            let pair = Token::pair(self.source, token);
             let pair = base64::engine::general_purpose::STANDARD.encode(pair);
             let header = format!("Authorization: Basic {pair}");
-            settings.push(("http.https://github.com/.extraHeader", header));
+            let scope = format!("http.https://{}/", self.source.host());
+            settings.push((format!("{scope}.extraHeader"), header));
+            // git would take the header along to another host.
+            if self.source.site() != Site::Github {
+                settings.push((format!("{scope}.followRedirects"), "false".into()));
+            }
         }
         command.env("GIT_CONFIG_COUNT", settings.len().to_string());
         for (at, (key, value)) in settings.into_iter().enumerate() {

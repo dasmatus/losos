@@ -1,4 +1,5 @@
 use super::{Phase, Trouble};
+use crate::import::Site;
 use crate::outside::Answer;
 use alloc::vec::Vec;
 
@@ -10,12 +11,22 @@ fn github_says_what_is_wrong() {
         (403, "API rate limit exceeded", Some(Trouble::Limit)),
         (403, "Resource not accessible", Some(Trouble::Token)),
         (404, "", Some(Trouble::Missing)),
+        (406, "", Some(Trouble::Missing)),
         (0, "", Some(Trouble::Network)),
         (502, "", Some(Trouble::Network)),
     ] {
         let answer = Answer::of(status, body.into());
-        assert_eq!(Trouble::of(&answer), trouble, "{status}");
+        assert_eq!(Trouble::of(Site::Github, &answer), trouble, "{status}");
     }
+}
+
+#[test]
+fn gitlab_is_asked_again_a_minute_later() {
+    let busy = Answer::of(429, Vec::new());
+    assert_eq!(Trouble::of(Site::Forgejo, &busy), Some(Trouble::Limit));
+    let trouble = Trouble::of(Site::Gitlab, &busy).unwrap();
+    assert_eq!((trouble.wait(1), trouble.wait(4)), (Some(60), None));
+    assert_eq!(trouble.as_str(), "limit");
 }
 
 #[test]

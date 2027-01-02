@@ -1,11 +1,12 @@
 # nixos-test-vms config for what LosOS Repos reads from other sites
 # (modules/repos-outside.nix, backend/src/forge/outside.rs), on a box with the
 # units as the install configuration wires them, and a machine that answers as
-# github.com, api.github.com and a site with pictures over HTTPS:
+# github.com, api.github.com, gitlab.com, a plain Git server and a site with
+# pictures over HTTPS:
 #
-#   * a repository of GitHub is imported: code, issue, pull request of a fork,
-#     comment and check, under their own numbers;
-#   * deleted, nothing of it is left, and it can be imported again;
+#   * a repository of GitHub is imported under its own numbers, and deleted,
+#     it leaves nothing behind and can be imported again;
+#   * a project out of a GitLab group and the code of a plain Git server too;
 #   * a linked picture reaches the reader through the box, and one that
 #     somebody's text points at the box's own network does not;
 #   * losos-repos itself still reaches neither site.
@@ -25,7 +26,7 @@ let
     openssl req -x509 -newkey rsa:2048 -nodes -days 36500 -subj "/CN=Test authority" \
       -keyout ca.key -out $out/ca.crt
     openssl req -newkey rsa:2048 -nodes -subj "/CN=github.com" -keyout $out/site.key -out site.csr
-    printf 'subjectAltName=DNS:github.com,DNS:api.github.com,DNS:pictures.example,DNS:inside.example\n' > names
+    printf 'subjectAltName=DNS:github.com,DNS:api.github.com,DNS:gitlab.com,DNS:git.example,DNS:pictures.example,DNS:inside.example\n' > names
     openssl x509 -req -in site.csr -CA $out/ca.crt -CAkey ca.key -CAcreateserial -days 36500 \
       -extfile names -out $out/site.crt
   '';
@@ -49,6 +50,7 @@ let
         git init -q --bare "$there" && git push -q "$there" main less:refs/pull/9/head
         git -C "$there" symbolic-ref HEAD refs/heads/main && git -C "$there" update-server-info
         python3 ${./repos-outside/github.py} "$out" .
+        ${pkgs.runtimeShell} ${./repos-outside/others.sh} "$out" .
         mkdir -p $out/pictures.example $out/inside.example
         printf '\211PNG\r\n\032\n%0100d' 0 > $out/pictures.example/bed.png
         cp $out/pictures.example/bed.png $out/inside.example/bed.png
@@ -82,6 +84,8 @@ pkgs.testers.nixosTest {
           ${public} = [
             "github.com"
             "api.github.com"
+            "gitlab.com"
+            "git.example"
             "pictures.example"
           ];
           "192.168.1.2" = [ "inside.example" ];
@@ -166,6 +170,7 @@ pkgs.testers.nixosTest {
         box.fail("grep -rq github_pat_only_for_the_garden /var/lib/losos-repos")
         box.fail("journalctl -b | grep -v COMMAND | grep -q github_pat_only_for_the_garden")
 
+    ${builtins.readFile ./repos-outside/others.py}
     with subtest("deleted, it can be imported again under its name"):
         assert forge("repoDelete", repos_at("notshared/garden"), owner) is True
         box.fail("ls -d /var/lib/losos-repos/repositories/notshared/garden*")

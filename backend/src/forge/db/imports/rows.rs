@@ -1,8 +1,9 @@
-//! The rows of one import, a page of GitHub's at a time.
+//! The rows of one import, a page of the site's at a time.
 
 use crate::forge::db::{params, Store};
 use losos_db::{OptionalExtension, Transaction};
 use losos_forge_core::github::{Entry, Label, Pull, Said};
+use losos_forge_core::import::Source;
 use std::collections::HashMap;
 
 mod reviews;
@@ -12,15 +13,17 @@ mod reviews;
 pub(crate) struct Rows<'a> {
     store: &'a Store,
     repo_id: i64,
+    source: &'a Source,
     reviews: HashMap<i64, i64>,
     lines: HashMap<i64, i64>,
 }
 
 impl<'a> Rows<'a> {
-    pub(crate) fn new(store: &'a Store, repo_id: i64) -> Rows<'a> {
+    pub(crate) fn new(store: &'a Store, repo_id: i64, source: &'a Source) -> Rows<'a> {
         Rows {
             store,
             repo_id,
+            source,
             reviews: HashMap::new(),
             lines: HashMap::new(),
         }
@@ -56,7 +59,7 @@ impl<'a> Rows<'a> {
                 params![
                     rows.repo_id,
                     entry.number(),
-                    entry.author(),
+                    rows.source.somebody(entry.author()),
                     entry.title(),
                     entry.body(),
                     entry.closed_at().is_some(),
@@ -83,7 +86,7 @@ impl<'a> Rows<'a> {
                 params![
                     rows.repo_id,
                     pull.number(),
-                    pull.author(),
+                    rows.source.somebody(pull.author()),
                     pull.title(),
                     pull.body(),
                     kept,
@@ -135,7 +138,7 @@ impl<'a> Rows<'a> {
                 params![
                     rows.repo_id,
                     comment.number(),
-                    comment.author(),
+                    rows.source.somebody(comment.author()),
                     comment.body(),
                     comment.created_at(),
                     comment.updated_at(),

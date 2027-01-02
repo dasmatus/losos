@@ -1,20 +1,21 @@
-//! The paths of GitHub's API that an import reads.
+//! The paths of GitHub's API that an import reads, and Forgejo's like them.
 
-use super::Source;
+use crate::import::{Asked, Site, Source};
 use alloc::format;
 use alloc::string::String;
 
 /// One question about a repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page<'a> {
-    About,
-    Labels(usize),
-    /// Issues and pull requests alike, as GitHub lists them.
+    /// Issues; GitHub lists pull requests among them.
     Issues(usize),
     Pulls(usize),
     Comments(usize),
+    /// Every line comment of the repository. Forgejo has no such list.
     LineComments(usize),
-    Reviews(i64),
+    Reviews(i64, usize),
+    /// The line comments of a review, which only Forgejo is asked for.
+    Written(i64, i64),
     CheckRuns(&'a str, usize),
     Statuses(&'a str),
 }
@@ -26,24 +27,6 @@ impl Page<'_> {
         100
     }
 
-    #[must_use]
-    pub fn path(self, source: &Source) -> String {
-        let list =
-            |what: &str, page: usize| format!("/{what}per_page={}&page={page}", Self::length());
-        let rest = match self {
-            Page::About => String::new(),
-            Page::Labels(page) => list("labels?", page),
-            Page::Issues(page) => list("issues?state=all&sort=created&direction=asc&", page),
-            Page::Pulls(page) => list("pulls?state=all&sort=created&direction=asc&", page),
-            Page::Comments(page) => list("issues/comments?sort=created&direction=asc&", page),
-            Page::LineComments(page) => list("pulls/comments?sort=created&direction=asc&", page),
-            Page::Reviews(number) => list(&format!("pulls/{number}/reviews?"), 1),
-            Page::CheckRuns(commit, page) => list(&format!("commits/{commit}/check-runs?"), page),
-            Page::Statuses(commit) => list(&format!("commits/{commit}/status?"), 1),
-        };
-        format!("/repos/{}/{}{rest}", source.owner(), source.name())
-    }
-
     /// The number at the end of an address like `.../issues/12`.
     #[must_use]
     pub fn number_in(url: &str) -> Option<i64> {
@@ -51,3 +34,32 @@ impl Page<'_> {
         digits.parse().ok()
     }
 }
+
+impl Asked for Page<'_> {
+    fn path(&self, source: &Source) -> String {
+        let (size, oldest) = match source.site() {
+            Site::Forgejo => ("limit=50", "state=all&type=issues&sort=oldest"),
+            _ => ("per_page=100", "state=all&sort=created&direction=asc"),
+        };
+        let rest = match *self {
+            Page::Issues(page) => format!("issues?{oldest}&{size}&page={page}"),
+            Page::Pulls(page) => format!("pulls?{oldest}&{size}&page={page}"),
+            Page::Comments(page) => {
+                format!("issues/comments?sort=created&direction=asc&{size}&page={page}")
+            }
+            Page::LineComments(page) => {
+                format!("pulls/comments?sort=created&direction=asc&{size}&page={page}")
+            }
+            Page::Reviews(number, page) => format!("pulls/{number}/reviews?{size}&page={page}"),
+            Page::Written(number, review) => format!("pulls/{number}/reviews/{review}/comments"),
+            Page::CheckRuns(commit, page) => {
+                format!("commits/{commit}/check-runs?{size}&page={page}")
+            }
+            Page::Statuses(commit) => format!("commits/{commit}/status?{size}&page=1"),
+        };
+        format!("/repos/{}/{rest}", source.path())
+    }
+}
+
+#[cfg(test)]
+mod tests;

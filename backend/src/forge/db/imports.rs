@@ -1,9 +1,9 @@
-//! How far each import from GitHub is, and the rows it writes. What is
+//! How far each import from another forge is, and the rows it writes. What is
 //! brought over keeps its number, its author's name and its dates.
 
 use super::{params, Store};
 use losos_db::OptionalExtension;
-use losos_forge_core::github::{Phase, Progress, Source, Trouble};
+use losos_forge_core::import::{Phase, Progress, Source, Trouble};
 
 mod rows;
 
@@ -15,7 +15,7 @@ impl Store {
             "INSERT INTO imports (repo_id, source, phase, created) VALUES (?1, ?2, ?3, ?4)",
             params![
                 repo_id,
-                format!("{}/{}", source.owner(), source.name()),
+                source.text(),
                 Phase::Waiting.as_str(),
                 crate::forge::now()
             ],
@@ -61,8 +61,10 @@ impl Store {
             params![repo_id, Phase::Done.as_str()],
             |row| {
                 let (phase, trouble): (String, Option<String>) = (row.get(1)?, row.get(3)?);
+                let source: String = row.get(0)?;
                 Ok(Progress::build()
-                    .source(row.get(0)?)
+                    .site(Source::called_in(&source).into())
+                    .source(source)
                     .phase(Phase::parse(&phase).unwrap_or(Phase::Failed))
                     .count(row.get(2)?)
                     .trouble(trouble.as_deref().map(Trouble::parse))

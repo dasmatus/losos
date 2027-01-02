@@ -16,8 +16,12 @@ extend type Query {
 extend type Mutation {
   "Makes a repository for the caller."
   repoCreate(input: NewRepoInput!): Repo! @route(is: "POST /api/v1/user/repos")
-  "Makes a repository for the caller and brings one over from GitHub: code, issues, pull requests, comments, labels and checks."
+  "Makes a repository for the caller and brings one over from any address git can clone. From GitHub, GitLab, Forgejo, Gitea and Bitbucket, issues, pull requests, comments and the like come too, as far as the site has them."
   repoImport(input: RepoImportInput!): Repo! @route(is: "POST /api/v1/user/repos/import")
+  "What an address names: one repository, or a person or group with several. Nothing is brought over yet."
+  repoImportFind(input: RepoImportFindInput!): RepoImportFound! @route(is: "POST /api/v1/user/repos/import/find")
+  "Brings over several repositories of one person or group, one after another."
+  repoImportMany(input: RepoImportManyInput!): RepoImportStarted! @route(is: "POST /api/v1/user/repos/import/many")
   "Changes a repository; what is left out stays."
   repoEdit(owner: String!, repo: String!, input: RepoEditInput!): Repo! @route(is: "PATCH /api/v1/repos/{owner}/{repo}")
   "Deletes a repository, its wiki and its issues."
@@ -43,7 +47,7 @@ type Repo {
   "Its room in LosOS Chat, and the server that knows the room."
   chat_room: String
   chat_via: String
-  "An import from GitHub that has not finished, or that stopped."
+  "An import from another forge that has not finished, or that stopped."
   importing: RepoImport
   empty: Boolean!
   fork: Boolean!
@@ -91,10 +95,12 @@ input NewRepoInput {
   auto_init: Boolean
 }
 
-"How far an import from GitHub is."
+"How far an import from another forge is."
 type RepoImport {
-  "`owner/name` on GitHub."
+  "`owner/name` on GitHub, `gitlab.com/owner/name` elsewhere."
   source: String!
+  "What the site is called."
+  site: String!
   "`waiting`, `code`, `issues`, `pulls`, `comments`, `checks` or `failed`."
   phase: String!
   "How many issues, pull requests and comments are here."
@@ -104,13 +110,62 @@ type RepoImport {
 }
 
 input RepoImportInput {
-  "Like `https://github.com/owner/name`."
+  "Like `https://gitlab.com/owner/name`."
   address: String!
-  "A GitHub token that may read it; used once and not kept."
+  "A token of the site that may read it, or `name:token`; used once and not kept."
   token: String
-  "What it is called here; as on GitHub when left out."
+  "What it is called here; as there when left out."
   name: String
   visibility: String
+}
+
+input RepoImportFindInput {
+  "Of a repository, a person or a group."
+  address: String!
+  token: String
+}
+
+"What an address names."
+type RepoImportFound {
+  site: String!
+  source: String!
+  "Whether it is a person or a group, and not a repository."
+  profile: Boolean!
+  repos: [RepoImportChoice!]!
+}
+
+type RepoImportChoice {
+  "What it will be called here."
+  name: String!
+  source: String!
+  description: String!
+  "Not everybody may read it there, so it will be private here."
+  private: Boolean!
+  fork: Boolean!
+  "The caller has a repository of this name already."
+  taken: Boolean!
+}
+
+input RepoImportManyInput {
+  "Of a person or a group."
+  address: String!
+  token: String
+  "Which ones, by `RepoImportChoice.name`."
+  names: [String!]!
+  "For those anybody may read there; the others are private."
+  visibility: String
+}
+
+"The repositories that are on their way."
+type RepoImportStarted {
+  repos: [Repo!]!
+  "The ones that could not be made."
+  left: [RepoImportLeft!]!
+}
+
+type RepoImportLeft {
+  name: String!
+  why: String!
 }
 
 input RepoEditInput {

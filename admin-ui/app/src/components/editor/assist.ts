@@ -23,7 +23,7 @@ class Checker {
     private readonly helper: Helper,
   ) {
     // Without the language nothing is marked; the box still checks a save.
-    helper.load().then(() => this.#check(), () => undefined);
+    helper.load().then(() => this.#arrived(), () => undefined);
   }
 
   update(update: ViewUpdate): void {
@@ -37,7 +37,14 @@ class Checker {
     clearTimeout(this.#timer);
   }
 
+  /** Somebody who is typing when the language arrives is not done yet: the
+   *  pause after the last key checks. */
+  #arrived(): void {
+    if (this.#timer === undefined) this.#check();
+  }
+
   #check(): void {
+    this.#timer = undefined;
     if (this.#gone) return;
     const flaws = this.helper.flaws?.(this.view.state.doc.toString()) ?? [];
     showFlaws(this.view, flaws.map((flaw) => ({ from: flaw.from, to: flaw.to, severity: flaw.severity, says: sentence(flaw) })));

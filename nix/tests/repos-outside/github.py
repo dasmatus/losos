@@ -24,7 +24,7 @@ def says(path, answer):
 
 
 octo, day = {"login": "octocat"}, "2025-03-0{}T10:00:00Z".format
-says("", {"name": "garden", "description": "Beds", "default_branch": "main", "private": False})
+says("", {"name": "garden", "full_name": "octo/garden", "description": "Beds", "default_branch": "main", "private": False})
 says("issues", [
     {"number": 4, "title": "Slugs", "body": "Everywhere.", "user": octo, "labels": [{"name": "pest", "color": "ff0000"}],
      "created_at": day(1), "updated_at": day(1), "closed_at": None},

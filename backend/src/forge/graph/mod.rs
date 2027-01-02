@@ -17,6 +17,12 @@ mod file_tests;
 #[cfg(test)]
 mod import_again_tests;
 #[cfg(test)]
+mod import_others;
+#[cfg(test)]
+mod import_others_tests;
+#[cfg(test)]
+mod import_profile_tests;
+#[cfg(test)]
 mod import_site;
 #[cfg(test)]
 mod import_tests;

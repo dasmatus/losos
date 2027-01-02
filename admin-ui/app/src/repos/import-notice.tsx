@@ -37,7 +37,7 @@ function troubleWords(trouble: string | null): MessageKey {
   }
 }
 
-/** Above every page of a repository that is still coming over from GitHub:
+/** Above every page of a repository that is still coming over:
  *  how far it is, asked every few seconds, or why it stopped. */
 export function ImportNotice({ repo }: { repo: Repo }) {
   const { login } = repo.owner;
@@ -67,7 +67,7 @@ function Progress({ repo, progress }: { repo: Repo; progress: RepoImport }) {
         <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertTitle>{t("gitImport.stopped", { source: progress.source })}</AlertTitle>
         <AlertDescription>
-          {t(troubleWords(progress.trouble))} {t("gitImport.again")}
+          {t(troubleWords(progress.trouble), { site: progress.site })} {t("gitImport.again")}
         </AlertDescription>
       </Alert>
     );

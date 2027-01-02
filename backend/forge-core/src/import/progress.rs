@@ -1,5 +1,6 @@
 //! How far an import is, and what stopped it, in words the pages know.
 
+use super::Site;
 use crate::outside::Answer;
 use alloc::string::String;
 use serde::Serialize;
@@ -58,8 +59,10 @@ impl Phase {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
 #[fields(get, build)]
 pub struct Progress {
-    /// `owner/name` on GitHub.
+    /// As [`super::Source::text`] says it.
     source: String,
+    /// What the site is called.
+    site: String,
     phase: Phase,
     /// How many issues, pull requests and comments are here.
     count: i64,
@@ -74,9 +77,14 @@ pub enum Trouble {
     Missing,
     /// The token is wrong or may not read it.
     Token,
-    /// GitHub takes no more questions for now.
+    /// GitLab knows the person, but this part of the project is off or not
+    /// for them.
+    Closed,
+    /// The site takes no more questions for now.
     Limit,
-    /// GitHub did not answer.
+    /// The same, for a minute only.
+    Busy,
+    /// The site did not answer.
     Network,
     /// The box restarted meanwhile.
     Restart,
@@ -85,9 +93,9 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    /// What an answer of GitHub's API says went wrong, if anything did.
+    /// What an answer of `site`'s API says went wrong, if anything did.
     #[must_use]
-    pub fn of(answer: &Answer) -> Option<Trouble> {
+    pub fn of(site: Site, answer: &Answer) -> Option<Trouble> {
         match answer.status() {
             200 => None,
             // GitHub says 403 both for a token without the right and for one
@@ -99,22 +107,40 @@ impl Trouble {
             {
                 Some(Trouble::Limit)
             }
+            403 if site == Site::Gitlab => Some(Trouble::Closed),
             401 | 403 => Some(Trouble::Token),
-            404 => Some(Trouble::Missing),
+            // GitHub says 410 for the issues of a repository without them.
+            // GNOME's GitLab says 406 for what it keeps from strangers.
+            404 | 406 | 410 => Some(Trouble::Missing),
+            // GitLab counts by the minute, GitHub by the hour.
+            429 if site == Site::Gitlab => Some(Trouble::Busy),
             429 => Some(Trouble::Limit),
             _ => Some(Trouble::Network),
         }
     }
 
+    /// Whether this says that a list is not there to be read, which leaves
+    /// the rest of the repository as good as it was. Somebody without a
+    /// token is turned away from GitLab's comments.
+    #[must_use]
+    pub const fn leaves_the_rest(self, with_token: bool) -> bool {
+        match self {
+            Trouble::Missing | Trouble::Closed => true,
+            Trouble::Token => !with_token,
+            _ => false,
+        }
+    }
+
     /// How many units of patience to wait before the same question is asked
     /// again, after it failed `times` in a row. `None` is the end: asking
-    /// again helps only when GitHub did not answer.
+    /// again helps only when no answer came or one will soon.
     #[must_use]
     pub const fn wait(self, times: usize) -> Option<u32> {
         match (self, times) {
             (Trouble::Network, 1) => Some(5),
             (Trouble::Network, 2) => Some(30),
             (Trouble::Network, 3) => Some(120),
+            (Trouble::Busy, 1..=3) => Some(60),
             _ => None,
         }
     }
@@ -123,8 +149,8 @@ impl Trouble {
     pub const fn as_str(self) -> &'static str {
         match self {
             Trouble::Missing => "missing",
-            Trouble::Token => "token",
-            Trouble::Limit => "limit",
+            Trouble::Token | Trouble::Closed => "token",
+            Trouble::Limit | Trouble::Busy => "limit",
             Trouble::Network => "network",
             Trouble::Restart => "restart",
             Trouble::Box => "box",
