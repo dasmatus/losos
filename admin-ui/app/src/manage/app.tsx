@@ -36,6 +36,7 @@ import { peopleRead } from "./people/read";
 import { adminsRead, boxesRead, edgeStatistics, newPcsRead } from "./reads";
 import { signOut } from "./session";
 import { forgetPerson, SignIn, signInRead } from "./sign-in";
+import { BoxAnswer } from "./through-box";
 import { useSignedIn } from "./use-signed-in";
 import { ChartLine, Key, Laptop, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
 
@@ -54,6 +55,7 @@ export function ManageRoot() {
       <Door>
         <Shell />
       </Door>
+      <BoxAnswer />
       <Toaster />
     </BrowserRouter>
   );

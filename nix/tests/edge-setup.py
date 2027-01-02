@@ -42,7 +42,7 @@ with subtest("the screen shows the host's code and no key"):
     assert "http://edge.local:8443/manage/" in text and key[:16] not in text, text
     edge.screenshot("before")
     assert edge.succeed(f"stat -c %a {state}/setup-code").strip() == "600"
-    assert ask("GET", "sign-in") == ("200", {"named": False, "setup": True})
+    assert ask("GET", "sign-in") == ("200", {"named": False, "setup": True, "boxes": []})
     assert "<html" in edge.succeed("curl -fsS http://localhost:8443/manage/")
 
 first = {"code": "ABCD-2345", "name": "eva", "password": "Correct-horse-42"}
@@ -65,7 +65,7 @@ with subtest("the setup is over, also after a restart"):
     for _ in range(2):
         edge.fail(f"test -e {state}/setup-code")
         assert ask("POST", "setup", {**first, "name": "mallory"})[0] == "409"
-        assert ask("GET", "sign-in") == ("200", {"named": True, "setup": False})
+        assert ask("GET", "sign-in") == ("200", {"named": True, "setup": False, "boxes": []})
         edge.succeed("systemctl restart losos-registrar.service")
         edge.wait_for_open_port(8443)
     text = screen("Set up by eva on ")

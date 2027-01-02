@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::staff::{Staff, System, Who};
+use super::through_box::ThroughBox;
 use super::{off, unauthorized, unix_now, AppState, Manage};
 use crate::action::Action;
 
@@ -48,18 +49,21 @@ impl AdminRoutes {
         Ok((manage, who))
     }
 
-    async fn document(manage: &Manage, who: &Who) -> Response {
+    /// Everyone, who asks, and the boxes an account can be linked on.
+    pub(super) async fn document(st: &AppState, manage: &Manage, who: &Who) -> Response {
         let rows = manage.staff.admins().lock().await.rows();
         let you = match who {
             Who::Key => None,
             Who::Admin(name) => Some(name),
         };
-        Json(json!({ "you": you, "admins": rows })).into_response()
+        let live = manage.managed_now(st.opts.heartbeat_ttl());
+        let boxes = ThroughBox::rows(st, manage, live.iter().map(String::as_str));
+        Json(json!({ "you": you, "admins": rows, "boxes": boxes })).into_response()
     }
 
     async fn list(State(st): State<AppState>, headers: HeaderMap) -> Response {
         match Self::caller(&st, &headers) {
-            Ok((manage, who)) => Self::document(&manage, &who).await,
+            Ok((manage, who)) => Self::document(&st, &manage, &who).await,
             Err(refused) => refused,
         }
     }
@@ -80,7 +84,7 @@ impl AdminRoutes {
             let added = |admins: &mut Admins| admins.add(&new.name, hash, who.name(), unix_now());
             manage.staff.change(added).await?;
             Self::log(&who, "added", &new.name);
-            Ok(Self::document(&manage, &who).await)
+            Ok(Self::document(&st, &manage, &who).await)
         };
         done.await.unwrap_or_else(|refused: Response| refused)
     }
@@ -95,7 +99,7 @@ impl AdminRoutes {
             manage.staff.change(|admins| admins.remove(&name)).await?;
             manage.staff.door().turn_out(&name);
             Self::log(&who, "removed", &name);
-            Ok(Self::document(&manage, &who).await)
+            Ok(Self::document(&st, &manage, &who).await)
         };
         done.await.unwrap_or_else(|refused: Response| refused)
     }
@@ -113,12 +117,12 @@ impl AdminRoutes {
             manage.staff.change(renewed).await?;
             manage.staff.door().turn_out(&name);
             Self::log(&who, "gave a new password to", &name);
-            Ok(Self::document(&manage, &who).await)
+            Ok(Self::document(&st, &manage, &who).await)
         };
         done.await.unwrap_or_else(|refused: Response| refused)
     }
 
-    fn log(who: &Who, did: &str, name: &str) {
+    pub(super) fn log(who: &Who, did: &str, name: &str) {
         let who = who.name();
         tracing::info!(target: Action::Serve.target(), "manage: {who} {did} the admin {name}");
     }

@@ -57,7 +57,7 @@ async function open(path: string, { first = false, signedIn = false } = {}) {
       admins = [...admins, { name: body.name, secondFactor: false, addedAt: 2, addedBy: 'eva' }];
     }
     if (what.startsWith('DELETE admins/')) admins = admins.filter((one) => what !== `DELETE admins/${one.name}`);
-    if (what.includes(' admins')) return json(route, 200, { you: 'eva', admins });
+    if (what.includes(' admins')) return json(route, 200, { you: 'eva', admins, boxes: [] });
     if (what === 'GET boxes') return json(route, 200, { boxes: [] });
     if (what === 'GET fleet') return json(route, 200, { options: [], boxes: [] });
     return json(route, 404, { error: 'no such route' });

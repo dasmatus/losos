@@ -13,6 +13,7 @@
     "GET /internal/cloud-share": "nginx's own question",
     "GET /internal/chat/authz": "nginx's own question",
     "GET /internal/chat/cas/proxyValidate": "CAS, which Synapse speaks",
+    "POST /api/edge/approval": "reads the browser's own session at LosOS Login, which GraphQL does not pass on",
     "GET /api/edge/watch": "a live stream of events",
     "GET /api/people/managed": "asked by the edge gateway alone, over the tunnel",
     "POST /api/people/managed": "asked by the edge gateway alone, over the tunnel",

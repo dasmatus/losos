@@ -9,6 +9,7 @@ import { usePageRead } from "@/screens/settings/box-read";
 import { Group, PaneHeader, PaneSection, Row, RowText } from "@/screens/settings/rows";
 import { AdminDialog, RemoveDialog, type Editing } from "./admin-dialogs";
 import { adminsRead } from "./reads";
+import { YourPasskey } from "./through-box";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "";
@@ -61,6 +62,7 @@ export function AdminsPage() {
           </Group>
         </PaneSection>
       )}
+      {state.kind === "ready" && <YourPasskey answer={state.answer} onChange={setAnswer} />}
       <AdminDialog editing={editing} onClose={() => setEditing(null)} onSaved={setAnswer} />
       <RemoveDialog name={leaving} onClose={() => setLeaving(null)} onRemove={(name) => void remove(name)} />
     </>

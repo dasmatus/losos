@@ -702,8 +702,7 @@
         modules = [ ./nix/tests/discovery/box.nix ];
       };
 
-      # The edge gateway (modules/edge-gateway.nix) as a VM image,
-      # `nix build .#losos-disk-edge-qcow2`.
+      # modules/edge-gateway.nix as a VM image, `nix build .#losos-disk-edge-qcow2`.
       nixosConfigurations.edge-gateway = nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
@@ -748,6 +747,7 @@
         losos-host-name = import ./nix/tests/host-name.nix { inherit pkgs; };
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
         losos-edge-people = import ./nix/tests/edge-people.nix { inherit pkgs; };
+        losos-edge-passkey = import ./nix/tests/edge-passkey.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
         losos-edge-memory = import ./nix/tests/edge-memory.nix { inherit pkgs; };
         losos-edge-federation = import ./nix/tests/edge-federation.nix { inherit pkgs; };

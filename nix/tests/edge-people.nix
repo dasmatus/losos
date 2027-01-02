@@ -19,6 +19,9 @@
 {
   pkgs,
   lososPkgs ? import ../packages.nix { inherit pkgs; },
+  # edge-passkey.nix runs its own script on the same two machines.
+  name ? "losos-edge-people",
+  script ? ./edge-people.py,
 }:
 
 let
@@ -35,7 +38,7 @@ let
 in
 
 pkgs.testers.nixosTest {
-  name = "losos-edge-people";
+  inherit name;
 
   nodes = {
     edge = {
@@ -60,6 +63,7 @@ pkgs.testers.nixosTest {
           hostname = "office-box.example.test";
           inherit tokenFile;
         };
+        signIn.enable = true;
         manage = {
           enable = true;
           inherit ui;
@@ -114,5 +118,5 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = builtins.readFile ./edge-people.py;
+  testScript = builtins.readFile ./edge-people-start.py + "\n" + builtins.readFile script;
 }
