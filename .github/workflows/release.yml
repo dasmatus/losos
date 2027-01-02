@@ -83,17 +83,15 @@ jobs:
             echo "commit=$commit"
           } >> "$GITHUB_OUTPUT"
       # The scrub never moves a tag from v1.0.0 on, so the tag has to be made
-      # on a commit the scrub has finished with.
-      - name: wait for the history scrub
+      # on a commit the scrub has finished with. A merge while this waited for
+      # a runner does not stop the release of an older commit.
+      - name: require a history scrub of the commit
+        env:
+          COMMIT: ${{ steps.version.outputs.commit }}
         run: |
           set -euo pipefail
-          head=$(git rev-parse HEAD)
-          newest=$(gh api "repos/$REPO/actions/workflows/history-scrub.yml/runs?branch=main&per_page=1" \
-            --jq '.workflow_runs[0] | "\(.head_sha) \(.conclusion)"')
-          if [ "$newest" != "$head success" ]; then
-            echo "::error::history-scrub has not finished on main's newest commit $head (its newest run: $newest). Run this again once it has."
-            exit 1
-          fi
+          gh api "repos/$REPO/actions/workflows/history-scrub.yml/runs?branch=main&status=success&per_page=50" \
+            --jq '.workflow_runs[].head_sha' | bun .github/scripts/release-scrubbed.ts "$COMMIT"
       # First the draft, so that a build never finds a tag without one. GitHub
       # fills its notes with the pull requests since the last release, and its
       # title is a random name (release-name.ts). A draft there is already, from
