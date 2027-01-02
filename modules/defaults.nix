@@ -16,6 +16,8 @@ let
   pkgs' = self.packages.x86_64-linux;
 in
 {
+  imports = [ ./fresh-packages.nix ];
+
   # LosOS Repos, the box's Git server (modules/repos.nix), is on by default.
   losos.repos.enable = lib.mkDefault true;
   # LosOS Cloud (modules/cloud.nix). Off in the bare option set, so a VM
