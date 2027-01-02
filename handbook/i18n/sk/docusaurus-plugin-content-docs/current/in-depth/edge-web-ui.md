@@ -116,6 +116,33 @@ Druh administrátora je len jeden. Každý môže zmeniť každé nastavenie aj 
 `/var/lib/losos-registrar/admins.json`, heslá v ňom sú ako haše argon2id. Patrí
 len tomuto edge gateway: [ľudia zariadení](#people) sú v samostatnom zozname.
 
+### Prihlásenie prístupovým kľúčom zo zariadenia \{#passkey}
+
+Stránka gateway beží vo vašej sieti cez obyčajné http a prehliadače ponúkajú
+prístupové kľúče len cez https. Zariadenie má https a možno už aj váš prístupový
+kľúč, takže gateway nechá zariadenie povedať, kto ste.
+
+1. Prihláste sa do gateway svojím menom, heslom a kódom.
+2. V časti **Administrátori** stlačte **Použiť** s menom zariadenia, na ktorom máte
+   účet. Účet na ňom potrebuje prístupový kľúč alebo overovaciu aplikáciu.
+3. Otvorí sa prihlásenie zariadenia. Použite prístupový kľúč a stlačte
+   **Pokračovať**.
+
+Prihlasovací formulár má potom tlačidlo **Použiť prístupový kľúč na** s menom toho
+zariadenia. Heslo a kód fungujú aj naďalej, napríklad keď je zariadenie vypnuté.
+Prepojenie zruší **Prestať používať** a tiež nové heslo s voľbou **Nastaviť
+overovaciu aplikáciu znova**.
+
+Gateway sa dozvie meno vášho účtu na zariadení a nič iné. Zariadenie odpovedá len
+gateway, ku ktorému je pripojené, a každá odpoveď platí raz, najviac desať minút.
+Podpisuje ju tajomstvom, s ktorým sa zaregistrovalo, takže po novej registrácii ho
+treba prepojiť znova. Administrátor zariadenia sa na ňom vie prihlásiť ako
+ktokoľvek, preto prepojte len zariadenie, ktorého administrátori smú spravovať aj
+gateway.
+
+Prehliadač musí byť v rovnakej sieti ako zariadenie, ktoré otvára pod jeho menom
+`.local`.
+
 ## Nastavenia pre všetky zariadenia
 
 ![Nastavenia, ktoré edge gateway drží pre svoje zariadenia, v skupinách podľa stránok zariadenia.](@site/docs/img/edge-manage-settings-sk.png)

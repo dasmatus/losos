@@ -5,5 +5,6 @@ pub(super) mod config;
 pub(super) mod credentials;
 pub(super) mod domains;
 pub(super) mod edge;
+pub(super) mod edge_approval;
 pub(super) mod state;
 pub(super) mod storage;

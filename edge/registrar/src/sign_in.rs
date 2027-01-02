@@ -8,11 +8,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 mod digest;
+mod home;
 mod opts;
 mod people;
 mod report;
 
 pub use digest::Digest;
+pub use home::Home;
 pub use opts::SignInOpts;
 pub use people::People;
 pub use report::Report;

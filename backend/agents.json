@@ -28,6 +28,7 @@
     "POST /api/directory/jobs/claim": "only a joined computer's token",
     "POST /api/directory/jobs/report": "only a joined computer's token",
     "GET /api/directory/people": "only a joined computer's token",
+    "POST /api/edge/approval": "signs the person in to the edge gateway",
     "GET /api/edge/watch": "a stream for the Mesh pane",
     "POST /api/hive/code": "shows a pairing code for another box to type",
     "POST /api/hive/pair": "pairs this box with another one by its code",

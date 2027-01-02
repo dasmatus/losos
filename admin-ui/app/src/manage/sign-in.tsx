@@ -4,6 +4,7 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { forgetAll, keep, lastKept } from "@/kept/use-kept";
+import type { VouchingBox } from "@/graph/manage/admins-types";
 import { ApiError, saveToken } from "@/lib/api";
 import type { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -12,12 +13,13 @@ import { Group, PaneHeader, StackRow } from "@/screens/settings/rows";
 import { AppPicture } from "./app-picture";
 import { KeyForm } from "./key-form";
 import { entrance, giveCode, givePassword, type Entrance, type Ticket } from "./session";
+import { PasskeyButtons } from "./through-box";
 
 /** Whether the gateway asks for a name, or waits to be set up. */
 export const signInRead = pageRead<Entrance>("edge sign-in", {
   ask: entrance,
   // An answer that is not one leaves the key, which says what is wrong.
-  refused: (_error, last) => last ?? { named: false, setup: false },
+  refused: (_error, last) => last ?? { named: false, setup: false, boxes: [] },
 });
 
 /** Someone signed out: nothing of theirs stays but the way back in. */
@@ -31,7 +33,7 @@ export function forgetPerson(): void {
 export function SignIn() {
   const { state: way } = usePageRead(signInRead);
   const [byKey, setByKey] = React.useState(false);
-  return way.named && !byKey ? <AdminForm onKey={() => setByKey(true)} /> : <KeyForm />;
+  return way.named && !byKey ? <AdminForm boxes={way.boxes} onKey={() => setByKey(true)} /> : <KeyForm />;
 }
 
 function whyNot(t: typeof translate, error: unknown): string {
@@ -41,7 +43,7 @@ function whyNot(t: typeof translate, error: unknown): string {
   return t("manage.key.failed", { message: error instanceof Error ? error.message : "" });
 }
 
-function AdminForm({ onKey }: { onKey: () => void }) {
+function AdminForm({ boxes, onKey }: { boxes: VouchingBox[]; onKey: () => void }) {
   const t = useT();
   const id = React.useId();
   const [name, setName] = React.useState("");
@@ -123,6 +125,7 @@ function AdminForm({ onKey }: { onKey: () => void }) {
         <Button type="button" variant="ghost" onClick={ticket === null ? onKey : again}>
           {t(ticket === null ? "admins.signIn.key" : "admins.signIn.back")}
         </Button>
+        {ticket === null && <PasskeyButtons boxes={boxes} onProblem={setProblem} />}
       </div>
     </form>
   );

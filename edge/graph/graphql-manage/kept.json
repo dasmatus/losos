@@ -4,6 +4,8 @@
     "* /manage/api/boxes/{id}/api/{*rest}": "Carries a call into a box as it is. The box decides what the edge may call, its own GraphQL included.",
     "* /manage/api/sign-in": "Nobody is signed in yet, and the GraphQL answers only someone who is.",
     "POST /manage/api/sign-in/code": "The second step of the same sign-in.",
+    "POST /manage/api/sign-in/box": "The same sign-in through a box, for someone not signed in yet.",
+    "POST /manage/api/sign-in/box/approval": "What the box answered, for the same sign-in.",
     "POST /manage/api/setup": "Makes the first admin, before anyone can sign in.",
     "POST /manage/api/setup/code": "Checks the code of the same setup.",
     "DELETE /manage/api/session": "Signs out, whether the session still stands or not.",

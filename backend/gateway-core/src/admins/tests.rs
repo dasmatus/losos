@@ -42,7 +42,7 @@ fn the_list_for_the_page_has_no_secret() {
     let text = serde_json::to_string(&rows).unwrap();
     assert_eq!(
         text,
-        r#"[{"name":"eva","secondFactor":false,"addedAt":1000,"addedBy":"manage key"}]"#
+        r#"[{"name":"eva","secondFactor":false,"addedAt":1000,"addedBy":"manage key","box":null}]"#
     );
 }
 

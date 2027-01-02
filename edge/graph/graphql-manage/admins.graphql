@@ -10,12 +10,30 @@ extend type Mutation {
   adminRemove(name: String!): GatewayAdmins! @route(is: "DELETE /manage/api/admins/{name}")
   "Give an admin a new password, and end their sessions."
   adminPassword(name: String!, input: AdminPasswordInput!): GatewayAdmins! @route(is: "POST /manage/api/admins/{name}/password")
+  "Start linking your account on a box: its page asks you to confirm."
+  adminBoxLink(input: AdminBoxInput!): BoxApproval! @route(is: "POST /manage/api/me/box")
+  "From now on you sign in with your password and code only."
+  adminBoxUnlink: GatewayAdmins! @route(is: "DELETE /manage/api/me/box")
 }
 
 type GatewayAdmins {
   "Who is asking; nothing for the holder of the manage key."
   you: String
   admins: [GatewayAdmin!]!
+  "The boxes that can vouch for an admin now."
+  boxes: [VouchingBox!]!
+}
+
+"A box whose LosOS Login can vouch for an admin."
+type VouchingBox {
+  id: String!
+  "Its name on the local network, without `.local`."
+  name: String!
+}
+
+type BoxApproval {
+  "The page on the box that asks."
+  url: String!
 }
 
 type GatewayAdmin {
@@ -26,6 +44,8 @@ type GatewayAdmin {
   addedAt: Float!
   "The admin who added them, or `manage-key`."
   addedBy: String!
+  "The id of the box they can sign in through."
+  box: String
 }
 
 input AdminAddInput {
@@ -37,4 +57,9 @@ input AdminPasswordInput {
   password: String!
   "They set up an authenticator app again at the next sign-in."
   forgetApp: Boolean
+}
+
+input AdminBoxInput {
+  "The box's id, one of `boxes`."
+  id: String!
 }

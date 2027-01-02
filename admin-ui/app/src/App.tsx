@@ -54,7 +54,7 @@ import type { SettingsPaneId } from "@/screens/settings/panes";
 import { paneFromPath } from "@/lib/routes";
 import { useT } from "@/lib/i18n-react";
 import {
-  AppEditorScreen, AppScreen, Calendar, Chat, ChatVouch, Ci, Cloud, Contacts, Diagrams, fetchScreensWhenIdle, Git, Home, Mail,
+  AppEditorScreen, AppScreen, Calendar, Chat, ChatVouch, Ci, Cloud, Contacts, Diagrams, fetchScreensWhenIdle, GatewayApproval, Git, Home, Mail,
   Office, PageEditorDock, Person, Reminders, Settings, Sheets, Tour, TvView, WidgetBoard, Wikis, Wizard, ComposeScreen,
 } from "@/lib/screens";
 import { usePreparedLinks } from "@/lib/heading-to";
@@ -155,7 +155,7 @@ function ShellInner({
           {/* nginx answers /mail with 404 off the shared side; the screen
               says so too if the box leaves it while the page is open. */}
           <Route path="/mail" element={<Mail />} />
-          {/* nginx answers /contacts with 404 off the shared side too. */}
+          <Route path="/gateway" element={<GatewayApproval />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/people/:name" element={<Person />} />
           {/* nginx answers /calendar with 404 without LosOS Cloud too. */}

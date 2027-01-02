@@ -8,6 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::Response;
 use losos_gateway_core::admins::Admins;
+use losos_gateway_core::asks::Asks;
 use losos_gateway_core::door::Door;
 use losos_gateway_core::refusal::Refusal;
 use losos_people_core::random::{NoRandom, Random};
@@ -52,6 +53,8 @@ pub(in crate::server::manage) struct Staff {
     file: PathBuf,
     admins: tokio::sync::Mutex<Admins>,
     door: Mutex<Door>,
+    /// What boxes are asked to approve now.
+    asks: Mutex<Asks>,
     /// The setup, while there is no admin.
     first: FirstStart,
     /// Passwords hashed at once: each takes 64 MiB.
@@ -81,12 +84,17 @@ impl Staff {
             file: file.to_path_buf(),
             admins: tokio::sync::Mutex::new(admins),
             door: Mutex::new(Door::default()),
+            asks: Mutex::new(Asks::default()),
             hashing: tokio::sync::Semaphore::new(2),
         })
     }
 
     pub(super) fn door(&self) -> MutexGuard<'_, Door> {
         self.door.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn asks(&self) -> MutexGuard<'_, Asks> {
+        self.asks.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(super) fn first(&self) -> &FirstStart {

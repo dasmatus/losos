@@ -130,7 +130,11 @@ impl Door {
         self.begin(name, now, random)
     }
 
-    fn begin(
+    /// Begin a session for `name`, who showed who they are.
+    ///
+    /// # Errors
+    /// There are no random bytes.
+    pub fn begin(
         &mut self,
         name: String,
         now: u64,
