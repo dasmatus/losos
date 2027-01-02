@@ -9,6 +9,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { t, template } from "@/lib/i18n";
 import type { IconComponent } from "@/lib/icon";
 import { canMakeIssue, composeMailHref, newIssueHref } from "@/lib/intents";
+import { onlyShowIn, type Tag } from "@/lib/only-show-in";
 import { paneHref } from "@/lib/routes";
 import { paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
 import {
@@ -51,6 +52,8 @@ export interface Task {
   /** Its control there, where that is not marked `data-task`. */
   control?: string;
   shown: () => boolean;
+  /** The first release that offers it (lib/only-show-in.ts). */
+  onlyShowIn?: Tag;
 }
 
 const files = (): boolean => sharedApp("cloud");
@@ -113,7 +116,7 @@ function targetOf(task: Task): Target {
 /** The tasks this person can start, as rows of the palette. */
 export function taskItems(): Item[] {
   return tasks
-    .filter((task) => task.shown())
+    .filter((task) => onlyShowIn(task.onlyShowIn) && task.shown())
     .map((task) => ({
       id: `task-${task.id}`,
       group: "actions" as const,

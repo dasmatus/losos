@@ -932,13 +932,13 @@
           inherit pkgs;
           # The check fails on an option the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
-          # The check is the shipped package with its browser checks added.
-          ui = self.packages.${system}.losos-admin-ui;
+          ui = self.packages.${system}.losos-admin-ui; # the shipped package, its browser checks added
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
         losos-managed-options = import ./nix/tests/managed-options.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-needs = import ./nix/tests/options-needs.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
+        losos-only-show-in = import ./nix/tests/only-show-in.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };
