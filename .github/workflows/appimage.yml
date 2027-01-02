@@ -154,6 +154,8 @@ jobs:
     timeout-minutes: 300
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -164,6 +166,9 @@ jobs:
         with:
           name: losos-app-appimage
           path: out
+      - uses: actions/attest@v4
+        with:
+          subject-path: out/${{ needs.build.outputs.file }}
       - name: attach it to the tag's release
         env:
           FILE: ${{ needs.build.outputs.file }}
