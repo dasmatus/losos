@@ -24,6 +24,8 @@
 //! ([`losos_access::BACKUPS_ROUTE`]): the grant says which client it was
 //! issued to, and the HTTP layer holds each to its own routes.
 
+mod session;
+
 use std::io::{BufReader, Error, ErrorKind, Write};
 use std::net::TcpStream;
 use std::sync::{Mutex, MutexGuard, PoisonError};

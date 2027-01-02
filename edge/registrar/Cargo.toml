@@ -73,6 +73,7 @@ losos-t3-core = { path = "../../backend/t3-core" }
 # The gateway's admins and their sign-in (`server/manage/staff.rs`).
 losos-gateway-core = { path = "../../backend/gateway-core" }
 losos-people-core = { path = "../../backend/people-core" }
+losos-sign-in-core = { path = "../../backend/sign-in-core" }
 # The rules an admin writes for passwords on every box, in the boxes' own
 # language (`server/manage/people/rules.rs`).
 losos-password-rules-core = { path = "../../backend/password-rules-core" }
@@ -106,7 +107,6 @@ base64 = "0.23"
 
 [dev-dependencies]
 # The authenticator app of the manage page's sign-in tests.
-losos-sign-in-core = { path = "../../backend/sign-in-core" }
 # Paused time for the CI queue's lease and grace tests (`ci.rs`).
 tokio = { version = "1", features = ["test-util"] }
 # Tests only: config_render.rs and domains.rs parse the generated Traefik

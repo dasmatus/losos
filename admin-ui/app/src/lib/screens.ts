@@ -70,6 +70,8 @@ export const Tour = React.lazy(() => import("@/tour/tour"));
 export const Reminders = React.lazy(() => import("@/calendar/reminders"));
 /* Another box asks who the person is, for its LosOS Repos. */
 export const ChatVouch = React.lazy(() => import("@/chat/vouch"));
+/* The edge gateway asks who one of its administrators is. */
+export const GatewayApproval = React.lazy(() => import("@/screens/gateway-approval"));
 /* The television (src/tv/): only a set, or a desk that asked for one. */
 export const TvView = React.lazy(() => import("@/tv/view"));
 

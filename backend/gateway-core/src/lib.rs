@@ -9,6 +9,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod admins;
+pub mod asks;
 pub mod door;
 pub mod first_time;
 pub mod installs;

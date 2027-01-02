@@ -73,7 +73,7 @@ impl Office {
 async fn an_admin_signs_in_with_a_password_and_a_code() {
     let office = Office::start().await;
     let (_, form) = get(&office.edge, "/manage/api/sign-in", None).await;
-    assert_eq!(form, r#"{"named":true,"setup":false}"#);
+    assert_eq!(form, r#"{"named":true,"setup":false,"boxes":[]}"#);
 
     let (status, said) = office.password_step("Wrong-horse-42").await;
     assert_eq!((status, &said["ticket"]), (403, &Value::Null));

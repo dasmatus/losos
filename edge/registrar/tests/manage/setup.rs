@@ -47,7 +47,10 @@ impl New {
 #[tokio::test]
 async fn the_code_on_the_screen_makes_the_first_admin_once() {
     let new = New::start().await;
-    assert_eq!(new.form().await, r#"{"named":false,"setup":true}"#);
+    assert_eq!(
+        new.form().await,
+        r#"{"named":false,"setup":true,"boxes":[]}"#
+    );
     let code = new.screen().unwrap();
     let typed = code.to_lowercase().replace('-', " ");
     assert_eq!(
@@ -69,7 +72,10 @@ async fn the_code_on_the_screen_makes_the_first_admin_once() {
     );
 
     assert_eq!(new.screen(), None);
-    assert_eq!(new.form().await, r#"{"named":true,"setup":false}"#);
+    assert_eq!(
+        new.form().await,
+        r#"{"named":true,"setup":false,"boxes":[]}"#
+    );
     let (status, late) = new.set_up(&code, "adam").await;
     assert_eq!((status, &late["key"]), (409, &Value::Null));
 }
@@ -86,7 +92,10 @@ async fn being_first_on_the_network_is_not_enough() {
     let weak = json!({ "code": code, "name": "eva", "password": "password" });
     assert_eq!(new.post("setup", weak).await.0, 400);
     assert_eq!(new.set_up(&code, "Not a name").await.0, 400);
-    assert_eq!(new.form().await, r#"{"named":false,"setup":true}"#);
+    assert_eq!(
+        new.form().await,
+        r#"{"named":false,"setup":true,"boxes":[]}"#
+    );
 }
 
 #[tokio::test]

@@ -5,6 +5,7 @@ use crate::http::me::Me;
 use crate::http::system::backup::BackupRoutes;
 use crate::http::system::credentials::CredentialRoutes;
 use crate::http::system::edge::EdgeRoutes;
+use crate::http::system::edge_approval::EdgeApproval;
 use crate::http::system::state::BoxState;
 use crate::http::system::storage::StorageRoutes;
 mod t3code_edge;
@@ -31,6 +32,7 @@ impl Routes {
                 web::post().to(EdgeRoutes::post_edge_cluster),
             )
             .route("/api/edge/path", web::post().to(EdgeRoutes::post_edge_path))
+            .route("/api/edge/approval", web::post().to(EdgeApproval::post))
             .route("/api/change", web::post().to(BoxState::post_change))
             .route("/api/apply", web::post().to(BoxState::post_apply))
             .route(

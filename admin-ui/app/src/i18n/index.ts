@@ -56,6 +56,7 @@ import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
 import machines from "./machines-all";
+import gatewayPasskey from "./gateway-passkey";
 import gatewaySetup from "./gateway-setup";
 import manage from "./manage";
 import menu from "./menu";
@@ -163,6 +164,7 @@ export const MESSAGES = {
   ...pagesDesk,
   ...palette,
   ...pins, ...calls, ...incomingCalls,
+  ...gatewayPasskey,
   ...gatewaySetup,
   ...manage,
   ...chat,
