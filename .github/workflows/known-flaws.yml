@@ -45,7 +45,7 @@ jobs:
       - name: Compare the packages with the known flaws
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUES: ${{ inputs.issues != false && '--issues' || '' }}
+          ISSUES: ${{ (github.event_name == 'schedule' || inputs.issues) && '--issues' || '' }}
         run: |
           set -euo pipefail
           bun .github/scripts/known-flaws/known-flaws.ts $ISSUES | tee -a "$GITHUB_STEP_SUMMARY"

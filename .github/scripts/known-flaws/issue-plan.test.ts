@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Issue } from "../opencode/issue-kinds.ts";
 import { FlawReport } from "./flaw-report.ts";
 import { GitHub, type OpenIssue } from "./github.ts";
 import { IssuePlan } from "./issue-plan.ts";
@@ -47,4 +48,10 @@ test("only the workflow's own issues count", async () => {
   const issue = { number: 1, title: "t", body: "b" };
   const answer = [{ ...issue, user: { login: "github-actions[bot]" } }, { ...issue, user: { login: "stranger" } }, { ...issue, user: { login: "github-actions[bot]" }, pull_request: {} }];
   expect(await new GitHub("a/b", "", async () => Response.json(answer)).issues()).toEqual([issue]);
+});
+
+test("OpenCode leaves these issues alone, also once labelled", () => {
+  const raw = { number: 1, title: report().title(), body: report().body(), user: { login: "github-actions[bot]", type: "Bot" }, author_association: "NONE" };
+  expect(new Issue({ ...raw, labels: [] }).kind()).toBeNull();
+  expect(new Issue({ ...raw, labels: [{ name: "opencode" }] }).kind()).toBeNull();
 });
