@@ -99,6 +99,7 @@ fn a_problem_seen_again_counts_and_a_dismissed_one_comes_back() {
             .result(Some("exit-code".into()))
             .done(),
         at,
+        invocation: None,
     };
     let mut state = State::default();
     let new = state.record(&[e(10), e(20)]);
@@ -138,6 +139,7 @@ fn a_documented_problem_names_its_page() {
         dismissed_at_count: None,
         documented: Some("out-of-room".into()),
         sent: None,
+        stopped: None,
     };
     assert_eq!(
         view(&kept)["documented"]["page"],

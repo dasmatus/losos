@@ -28,6 +28,11 @@ ktorom beží jeho virtuálny stroj, prešiel do režimu spánku, je to tiež je
 položka, a nie jedna za každú službu, ktorá sa potom reštartovala. Pozrite
 [Zariadenie zastalo](../troubleshooting/stood-still.md).
 
+Služba, ktorá sa nespustí, spôsobí aj zlyhanie **Použitia** alebo nočnej
+aktualizácie, ktorá práve bežala. Je to jedna položka, a to pre službu, a jej
+hlásenie obsahuje aj výpis aktualizácie. Použitie, ktoré zlyhá z iného dôvodu,
+napríklad pre chybu zostavenia, má vlastnú položku.
+
 Ten istý problém znova je jedna položka s počtom, nie nová.
 **Nastavenia → Problémy** ich zobrazuje od najnovšieho.
 
@@ -50,6 +55,7 @@ neponúkne: stránka povie, čo robiť, a vývojári to už vedia.
 - stav služby;
 - záznam tej služby okolo času zlyhania, alebo riadky jadra pri páde či
   zastavení pre pamäť;
+- výpis prestavby systému, ak pre túto službu zlyhala;
 - stroj: vydanie, firmvér, procesor, pamäť a jadro.
 
 Odoslanie má vlastné tlačidlo **Odoslať na GitHub** vo vnútri.

@@ -31,6 +31,12 @@ virtuelle Maschine läuft, in den Ruhezustand ging, ist auch das ein Eintrag und
 nicht einer für jeden Dienst, der danach neu gestartet wurde. Siehe [Die Box
 stand still](../troubleshooting/stood-still.md).
 
+Ein Dienst, der nicht startet, lässt auch das **Übernehmen** oder das nächtliche
+Update fehlschlagen, das gerade lief. Das ist ein Eintrag, und zwar für den
+Dienst, und sein Bericht enthält die Ausgabe des Updates. Ein Übernehmen, das
+aus einem anderen Grund fehlschlägt, etwa an einem Build-Fehler, hat einen
+eigenen Eintrag.
+
 Dasselbe Problem noch einmal ist ein Eintrag mit einer Anzahl, kein neuer.
 **Einstellungen → Probleme** listet sie, das neueste zuerst.
 
@@ -56,6 +62,7 @@ bekäme:
 - der Zustand des Dienstes;
 - das Protokoll dieses Dienstes um die Zeit des Fehlers, oder die Zeilen
   des Kernels bei einem Absturz oder einem Speichermangel;
+- die Ausgabe des Systemumbaus, wenn er an dem Dienst gescheitert ist;
 - die Maschine: Release, Firmware, Prozessor, Speicher und Kernel.
 
 Gesendet wird mit dem eigenen Knopf **Auf GitHub senden** darin.

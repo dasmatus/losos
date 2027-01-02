@@ -41,9 +41,9 @@ pub mod sender;
 pub mod stall;
 
 use found::Found;
-use losos_plugin::{exec, fs, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Log};
+use losos_plugin::{fs, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Log};
 use losos_plugin::{Plugin, Request, Response};
-use losos_report::problem::{self, Evidence, Kind};
+use losos_report::problem::{self, Kind};
 use losos_report::{Progress, Refusal, Report, System, SystemFiles, Target};
 use losos_states::State as Step;
 use model::{Sent, State};
@@ -52,7 +52,9 @@ use private_names::{PrivateNames, Unknown};
 use serde_json::{json, Value};
 use stall::Stall;
 
+mod reading;
 mod transport;
+use reading::Reading;
 use transport::HostTransport;
 
 /// What the owner adds is quoted under this, before the report.
@@ -105,25 +107,6 @@ fn client_id() -> Option<String> {
     }
 }
 
-fn run(program: &str, args: &[String]) -> Option<String> {
-    match exec::Command::new(program)
-        .args(args.iter().map(String::as_str))
-        .env("SYSTEMD_COLORS", "0")
-        .timeout_ms(20_000)
-        .output()
-    {
-        Ok(out) if out.success() => Some(out.stdout_string()),
-        Ok(out) => {
-            Log::warn(&format!("{program} failed: {}", out.stderr_last_line()));
-            None
-        }
-        Err(e) => {
-            Log::warn(&format!("{program}: {e}"));
-            None
-        }
-    }
-}
-
 fn scan() {
     let Ok(_guard) = Lock::acquire("problems") else {
         return;
@@ -131,12 +114,12 @@ fn scan() {
     let mut state = load();
     let (entries, cursor) = Journal::read_journal(state.cursor().as_deref());
     let events = Found::among(&entries).distinct().without(Stall::noticed());
-    let new = state.record(&events);
+    let new = state.record_all(&events, Reading::stopped_by);
     for id in &new {
         let Some(kept) = state.get(id) else { continue };
         let problem = kept.problem();
         if matches!(problem.kind(), Kind::Failed | Kind::StoodStill) {
-            let evidence = gather(&problem, kept.first(), kept.last(), kept.count());
+            let evidence = Reading::gather(kept);
             let documented = problem::documented(&problem, &evidence).map(|k| k.id().to_owned());
             if let Some(kept) = state.get_mut(id) {
                 kept.set_documented(documented);
@@ -154,73 +137,6 @@ fn scan() {
 }
 
 // ── The report ──────────────────────────────────────────────────────────
-
-/// The properties of `unit` that say how it is and how it ended.
-fn unit_state(unit: &str, user: bool) -> Vec<String> {
-    let mut args = Vec::new();
-    if user {
-        args.push("--user".to_owned());
-    }
-    args.extend(
-        [
-            "show",
-            "--no-pager",
-            "--property=ActiveState,SubState,Result,ExecMainCode,ExecMainStatus,NRestarts,MemoryPeak,ActiveEnterTimestamp,InactiveEnterTimestamp",
-            "--",
-            unit,
-        ]
-        .into_iter()
-        .map(str::to_owned),
-    );
-    run("systemctl", &args)
-        .unwrap_or_default()
-        .lines()
-        .filter(|l| l.split_once('=').is_some_and(|(_, v)| !v.is_empty()))
-        .map(str::to_owned)
-        .collect()
-}
-
-/// The journal lines that go with a problem: its unit's from a few minutes
-/// before it first happened until just after the last time, or the
-/// kernel's around the last time.
-fn gather(problem: &problem::Problem, first: u64, last: u64, count: u64) -> Evidence {
-    let mut args: Vec<String> = [
-        "--no-pager",
-        "--quiet",
-        "--output=short-iso",
-        "--no-hostname",
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
-    args.push(format!("--lines={}", problem::JOURNAL_LINES));
-    let (since, until) = if let Some(unit) = problem.unit() {
-        args.push(format!("--unit={unit}"));
-        (first.saturating_sub(300), last + 30)
-    } else {
-        args.push("--dmesg".to_owned());
-        (last.saturating_sub(60), last + 5)
-    };
-    args.push(format!("--since=@{since}"));
-    args.push(format!("--until=@{until}"));
-    let journal = run("journalctl", &args)
-        .unwrap_or_default()
-        .lines()
-        .map(str::to_owned)
-        .collect();
-    Evidence::build()
-        .state(
-            problem
-                .unit()
-                .as_deref()
-                .map_or_default(|u| unit_state(u, false)),
-        )
-        .journal(journal)
-        .count(count)
-        .first(first)
-        .last(last)
-        .done()
-}
 
 fn read_text(path: &str) -> String {
     Fs::read_string_optional(path)
@@ -268,9 +184,8 @@ fn private_names(req: &Request) -> Result<PrivateNames, Unknown> {
 
 fn write_report(req: &Request, kept: &model::Kept) -> Result<Preview, Unknown> {
     let names = private_names(req)?.into_names();
-    let problem = kept.problem();
-    let evidence = gather(&problem, kept.first(), kept.last(), kept.count());
-    let report = problem::build(&problem, &this_system(), &evidence, &names);
+    let evidence = Reading::gather(kept);
+    let report = kept.problem().report(&this_system(), &evidence, &names);
     Ok(Preview::new(report))
 }
 

@@ -28,6 +28,11 @@ its virtual machine runs on went into sleep mode, that is one entry too, and
 not one for each service that was restarted afterwards. See [The box stood
 still](../troubleshooting/stood-still.md).
 
+A service that does not start also makes the **Apply** or the nightly update
+that was running fail. That is one entry, for the service, and its report holds
+what the update printed. An Apply that fails for another reason, such as a build
+error, has an entry of its own.
+
 The same problem again is one entry with a count, not a new one.
 **Settings → Problems** lists them, newest first.
 
@@ -50,6 +55,7 @@ the page says what to do, and the developers already know.
 - the service's state;
 - the log of that service around the time it failed, or the kernel's
   lines for a crash or a memory kill;
+- what the rebuild printed, if one failed because of the service;
 - the machine: release, firmware, processor, memory and kernel.
 
 Sending it is the separate **Send on GitHub** button inside.

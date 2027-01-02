@@ -1,6 +1,6 @@
 //! Reading the journal since the last look.
 
-use super::{model, run};
+use super::{model, Reading};
 use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::String;
@@ -34,7 +34,7 @@ impl Journal {
             "+".to_owned(),
             "_TRANSPORT=kernel".to_owned(),
         ]);
-        let Some(text) = run("journalctl", &args) else {
+        let Some(text) = Reading::run("journalctl", &args) else {
             return (Vec::new(), cursor.map(str::to_owned));
         };
         let entries: Vec<Value> = text
