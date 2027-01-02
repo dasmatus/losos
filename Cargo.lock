@@ -11163,15 +11163,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustls-pemfile"
-version = "2.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dce314e5fee3f39953d46bb63bb8a46d40c2f8fb7cc5a3b6cab2bde9721d6e50"
-dependencies = [
- "rustls-pki-types",
-]
-
-[[package]]
 name = "rustls-pki-types"
 version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14746,16 +14737,15 @@ dependencies = [
 
 [[package]]
 name = "tiny_http"
-version = "0.12.2"
+version = "0.12.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22826deb6e42ee87fd85d2a0a786edcfe5038beadc483f9ad4b5c51dba37e215"
+checksum = "43984401e1b794837b9259a01c421ab24dfc3b82dddd90f12909c64773e2bdef"
 dependencies = [
  "ascii 1.1.0",
  "chunked_transfer",
  "httpdate",
  "log",
  "rustls",
- "rustls-pemfile",
  "rustls-pki-types",
  "zeroize",
 ]
