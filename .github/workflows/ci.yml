@@ -1023,8 +1023,8 @@ jobs:
       - name: aria2c for the demo scripts runs and links nothing
         run: |
           nix build .#aria2-static -o result-aria2 -L
-          ./result-aria2/bin/aria2c --version
-          if ldd result-aria2/bin/aria2c 2>/dev/null | grep -q '=>'; then exit 1; fi
+          ./result-aria2-bin/bin/aria2c --version
+          if ldd result-aria2-bin/bin/aria2c 2>/dev/null | grep -q '=>'; then exit 1; fi
       - name: the published binary in a pseudo-terminal
         run: |
           export LOSOS_BIN="$PWD/result-tui/bin/losos"
@@ -1032,7 +1032,7 @@ jobs:
       - name: stage the files the proxy serves
         run: |
           mkdir tui-out
-          cp -L result-tui/bin/losos result-aria2/bin/aria2c tui-out/
+          cp -L result-tui/bin/losos result-aria2-bin/bin/aria2c tui-out/
           # install.ts → install.mjs: the artifact end users run with plain
           # node on machines with no Nix, no Bun and no node_modules (the
           # file's own header says why it ships as a bundle). No compression
