@@ -5,20 +5,18 @@
  * screen-reader-only label, and so does the count underneath. */
 
 import { useT } from "@/lib/i18n-react";
-import { stepIndex, stepTitle, type StepId } from "./steps";
 
-export function StepRail({ current, steps }: { current: StepId; steps: readonly StepId[] }) {
+export function StepRail({ index, titles }: { index: number; titles: readonly string[] }) {
   const t = useT();
-  const index = stepIndex(current, steps);
-  const label = (step: StepId, position: number): string => {
-    if (position < index) return t("wizard.rail.done", { step: stepTitle(step) });
-    return position === index ? t("wizard.rail.current", { step: stepTitle(step) }) : stepTitle(step);
+  const label = (step: string, position: number): string => {
+    if (position < index) return t("wizard.rail.done", { step });
+    return position === index ? t("wizard.rail.current", { step }) : step;
   };
 
   return (
     <div className="wizard-rail">
       <ol aria-label={t("wizard.rail.label")} className="flex gap-1">
-        {steps.map((step, position) => (
+        {titles.map((step, position) => (
           <li
             key={step}
             aria-current={position === index ? "step" : undefined}
@@ -28,7 +26,7 @@ export function StepRail({ current, steps }: { current: StepId; steps: readonly 
           </li>
         ))}
       </ol>
-      <p className="sr-only">{t("wizard.rail.position", { current: index + 1, total: steps.length })}</p>
+      <p className="sr-only">{t("wizard.rail.position", { current: index + 1, total: titles.length })}</p>
     </div>
   );
 }

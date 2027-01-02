@@ -27,17 +27,51 @@ Gateway an, das die Boxen seines eigenen Netzes aufnimmt
 (`losos.edgeGateway.official.cluster`) kann es nicht einschalten: Die
 Konfiguration lässt sich dann nicht bauen.
 
-Beim ersten Start erzeugt die Edge einen Verwaltungsschlüssel: 64 Zeichen,
-`0` bis `9` und `a` bis `f`, abgelegt in
-`/var/lib/losos-registrar/manage-key`. Wer den Schlüssel hat, kann die Seite
-benutzen, also bewahre ihn bei den anderen Admin-Passwörtern der Firma
-auf. Ein Edge-Gateway-Rechner zeigt den Schlüssel mit der Adresse der Seite
-auf seinem Bildschirm; eine Konsolenanmeldung hat er nicht. Um den Schlüssel
-auf einer einfachen Edge zu wechseln, lösche die Datei und starte den Registrar neu. Die Edge
-erzeugt einen neuen, und der alte gilt nicht mehr.
-
 Die Seite antwortet unter der Adresse der Edge im lokalen Netz, unter der
 die Boxen sie finden, zum Beispiel `http://<edge>.local:8443/manage/`.
+
+## Ersteinrichtung {#first-time-setup}
+
+![Der erste Schritt der Einrichtung, der nach dem Code auf dem Bildschirm des Gateways fragt.](@site/docs/img/edge-setup-de.png)
+
+Ein Gateway ohne Administrator öffnet statt der Anmeldung seine Einrichtung. Sie
+hat fünf Schritte:
+
+1. **Der Code auf dem Bildschirm des Gateways.** Acht Zeichen, angezeigt mit der
+   Adresse der Seite. Eine Edge ohne Bildschirm hat den Code in
+   `/var/lib/losos-registrar/setup-code`.
+2. **Der erste Administrator**, ein Name und ein Passwort.
+3. **Eine Authenticator-App.** Scanne den QR-Code und tippe die sechs Ziffern
+   ein. Auch jede spätere Anmeldung fragt danach.
+4. **Der Verwaltungsschlüssel.** Die Seite übergibt ihn dem Browser wie ein neues
+   Passwort, also bietet der Browser oder ein Passwortmanager an, ihn unter dem
+   Namen `manage-key` zu speichern. Du kannst ihn auch kopieren oder ausdrucken.
+5. **Deine Boxen** und wie sie sich verbinden.
+
+Nur wer den Bildschirm des Gateways lesen kann, kann es einrichten. Als Erster im
+Netz zu sein reicht nicht. Der Code gilt nicht mehr, sobald es einen
+Administrator gibt, und nach dreißig falschen Codes innerhalb von zwei Minuten
+nimmt das Gateway fünf Minuten lang keinen an. Danach steht auf dem Bildschirm,
+wer das Gateway wann eingerichtet hat. Wenn du nicht weißt, wer das war, melde
+dich mit dem Verwaltungsschlüssel vom Bildschirm an und entferne diesen
+Administrator.
+
+Die Seite läuft über einfaches `http`, also gehen Code, Passwort und Schlüssel
+unverschlüsselt durch das lokale Netz. Richte das Gateway in einem Netz ein, dem
+du vertraust.
+
+Wenn du die Seite nach Schritt 2 schließt, melde dich mit dem neuen Namen an. Das
+Gateway zeigt den QR-Code so lange, bis ein Code aus der App einmal gepasst hat.
+
+### Der Verwaltungsschlüssel {#the-manage-key}
+
+Den Verwaltungsschlüssel erzeugt die Edge beim ersten Start: 64 Zeichen, `0` bis
+`9` und `a` bis `f`, abgelegt in `/var/lib/losos-registrar/manage-key`. Wer ihn
+hat, kann die Seite benutzen, also bewahre ihn bei deinen anderen
+Admin-Passwörtern auf. Ein Edge-Gateway-Rechner zeigt ihn nach der Einrichtung
+auf seinem Bildschirm; eine Konsolenanmeldung hat er nicht. Um den Schlüssel auf
+einer einfachen Edge zu wechseln, lösche die Datei und starte den Registrar neu.
+Die Edge erzeugt einen neuen, und der alte gilt nicht mehr.
 
 Skripte können dasselbe über GraphQL unter `POST /manage/api/graphql`, mit dem
 Verwaltungsschlüssel oder einer Sitzung als Bearer-Token: Boxen, Statistik und Einstellungen lesen,
@@ -59,8 +93,9 @@ Schließen des Tabs dich ab.
 Nach dreißig falschen Passwörtern oder Codes innerhalb von zwei Minuten lehnt das
 Gateway diesen Namen fünf Minuten lang ab.
 
-**Verwaltungsschlüssel verwenden** öffnet die Seite ohne Namen. Ein neues Gateway
-hat keine Administratoren, deshalb fragt seine Seite nach dem Schlüssel.
+**Verwaltungsschlüssel verwenden** öffnet die Seite ohne Namen, wenn niemand mehr
+das Passwort oder das Telefon hat. Wird der letzte Administrator entfernt, öffnet
+die Seite wieder die Ersteinrichtung, mit einem neuen Code.
 
 Sagt die Edge, sie kenne den Schlüssel nicht, ist er vertippt oder wurde
 gewechselt. Sagt sie, sie verwalte keine Boxen, ist

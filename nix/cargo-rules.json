@@ -1651,7 +1651,7 @@
     },
     "edge/registrar/src/server/manage.rs": {
       "constant": 4,
-      "free-function": 9,
+      "free-function": 8,
       "long-doc-comment": 1
     },
     "edge/registrar/src/server/manage/gateway.rs": {

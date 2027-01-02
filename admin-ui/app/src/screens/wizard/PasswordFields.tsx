@@ -12,6 +12,8 @@ import { useT } from "@/lib/i18n-react";
 interface PasswordFieldsProps {
   /** The name is asked for once, at the claim. */
   askName: boolean;
+  /** What the name is for; a box's own words when left out, null for none. */
+  nameHint?: string | null;
   name: string;
   password: string;
   confirm: string;
@@ -25,7 +27,7 @@ interface PasswordFieldsProps {
 
 export function PasswordFields(props: PasswordFieldsProps) {
   const t = useT();
-  const { askName, disabled, problem, problemId } = props;
+  const { askName, disabled, problem, problemId, nameHint = t("wizard.signin.nameHint") } = props;
   const [visible, setVisible] = React.useState(false);
   const id = React.useId();
   // A refused name marks the name field; anything else, the two passwords.
@@ -51,7 +53,7 @@ export function PasswordFields(props: PasswordFieldsProps) {
             aria-describedby={nameInvalid ? describedBy : undefined}
             onChange={(event) => props.onName(event.target.value)}
           />
-          <FieldDescription>{t("wizard.signin.nameHint")}</FieldDescription>
+          {nameHint !== null && <FieldDescription>{nameHint}</FieldDescription>}
         </Field>
       )}
       <div className="wizard-two">

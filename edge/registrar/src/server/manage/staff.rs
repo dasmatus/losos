@@ -14,6 +14,7 @@ use losos_people_core::random::{NoRandom, Random};
 use miette::{Context, IntoDiagnostic, Result};
 use ring::rand::SecureRandom;
 
+use super::first_start::FirstStart;
 use super::plain;
 use crate::action::Action;
 use crate::fsutil;
@@ -51,6 +52,8 @@ pub(in crate::server::manage) struct Staff {
     file: PathBuf,
     admins: tokio::sync::Mutex<Admins>,
     door: Mutex<Door>,
+    /// The setup, while there is no admin.
+    first: FirstStart,
     /// Passwords hashed at once: each takes 64 MiB.
     hashing: tokio::sync::Semaphore,
 }
@@ -72,7 +75,9 @@ impl Staff {
                     .wrap_err_with(|| format!("read {}", file.display()))
             }
         };
+        let first = FirstStart::load(&file.with_file_name("setup-code"), admins.is_empty())?;
         Ok(Self {
+            first,
             file: file.to_path_buf(),
             admins: tokio::sync::Mutex::new(admins),
             door: Mutex::new(Door::default()),
@@ -82,6 +87,10 @@ impl Staff {
 
     pub(super) fn door(&self) -> MutexGuard<'_, Door> {
         self.door.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn first(&self) -> &FirstStart {
+        &self.first
     }
 
     pub(super) fn admins(&self) -> &tokio::sync::Mutex<Admins> {
@@ -125,6 +134,7 @@ impl Staff {
             ));
         }
         *admins = next;
+        self.first.follow(admins.is_empty()).await;
         Ok(made)
     }
 
@@ -132,7 +142,8 @@ impl Staff {
     /// session having ended.
     pub(super) fn refused(refusal: &Refusal) -> Response {
         let status = match refusal {
-            Refusal::Wrong | Refusal::Late => StatusCode::FORBIDDEN,
+            Refusal::Wrong | Refusal::WrongCode | Refusal::Late => StatusCode::FORBIDDEN,
+            Refusal::SetUp => StatusCode::CONFLICT,
             Refusal::Banned => StatusCode::TOO_MANY_REQUESTS,
             Refusal::Unknown(_) | Refusal::NoPerson(_) => StatusCode::NOT_FOUND,
             Refusal::Rule(_) => StatusCode::BAD_REQUEST,

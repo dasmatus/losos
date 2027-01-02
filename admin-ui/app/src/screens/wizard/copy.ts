@@ -23,12 +23,15 @@ export async function copyText(text: string, element: HTMLElement | null): Promi
 
 function selectAndCopy(element: HTMLElement | null): boolean {
   if (element === null) return false;
-  const selection = window.getSelection();
-  if (selection === null) return false;
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  selection.removeAllRanges();
-  selection.addRange(range);
+  if (element instanceof HTMLInputElement) element.select();
+  else {
+    const selection = window.getSelection();
+    if (selection === null) return false;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
   try {
     // Deprecated, and the only copy this browser has on a plain http page.
     return document.execCommand("copy");

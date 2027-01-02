@@ -11,9 +11,9 @@
 # every site: the image carries no secret and no site name.
 #
 # Like the appliance, the gateway has no shell: no console login, no SSH, no
-# root password. Its screen shows where its web UI is (`<lan.url>/manage/`)
-# and the key that signs in there. Everything its owner does happens on that
-# page (edge/registrar/src/server/manage/gateway.rs): the owner's signed
+# root password. Its screen shows where its web UI is (`<lan.url>/manage/`) and
+# the code that sets it up there (edge-gateway-screen.nix). Everything its
+# owner does happens on that page (edge/registrar/src/server/manage/gateway.rs): the owner's signed
 # settings, the hub, the secondary cluster, forgetting a box that left.
 #
 # `flake.nix` builds it two ways: `nixosConfigurations.edge-gateway` plus the
@@ -37,67 +37,13 @@ let
   stateDir = "/var/lib/losos-edge";
   uplinkJson = "${stateDir}/uplink.json";
   uplinkTunnel = "/etc/losos-tunnel/uplink.json";
-  manageKey = "/var/lib/losos-registrar/manage-key";
-  manageUrl = "${edge.lan.url}/manage/";
-
-  # What tty1 shows: where the web UI is and the key that signs in there.
-  # Redrawn when the address, the key or the uplink changes (DHCP arrives
-  # some seconds after boot, the key once the registrar has made it).
-  screen = pkgs.writeShellApplication {
-    name = "losos-edge-screen";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.gawk
-      pkgs.gnugrep
-      pkgs.iproute2
-    ];
-    text = ''
-      addresses() {
-        ip -4 -o addr show scope global 2>/dev/null \
-          | awk '{ split($4, a, "/"); print a[1] }' \
-          | grep -Ev '^(10\.0\.2\.|169\.254\.)' || true
-      }
-      draw() {
-        printf '\033[2J\033[H'
-        printf '\n  LosOS edge gateway\n\n'
-        printf '  Open this in a browser on the same network:\n\n'
-        printf '      %s\n' ${lib.escapeShellArg manageUrl}
-        for ip in $(addresses); do
-          printf '      http://%s:%s/manage/\n' "$ip" ${toString edge.registrarApiPort}
-        done
-        printf '\n  Sign in there with this key:\n\n'
-        if [ -s ${manageKey} ]; then
-          printf '      %s\n' "$(tr -d '\n' < ${manageKey} | fold -w 16 | paste -sd ' ')"
-        else
-          printf '      (the gateway is still starting)\n'
-        fi
-        printf '\n'
-        if [ -s ${uplinkJson} ]; then
-          printf '  Boxes here are relayed through a hub.\n'
-        else
-          printf '  Boxes on this network find the gateway on their own.\n'
-          printf '  To reach them from anywhere, set a hub on that page.\n'
-        fi
-        printf '\n  This machine has no console login and no SSH.\n'
-      }
-      # The script runs under errexit: a test that fails inside the
-      # command substitution below must still leave it with status 0, or
-      # the screen exits before it draws anything.
-      last=""
-      while true; do
-        now="$(addresses | tr '\n' ' ')|$(cat ${manageKey} 2>/dev/null || true)|$([ ! -s ${uplinkJson} ] || echo up)"
-        if [ "$now" != "$last" ]; then
-          draw
-          last="$now"
-        fi
-        sleep 5
-      done
-    '';
-  };
 
 in
 {
-  imports = [ ./edge-memory.nix ];
+  imports = [
+    ./edge-gateway-screen.nix # what tty1 shows instead of a login prompt
+    ./edge-memory.nix
+  ];
   config = lib.mkIf cfg.enable {
     losos.edgeGateway = {
       enable = true;
@@ -144,32 +90,6 @@ in
     systemd.enableEmergencyMode = false;
     boot.initrd.systemd.emergencyAccess = false;
     boot.kernel.sysctl."kernel.sysrq" = lib.mkDefault 0;
-
-    # What tty1 shows instead (`screen` above). Only errors of the kernel
-    # and of systemd reach the console: the rest landed on top of it.
-    boot.consoleLogLevel = lib.mkDefault 3;
-    boot.kernelParams = [ "systemd.show_status=error" ];
-    systemd.services.losos-edge-screen = {
-      description = "Show the gateway's web UI and key on tty1";
-      wantedBy = [ "multi-user.target" ];
-      after = [
-        "systemd-user-sessions.service"
-        "systemd-vconsole-setup.service"
-        "losos-registrar.service"
-      ];
-      serviceConfig = {
-        ExecStart = lib.getExe screen;
-        Restart = "always";
-        RestartSec = 2;
-        StandardInput = "tty";
-        StandardOutput = "tty";
-        StandardError = "journal";
-        TTYPath = "/dev/tty1";
-        TTYReset = true;
-        TTYVHangup = true;
-        TTYVTDisallocate = true;
-      };
-    };
 
     # The manage page writes the uplink; the tunnel follows it. A hub that
     # changed under a running tunnel needs a restart (its pinned certificate

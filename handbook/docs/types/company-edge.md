@@ -108,23 +108,22 @@ it change the options of all boxes once, on one page of the gateway, and every
 box takes them, also one that was off or joins later.
 
 1. On the edge, set `losos.edgeGateway.manage.enable` (an edge gateway machine
-   has it on). The edge makes a manage key on its first start and keeps it in
-   `/var/lib/losos-registrar/manage-key`. An edge gateway machine shows it on
-   its screen with the page's address.
-2. On each box, open Settings, then Mesh, and connect it to the gateway. From
+   has it on). Its screen shows the address of its page and a setup code.
+2. Open that address, for example `http://<edge>.local:8443/manage/`, and follow
+   the [first-time setup](../in-depth/edge-web-ui.md#first-time-setup): type the
+   code, make your administrator account and save the manage key.
+3. On each box, open Settings, then Mesh, and connect it to the gateway. From
    then on its option pages are under **Managed by the edge** in the sidebar and
    only show the values.
 
    ![The Mesh page of a box that joined the office's edge gateway, with the button to leave it.](../img/mesh-manage.png)
 
-3. Open `/manage/` at the edge's address, for example
-   `http://<edge>.local:8443/manage/`, and sign in with the key. **Settings**
-   holds the values for all boxes. **Boxes** shows how far each box is, and
-   leads to the values and apps of one box alone.
-4. Under **Administrators**, add each person who runs the gateway. They then
+4. Back on the edge's page, **Settings** holds the values for all boxes.
+   **Boxes** shows how far each box is, and leads to the values and apps of one box alone.
+5. Under **Administrators**, add each person who runs the gateway. They then
    sign in with their own name, password and authenticator app, and each box
    records who changed what.
-5. Under **People**, add the people who use the boxes, or put an account that one
+6. Under **People**, add the people who use the boxes, or put an account that one
    box has on every box. Their name, password and access are then the same on all
    boxes, and so are the sign-in rules you set there.
 

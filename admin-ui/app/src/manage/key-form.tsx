@@ -8,6 +8,7 @@ import { boxes } from "@/graph/manage/boxes";
 import { ApiError, isWellFormedToken, saveToken } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { Group, PaneHeader, StackRow } from "@/screens/settings/rows";
+import { ManageKey } from "./manage-key";
 
 /** The gateway's manage key, which opens the page without a name. */
 export function KeyForm() {
@@ -19,7 +20,8 @@ export function KeyForm() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const candidate = key.trim();
+    // The screen shows the key in groups of four, with spaces between them.
+    const candidate = key.replace(/\s+/g, "");
     if (!isWellFormedToken(candidate)) {
       setProblem(t("manage.key.shape"));
       return;
@@ -44,10 +46,15 @@ export function KeyForm() {
         <StackRow last>
           <Label htmlFor={id} className="mb-1.5 block">{t("manage.key.label")}</Label>
           <div className="flex flex-wrap gap-2">
+            {/* The name the setup saved the key under, for a password manager. */}
+            <input name="username" autoComplete="username" readOnly value={ManageKey.Name} tabIndex={-1} aria-hidden="true" className="sr-only" />
             <MonoInput
               id={id}
+              name="password"
+              type="password"
+              data-private=""
               value={key}
-              autoComplete="off"
+              autoComplete="current-password"
               spellCheck={false}
               aria-invalid={problem !== null}
               onChange={(event) => {

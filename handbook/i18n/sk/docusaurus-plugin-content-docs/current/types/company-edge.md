@@ -110,23 +110,23 @@ gateway, a prevezme ich každé zariadenie, aj to, ktoré bolo vypnuté alebo sa
 pripojí neskôr.
 
 1. Na edge nastavte `losos.edgeGateway.manage.enable` (počítač s edge bránou ho má
-   zapnuté). Edge si pri prvom spustení vytvorí kľúč na správu a uloží ho do
-   `/var/lib/losos-registrar/manage-key`. Počítač s edge bránou ho ukazuje na
-   obrazovke spolu s adresou stránky.
-2. Na každom zariadení otvorte Nastavenia, potom Mesh, a pripojte ho k edge
+   zapnuté). Na obrazovke ukazuje adresu svojej stránky a kód na nastavenie.
+2. Otvorte tú adresu, napríklad `http://<edge>.local:8443/manage/`, a prejdite
+   [prvým nastavením](../in-depth/edge-web-ui.md#first-time-setup): napíšte kód,
+   vytvorte si účet administrátora a uložte si kľúč na správu.
+3. Na každom zariadení otvorte Nastavenia, potom Mesh, a pripojte ho k edge
    gateway. Odvtedy sú stránky s jeho voľbami v bočnom paneli pod **Spravuje edge
    gateway** a hodnoty iba ukazujú.
 
    ![Stránka Mesh zariadenia pripojeného k edge gateway kancelárie, s tlačidlom na odpojenie.](@site/docs/img/mesh-manage-sk.png)
 
-3. Otvorte `/manage/` na adrese edge, napríklad
-   `http://<edge>.local:8443/manage/`, a prihláste sa kľúčom. **Nastavenia** držia
+4. Späť na stránke edge **Nastavenia** držia
    hodnoty pre všetky zariadenia. **Zariadenia** ukazujú, ako ďaleko je každé z
    nich, a vedú k hodnotám a aplikáciám jedného zariadenia.
-4. V časti **Administrátori** pridajte každého, kto sa o edge gateway stará. Potom
+5. V časti **Administrátori** pridajte každého, kto sa o edge gateway stará. Potom
    sa každý prihlasuje vlastným menom, heslom a overovacou aplikáciou a každé
    zariadenie zaznamenáva, kto čo zmenil.
-5. V časti **Ľudia** pridajte tých, ktorí zariadenia používajú, alebo dajte účet
+6. V časti **Ľudia** pridajte tých, ktorí zariadenia používajú, alebo dajte účet
    jedného zariadenia na všetky. Meno, heslo a prístup sú potom na všetkých
    zariadeniach rovnaké, a rovnako aj pravidlá prihlásenia, ktoré tam nastavíte.
 

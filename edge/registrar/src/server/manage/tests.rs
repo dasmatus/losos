@@ -33,14 +33,14 @@ fn a_key_is_made_once_and_kept() {
     let dir = std::env::temp_dir().join(format!("losos-manage-key-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let file = dir.join("manage-key");
-    let first = load_or_make_key(&file).unwrap();
+    let first = key::ManageKey::load_or_make(&file).unwrap();
     assert_eq!(first.len(), 64);
-    assert_eq!(load_or_make_key(&file).unwrap(), first);
+    assert_eq!(key::ManageKey::load_or_make(&file).unwrap(), first);
     assert_eq!(
         std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
         0o600
     );
     std::fs::write(&file, "not a key").unwrap();
-    assert!(load_or_make_key(&file).is_err());
+    assert!(key::ManageKey::load_or_make(&file).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }

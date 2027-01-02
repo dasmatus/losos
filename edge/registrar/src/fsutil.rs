@@ -38,7 +38,8 @@ pub(crate) async fn atomic_write(path: &Path, bytes: &[u8], mode: u32) -> std::i
         .map_err(std::io::Error::other)?
 }
 
-fn atomic_write_sync(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
+/// [`atomic_write`] for a caller with no runtime.
+pub(crate) fn atomic_write_sync(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let (tmp, mut f) = create_temp(path, dir, mode)?;
 
