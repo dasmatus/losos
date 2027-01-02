@@ -10,9 +10,22 @@ impl Problem {
     /// (`losos-app-.service`, `losos-store-sync@.service`), or the process.
     pub(super) fn family(&self) -> String {
         match &self.unit {
-            Some(unit) if unit.starts_with("losos-app-") => "losos-app-.service".to_owned(),
-            Some(unit) => unit.unit_template(),
+            Some(unit) => Self::family_of(unit),
             None => self.process.clone().unwrap_or_default(),
         }
+    }
+
+    fn family_of(unit: &str) -> String {
+        if unit.starts_with("losos-app-") {
+            return "losos-app-.service".to_owned();
+        }
+        unit.unit_template()
+    }
+
+    /// Whether `unit` going wrong is this problem.
+    #[must_use]
+    pub fn is_about(&self, unit: &str) -> bool {
+        let own = self.unit.as_deref();
+        own.is_some_and(|own| Self::family_of(own) == Self::family_of(unit))
     }
 }

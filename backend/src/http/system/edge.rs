@@ -4,7 +4,7 @@ use crate::http::gate::Gate;
 use crate::http::guard::Guard;
 use crate::http::reply::Reply;
 use crate::http::Api;
-use crate::losos::{cmd_edge, cmd_edge_path};
+use crate::losos::EdgeLink;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use std::future::ready;
@@ -16,7 +16,7 @@ impl EdgeRoutes {
     /// What the daemon found when it last looked for an edge gateway.
     pub(in crate::http) async fn get_edge(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         Guard::guarded(&api, &req, "/api/edge", false, || {
-            Reply::run(&api, cmd_edge)
+            Reply::run(&api, EdgeLink::document)
         })
         .await
     }
@@ -63,7 +63,7 @@ impl EdgeRoutes {
                         }
                     }
                 }
-                let doc = match backend.serialized(cmd_edge) {
+                let doc = match backend.serialized(EdgeLink::document) {
                     Ok(v) => v,
                     Err(e) => {
                         tracing::warn!(error = ?e, "edge watch could not read the scan");
@@ -105,7 +105,7 @@ impl EdgeRoutes {
                     )
                 }
             };
-            let reply = Reply::run(&api, |l| cmd_edge_path(l, url.as_deref()));
+            let reply = Reply::run(&api, |l| EdgeLink::path(l, url.as_deref()));
             api.backend.publish_managed();
             reply
         })
@@ -133,9 +133,7 @@ impl EdgeRoutes {
                     )
                 }
             };
-            let reply = Reply::run(&api, |l| {
-                crate::losos::cmd_edge_cluster(l, cluster.as_deref())
-            });
+            let reply = Reply::run(&api, |l| EdgeLink::cluster(l, cluster.as_deref()));
             api.backend.publish_managed();
             reply
         })

@@ -7,8 +7,9 @@
 # which cache.nixos.org cannot serve, and with nothing serving them a fresh
 # install *builds* them on a repurposed mini-PC.
 #
-# WHAT FILLS THE LOSOS CACHE. Two publishers sign GHCR artifacts through
-# .github/actions/proxy-push: ci.yml's publish-cache, after each build job, and
+# WHAT FILLS THE LOSOS CACHE. Three publishers sign GHCR artifacts through
+# .github/actions/proxy-push: ci.yml's publish-cache, after each build job, its
+# publish-switches, for the programs only a switch brings in, and
 # publish-system.yml, which builds the whole #install toplevel and publishes its
 # full runtime closure (hardening-config kernel and modules, initrd, generated
 # derivations), not only the paths cache.nixos.org cannot serve. `losos-ghcr-cache`

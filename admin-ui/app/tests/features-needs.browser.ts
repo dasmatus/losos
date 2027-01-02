@@ -14,6 +14,8 @@ enum Name {
   Sharing = 'sharingMyStorage',
   Giphy = 'chat.gifs.giphy.enable',
   GiphyKey = 'chat.gifs.giphy.key',
+  Hive = 'hivemind.enable',
+  Mail = 'mail.enable',
 }
 
 const { origin, close: closeServer } = await serve({ csp: true });
@@ -41,13 +43,13 @@ const json = (route: Route, status: number, body: unknown) =>
 
 const reach = { lanSearched: true, configuredUrl: null, checkedAt: 1, edges: [], official: false };
 
-async function open(tunnel: boolean, sharing = false, edge: object = { reachable: true }, set: Record<string, string> = {}): Promise<{ page: Page; applies: string[] }> {
+async function open(tunnel: boolean, sharing = false, edge: object = { reachable: true }, set: Record<string, string> = {}, locally = false): Promise<{ page: Page; applies: string[] }> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const applies: string[] = [];
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
-  await page.route('**/api/settings', (route) => json(route, 200, { ...settings, proxyEnable: tunnel, sharingMyStorage: sharing }));
+  await page.route('**/api/settings', (route) => json(route, 200, { ...settings, proxyEnable: tunnel, sharingMyStorage: sharing, sharingLocally: locally }));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/edge', (route) => json(route, 200, { ...reach, ...edge }));
   await page.route('**/api/options', (route) => json(route, 200, {
@@ -150,6 +152,34 @@ await check('GIPHY that is on without a key can be turned off', async () => {
   for (let tries = 0; applies.length === 0 && tries < 100; tries++) await page.waitForTimeout(50);
   assert.ok(applies.length === 1 && !applies[0]?.includes(`losos.${Name.Giphy} = true;`), applies[0] ?? 'nothing was applied');
   await page.close();
+});
+
+const status = async (page: Page, name: Name) => page.locator(`[data-option="${name}"]`).innerText();
+
+await check('a feature that is on and waits for sharing says it is not running, and what starts it', async () => {
+  const { page } = await open(false);
+  for (const name of [Name.Hive, Name.Mail]) {
+    const text = await status(page, name);
+    assert.ok(text.includes('Not running'), `${name}: ${text}`);
+    assert.ok(text.includes("Share with this network's edge gateways"), `${name}: ${text}`);
+  }
+  const shots: string | undefined = Bun.env.LOSOS_SHOTS;
+  if (shots !== undefined) await page.locator(`[data-option="${Name.Hive}"]`).screenshot({ path: `${shots}/hive-idle.png` });
+  await page.close();
+});
+
+await check('it says so no longer once the box shares', async () => {
+  const { page } = await open(false, false, { reachable: true }, {}, true);
+  for (const name of [Name.Hive, Name.Mail]) {
+    const text = await status(page, name);
+    assert.ok(!text.includes('Not running'), `${name}: ${text}`);
+  }
+  await page.close();
+  // Disk sharing alone starts Hivemind; Mail waits for the mesh as well.
+  const disk = await open(false, true);
+  assert.ok(!(await status(disk.page, Name.Hive)).includes('Not running'));
+  assert.ok((await status(disk.page, Name.Mail)).includes('Not running'));
+  await disk.page.close();
 });
 
 await browser.close();

@@ -86,7 +86,9 @@ viac, napríklad firemný edge v LAN a verejný cez internet. `GET /api/edge` ic
 vypíše všetky, LAN ako prvé, a panel Mesh ich ukazuje ako zoznam: pripojená
 okrajová brána navrchu so začiarknutím, potom **Dostupné v tejto sieti** pre
 ostatné, alebo "Hľadajú sa okrajové brány…" spolu s tým, kedy naposledy hľadal.
-Zoznam sa mení, keď brány pribúdajú alebo miznú. Zdieľanie je povolené, kým
+Zoznam sa mení, keď brány pribúdajú alebo miznú. Zariadenie môže používať aj
+bránu, ktorú iba našlo. Tlačidlo **Pripojiť** v jej riadku ho k nej pripojí a
+odvtedy voľby zariadenia nastavuje brána. Zdieľanie je povolené, kým
 odpovedá ktorýkoľvek z nich. Zväčšenie vlastného disku zariadenia nepotrebuje
 edge vôbec a Swarm v LAN tiež nie. Edge je stále potrebný na internetový tunel
 a zdieľanie cez edge. V LAN bez internetu je týmto edge jeden stále zapnutý

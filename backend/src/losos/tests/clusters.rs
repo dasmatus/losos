@@ -31,19 +31,19 @@ fn the_owner_moves_the_box_between_secondary_clusters() {
         true,
         None,
     ));
-    let doc = cmd_edge(&mut fake).unwrap();
+    let doc = EdgeLink::document(&mut fake).unwrap();
     assert_eq!(doc["cluster"], "office");
     assert_eq!(doc["path"]["tier"], "secondary");
     assert_eq!(doc["path"]["member"], "gw-a");
     assert_eq!(doc["clusters"][1]["gateways"][1], "gw-b");
 
-    let doc = cmd_edge_cluster(&mut fake, Some("lab")).unwrap();
+    let doc = EdgeLink::cluster(&mut fake, Some("lab")).unwrap();
     assert_eq!(doc["cluster"], "lab");
     assert_eq!(doc["path"]["member"], "gw-z");
     // The gateway they moved it to manages it from here on.
     let lab = "http://gw-z.local:8443";
     assert_eq!(fake.state().managed_by().as_deref(), Some(lab));
-    let e = cmd_edge_cluster(&mut fake, Some("garage")).unwrap_err();
+    let e = EdgeLink::cluster(&mut fake, Some("garage")).unwrap_err();
     assert_eq!(
         e.downcast_ref::<crate::edge::ClusterNotInReach>(),
         Some(&crate::edge::ClusterNotInReach::new("garage".into()))
@@ -54,14 +54,14 @@ fn the_owner_moves_the_box_between_secondary_clusters() {
     fake.edge_mut()
         .set_held(Some("http://gw-z.local:8443".into()));
     for target in [Some("office"), None] {
-        let e = cmd_edge_cluster(&mut fake, target).unwrap_err();
+        let e = EdgeLink::cluster(&mut fake, target).unwrap_err();
         assert!(
             e.downcast_ref::<crate::edge::HeldByDomain>().is_some(),
             "{e}"
         );
     }
     assert_eq!(
-        cmd_edge(&mut fake).unwrap()["held"],
+        EdgeLink::document(&mut fake).unwrap()["held"],
         "http://gw-z.local:8443"
     );
 }

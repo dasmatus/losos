@@ -83,7 +83,9 @@ once, say a company's edge on the LAN and the public one over the internet.
 `GET /api/edge` lists them all, LAN first, and the Mesh pane shows them as a
 list: the connected edge gateway at the top with a checkmark, then **Available
 on this network** for the rest, or "Searching for edge gateways…" with when it
-last looked. The list updates as gateways appear or vanish. Sharing is allowed
+last looked. The list updates as gateways appear or vanish. A box can use a
+gateway it only found. **Connect** on the gateway's row joins it, and the
+gateway sets the box's options from then on. Sharing is allowed
 while any of them answers. Growing a box's own disk needs no edge at all, and a
 LAN Swarm does not either. An edge is still needed for the internet tunnel and
 edge-routed sharing. On a LAN with no internet, that edge is one always-on PC

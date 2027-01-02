@@ -2,6 +2,7 @@ import { HelpLink } from "@/components/ui/help-link";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { paneHref } from "@/lib/routes";
+import { heldWhy } from "./held-link";
 import { AiRepairs } from "./ai-repairs";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type SiteForm } from "./site-settings";
@@ -43,6 +44,7 @@ export function AiPane({ form }: { form: SiteForm }) {
     return slot === null ? [] : [{ row, slot }];
   });
   const masterOn = (master?.raw ?? "true") === "true";
+  const needsMaster = masterOn ? t("settings.ai.needsMaster") : undefined;
 
   if (master === null && office === null && experimental.length === 0) return null;
 
@@ -56,6 +58,7 @@ export function AiPane({ form }: { form: SiteForm }) {
               option={MASTER}
               title={t("settings.ai.master.title")}
               description={t("settings.ai.master.detail")}
+              why={heldWhy(master.held, MASTER)}
               checked={masterOn}
               disabled={master.disabled}
               onCheckedChange={(on) => master.set(on ? "true" : "false")}
@@ -73,7 +76,8 @@ export function AiPane({ form }: { form: SiteForm }) {
               id="ai-office"
               option={OFFICE.name}
               title={t(OFFICE.title)}
-              description={masterOn ? t("settings.ai.needsMaster") : t(OFFICE.detail)}
+              description={t(OFFICE.detail)}
+              why={heldWhy(office.held, OFFICE.name, needsMaster)}
               checked={office.raw === "true"}
               disabled={office.disabled || masterOn}
               onCheckedChange={(on) => office.set(on ? "true" : "false")}
@@ -84,7 +88,8 @@ export function AiPane({ form }: { form: SiteForm }) {
                 id="ai-thinking"
                 option="ai.thinking"
                 title={t("settings.ai.thinking.title")}
-                description={masterOn ? t("settings.ai.needsMaster") : t("settings.ai.thinking.detail")}
+                description={t("settings.ai.thinking.detail")}
+                why={heldWhy(thinking.held, "ai.thinking", needsMaster)}
                 checked={thinking.raw === "true"}
                 disabled={thinking.disabled || masterOn}
                 onCheckedChange={(on) => thinking.set(on ? "true" : "false")}
@@ -104,7 +109,8 @@ export function AiPane({ form }: { form: SiteForm }) {
                 id={`ai-${row.name.replace(/[.]/g, "-")}`}
                 option={row.name}
                 title={t(row.title)}
-                description={masterOn ? t("settings.ai.needsMaster") : t(row.detail)}
+                description={t(row.detail)}
+                why={heldWhy(slot.held, row.name, needsMaster)}
                 checked={slot.raw === "true"}
                 disabled={slot.disabled || masterOn}
                 onCheckedChange={(on) => slot.set(on ? "true" : "false")}

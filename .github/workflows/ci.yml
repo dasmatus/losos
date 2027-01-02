@@ -890,9 +890,7 @@ jobs:
           include-hidden-files: true
 
   publish-cache:
-    # channels.py matches this name. A cut refuses a commit whose cache job
-    # did not succeed, so a box is not pointed at a tree it would compile.
-    name: "nix: publish built paths to GHCR"
+    name: "nix: publish the built packages to GHCR"
     runs-on: ubuntu-latest
     container: { image: "ghcr.io/losos-project/common:latest", options: --privileged }
     if: github.event_name != 'pull_request' && !inputs.release_tags
@@ -903,33 +901,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
+      # Each lands in a folder with the artifact's name.
       - uses: actions/download-artifact@v8
         with:
-          name: losos-ctl-store
-          path: ctl-cache
-      - uses: actions/download-artifact@v8
-        with:
-          name: losos-registrar-store
-          path: registrar-cache
-      - uses: actions/download-artifact@v8
-        with:
-          name: losos-admin-ui-store
-          path: ui-cache
-      - uses: actions/download-artifact@v8
-        with:
-          name: losos-images-store
-          path: images-cache
-      - uses: actions/download-artifact@v8
-        with:
-          name: losos-mail-store
-          path: mail-cache
+          pattern: losos-*-store
+          path: stores
       - name: import the build jobs' store exports
         run: |
-          xargs -r nix copy --from "file://$PWD/ctl-cache" --no-check-sigs < ctl-cache/store-paths
-          xargs -r nix copy --from "file://$PWD/registrar-cache" --no-check-sigs < registrar-cache/store-paths
-          xargs -r nix copy --from "file://$PWD/ui-cache" --no-check-sigs < ui-cache/store-paths
-          xargs -r nix copy --from "file://$PWD/images-cache" --no-check-sigs < images-cache/store-paths
-          xargs -r nix copy --from "file://$PWD/mail-cache" --no-check-sigs < mail-cache/store-paths
+          for store in ctl registrar admin-ui images mail; do
+            from="$PWD/stores/losos-$store-store"
+            xargs -r nix copy --from "file://$from" --no-check-sigs < "$from/store-paths"
+          done
       - uses: ./.github/actions/proxy-push
         with:
           installables: ".#losos-ctl .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-basic-classes .#losos-image-rest-server .#losos-image-machine .#losos-stalwart"
@@ -965,6 +947,23 @@ jobs:
           path: pages-cache
           retention-days: 30
           compression-level: 0
+
+  # The programs behind a switch (.github/actions/publish-switches).
+  publish-switches:
+    # channels.py matches this name. A cut refuses a commit whose cache job
+    # did not succeed, so a box is not pointed at a tree it would compile.
+    name: "nix: publish built paths to GHCR"
+    runs-on: ubuntu-latest
+    container: { image: "ghcr.io/losos-project/common:latest", options: --privileged, volumes: ["/usr/local/lib:/runner/lib", "/usr/share:/runner/share"] }
+    if: github.event_name != 'pull_request' && !inputs.release_tags
+    needs: [publish-cache]
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
+      - uses: ./.github/actions/publish-switches
+        with: { signing-key: "${{ secrets.NIX_CACHE_SIGNING_KEY }}" }
 
   # ── The dev-machine tool ───────────────────────────────────────────────────
   #
@@ -1023,8 +1022,8 @@ jobs:
       - name: aria2c for the demo scripts runs and links nothing
         run: |
           nix build .#aria2-static -o result-aria2 -L
-          ./result-aria2/bin/aria2c --version
-          if ldd result-aria2/bin/aria2c 2>/dev/null | grep -q '=>'; then exit 1; fi
+          ./result-aria2-bin/bin/aria2c --version
+          if ldd result-aria2-bin/bin/aria2c 2>/dev/null | grep -q '=>'; then exit 1; fi
       - name: the published binary in a pseudo-terminal
         run: |
           export LOSOS_BIN="$PWD/result-tui/bin/losos"
@@ -1032,7 +1031,7 @@ jobs:
       - name: stage the files the proxy serves
         run: |
           mkdir tui-out
-          cp -L result-tui/bin/losos result-aria2/bin/aria2c tui-out/
+          cp -L result-tui/bin/losos result-aria2-bin/bin/aria2c tui-out/
           # install.ts → install.mjs: the artifact end users run with plain
           # node on machines with no Nix, no Bun and no node_modules (the
           # file's own header says why it ships as a bundle). No compression
@@ -1653,6 +1652,7 @@ jobs:
       - images
       - stalwart
       - publish-cache
+      - publish-switches
       - tui
       - publish-tool
       - fmt-bot

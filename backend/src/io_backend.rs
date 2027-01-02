@@ -11,7 +11,9 @@
 
 mod config_health;
 mod confined;
+mod drive;
 mod edge_path;
+mod joining;
 mod managed;
 mod market_call;
 mod sources;
@@ -888,18 +890,6 @@ fn resolve_host(host: &str) -> Vec<std::net::IpAddr> {
         .map_or_default(|a| a.map(|s| s.ip()).collect())
 }
 
-/// Tell the tunnel units which edge the scan chose (modules/proxy.nix reads
-/// `$LOSOS_EDGE_PATH_FILE`), and start, restart or stop them on a change.
-///
-/// Only when `LOSOS_EDGE_PATH_FILE` is set, which modules/daemon.nix does
-/// with the edge gateway on: without it there are no units to drive. The
-/// decision is [`crate::edge::Drive::decide`], from what the previous scan left on
-/// disk; both files are on /run, so a boot starts clean and the units dial
-/// the configured edge until the first scan. `systemctl` is asked not to
-/// block: this runs on the scanner thread, and a unit that takes a while
-/// to stop must not delay the next scan.
-/// `$LOSOS_EDGE_PATH_FILE`, set by modules/daemon.nix with the edge gateway
-/// on: the env file the tunnel units read the path from.
 /// The ban list (`crate::edge::Bans`) at `$LOSOS_EDGE_BANS_FILE`. Absent or
 /// unreadable is no bans: the file is the only thing that moves a box off an
 /// edge that answers, and a bad one must not scatter boxes.
@@ -917,72 +907,6 @@ fn edge_path_file() -> Option<PathBuf> {
         .ok()
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-}
-
-fn drive_edge_path(status: &crate::edge::EdgeStatus) {
-    let Some(path_file) = edge_path_file() else {
-        return;
-    };
-    let none_file = std::env::var("LOSOS_EDGE_NONE_FILE")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .map_or_else(|| path_file.with_file_name("edge-none"), PathBuf::from);
-    let pin_dir = std::env::var("LOSOS_EDGE_PIN_DIR")
-        .ok()
-        .filter(|v| !v.is_empty());
-    let configured_pin = std::env::var("LOSOS_EDGE_TUNNEL_PIN_FILE")
-        .ok()
-        .filter(|v| !v.is_empty());
-    let configured_url = std::env::var("LOSOS_EDGE_URL")
-        .ok()
-        .map(|v| v.trim_end_matches('/').to_string())
-        .filter(|v| !v.is_empty());
-
-    let next = status.path().as_ref().map(|p| {
-        // The pin lives with the edge it belongs to: the configured one at
-        // losos.edgeGateway.tunnelPinFile, any other (a LAN gateway, or an
-        // official peer the configured edge listed) under the pin dir by its
-        // host, so a second edge never inherits the first's certificate.
-        let pin = configured_pin.as_ref().map(|configured| {
-            let own = p.source() == crate::edge::Source::Configured
-                && configured_url.as_deref() == Some(p.url().as_str());
-            match &pin_dir {
-                Some(dir) if !own => format!("{dir}/{}", PathEnv::pin_file_name(p.url())),
-                _ => configured.clone(),
-            }
-        });
-        PathEnv::render(p, pin.as_deref())
-    });
-    let prev = std::fs::read_to_string(&path_file).ok();
-    let had_none = none_file.exists();
-
-    let action = crate::edge::Drive::decide(prev.as_deref(), had_none, next.as_deref());
-    let files = edge_path::EdgePathFiles::new(path_file, none_file);
-    let written = files.write(prev.as_deref(), had_none, next.as_deref());
-    if !written {
-        return;
-    }
-    let verb = match action {
-        crate::edge::Drive::Restart => "restart",
-        crate::edge::Drive::Stop => "stop",
-        crate::edge::Drive::Nothing => return,
-    };
-    if let Some(p) = status.path() {
-        tracing::info!(edge = %p.url(), tunnel = %p.tunnel(), source = ?p.source(), "edge path: {verb} the tunnel units");
-    } else {
-        tracing::info!("no edge in reach: {verb} the tunnel units");
-    }
-    files.tell_units(verb, next.as_deref());
-    // Into another secondary cluster: the mesh join runs again against it,
-    // and the agent follows (modules/cluster.nix). `try-restart` leaves a box
-    // whose mesh is off alone.
-    if PathEnv::moved_cluster(prev.as_deref(), next.as_deref()) {
-        tracing::info!("the box moved to another secondary cluster: joining its mesh");
-        let _ = std::process::Command::new("systemctl")
-            .args(["try-restart", "--no-block"])
-            .args(crate::edge::Units::Mesh.names())
-            .output();
-    }
 }
 
 /// Mint the box's proxy token when the file is absent
@@ -1048,12 +972,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     .map_or(0, |d| d.as_secs());
                 clock.observe(status.reachable(), now);
                 gateway.keep(&status);
-                if let Err(e) = backend
-                    .serialized(|l| crate::losos::Managed::join(l, &status, &backend.picked()))
-                {
-                    tracing::warn!(error = ?e, "could not write down the gateway this box joined");
-                }
-                backend.publish_managed();
+                backend.join_gateway(&status);
                 match backend
                     .serialized(|l| crate::losos::sharing_tick(l, &clock, now, pause_after))
                 {
@@ -1090,7 +1009,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     Ok(None) => {}
                     Err(e) => tracing::warn!(error = ?e, "could not draw a new name for the box"),
                 }
-                std::thread::sleep(crate::edge::Wait::Scan.duration());
+                backend.listen_to_gateway(crate::edge::Wait::Scan.duration());
             }
         });
     if let Err(e) = spawned {
@@ -1768,7 +1687,7 @@ impl IoLosos {
             "edge scan"
         );
         *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
-        drive_edge_path(&status);
+        self.drive_edge_path(&status);
         self.publish_managed();
         status
     }
@@ -1915,7 +1834,7 @@ impl IoLosos {
         let mut status = self.edge_cached();
         self.route_edge(&mut status);
         *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
-        drive_edge_path(&status);
+        self.drive_edge_path(&status);
         self.publish_managed();
         self.notify_edge();
         Ok(status)
@@ -1947,7 +1866,7 @@ impl IoLosos {
         let mut status = self.edge_cached();
         self.route_edge(&mut status);
         *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
-        drive_edge_path(&status);
+        self.drive_edge_path(&status);
         self.publish_managed();
         self.notify_edge();
         Ok(status)
@@ -1990,6 +1909,10 @@ impl Losos for IoLosos {
 
     fn edge_preferred(&self) -> Option<String> {
         self.edge_prefer()
+    }
+
+    fn edge_answer(&self) -> Option<crate::edge::EdgeAnswer> {
+        Self::gateway_answer()
     }
 
     fn public_tls(&mut self) -> anyhow::Result<crate::edge::PublicTls> {

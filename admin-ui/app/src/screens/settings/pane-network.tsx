@@ -1,6 +1,7 @@
 import * as React from "react";
 import { FieldError, Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
+import { heldWhy } from "./held-link";
 import { DomainsSection } from "./domains-section";
 import { HiddenSection } from "./hidden-section";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, SwitchRow } from "./rows";
@@ -44,7 +45,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
       <PaneSection title={t("panes.network.name")}>
         <Group>
           <Row>
-            <RowText htmlFor={nameId} title={t("panes.network.called")} />
+            <RowText htmlFor={nameId} title={t("panes.network.called")} why={heldWhy(form.fixed, "hostName")} />
             <Input
               id={nameId}
               value={name}
@@ -78,7 +79,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
           <SwitchRow
             id={proxyId}
             title={t("panes.network.outside")}
-            description={proxyOff && !form.locked ? t("panes.network.edgeless") : undefined}
+            why={proxyOff && !form.locked ? t("panes.network.edgeless") : undefined}
             checked={draft?.proxyEnable ?? false}
             disabled={form.locked || !form.ready || proxyOff}
             onCheckedChange={(next) => form.set("proxyEnable", next)}

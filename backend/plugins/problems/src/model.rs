@@ -3,6 +3,8 @@
 //! page is shown. Everything here runs in `cargo test` on fixtures.
 
 mod kernel;
+mod state;
+mod stopped;
 
 use alloc::{borrow::ToOwned, string::String, vec::Vec};
 use kernel::Kernel;
@@ -10,6 +12,8 @@ use losos_report::known;
 use losos_report::problem::{crash_signal, Kind, Problem};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+pub use state::State;
+pub use stopped::Stopped;
 
 /// systemd's message for a unit's process that exited other than cleanly
 /// (`SD_MESSAGE_UNIT_PROCESS_EXIT`): fields `EXIT_CODE`, `EXIT_STATUS`.
@@ -28,6 +32,8 @@ pub struct Event {
     problem: Problem,
     /// Seconds since the epoch.
     at: u64,
+    /// The run of the unit it happened in.
+    invocation: Option<String>,
 }
 
 /// A journal entry's field as text; the journal writes binary fields as
@@ -112,13 +118,13 @@ pub fn event_of(entry: &Value) -> Option<Event> {
         }
         _ => return None,
     };
-    Some(Event { problem, at })
+    Some(Event::new(problem, at, field(entry, "INVOCATION_ID")))
 }
 
 /// A problem as the file keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
 #[fields(
-    get(first, last, count, documented),
+    get(first, last, count, documented, stopped),
     set(dismissed_at_count, documented, sent)
 )]
 #[serde(rename_all = "camelCase")]
@@ -147,6 +153,9 @@ pub struct Kept {
     documented: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sent: Option<Sent>,
+    /// The last rebuild that failed because of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stopped: Option<Stopped>,
 }
 
 /// Where a report of it went.
@@ -174,80 +183,6 @@ impl Kept {
     #[must_use]
     pub fn dismissed(&self) -> bool {
         self.dismissed_at_count == Some(self.count)
-    }
-}
-
-/// The file: the problems, and where in the journal the last scan stopped.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
-#[fields(get, set(cursor))]
-#[serde(rename_all = "camelCase")]
-pub struct State {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    cursor: Option<String>,
-    #[serde(default)]
-    problems: Vec<Kept>,
-}
-
-impl State {
-    #[must_use]
-    pub fn parse(bytes: Option<&[u8]>) -> State {
-        bytes
-            .and_then(|b| serde_json::from_slice(b).ok())
-            .unwrap_or_default()
-    }
-
-    #[must_use]
-    pub fn get(&self, id: &str) -> Option<&Kept> {
-        self.problems.iter().find(|p| p.id == id)
-    }
-
-    pub fn get_mut(&mut self, id: &str) -> Option<&mut Kept> {
-        self.problems.iter_mut().find(|p| p.id == id)
-    }
-
-    /// Joins `events` in. Answers the ids that are new, which the caller
-    /// checks against the handbook ([`Kept::documented`]).
-    pub fn record(&mut self, events: &[Event]) -> Vec<String> {
-        let mut new = Vec::new();
-        for e in events {
-            let id = e.problem.fingerprint();
-            if let Some(kept) = self.get_mut(&id) {
-                // A later scan can find one more service the same stall
-                // ended: still the one stall.
-                if e.problem.kind() == Kind::StoodStill && kept.last == e.at {
-                    continue;
-                }
-                kept.count += 1;
-                kept.first = kept.first.min(e.at);
-                kept.last = kept.last.max(e.at);
-                // The latest instance names it: the page links the unit
-                // that is there now.
-                if e.problem.unit().is_some() {
-                    kept.unit.clone_from(e.problem.unit());
-                }
-            } else {
-                self.problems.push(Kept {
-                    id: id.clone(),
-                    kind: e.problem.kind().as_str().to_owned(),
-                    unit: e.problem.unit().clone(),
-                    process: e.problem.process().clone(),
-                    signal: e.problem.signal().clone(),
-                    result: e.problem.result().clone(),
-                    first: e.at,
-                    last: e.at,
-                    count: 1,
-                    dismissed_at_count: None,
-                    documented: None,
-                    sent: None,
-                });
-                new.push(id);
-            }
-        }
-        if self.problems.len() > KEEP {
-            self.problems.sort_by_key(|p| core::cmp::Reverse(p.last));
-            self.problems.truncate(KEEP);
-        }
-        new
     }
 }
 
@@ -287,7 +222,7 @@ pub fn view(kept: &Kept) -> Value {
 /// `GET /api/problems`: the newest first, the dismissed ones last.
 #[must_use]
 pub fn list(state: &State, repository: Option<&str>) -> Value {
-    let mut problems: Vec<&Kept> = state.problems.iter().collect();
+    let mut problems: Vec<&Kept> = state.problems().iter().collect();
     problems.sort_by_key(|p| (p.dismissed(), core::cmp::Reverse(p.last)));
     json!({
         "reporting": repository.map(|r| json!({ "repository": r })),

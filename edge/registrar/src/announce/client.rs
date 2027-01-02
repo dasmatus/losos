@@ -6,12 +6,15 @@ use miette::{Context, IntoDiagnostic};
 use serde::Serialize;
 use tracing::{error, info, warn};
 
+use super::answer::{AnswerFile, Said};
 use super::dial::Dialer;
 use super::requests::{HeartbeatReq, RegisterReq};
 use crate::action::Action;
 use crate::edge_client::{Answered, EdgeClient, Unanswered};
 use crate::idle;
 use crate::opts::AnnounceOpts;
+
+mod standing;
 
 /// What a heartbeat came to.
 pub(super) enum Beat {
@@ -31,6 +34,7 @@ pub(super) struct Announcer<'a> {
     base: String,
     owner: idle::OwnerMeter,
     people: crate::sign_in::People,
+    answer: AnswerFile,
 }
 
 impl<'a> Announcer<'a> {
@@ -58,6 +62,7 @@ impl<'a> Announcer<'a> {
             base: base.to_string(),
             owner: idle::OwnerMeter::new(),
             people: crate::sign_in::People::default(),
+            answer: AnswerFile::default(),
         })
     }
 
@@ -90,6 +95,7 @@ impl<'a> Announcer<'a> {
                     "register rejected: {}",
                     r.status(),
                 );
+                self.refused(Some(r.status()));
                 if r.status() == reqwest::StatusCode::CONFLICT {
                     super::refused(self.opts.refused_file().as_deref(), self.opts.hostname()).await;
                 }
@@ -97,6 +103,7 @@ impl<'a> Announcer<'a> {
             }
             Err(e) => {
                 error!(target: Action::Register.target(), "register error: {e}");
+                self.refused(None);
                 false
             }
         }
@@ -112,10 +119,7 @@ impl<'a> Announcer<'a> {
             .token(&self.token)
             .idle(idle)
             .relay_pass(pass)
-            .managed(match self.opts.managed_file().as_deref() {
-                Some(file) => tokio::fs::try_exists(file).await.unwrap_or(false),
-                None => false,
-            })
+            .managed(self.joined().await)
             .llm_mib(super::read_lend(self.opts.llm_lend_file().as_deref()).await)
             .tls(crate::passthrough::read_ready(self.opts.tls_ready_file().as_deref()).await)
             .load(crate::hive_beat::HiveBeat::load())
@@ -135,6 +139,7 @@ impl<'a> Announcer<'a> {
                 let body = (r.status() == reqwest::StatusCode::OK).then_some(r.body());
                 self.people.heard(body);
                 self.keep_answer(body).await;
+                self.said(Said::taken(self.opts.registrar_url(), body));
                 Beat::Taken
             }
             Ok(r) if r.status().as_u16() == 404 => {
@@ -151,10 +156,12 @@ impl<'a> Announcer<'a> {
                     "heartbeat rejected: {}",
                     r.status(),
                 );
+                self.refused(Some(r.status()));
                 Beat::Failed
             }
             Err(e) => {
                 error!(target: Action::Heartbeat.target(), "heartbeat error: {e}");
+                self.refused(None);
                 Beat::Failed
             }
         }

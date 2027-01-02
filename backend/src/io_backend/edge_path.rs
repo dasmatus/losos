@@ -3,6 +3,7 @@
 //! units follow a change.
 
 use super::atomic_write;
+use super::joining::AnswerPath;
 use std::path::PathBuf;
 use std::process::ExitStatus;
 
@@ -60,14 +61,15 @@ impl EdgePathFiles {
         status.success() || status.code() == Some(Exit::NotLoaded as i32)
     }
 
-    /// Tell the tunnel units to `verb` (restart or stop). A systemctl that
-    /// did not finish takes the file back, so the next scan asks again.
-    pub(super) fn tell_units(&self, verb: &str, next: Option<&str>) {
+    /// Have systemd `verb` the tunnel units; whether it did. What the last
+    /// edge said goes first, so that no one takes it for the next one's word.
+    fn ask(verb: &str) -> bool {
+        AnswerPath::clear();
         let out = std::process::Command::new("systemctl")
             .args([verb, "--no-block"])
             .args(crate::edge::Units::Path.names())
             .output();
-        let done = match out {
+        match out {
             Ok(output) if Self::told(output.status) => true,
             Ok(output) => {
                 tracing::error!(
@@ -80,18 +82,32 @@ impl EdgePathFiles {
                 tracing::error!(%error, "could not run systemctl for the tunnel units");
                 false
             }
-        };
+        }
+    }
+
+    /// Tell the tunnel units to `verb` (restart or stop). A systemctl that
+    /// did not finish takes the file back, so the next scan asks again.
+    pub(super) fn tell_units(&self, verb: &str, next: Option<&str>) {
         // What is on disk says what the units were told. A systemctl that did
         // not finish (lososd stopped under it, say) leaves the file of a path
         // the units never took, and the next scan would find nothing to do:
         // take it back so that scan asks again.
-        if !done {
+        if !Self::ask(verb) {
             let undo = if next.is_some() {
                 &self.path_file
             } else {
                 &self.none_file
             };
             let _ = std::fs::remove_file(undo);
+        }
+    }
+
+    /// The box links to no edge: stop the units and leave neither file. When
+    /// they did not stop, the files stay and the next scan asks again.
+    pub(super) fn clear(&self) {
+        if Self::ask("stop") {
+            let _ = std::fs::remove_file(&self.path_file);
+            let _ = std::fs::remove_file(&self.none_file);
         }
     }
 }

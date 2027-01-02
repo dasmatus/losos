@@ -313,16 +313,16 @@ async fn an_edge_without_a_key_manages_nothing() {
         404
     );
     assert_eq!(get(&edge, "/manage/", None).await.0, 404);
-    // A heartbeat that says "managed" to such an edge is still a heartbeat.
+    // Told that it manages none, the box does not lock its settings.
     edge.register("office-box", "office-box.example.test", TOKEN)
         .await;
-    let (status, _) = edge
+    let (status, body) = edge
         .post(
             "/heartbeat",
             serde_json::json!({ "appliance_id": "office-box", "token": TOKEN, "managed": true }),
         )
         .await;
-    assert_eq!(status, 204);
+    assert_eq!((status, body.as_str()), (200, r#"{"manages":false}"#));
     edge.shutdown().await;
 }
 

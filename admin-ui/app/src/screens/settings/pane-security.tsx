@@ -1,6 +1,7 @@
 import * as React from "react";
 import { NoTpmNotice, runsWithoutTpm } from "@/components/no-tpm-notice";
 import { useT } from "@/lib/i18n-react";
+import { heldWhy } from "./held-link";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 
@@ -41,24 +42,30 @@ export function SecurityPane({ form }: { form: SettingsForm }) {
       <Group>
         <SwitchRow
           id={usbguardId}
+          option="hardening.usbguard"
           title={t("panes.security.usbguard.title")}
           description={t("panes.security.usbguard.detail")}
+          why={heldWhy(form.fixed, "hardening.usbguard")}
           checked={form.draft?.hardeningUsbguard ?? false}
           disabled={disabled}
           onCheckedChange={(next) => form.set("hardeningUsbguard", next)}
         />
         <SwitchRow
           id={mallocId}
+          option="hardening.malloc"
           title={t("panes.security.malloc.title")}
           description={t("panes.security.malloc.detail")}
+          why={heldWhy(form.fixed, "hardening.malloc")}
           checked={form.draft?.hardeningMalloc ?? false}
           disabled={disabled}
           onCheckedChange={(next) => form.set("hardeningMalloc", next)}
         />
         <SwitchRow
           id={nosmtId}
+          option="hardening.nosmt"
           title={t("panes.security.nosmt.title")}
           description={t("panes.security.nosmt.detail")}
+          why={heldWhy(form.fixed, "hardening.nosmt")}
           checked={form.draft?.hardeningNosmt ?? false}
           disabled={disabled}
           onCheckedChange={(next) => form.set("hardeningNosmt", next)}

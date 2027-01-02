@@ -6,14 +6,24 @@ import { loadMe, postEdgePath, useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { useGateway } from "@/lib/managed";
 import { GatewayChanges } from "./gateway-changes";
+import { JoiningGateway } from "./joining-gateway";
 import { Group, PaneSection, Row, RowText, RowValue } from "./rows";
 import type { EdgeView } from "./use-edge";
 
-/** The gateway this box joined, and what one has changed here, also after
+/** The gateway this box joined or is about to, and what one has changed here, also after
  *  the box left it. */
 export function JoinedGateway({ view }: { view: EdgeView }) {
+  const me = useMe();
+  const managedBy = view.edge?.manage?.managedBy;
+  const known = me?.managedBy?.url ?? null;
+  // The gateway takes the box seconds after Connect, and the sidebar and the
+  // other panes follow what the box says of itself.
+  React.useEffect(() => {
+    if (me !== null && managedBy !== undefined && managedBy !== known) void loadMe();
+  }, [me, managedBy, known]);
   return (
     <>
+      <JoiningGateway view={view} />
       <Joined view={view} />
       <GatewayChanges />
     </>

@@ -5,7 +5,7 @@ import type { Edge, EdgeChanges, EdgeClusterInput, EdgeClustered, EdgePathChosen
 
 /** The edges in reach, the one in use and whether sharing is paused. */
 export function edgeStatus<T = Edge>(options: AskOptions = {}): Promise<T> {
-  return box.ask("edgeStatus", "query edgeStatus { edgeStatus { reachable localGateway official edges { name official gateway { state owner fingerprint image tls_key code reason since } url source onNetwork tier cluster member officialCluster latencyMs tunnel version } lanSearched configuredUrl checkedAt discovery { state lastLookedAt } preferredUrl path { name url source tunnel tier cluster member officialCluster } clusters { name gateways } cluster held leftBanned manage { candidate { name url } refused managedBy active } sharingPausedAt publicTls { own checkedAt seen } edgeless } }", {}, options);
+  return box.ask("edgeStatus", "query edgeStatus { edgeStatus { reachable localGateway official edges { name official gateway { state owner fingerprint image tls_key code reason since } url source onNetwork tier cluster member officialCluster latencyMs tunnel version } lanSearched configuredUrl checkedAt discovery { state lastLookedAt } preferredUrl path { name url source tunnel tier cluster member officialCluster } clusters { name gateways } cluster held leftBanned manage { candidate { name url } refused managedBy active joining { url state } } sharingPausedAt publicTls { own checkedAt seen } edgeless } }", {}, options);
 }
 
 /** What the local edge gateway changed on this box, newest first. */

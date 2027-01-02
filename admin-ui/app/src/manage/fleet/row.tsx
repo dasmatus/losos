@@ -5,8 +5,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { toLiteral } from "@/lib/option-value";
+import { cn } from "@/lib/utils";
 import { ValueEditor } from "@/screens/settings/option-editor";
 import { Row, RowText } from "@/screens/settings/rows";
+import { useLinkedOption } from "./linked-option";
 import { titleOf } from "./titles";
 import type { FleetForm, FleetRow } from "./use-fleet";
 
@@ -35,8 +37,17 @@ export function FleetOptionRow({
   const problem = form.problem(row);
   const elsewhere = !only && row.perBox === true;
 
+  const { place, linked } = useLinkedOption(row.name);
+
   return (
-    <Row className="max-sm:flex-col max-sm:items-stretch" data-option={row.name} data-decided={decided ? "yes" : "no"}>
+    <Row
+      ref={place}
+      id={row.name}
+      className={cn("max-sm:flex-col max-sm:items-stretch", linked && "bg-accent/10")}
+      data-option={row.name}
+      data-decided={decided ? "yes" : "no"}
+      data-linked={linked ? "yes" : undefined}
+    >
       <RowText
         htmlFor={elsewhere ? undefined : id}
         title={title === null ? <span className="numeric text-[13px]">losos.{row.name}</span> : t(title)}

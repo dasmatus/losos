@@ -1,6 +1,10 @@
 //! The body of `/heartbeat`: a box saying it is alive, and how it is.
 
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
 use super::AppState;
 
@@ -37,6 +41,17 @@ pub(super) struct HeartbeatReq {
     /// The box's accounts, for the sign-in address (`crate::sign_in`).
     #[serde(default)]
     sign_in: Option<crate::sign_in::Report>,
+}
+
+impl HeartbeatReq {
+    /// The reply to a heartbeat the edge took: what it has to say to the box,
+    /// or nothing.
+    pub(super) fn taken(answer: Map<String, Value>) -> Response {
+        if answer.is_empty() {
+            return StatusCode::NO_CONTENT.into_response();
+        }
+        Json(Value::Object(answer)).into_response()
+    }
 }
 
 impl AppState {
