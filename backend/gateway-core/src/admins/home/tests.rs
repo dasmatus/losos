@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use crate::admins::Admins;
 use crate::refusal::Refusal;
 
@@ -22,7 +24,7 @@ fn a_linked_account_is_its_admin_on_that_box_with_that_secret_only() {
     assert_eq!(admins.at_home("attic", "evka", "another"), None);
     assert_eq!(admins.homes(), ["attic"]);
     admins.unlink("eva").unwrap();
-    assert!(admins.homes().is_empty());
+    assert_eq!(admins.homes(), Vec::<&str>::new());
 }
 
 #[test]
@@ -43,5 +45,5 @@ fn a_lost_phone_ends_the_link_and_a_new_password_does_not() {
     admins.renew("eva", "new".into(), false).unwrap();
     assert_eq!(admins.homes(), ["attic"]);
     admins.renew("eva", "new".into(), true).unwrap();
-    assert!(admins.homes().is_empty());
+    assert_eq!(admins.homes(), Vec::<&str>::new());
 }
