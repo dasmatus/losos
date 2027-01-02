@@ -222,10 +222,12 @@ nix build .#losos-disk-iso          # or: devenv shell build-media iso
 ```
 
 Beim normalen ISO lädt und baut der Zielrechner das ganze System, etwa 5.8 GiB.
-Dieses ISO enthält die gebaute Closure, einen Bare-Git-Spiegel dieses Baums und
-jeden Flake-Input, den der Spiegel auswertet, sodass die Installation ohne
-Netzwerk auskommt: `nixos-install` kopiert die Closure vom Stick und klont
-`file://…` statt des öffentlichen Repositories.
+Dieses ISO enthält die gebaute Closure, diesen Baum als ein
+[speedrun](https://github.com/dasmatus/losos/blob/main/tools/speedrun/README.md)-Bündel
+und jeden Flake-Input, den der Baum auswertet, sodass die Installation ohne
+Netzwerk auskommt: `nixos-install` kopiert die Closure vom Stick, und der
+Installer entpackt das Bündel, statt das öffentliche Repository zu klonen. Die
+Screenshots der Pull Requests sind nicht im Bündel.
 
 - Bau es aus dem Commit, den du wirklich installieren willst. Ein Stick aus
   einem anderen Revision und ein Klon eines anderen weichen in den Store-Pfaden
