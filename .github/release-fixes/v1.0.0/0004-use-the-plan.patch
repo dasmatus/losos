@@ -1,0 +1,90 @@
+diff --git a/backend/src/installer.rs b/backend/src/installer.rs
+index 7942c249d..94be87453 100644
+--- a/backend/src/installer.rs
++++ b/backend/src/installer.rs
+@@ -14,9 +14,9 @@
+ // beside the keyfile.
+ 
+ use losos_install_core::{
+-    Committer, Config, Drives, Format, Lsblk, Note, Paths, Refusal, System, Target, Unlock,
+-    UnlockKind, Until,
++    Config, Drives, Format, Lsblk, Note, Paths, Refusal, System, Target, Unlock, Until,
+ };
++use losos_installer_core::carried::Carried;
+ use losos_installer_core::edge::EdgeChoice;
+ use std::path::{Path, PathBuf};
+ 
+@@ -114,6 +114,9 @@ pub struct Options {
+     /// `modules/overrides.nix` so the first boot already answers to it. Empty:
+     /// the clone's own, which the plan leaves alone.
+     host_name: String,
++    /// The finished system this medium installs in place of a box
++    /// (`installer/carried.rs`). `None` on a box's medium.
++    carried: Option<Carried>,
+ }
+ 
+ /// Where the installer leaves the report client ID for the installed box:
+@@ -135,6 +138,8 @@ pub enum Extra {
+     NameBox(PathBuf, String),
+     /// Hand a file to the installed box: the report client ID.
+     HandOver(PathBuf, String),
++    /// Point the names a carried layout knows its disks by at the disks.
++    PointDrives(Vec<(String, String)>),
+ }
+ 
+ /// What a keyfile install costs, in one line the owner sees on the console. The
+@@ -172,6 +177,10 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Plan<Extra>, St
+         blockdevices: devs.to_vec(),
+     };
+     let drives = opts.drives_among(&lsblk)?;
++    if let Some(carried) = opts.carried.as_ref().filter(|_| opts.emit_target.is_none()) {
++        let core = opts.carried_core(carried, &drives)?;
++        return core.plan(&lsblk).map_err(|r| Options::refusal(&r));
++    }
+     let target = EdgeChoice::of(opts.edgeless, opts.official_edge.as_deref())?
+         .mark(&opts.target_file(&drives).render());
+     if let Some(f) = &opts.emit_target {
+@@ -340,34 +349,6 @@ impl Options {
+         .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+         .collect()
+     }
+-
+-    /// Who commits the configuration laid on the box.
+-    #[must_use]
+-    pub fn committer() -> Committer {
+-        Committer {
+-            name: "losos-install".into(),
+-            email: "losos@local".into(),
+-            message: "losos install".into(),
+-        }
+-    }
+-
+-    /// What the console says for a note of the plan.
+-    #[must_use]
+-    pub fn note_text(&self, note: &Note) -> String {
+-        match note {
+-            Note::Drives(ds) => format!("losos-install: target drives: {}", ds.join(" ")),
+-            Note::Unlock(UnlockKind::Clevis) => format!(
+-                "losos-install: unlock: TPM2 and a Tang server on this network ({}); recovery key kept inside /persist",
+-                self.tang.iter().map(|t| t.url.as_str()).collect::<Vec<_>>().join(", ")
+-            ),
+-            Note::Unlock(UnlockKind::Tpm) => "losos-install: unlock: TPM2 (disk key sealed to the chip; recovery key kept inside /persist)".to_string(),
+-            Note::Unlock(UnlockKind::Keyfile) => "losos-install: unlock: keyfile in the initrd (no TPM2 chip, or --no-tpm)".to_string(),
+-            Note::KeyOnBootPartition => NO_TPM_WARNING.to_string(),
+-            Note::Stopped(Until::Formatted) => "losos-install: format+mount complete (test mode, no install).".to_string(),
+-            Note::Stopped(Until::Mounted) => "losos-install: --no-install set; stopping after disko. /mnt is ready.".to_string(),
+-            Note::Stopped(Until::Installed) | Note::Done => "losos-install: done. Remove the install medium and reboot into the installed system.".to_string(),
+-        }
+-    }
+ }
+ 
+ /// Where the box's key on its edge is staged, `{"url", "claim"}`: the
+@@ -379,6 +360,8 @@ pub fn staged_claim(keyfile: &Path) -> PathBuf {
+     keyfile.with_file_name("tang-edge.json")
+ }
+ 
++mod carried;
+ mod drives;
+ #[cfg(test)]
+ mod tests;
++mod words;

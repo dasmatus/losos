@@ -9,12 +9,13 @@ use axum::extract::State;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
-use super::{authenticate, enrol_on_first_contact, AppState};
+use super::{authenticate, AppState};
 use crate::action::Action;
 use crate::error::ApiError;
 
 /// Who asks: the same id, name and token the box registers with.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(appliance_id))]
 pub(super) struct LanJoin {
     appliance_id: String,
     hostname: String,
@@ -34,18 +35,29 @@ impl LanJoin {
         Json(req): Json<Self>,
     ) -> Result<Json<LanSwarm>, ApiError> {
         let swarm = LanSwarm::read(st.opts.lan_swarm_file().as_deref()).await?;
-        enrol_on_first_contact(&st, &req.appliance_id, &req.hostname, &req.token).await?;
-        let tenant = authenticate(&st, &req.appliance_id, &req.token).await?;
-        let own = st.enrolment.as_ref();
-        if !tenant.cluster && !own.is_some_and(|own| own.owns(Path::new(&tenant.token_file))) {
-            return Err(ApiError::ClusterForbidden);
-        }
+        req.admit(&st).await?;
         tracing::info!(
             target: Action::Join.target(),
             "{} of this network joins the Swarm",
             req.appliance_id,
         );
         Ok(Json(swarm))
+    }
+
+    /// Whether this is a box of the network a gateway opens itself to; one
+    /// it never heard of enrols here.
+    pub(super) async fn admit(&self, st: &AppState) -> Result<(), ApiError> {
+        if st.opts.lan_swarm_file().is_none() {
+            return Err(ApiError::ClusterForbidden);
+        }
+        st.enrol_on_first_contact(&self.appliance_id, &self.hostname, &self.token)
+            .await?;
+        let tenant = authenticate(st, &self.appliance_id, &self.token).await?;
+        let own = st.enrolment.as_ref();
+        if !tenant.cluster && !own.is_some_and(|own| own.owns(Path::new(&tenant.token_file))) {
+            return Err(ApiError::ClusterForbidden);
+        }
+        Ok(())
     }
 }
 

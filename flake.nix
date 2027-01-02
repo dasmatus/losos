@@ -82,18 +82,19 @@
     let
       system = "x86_64-linux";
       pkgs0 = nixpkgs.legacyPackages.${system};
-      # Work around nixpkgs vmTools/initrdUtils omitting zlib while kmod links
-      # libz.so.1 at this pin, which breaks every useBootLoader disk image.
-      pkgs = pkgs0 // {
-        vmTools = pkgs0.vmTools.override {
-          kmod = pkgs0.kmod.overrideAttrs (old: {
+      # nixpkgs' vmTools omits zlib while kmod links libz.so.1 at this pin, which
+      # breaks every useBootLoader image. VM tests take pkgs from the fixed point.
+      pkgs = pkgs0.extend (_: prev: {
+        vmTools = prev.vmTools.override {
+          kmod = prev.kmod.overrideAttrs (old: {
             buildInputs = builtins.filter (p: (p.pname or "") != "zlib") (old.buildInputs or [ ]);
             mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dzlib=disabled" ];
           });
         };
-      };
+      });
       # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
       rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
+      edgeInstaller = import ./nix/edge-installer { inherit self nixpkgs system; };
       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
       # keeps the file on the newest tag; see its header.
       version = import ./nix/version.nix;
@@ -141,6 +142,7 @@
         # `build-media discovery`.
         // {
           losos-demo = import ./nix/demo/shared-storage { inherit pkgs; };
+          losos-edge-iso = edgeInstaller.iso-edge-gateway.config.system.build.isoImage;
           losos-disk-discovery-box = self.nixosConfigurations.discovery-box.config.system.build.discoveryBox;
         };
 
@@ -176,7 +178,7 @@
               ++ fast.packages
               ++ [
                 pkgs.bun
-                pkgs.aria2
+                pkgs.aria2 pkgs.yq-go
               ];
             inherit (fast) env;
             # The git hooks (nix/hooks) run CI's gates before a commit
@@ -210,9 +212,9 @@
                 pkgs.bun
                 pkgs.nodejs
                 # openssl-src is built with Perl, and the terminal client's tests
-                # run `script`. The CI image (losos-project/common) has neither.
+                # run `script`; lososd's run yq. The CI image has none of them.
                 pkgs.perl
-                pkgs.util-linux
+                pkgs.util-linux pkgs.yq-go
               ];
             inherit (fast) env;
           };
@@ -239,6 +241,7 @@
             common.nixosModules.disko
             (
               {
+                config,
                 lib,
                 modulesPath,
                 pkgs,
@@ -257,8 +260,7 @@
                 losos.installer.package = self.packages.${system}.losos-ctl;
                 losos.installer.uiPackage = self.packages.${system}.losos-admin-ui;
                 # Booting the ISO runs the installer on tty1, under the boot
-                # screen where it draws, which presents the firmware-mode menu
-                # before destructive work.
+                # screen where it draws, and erases the disks unasked.
                 losos.installer.autorun = true;
                 # The GitHub App problem reports sign in with: CI's Actions
                 # variable LOSOS_ABRT_VAR, read only by an `--impure` build
@@ -275,19 +277,12 @@
                 #
                 # `losos-admin-ui` is a React/Tailwind bundle built with Bun
                 # from a node_modules fetch. Without this, `nixos-install`
-                # realises that derivation on the target, so a repurposed
-                # mini-PC with no shell fetches packages and runs Bun as part
-                # of a first install, over a network it may not have.
-                # storeContents puts the finished output in the live system's
-                # store, and nix copies rather than builds anything it already
-                # has.
-                #
-                # Cheap: one small output, well inside GitHub's 2 GiB release limit.
-                isoImage.storeContents = [
+                # would fetch packages and run Bun on the target, over a
+                # network it may not have. Small, well inside GitHub's 2 GiB
+                # release limit. A medium with a finished system needs neither.
+                isoImage.storeContents = lib.optionals (config.losos.installer.carriedSystem == null) [
                   self.packages.${system}.losos-admin-ui
-                  # Same argument: the handbook is a Docusaurus build, its
-                  # packages and all, and belongs on the medium rather than
-                  # on the target.
+                  # Same argument: the handbook is a Docusaurus build.
                   self.packages.${system}.losos-handbook
                 ];
                 # The default (zstd level 19, cache sized off host RAM) gets
@@ -332,17 +327,15 @@
             common.nixosModules.branding
             ./modules/branding.nix
             ./modules/live-branding.nix
-            # The boot screen, which hosts the installer: its menu, its
-            # steps and how it ended on the panel under the salmon.
+            # The boot screen, which hosts the installer: its steps
+            # and how it ended on the panel under the salmon.
             ./modules/splash.nix
           ];
         };
         # Edge-prefilled installer medium: `iso` whose autorun install seals
         # the disk key to the TPM2 AND the edge this medium was built for
-        # (modules/options.nix, losos.installer.tangEdge). The questions stay
-        # the questions: the firmware menu still waits out its 30 s, and an
-        # explicit flag an operator types onto `losos-install` outranks the
-        # prefill. What the medium does not do is silently fall back: a box
+        # (modules/options.nix, losos.installer.tangEdge). A flag an operator
+        # types onto `losos-install` outranks the prefill. What the medium does not do is silently fall back: a box
         # with no chip stops with the reason, it does not install weaker
         # than the medium was built for.
         #
@@ -380,8 +373,7 @@
         # in its install-target.nix and never needs an edge, to unlock or to
         # run (modules/edgeless.nix, handbook/docs/in-depth/edgeless.md). The
         # fallback for a mesh that must work before the edge does: boxes find
-        # each other by mDNS on their own network. The firmware menu and its
-        # 30 s stay; `--tang-edge` is refused (modules/installer.nix). A
+        # each other by mDNS on their own network. `--tang-edge` is refused (modules/installer.nix). A
         # distinct label and file name, like `iso-edge`.
         iso-edgeless = self.nixosConfigurations.iso.extendModules {
           modules = [
@@ -400,18 +392,15 @@
           modules = [ ./nix/demo/official-edge/medium.nix ];
         };
         # autoprovision: the install medium over the network, for the machine
-        # with no stick. The same module set as `iso` above, PXE/iPXE boot
-        # shape (kernel + initrd + squashfs store) instead of an El Torito
-        # image — so no iso-specific module (live-branding, secure-boot) rides
-        # along — and its autorun ends in `losos-ctl provision` (the mesh's
-        # modified box configuration, from the mirror the netboot server's
-        # environment names) instead of the stock install. There is no Secure
-        # Boot half here: nothing signs a netboot chain, booting it is
-        # deliberately what a mesh operator does, and the firmware menu
-        # before any destructive work stays.
-        #
-        # The mirror is read at boot (LOSOS_MESH_CONFIG_URL) — a released
-        # medium cannot name a mesh that does not exist yet.
+        # with no stick. The same module set as `iso` above in a PXE boot
+        # shape (kernel and initrd with the squashfs store inside) instead of
+        # an El Torito image, so no iso-specific module (live-branding,
+        # secure-boot) rides along. Boxes build it when an edge asks for it
+        # (modules/netboot-offer.nix). Its autorun ends in `losos-ctl
+        # provision`: it looks at the PC's disks and takes the settings from
+        # the edge that booted it (`losos.lease=` on the command line) before
+        # it writes anything. Nothing signs a network boot, so Secure Boot is
+        # off on such a PC.
         netboot = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs.self = self;
@@ -451,10 +440,10 @@
                     raw = builtins.getEnv "LOSOS_TANG";
                   in
                   lib.mkIf (raw != "") (lib.mkDefault (lib.splitString "," raw));
-                # The mesh boxes' keys the mirror's configuration must be
-                # signed with (LOSOS_MESH_KEYS, `ed25519:<base64>`, comma
-                # separated), baked like LOSOS_TANG; `--mesh-key` typed later
-                # outranks them. Without any, a provision stops before disks.
+                # The boxes' keys the settings must be signed with
+                # (LOSOS_MESH_KEYS, `ed25519:<base64>`, comma separated), baked
+                # like LOSOS_TANG. Without any, the PC takes the key that came
+                # with the settings from the edge.
                 losos.autoprovision.trustedKeys =
                   let
                     raw = builtins.getEnv "LOSOS_MESH_KEYS";
@@ -470,22 +459,11 @@
                 # The clean-up comment of `iso`'s `disko.enableConfig` above
                 # applies here in full: no target layout in the ramdisk.
                 disko.enableConfig = false;
-                # Everything to hand a PXE/iPXE client: kernel, initrd, the
-                # command line with the toplevel's init, and a boot.ipxe
-                # naming a server the operator fills in.
+                # What the edge sends a PC to: kernel, initrd, and the command
+                # line with the toplevel's init.
                 system.build.netbootImage =
                   let
                     cmdline = pkgs.writeText "cmdline" "init=${config.system.build.toplevel}/init ${toString config.boot.kernelParams}";
-                    ipxe = pkgs.writeText "boot.ipxe" ''
-                      #!ipxe
-                      # LosOS autoprovision. Serve this directory over http and
-                      # PXE to it; replace SERVER with the host. The installer
-                      # shows its menu on the console before touching disks.
-                      echo LosOS autoprovision - reading the mesh's configuration
-                      kernel http://SERVER/bzImage init=${config.system.build.toplevel}/init ${toString config.boot.kernelParams}
-                      initrd http://SERVER/initrd
-                      boot
-                    '';
                   in
                   pkgs.linkFarm "losos-netboot" [
                     {
@@ -499,10 +477,6 @@
                     {
                       name = "cmdline";
                       path = cmdline;
-                    }
-                    {
-                      name = "boot.ipxe";
-                      path = ipxe;
                     }
                   ];
               }
@@ -640,7 +614,7 @@
             # Git (modules/config-repo.nix, backend/src/{options,config_repo}.rs).
             ./modules/config-repo.nix
             # The option document is read through modules/config-repo.nix; the
-            # mesh's configuration mirror rides the same daemon
+            # mesh's configuration folder rides the same daemon
             # (losos.autoprovision.*, backend/src/autoprovision.rs).
             ./modules/autoprovision.nix
             # modules/overrides.nix is imported through onBox below, never here.
@@ -729,11 +703,8 @@
         modules = [ ./nix/tests/discovery/box.nix ];
       };
 
-      # The edge gateway (handbook/docs/in-depth/edge-federation.md): the edge
-      # module with LAN advertising, open enrolment and a runtime uplink, as a
-      # VM image for a LAN that has no NixOS machine to import nixosModules.edge
-      # on. `nix build .#losos-disk-edge-qcow2` images it
-      # (nix/disk-images.nix); this configuration is what the image boots.
+      # The edge gateway (modules/edge-gateway.nix) as a VM image,
+      # `nix build .#losos-disk-edge-qcow2`.
       nixosConfigurations.edge-gateway = nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
@@ -741,11 +712,14 @@
           ./nix/edge-gateway-vm.nix
         ];
       };
+      # The same gateway on a PC, and its installer, `nix build .#losos-edge-iso`.
+      nixosConfigurations.edge-gateway-pc = edgeInstaller.edge-gateway-pc;
+      nixosConfigurations.iso-edge-gateway = edgeInstaller.iso-edge-gateway;
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
       # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix, the Store's in store-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // import ./nix/tests/store-checks.nix { inherit pkgs; lososPkgs = self.packages.${system}; } // {
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // import ./nix/tests/store-checks.nix { inherit pkgs; lososPkgs = self.packages.${system}; } // { losos-nginx-headers = import ./nix/tests/nginx-headers.nix { inherit pkgs self; inherit (nixpkgs) lib; };
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
@@ -783,6 +757,10 @@
         losos-edge-lan-two-boxes = import ./nix/demo/edge-lan/two-boxes.nix { inherit pkgs; };
         # Two boxes and an edge gateway: nix/demo/box-edge-box/bootstrap.sh's light mode.
         losos-box-edge-box = import ./nix/demo/box-edge-box/demo.nix { inherit pkgs; };
+        # New PCs that boot from the network of that demo and install themselves.
+        losos-box-edge-box-netboot = import ./nix/demo/box-edge-box/netboot.nix {
+          inherit pkgs common;
+        };
         losos-edge-market = import ./nix/tests/market-vm.nix { inherit pkgs; };
         losos-edge-dns = import ./nix/tests/edge-dns.nix { inherit pkgs; };
         losos-box-wallet-name = import ./nix/tests/box-wallet-name.nix { inherit pkgs; };
@@ -832,7 +810,7 @@
         losos-profile-screens = import ./nix/tests/profile-screens.nix { inherit pkgs; };
         losos-plugins = import ./nix/tests/plugins.nix { inherit pkgs; };
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
-        # The mesh's configuration mirror, signed: two boxes, one open mirror.
+        # The mesh's configuration, signed: two boxes that keep it in step.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
@@ -879,9 +857,9 @@
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
         losos-sharing-pause = import ./nix/tests/sharing-pause.nix { inherit pkgs; };
-        # The sharing switch with a real gateway as the Swarm's manager and the
-        # pull request's pictures, then on two boxes with no edge.
+        # The sharing switch with a gateway, one storage pool, and no gateway.
         losos-kindashared = import ./nix/tests/kindashared.nix { inherit pkgs; };
+        losos-storage-pool = import ./nix/tests/storage-pool.nix { inherit pkgs; };
         losos-sharing-toggle = import ./nix/tests/sharing-toggle.nix { inherit pkgs; };
         # LosOS Diagrams on a box with LosOS Cloud: the /lab/ move, a .canvas
         # file opened and saved back, and the pull request's pictures.
@@ -932,10 +910,10 @@
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };
         # One file through Mail, Cloud, Notes and the AI (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
-        # The box's AI: one model for every feature, and Tag's one tool loop.
+        # The box's AI: one model, Ask AI without loops and from the handbook, Tag's tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
-        # Ask AI answered by the box alone, with no loops.
         losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
+        losos-ask-handbook = import ./nix/tests/ask-handbook.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         losos-chat-bots = import ./nix/tests/chat-bots.nix { inherit pkgs; };
         # Two boxes sharing a note, editing it together, apart and together again.
@@ -952,8 +930,7 @@
         losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
-          # Every option the install configuration declares: the check fails
-          # on a row the Advanced pane cannot draw (tests/advanced.browser.ts).
+          # The check fails on an option the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
           # The check is the shipped package with its browser checks added.
           ui = self.packages.${system}.losos-admin-ui;
@@ -961,6 +938,7 @@
           voice = self.packages.${system}.losos-voice;
         };
         losos-managed-options = import ./nix/tests/managed-options.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
+        losos-options-needs = import ./nix/tests/options-needs.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };
@@ -1028,7 +1006,7 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
-        # LosOS Repos: the configuration's round trip, clone and push.
+        losos-language-servers = import ./nix/tests/language-servers.nix { inherit pkgs; };
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
         losos-repos-outside = import ./nix/tests/repos-outside.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request merged, the worktrees.
@@ -1041,9 +1019,9 @@
         # the browser, the directory with the knowledge bases, and each
         # space's published site (nix/tests/wiki.nix).
         losos-wiki = import ./nix/tests/wiki.nix { inherit pkgs; };
-        # People of another box in LosOS Repos by their chat address, and a
-        # repository's chat room between two boxes (nix/tests/repos-federation.nix).
+        # People of other boxes in LosOS Repos: by chat address, and offered by name.
         losos-repos-federation = import ./nix/tests/repos-federation.nix { inherit pkgs; };
+        losos-repos-people = import ./nix/tests/repos-people.nix { inherit pkgs; };
         # Mesh CI: a push to LosOS Repos runs its GitHub Actions workflows on
         # two boxes through pm and Mesh CI's pm plugin, a service container
         # and a pm recipe included, statuses back on the commit.
@@ -1069,6 +1047,9 @@
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
         };
+        # The edge gateway's installer, offline, then the disks it wrote.
+        losos-edge-installer = import ./nix/tests/edge-installer.nix { inherit pkgs; iso = self.nixosConfigurations.iso-edge-gateway; };
+        losos-edge-installer-bios = import ./nix/tests/edge-installer.nix { inherit pkgs; iso = self.nixosConfigurations.iso-edge-gateway; bios = true; };
         # The installer ISO as a file on a Ventoy stick, under UEFI and BIOS.
         losos-ventoy = import ./nix/tests/ventoy.nix { inherit pkgs self; };
         # Two edgeless appliances over mDNS: share, then refuse a changed key.

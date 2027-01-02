@@ -75,5 +75,20 @@ fn a_graded_prompt_leaves_as_the_question_alone() {
     assert!(prompts
         .local
         .contains("tax.md\n412 euro\n\n!room:box.local"));
+    assert!(!prompts.local.contains("you are tag"));
+    assert_eq!(prompts.system, "you are tag");
     assert!(prompts.has_material);
+}
+
+#[test]
+fn a_greeting_reads_nothing_that_was_found() {
+    let mut hello = Garden::ask(1, "tag-gardener", "yo");
+    hello.set_material(Some(
+        json!({ "hits": [{ "path": "tax.md", "snippet": ["412 euro"] }] }),
+    ));
+    let prompts = read(&Ring::default(), &hello, Visibility::Public);
+    assert!(prompts.small_talk && !prompts.has_material);
+    assert_eq!(prompts.local, "yo");
+    assert_eq!(prompts.mesh.as_deref(), Some("you are tag\n\nyo"));
+    assert_eq!(prompts.made_from(false), MadeFrom::Public);
 }

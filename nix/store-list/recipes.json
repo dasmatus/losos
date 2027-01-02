@@ -13,7 +13,7 @@
   "ezbookkeeping": {"image": "mayswind/ezbookkeeping", "start": {"port": 13100, "folder": "/ezbookkeeping/data", "user": "1000:1000", "env": {"EBK_SERVER_HTTP_PORT": "{port}", "EBK_DATABASE_DB_PATH": "/ezbookkeeping/data/ezbookkeeping.db", "EBK_SECURITY_SECRET_KEY": "{secret}", "EBK_STORAGE_LOCAL_FILESYSTEM_PATH": "/ezbookkeeping/data/"}}},
   "freshrss": {"image": "ghcr.io/freshrss/freshrss", "start": {"port": 13100, "folder": "/var/www/FreshRSS/data", "env": {"LISTEN": "0.0.0.0:{port}"}}},
   "homebox-sysadminsmedia": {"image": "ghcr.io/sysadminsmedia/homebox", "start": {"port": 13100, "folder": "/data", "env": {"HBOX_WEB_PORT": "{port}", "HBOX_AUTH_API_KEY_PEPPER": "{secret}"}}},
-  "ihatemoney": {"image": "ihatemoney/ihatemoney", "start": {"port": 13100, "folder": "/database"}},
+  "ihatemoney": {"image": "ihatemoney/ihatemoney", "start": {"port": 13100, "folder": "/database", "env": {"SECRET_KEY": "{secret}", "SESSION_COOKIE_SECURE": "False"}}},
   "it-tools-by-sharevb": {"image": "ghcr.io/sharevb/it-tools", "category": "programming", "start": {"port": 13100, "folder": "/data", "user": "101"}},
   "jelu": {"image": "wabayang/jelu", "category": "reading", "start": {"port": 13100, "folder": "/database", "env": {"SERVER_PORT": "{port}", "JELU_FILES_IMAGES": "/database/images/", "JELU_FILES_IMPORTS": "/database/imports/"}}},
   "karakeep": {"image": "ghcr.io/karakeep-app/karakeep", "start": {"port": 13100, "folder": "/data", "user": "1000:1000", "env": {"DATA_DIR": "/data", "NEXTAUTH_SECRET": "{secret}"}}},

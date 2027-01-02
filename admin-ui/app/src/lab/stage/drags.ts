@@ -3,6 +3,7 @@
  * one card from any of its eight handles (snapping too, Shift keeps its
  * proportions from a corner) and drawing an arrow. */
 
+import { inside } from "../canvas/inside";
 import type { Rect, Side } from "../core";
 import { ops } from "../ops";
 import type { DiagramStore } from "../store";
@@ -30,10 +31,6 @@ export function box(rects: readonly Rect[]): Rect {
 
 function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-}
-
-function inside(a: Rect, b: Rect): boolean {
-  return a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height;
 }
 
 export class DragSteps {

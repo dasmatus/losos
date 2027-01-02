@@ -10,8 +10,8 @@ mdx:
 Obyčajný zväzok Dockera zostáva na boxe, ktorý ho vytvoril. Keď Swarm
 presunie službu na iný box, služba tam začne s prázdnym zväzkom. Ovládač
 zväzkov `losos` drží zväzok vo viacerých kópiách na boxoch spárovaných cez
-[Hivemind](hivemind.md), takže dáta sú všade, kde sa služba spustí. Ovládač
-má každý box v sieti mesh.
+[Hivemind](hivemind.md) alebo [za rovnakou edge bránou](#same-gateway), takže
+dáta sú všade, kde sa služba spustí. Ovládač má každý box v sieti mesh.
 
 ## Ako si ho vyžiadať
 
@@ -52,6 +52,38 @@ nový zväzok ho nesmie nahradiť. Nový zväzok preto potrebuje viac kópií
 (`copies`), než koľko spárovaných boxov neodpovedá. Inak Docker tie boxy
 vymenuje: zapnite ich, zrušte ich párovanie alebo žiadajte viac kópií.
 
+## Boxy za jednou edge bránou {#same-gateway}
+
+Boxy, ktoré zdieľajú s tou istou edge bránou, si navzájom držia kópie a nikto
+ich nemusí párovať. Na každom boxe zapnite **Zdieľať s bránami tejto
+siete**. Asi do dvoch minút o sebe vedia a stránka Mesh ich vypíše ako
+**Rovnaká brána**.
+
+Takému boxu sa zverí menej než spárovanému:
+
+- Dostane iba zväzky, ktoré box, ktorému patria, najprv zašifruje. Zväzok,
+  ktorý zašifrovaný nie je, zostáva na spárovaných boxoch.
+- Kópie drží oddelene od vlastných zväzkov, pod menom boxu, ktorému patria.
+  Ostatné zväzky toho boxu nenájde ani neotvorí.
+- Zväzok vytvorený na ňom je jeho vlastný, aj keď také meno používa iný box.
+- Kópie prijíma, len kým mu zostáva voľná aspoň desatina disku.
+
+Keď nový zväzok vyberá boxy, spárované majú prednosť. Ak spárujete dva boxy
+za rovnakou bránou, odvtedy sú spárované a brána to nemôže zrušiť.
+
+O tom, kto je na zozname, rozhoduje brána. S voľbou
+`losos.edgeGateway.lan.openEnrolment`, ktorú má [obraz
+brány](edge-federation.md) zapnutú, sa môže pridať každé zariadenie v jej
+sieti a dostať kópie. Vidí zašifrované dáta, ich veľkosť a mená zväzkov aj
+boxov, ktorým patria. Môže aj zmazať svoje kópie alebo prestať odpovedať,
+rovnako ako pri pokazenom disku, a brána, ktorá klame, môže uviesť iba také
+boxy. Dáta, o ktoré nesmiete prísť, si [zálohujte](../manual/backup-and-erase.md).
+
+Brána uvádza najviac 64 boxov a box, o ktorom 30 dní nepočula, vyradí. Brány
+v jednom [klastri](edge-federation.md) si zoznamy nevymieňajú. Keď zdieľanie
+vypnete, box zo zoznamu odíde a kópie, ktoré drží, zostanú na jeho disku, kým
+nezačne znova zdieľať.
+
 ## Čo sa stane, keď je box vypnutý
 
 Zápis, ktorý aplikácia vynútila na disk (`fsync`), je na väčšine kópií skôr,
@@ -80,9 +112,9 @@ ho má väčšina, `stalled`, keď zápisy čakajú.
 ## Prehľad úložiska {#combined-storage}
 
 Stránka **Úložisko** ukazuje správcom časť **Spoločné úložisko**, len čo je
-box v sieti mesh spárovaný s ďalším. Nič netreba nastavovať. Sčíta úložisko
-tohto boxu a boxov, s ktorými je spárovaný, každých 15 sekúnd sa ich znova
-opýta a vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami. Zväzok
+box v sieti mesh spárovaný s ďalším alebo je s ním za rovnakou bránou. Nič
+netreba nastavovať. Sčíta úložisko tohto boxu a týchto boxov, každých 15
+sekúnd sa ich znova opýta a vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami. Zväzok
 s kópiami na boxoch, s ktorými tento box spárovaný nie je, vypíše len vtedy,
 keď má kópiu aj tento box.
 
@@ -103,6 +135,34 @@ isté čísla prečíta z poľa `hiveStorage` v
 boxy, s ktorými je spárovaný, takže všetky odpovedia rovnako, keď je každý
 spárovaný so všetkými ostatnými a zdieľa svoje úložisko.
 
+## Súbory vašich aplikácií {#apps}
+
+Vaše aplikácie a služby z obchodu, ktoré bežia pod vaším účtom, si súbory
+ukladajú do takých zväzkov samy. Každá aplikácia dostane jeden zväzok v troch
+kópiách. Treba na to aspoň tri boxy, ktoré zdieľajú úložisko a sú všetky
+navzájom spárované alebo [za tou istou edge bránou](#same-gateway), a 10 GB
+miesta na nové dáta. S menej boxmi alebo menším
+miestom zostanú súbory na tomto boxe. Nastavenie sa volá `losos.apps.pool` a je
+predvolene zapnuté.
+
+- **Aplikácia, ktorú nainštalujete**, začne v spoločnom úložisku.
+- **Aplikácia, ktorú ste už mali**, sa tam presunie sama. Počas prvej kópie
+  beží, pre druhú, krátku, sa zastaví. Ak odtiaľ nefunguje, vráti sa do svojho
+  priečinka a zostane tam až do svojej ďalšej verzie.
+- **Aplikácia beží iba na vašom boxe.** Ostatné boxy držia kópie a nič
+  nespúšťajú. Priečinok aplikácie má rovnakú cestu ako predtým.
+- **Keď je jeden z troch boxov vypnutý**, aplikácia beží ďalej. Keď sú vypnuté
+  dva, jej zápisy počkajú, kým sa jeden vráti. Ak sa dva už nikdy nevrátia,
+  súbory aplikácie sa nedajú otvoriť. V zálohách boxu nie sú, preto si z
+  aplikácie exportujte všetko, o čo nemôžete prísť.
+- **Keď vypnete zdieľanie**, box najprv skopíruje súbory späť. Ak sa naň
+  nezmestia alebo sú dva z troch boxov vypnuté, zdieľanie zostane zapnuté,
+  použitie zmien zlyhá a nič sa nestratí.
+- **Aplikácia, ktorú odstránite**, nechá svoje súbory v spoločnom úložisku, tak
+  ako inak nechá svoj priečinok na boxe.
+
+Naraz používa spoločné úložisko najviac 12 aplikácií.
+
 ## Aktualizácia služby
 
 Aktualizácia služby s takým zväzkom musí zastaviť starú úlohu skôr, než
@@ -117,10 +177,18 @@ vypnutý, zmaže svoju kópiu sám do pár minút po návrate.
 ## Kto ho môže čítať
 
 Kópie sa posielajú po zapečatených linkách Hivemindu a sú uložené na
-šifrovanom disku každého boxu. Nie sú zapečatené pred boxmi, ktoré ich držia:
-spárovaný box, ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a
-spárovaný box si môže vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v
-úli to tak nie je. Párujte len boxy, ktorých majiteľom dáta služieb zveríte.
+šifrovanom disku každého boxu. Zvyšok závisí od toho, čí Docker zväzok
+vytvoril.
+
+- **Vlastné služby siete mesh** sa môžu spustiť na ktoromkoľvek z boxov, preto
+  ich zväzky nie sú zapečatené pred boxmi, ktoré ich držia: spárovaný box,
+  ktorý zdieľa úložisko, môže čítať tie, ktoré drží, a spárovaný box si môže
+  vyžiadať bloky ktoréhokoľvek zväzku. Párujte len boxy, ktorých majiteľom
+  dáta služieb zveríte.
+- **Všetko ostatné**, aj vaše aplikácie, váš box pred odoslaním zašifruje. Kľúč
+  vzniká z [kódu na obnovenie](../reference/credentials.md) boxu, takže ostatné
+  boxy držia bloky, ktoré nevedia prečítať. Vidia, aký veľký zväzok je a ktoré
+  jeho časti sa menia.
 
 Na jednom boxe je pripojený zväzok v priečinku, ktorý smie otvoriť len Docker
 jeho vlastného účtu.

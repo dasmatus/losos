@@ -52,16 +52,13 @@ eingebaute Festplatte im Rechner.**
    ist.
 3. Starte vom Stick. Beim Hochfahren zeigt er das LosOS-Logo, auf einem
    BIOS-Rechner über dem Bootmenü und auf einem UEFI-Rechner allein. Danach
-   bietet ein Menü unter dem Logo **BIOS**, **UEFI** oder **autodetect** auf
-   den Tasten 1, 2 und 3 an und nimmt nach 30 Sekunden autodetect, damit auch
-   ein unbeaufsichtigter Start installiert. Autodetect wählt den Modus, in dem
-   der Stick selbst gestartet wurde, und das ist für fast alle richtig.
-   [Installationsvarianten](../types/install-variants) erklärt die Wahl. Auf
-   einem Rechner mit TPM-Chip fragt ein zweites Menü, wie sich die
-   Festplatte beim Start der Box öffnet. **Automatic** passt für fast alle
-   und startet nach 30 Sekunden von selbst.
-   [TPM und der Festplattenschlüssel](../reference/tpm#choosing-at-install)
-   erklärt die anderen Wahlen.
+   beginnt der Installer von selbst, zählt 10 Sekunden herunter und nennt die
+   Festplatten, die er gleich löscht. Drückst du in dieser Zeit eine beliebige
+   Taste, bricht er ab und löscht nichts. Sonst macht er weiter: **Er löscht
+   jede fest eingebaute Festplatte im Rechner**. Er installiert für den Modus, in dem der
+   Stick selbst gestartet wurde, UEFI oder BIOS.
+   [Installationsvarianten](../types/install-variants#uefi-or-bios) erklärt
+   beide.
 4. Warte. Der Installer findet jede fest eingebaute Festplatte, fasst sie zu
    einem verschlüsselten Volume zusammen, lädt das System herunter und
    installiert es, und der Bildschirm markiert jeden Schritt, während er
@@ -76,7 +73,7 @@ eingebaute Festplatte im Rechner.**
    enthält. Öffne diese Adresse in einem Browser auf irgendeinem Rechner im
    selben Netzwerk und folge [Der erste Start](first-run).
 
-![Das Menü des Installers unter dem Lachs: 1 für BIOS, 2 für UEFI oder 3 für autodetect, das nach 30 Sekunden von selbst startet.](@site/docs/img/installer-screen-menu.png)
+![Der Countdown vor einer Installation: LosOS installiert in 4 Sekunden, die Festplatte, die gelöscht wird, und dass jede Taste abbricht.](@site/docs/img/installer-screen-countdown.png)
 
 ![Die Schritte des Installers unter dem Lachs, der laufende markiert. Dieser Rechner hat noch kein Netzwerk, also sagt der Bildschirm, dass ein Kabel eingesteckt werden soll, und er hat keinen TPM-Chip, also sagt er, wohin der Festplattenschlüssel kommt.](@site/docs/img/installer-screen-steps.png)
 

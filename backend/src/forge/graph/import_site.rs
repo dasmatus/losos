@@ -47,19 +47,41 @@ impl Site {
         let from = dir.join("github").display().to_string();
         site.program(
             "git",
-            &format!("exec git -c url.{from}/.insteadOf=https://github.com/ \"$@\""),
+            &format!("while [ -e {from}.held ]; do : > {from}.asked; sleep 0.05; done\nexec git -c url.{from}/.insteadOf=https://github.com/ \"$@\""),
         );
         // The path below api.github.com names the file, `?` and all.
         let answers = dir.join("api").display().to_string();
         site.program(
             "curl",
             &format!(
-                "for last; do :; done\ncat >> {answers}.settings\nfile=$(printf %s \"$last\" | sed 's,https://api.github.com/repos/octo/garden,at,; s,[/?&],_,g')\n\
+                "for last; do :; done\ncat >> {answers}.settings\n\
+                 if [ -e {answers}.silent ] && case \"$last\" in *issues*) true;; *) false;; esac; then rm {answers}.silent; exit 7; fi\nfile=$(printf %s \"$last\" | sed 's,https://api.github.com/repos/octo/garden,at,; s,[/?&],_,g')\n\
                  if [ -e \"{answers}/$file\" ]; then cat \"{answers}/$file\"; code=200; else case $file in *page=*) printf '[]'; code=200;; *) code=404;; esac; fi\n\
                  printf '\\n<<losos-outside>>%s' $code"
             ),
         );
         site
+    }
+
+    /// The next question about issues gets no answer.
+    pub(super) fn fall_silent(&self) {
+        std::fs::write(self.dir.join("api.silent"), "").unwrap();
+    }
+
+    /// Handing over the code takes until `go_on`.
+    pub(super) fn hold(&self) {
+        std::fs::write(self.dir.join("github.held"), "").unwrap();
+    }
+
+    /// Once the box waits for the code.
+    pub(super) async fn asked(&self) {
+        while !self.dir.join("github.asked").exists() {
+            actix_web::rt::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    }
+
+    pub(super) fn go_on(&self) {
+        std::fs::remove_file(self.dir.join("github.held")).unwrap();
     }
 
     fn git(&self, args: &[&str]) -> String {
@@ -76,9 +98,7 @@ impl Site {
 
     fn program(&self, name: &str, script: &str) {
         let path = self.dir.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-        std::fs::set_permissions(&path, mode).unwrap();
+        crate::stand_in::StandIn::write(&path, &format!("#!/bin/sh\n{script}\n"));
     }
 
     /// What the API answers on `path`.

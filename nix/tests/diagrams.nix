@@ -11,6 +11,10 @@
 #     `?file=`, takes a new card, and the room writes it back: the file in
 #     LosOS Cloud then has the card, and the keys from other tools it came
 #     with;
+#   * a packed `.canvasx` opens with its picture, and New diagram in LosOS
+#     Cloud makes one (nix/tests/diagrams-packed.nix);
+#   * the same file opens when it is picked in LosOS Cloud, and one that
+#     is no diagram says so and is not written to;
 #   * LosOS Cloud's own page lists the file, and the Diagrams dialog lists
 #     the folder, both through the box's real API.
 { pkgs }:
@@ -21,12 +25,16 @@ let
   screens = import ./screens { inherit pkgs; };
   modules = ../../modules;
   inherit (import ./diagrams-common.nix { inherit pkgs; }) launch;
-  inherit (import ./diagrams-plans.nix { inherit pkgs; })
-    plans
-    ready
-    card
-    opened
-    ;
+  drawn = import ./diagrams-plans.nix { inherit pkgs; };
+  inherit (drawn) ready card opened;
+  packed = import ./diagrams-packed.nix {
+    inherit pkgs;
+    inherit (lososPkgs) losos-ctl;
+  };
+  plans = drawn.plans // {
+    from-cloud = import ./diagrams-from-cloud.nix { inherit pkgs; };
+    packed = packed.plan;
+  };
 in
 
 pkgs.testers.nixosTest {
@@ -75,6 +83,7 @@ pkgs.testers.nixosTest {
         ) plans
         // {
           "losos-test/launch.canvas".source = launch;
+          "losos-test/Label.canvasx".source = packed.package;
         };
       virtualisation.vlans = [ 1 ];
     };
@@ -145,10 +154,14 @@ pkgs.testers.nixosTest {
     with subtest("a diagram from another tool goes into LosOS Cloud"):
         code = curl(f"-u 'juraj:{PASSWORD}' -X MKCOL -o /dev/null -w '%{{http_code}}' '{DAV}Diagrams'")
         assert code == "201", code
-        code = curl(
-            f"-u 'juraj:{PASSWORD}' -T /etc/losos-test/launch.canvas -o /dev/null -w '%{{http_code}}' "
-            f"'{DAV}Diagrams/launch.canvas'"
-        )
+        for name in ["launch.canvas", "Label.canvasx"]:
+            code = curl(
+                f"-u 'juraj:{PASSWORD}' -T /etc/losos-test/{name} -o /dev/null -w '%{{http_code}}' "
+                f"'{DAV}Diagrams/{name}'"
+            )
+            assert code in ("201", "204"), code
+        laptop.succeed("printf '{ \"nodes\": [ { \"id\": ' > /tmp/torn.canvas")
+        code = curl(f"-u 'juraj:{PASSWORD}' -T /tmp/torn.canvas -o /dev/null -w '%{{http_code}}' '{DAV}Diagrams/torn.canvas'")
         assert code in ("201", "204"), code
 
     with subtest("the pictures"):
@@ -168,6 +181,12 @@ pkgs.testers.nixosTest {
         assert nas["x-tasks-plugin"] == {"due": "2026-12-18"}, nas
         copied = next(n for n in doc["nodes"] if n["id"] == "copied")
         assert copied["styleAttributes"]["shape"] == "diamond", copied
+
+    ${packed.check}
+
+    with subtest("a file that cannot be read is left as it is"):
+        curl(f"-f -u 'juraj:{PASSWORD}' -o /tmp/torn.after '{DAV}Diagrams/torn.canvas'")
+        laptop.succeed("cmp /tmp/torn.canvas /tmp/torn.after")
 
     laptop.copy_from_machine("/tmp/screens", "")
   '';

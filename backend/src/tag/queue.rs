@@ -304,7 +304,7 @@ pub(crate) fn take(
         post.finish(
             room,
             job.assistant(),
-            outcome.answer(),
+            &outcome.posted(),
             message.as_deref(),
             outcome.thinking(),
             outcome.tool_calls(),

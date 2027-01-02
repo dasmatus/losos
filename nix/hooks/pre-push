@@ -31,10 +31,6 @@
 //                         cwd .github/scripts                pr-issue-link.test.ts or
 //                                                           pr-issue-link.yml changed
 //                         [CI: pr-issue-link.yml "check the matcher"]
-//   hook-proof-test       bun test hook-proof, cwd .github/scripts; .github/scripts/hook-proof*.ts,
-//                         bun test nix/hooks/proof.test.ts     .github/workflows/hook-proof.yml or
-//                         nix/hooks/proof-github.test.ts       anything under nix/hooks/ changed
-//                         [CI: hook-proof.yml verifier and its tests]
 //   bots                  python3 -m unittest discover       .github/scripts/channels.py,
 //                         -s .github/scripts                 package_versions.py, their tests,
 //                         -p "test_*.py" -v                  .github/workflows/channels.yml or
@@ -45,10 +41,6 @@
 //                         handbook/node_modules missing;
 //                         bun run check (links + braces); cwd handbook/
 //                         [CI: handbook.yml build job check]
-//   hook-proofs-guard     refuse pushed trees containing     always
-//                         anything under .github/hook-proofs/
-//                         [CI: none; keeps scratch hook proofs
-//                         out of pushed trees]
 //   native-app-fmt        cargo fmt --manifest-path          admin-ui/app/src-tauri/
 //                         admin-ui/app/src-tauri/Cargo.toml  changed
 //                         -- --check, with the other cargo checks
@@ -74,27 +66,15 @@ import { spawnSync } from "node:child_process";
 import * as path from "node:path";
 import {
   hookGitEnv,
-  hookRecords,
   hookRoot,
   hookStart,
   hookSummary,
-  lanes,
   setHookRoot,
   setHookTree,
   unexportGit,
 } from "./lib.ts";
 import { prePushGates } from "./pre-push-gates.ts";
 import { vmHelpers } from "./pre-push-vm.ts";
-import { buildProof, collectPreCommitEntries, gitCommonDir, proofJson } from "./proof.ts";
-import { checkGithubSigningKey } from "./proof-github.ts";
-import {
-  noSigningKeyMessage,
-  resolveSigner,
-  resolveUnsignedSigner,
-  signerRecord,
-  type ResolvedSigner,
-} from "./proof-sign.ts";
-import { publishProof } from "./proof-upload.ts";
 
 const git = (args: string[], allowFail = false): string => {
   const p = Bun.spawnSync(["git", ...args]);
@@ -112,24 +92,6 @@ if (!gitQuiet(["rev-parse", "-q", "--verify", baseRef])) baseRef = "origin/main"
 // The checkout git ran the hook in; the worktree decision is always against
 // it, however many refs this push updates.
 const startRoot = hookRoot();
-const commonDir = gitCommonDir(startRoot);
-
-// Resolve the proof signer and check the key on GitHub before any check runs.
-const proofOff = process.env.LOSOS_HOOKS_PROOF === "off";
-let signer: ResolvedSigner | null = null;
-if (proofOff) {
-  console.log("pre-push: hook proof disabled (LOSOS_HOOKS_PROOF=off)");
-} else if (process.env.LOSOS_HOOKS_PROOF_UNSIGNED === "1") {
-  signer = resolveUnsignedSigner({ cwd: startRoot });
-} else {
-  signer = resolveSigner({ cwd: startRoot });
-  if (!signer) {
-    console.error(noSigningKeyMessage());
-    process.exit(1);
-  }
-  const github = await checkGithubSigningKey(signerRecord(signer), { remote });
-  if (github.status === "missing" || github.status === "degraded") console.error(github.message);
-}
 
 // Worktrees made along the way, removed however the run ends, an interrupt
 // included.
@@ -156,7 +118,6 @@ for (const update of stdin.split("\n").filter((l) => l.trim().length > 0)) {
   const [localRef, localSha] = update.trim().split(/\s+/);
   if (localSha === zero) continue; // a delete
   if (localRef.startsWith("refs/tags/")) continue;
-  if (localRef.startsWith("refs/hook-proofs/")) continue;
 
   let base = git(["merge-base", localSha, baseRef], true);
   if (!base) {
@@ -199,18 +160,5 @@ for (const update of stdin.split("\n").filter((l) => l.trim().length > 0)) {
   }
   drainCleanups();
   if (rc !== 0) process.exit(rc);
-  if (!proofOff && signer !== null) {
-    const proof = buildProof({
-      ref: localRef,
-      sha: localSha,
-      tree: git(["rev-parse", `${localSha}^{tree}`]),
-      base,
-      lanes,
-      prePushChecks: hookRecords,
-      preCommit: collectPreCommitEntries(startRoot, base, localSha, commonDir),
-      signer: signerRecord(signer),
-    });
-    publishProof({ commonDir, sha: localSha, remote, json: proofJson(proof), signer, cwd: prevCwd });
-  }
 }
 process.exit(0);

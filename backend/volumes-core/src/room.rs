@@ -14,13 +14,17 @@ pub struct Room(Vec<u64>);
 impl Room {
     /// The boxes that can hold copies of one volume, picked as a new one
     /// picks them: `me` first, sharing or not, then the roomiest that share
-    /// their storage and are paired with every box before them.
+    /// their storage and are in reach of every box before them.
     pub fn together<'a>(me: &'a About, others: impl Iterator<Item = &'a About>) -> Self {
         let mut others: Vec<&About> = others.collect();
         others.sort_by_key(|about| (core::cmp::Reverse(about.free()), about.name()));
         let mut group = vec![me];
         for about in others {
-            if about.shares() && group.iter().all(|one| one.paired_with(about)) {
+            if about.shares()
+                && group
+                    .iter()
+                    .all(|one| one.paired_with(about) || one.knows(about))
+            {
                 group.push(about);
             }
         }

@@ -3,14 +3,13 @@
 
 use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
-use losos_ai_guard::Mode;
 pub use prompt::Prompt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 mod prompt;
 mod state;
-pub use state::{Kept, State};
+pub use state::{Kept, Place, State};
 
 /// The longest question, in characters.
 pub const MAX_QUESTION_CHARS: usize = 2000;
@@ -36,7 +35,7 @@ pub struct Source {
 
 /// One question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
-#[fields(get(cut, context))]
+#[fields(get(cut, context, question, lang))]
 pub struct Ask {
     question: String,
     sources: Vec<Source>,
@@ -132,21 +131,6 @@ pub fn parse_ask(doc: &Value) -> Result<Ask, Invalid> {
         cut,
         context,
     })
-}
-
-impl Ask {
-    /// The streamed body of Ollama's `/api/chat`, reasoning first or not.
-    #[must_use]
-    pub fn chat(&self, model: &str, context: u32, mode: Mode) -> Value {
-        let system = Prompt::system_prompt(&self.lang);
-        mode.chat(
-            model,
-            context,
-            MAX_ANSWER_TOKENS,
-            &system,
-            &Prompt::user_message(self),
-        )
-    }
 }
 
 /// Whether Ollama's model list holds `wanted` (a name without a tag is its

@@ -29,13 +29,16 @@ Die Seiten eines Repositorys stehen in der Seitenleiste:
 - **Code** zeigt die Dateien eines Branches und darunter das README. Oben
   wählst du einen anderen Branch, oder du öffnest eine Datei und liest sie
   mit Zeilennummern. Markdown-Dateien erscheinen als formatierter Text.
+  Auch HTML und `style`-Attribute darin wirken, und Bilder und Links gelten
+  ab dem Ordner der Datei. Skripte, Formulare und `<style>`-Blöcke werden
+  weggelassen.
 - **Pull-Requests** zeigt die offenen und die geschlossenen.
 - **Commits** und **Branches** zeigen die Geschichte. **Vergleichen** bei
   einem Branch zeigt, was er hat und der Standard-Branch nicht.
 - **Worktrees** zeigt die Checkouts, die in das Repository pushen (siehe
   unten).
-- **Einstellungen** benennt das Repository um und ändert seine
-  Beschreibung und wer es sieht. Nur der Besitzer des Repositorys und seine
+- **Einstellungen** benennt das Repository um, ändert seine
+  Beschreibung und wer es sieht, und löscht es. Nur der Besitzer des Repositorys und seine
   Admins sehen sie.
 
 ![Die erste Seite von LosOS Repos: die Repositorys, jedes mit einem Abzeichen, wer es sieht, und Neues Repository.](@site/docs/img/git-repos-de.png)
@@ -58,10 +61,28 @@ Repositorys und einen Knopf **Anmelden**.
 
 ![Die Einstellungen eines Repositorys: Name und Beschreibung, Wer es sieht auf Diese Box und der Schalter für das KI-Review.](@site/docs/img/git-settings-de.png)
 
-### Von GitHub importieren \{#import-from-github}
+### Wer daran arbeitet \{#choose-who-works-on-it}
 
-**Von GitHub importieren** auf der ersten Seite kopiert ein Repository auf die
-Box: den Code mit allen Branches und Tags, die Issues, die Pull-Requests, die
+In den **Einstellungen** eines Repositorys gibt es den Abschnitt **Personen**.
+Tippe unter **Jemanden hinzufügen** einen Teil eines Namens: Das Feld bietet
+alle mit einem Konto auf dieser Box an und die Personen der mit ihr
+[gekoppelten](../in-depth/hivemind.md#koppeln) Boxen, jeweils mit dem Namen
+ihrer Box. Wähle eine Person und was sie darf, und drücke **Hinzufügen**:
+
+- **Lesen**: ein privates Repository öffnen und klonen.
+- **Schreiben**: auch pushen und Pull-Requests zusammenführen.
+- **Verwalten**: auch die Einstellungen ändern. Nur für Personen dieser Box.
+
+Die Liste unter dem Feld zeigt alle, die du hinzugefügt hast. Dort änderst du,
+was jemand darf, oder entfernst die Person. Eine Chat-Adresse einer Box, die
+nicht gekoppelt ist, etwa `eva@kitchenbox.local`, kannst du ganz eintippen. Wie
+sie sich dann anmeldet, steht unter
+[Leute von anderen Boxen](#people-of-other-boxes).
+
+### Aus VCS importieren \{#import-from-vcs}
+
+**Aus VCS importieren** auf der ersten Seite kopiert ein Repository von GitHub auf
+die Box: den Code mit allen Branches und Tags, die Issues, die Pull-Requests, die
 Kommentare und die Labels. Nummern, Daten und Autoren bleiben gleich, `#12`
 meint also weiterhin dasselbe Issue. Die Reviews, die Zeilenkommentare und die
 Checks kommen bei den offenen Pull-Requests mit. Zuständige, das Wiki und
@@ -73,7 +94,20 @@ einen [Token](https://github.com/settings/personal-access-tokens), der seinen
 Inhalt, Issues, Pull-Requests und Checks lesen darf. Ein großes öffentliches
 braucht ihn auch, denn ohne ihn beantwortet GitHub nur 60 Anfragen pro Stunde.
 Die Box speichert den Token nicht. Eine Zeile über dem Repository sagt, wie weit
-der Import ist. Bricht er ab, lösche das Repository und importiere es erneut.
+der Import ist. Antwortet GitHub nicht, fragt die Box noch dreimal nach, etwa drei
+Minuten lang. Bricht der Import trotzdem ab,
+[lösche das Repository](#delete-a-repository) und importiere es erneut.
+
+### Ein Repository löschen \{#delete-a-repository}
+
+Drücke am Ende der **Einstellungen** eines Repositorys **Dieses Repository
+löschen**, gib seinen Namen ein und drücke **Löschen**. Der Code, die
+Pull-Requests, die Issues und das Wiki werden für alle gelöscht und lassen sich
+nicht wiederherstellen. Wird das Repository noch importiert, endet der Import.
+
+Auch sein Projekt unter [Issues](issues) wird gelöscht, außer du hast es
+umbenannt, ein weiteres Repository damit verknüpft oder ein Issue darin
+angelegt, das zu keinem Repository gehört. Geklonte Kopien bleiben auf den Computern der Leute.
 
 ## Klonen und pushen \{#clone-and-push}
 
@@ -99,6 +133,20 @@ Credential-Helper von Git:
 speedrun clone https://<name>.local/repos/notshared/notes
 speedrun sync push https://<name>.local/repos/notshared/notes
 ```
+
+## Commits \{#commits}
+
+Ein Klick auf einen Commit öffnet seine Seite: in der Liste **Commits**, beim
+letzten Commit eines Branches oder in einem Pull-Request. Die Seite zeigt, wer
+den Commit wann gemacht hat, seine ganze Nachricht, seinen Vorgänger und jede
+Zeile, die er geändert hat.
+
+- **Dateien bei diesem Commit** zeigt die Dateien des Repositorys auf dem
+  damaligen Stand.
+- **Zu diesem Commit zurückgehen** setzt alle Dateien des Branches auf den
+  Stand dieses Commits zurück. LosOS Repos fügt dafür einen neuen Commit
+  hinzu. Die späteren Commits bleiben im Verlauf, und auch zu ihnen kann man
+  so zurückgehen. Den Knopf sehen nur Leute, die pushen dürfen.
 
 ## Issues \{#issues}
 
@@ -140,7 +188,9 @@ Ein Pull-Request hat drei Reiter:
 - **Geänderte Dateien** zeigt die Änderungen, Datei für Datei. Die Dateiliste
   findet eine Datei nach ihrem Namen und bringt dich zu ihr. **Untereinander**
   zeigt alte und neue Zeilen untereinander, **Nebeneinander** nebeneinander.
-  Ein geändertes Bild siehst du vorher und nachher.
+  Ein geändertes Bild siehst du vorher und nachher. **Hinweise anzeigen** nennt
+  die Parameter in Aufrufen (siehe
+  [Hinweise in geändertem Code](#hints-in-changed-code)).
 
 Wer ihn geöffnet hat und alle, die pushen dürfen, können Titel, Ziel-Branch und
 Beschreibung ändern. Das Menü an einem Kommentar ändert oder löscht deinen
@@ -150,6 +200,34 @@ Pull-Request oder dieses Issue.
 
 **Zugewiesen** und **Labels** stehen rechts, darunter die Issues, die das Mergen
 schließt.
+
+### Hinweise in geändertem Code \{#hints-in-changed-code}
+
+Schalte unter **Geänderte Dateien** **Hinweise anzeigen** ein, dann steht vor
+jedem Wert in einem Aufruf der Name des Parameters:
+`water(litres: 12, minutes: 45)`. Die Hinweise stehen nur in den neuen Zeilen,
+und beim Kopieren einer Zeile bleiben sie weg. Den Schalter gibt es, wenn ein
+Pull-Request, ein Vergleich oder ein Commit Rust, TypeScript, JavaScript oder
+Python ändert.
+
+Die Namen kommen von einem Sprachserver: rust-analyzer für Rust, der von
+TypeScript für TypeScript und JavaScript, basedpyright für Python. Er läuft in
+deinem Browser und nicht auf der Box. Dein Browser lädt dafür den Code des
+Repositorys bei diesem Commit und braucht einige Hundert Megabyte Speicher. Ein
+Repository mit mehr als 64 MB solchem Code ist zu groß. Am längsten dauert
+Rust, beim Code von LosOS etwa zehn Sekunden auf einem Laptop. Der Server hat
+keinen Zugriff auf deine Anmeldung und keinen auf das Netz. Aufrufe eines
+Pakets, das nicht im Repository liegt, bekommen keine Namen, und Aufrufe in
+einem Rust-Makro wie `vec![…]` auch nicht.
+
+Die Box holt einen Sprachserver, wenn jemand die Hinweise zum ersten Mal
+einschaltet. Sie sucht die Version im Register von
+[Mason](https://mason-registry.dev), das auch Editoren benutzen, lädt das Paket
+von npm, prüft und behält es. Einmal am Tag sieht sie nach einer neueren
+Version. rust-analyzer kommt mit LosOS. Die meisten Sprachserver von Mason sind
+Programme für Linux, macOS und Windows, die ein Browser nicht ausführen kann,
+deshalb installiert die Box diese drei. Wer nicht angemeldet ist, sieht Hinweise
+nur von Servern, die die Box schon hat.
 
 ### Review \{#review}
 

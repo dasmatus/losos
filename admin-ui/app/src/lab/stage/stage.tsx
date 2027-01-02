@@ -1,7 +1,7 @@
 /* The canvas: groups under arrows under cards, then the selection and the
  * other people's pointers, on a dotted ground that fades out when zoomed
- * far out. The wheel pans and Ctrl or ⌘ with it (or a pinch) zooms round
- * the pointer. The gestures are gestures.ts, the keys keys.ts. */
+ * far out. The gestures are gestures.ts, the wheel and two fingers
+ * zooming.ts, the keys keys.ts. */
 
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
@@ -18,27 +18,7 @@ import { hovered } from "./hover";
 import { useCanvasKeys } from "./keys";
 import { SelectionOverlay } from "./overlay";
 import { SelectionBar } from "./quick";
-
-function useWheel(svg: React.RefObject<SVGSVGElement | null>): void {
-  React.useEffect(() => {
-    const el = svg.current;
-    if (!el) return;
-    const onWheel = (ev: WheelEvent) => {
-      if ((ev.target as Element).closest?.(".dg-editor")) return;
-      ev.preventDefault();
-      const cam = store().camera;
-      if (ev.ctrlKey || ev.metaKey) {
-        const r = el.getBoundingClientRect();
-        cam.zoomAt(ev.clientX - r.left, ev.clientY - r.top, Math.exp(-ev.deltaY * (ev.deltaMode ? 0.05 : 0.01)));
-      } else {
-        const k = ev.deltaMode ? 16 : 1;
-        cam.pan(-(ev.shiftKey ? ev.deltaY : ev.deltaX) * k, -(ev.shiftKey ? 0 : ev.deltaY) * k);
-      }
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [svg]);
-}
+import { useZooming } from "./zooming";
 
 function useSize(wrap: React.RefObject<HTMLDivElement | null>): void {
   React.useEffect(() => {
@@ -77,8 +57,9 @@ export function Stage() {
     },
     [g],
   );
+  const touched = React.useCallback(() => g.touched, [g]);
   useCanvasKeys(onSpace);
-  useWheel(svg);
+  useZooming(svg, touched);
   useSize(wrap);
 
   const cam = s.cam;
@@ -102,7 +83,8 @@ export function Stage() {
         tabIndex={0}
         data-testid="diagram"
         onPointerDown={(e) => {
-          svg.current?.focus({ preventScroll: true });
+          // A press inside the words being typed leaves the editor its focus.
+          if (!(e.target as Element).closest(".dg-editor")) svg.current?.focus({ preventScroll: true });
           g.down(e.nativeEvent);
         }}
         onPointerMove={(e) => {

@@ -23,6 +23,18 @@ await check('each kind of service has its own page', async () => {
   await clean();
 });
 
+await check('the author of a service is a link to their account, on a phone too', async () => {
+  const { page, clean } = await openStore(ground, { view: 'services' });
+  const author = rowOf(page, 'DocuSeal').getByTestId('store-author');
+  await author.waitFor();
+  assert.equal(await author.getAttribute('href'), 'https://github.com/docusealco');
+  assert.equal(await author.textContent(), 'docusealco');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await author.isVisible(), 'the credit stays');
+  assert.ok(await rowOf(page, 'DocuSeal').getByTestId('store-install').isVisible(), 'and so does the button');
+  await clean();
+});
+
 await check('all services together stand under a heading per category', async () => {
   const { page, clean } = await openStore(ground, { view: 'services' });
   await rowOf(page, 'DocuSeal').waitFor();

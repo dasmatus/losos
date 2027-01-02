@@ -51,10 +51,17 @@ with subtest("named by handle, it answers and hands the turn to a member"):
     assert "You check what the others wrote." in prompt, prompt
     assert "Draft for 0.9" in prompt.rsplit("Question: ", 1)[0], prompt
 
+with subtest("a greeting gets a short prompt, with the assistant's own words and no material"):
+    say("matus", team, "@scribe yo")
+    answered(team, "tag-scribe", 3)
+    prompt = asked()[-1]
+    assert prompt.startswith("You are Scribe,") and "You write release notes." in prompt, prompt
+    assert "<material>" not in prompt and "The freeze" not in prompt, prompt
+
 with subtest("an assistant outside the room is not handed the turn"):
     before = len(asked())
     say("matus", team, "@scribe ask the stranger")
-    answered(team, "tag-scribe", 3)
+    answered(team, "tag-scribe", 4)
     quiet(before + 1)
 
 with subtest("an edit asks nothing again, and neither does a new start"):

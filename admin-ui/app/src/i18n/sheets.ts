@@ -152,6 +152,7 @@ export default defineMessages({
   "sheets.chartBadRange": { en: "Use a range like A1:B5", sk: "Použite rozsah napríklad A1:B5", de: "Verwenden Sie einen Bereich wie A1:B5" },
   "sheets.chartCreated": { en: "Chart added", sk: "Graf pridaný", de: "Diagramm hinzugefügt" },
   "sheets.chartRemoved": { en: "Chart removed", sk: "Graf odstránený", de: "Diagramm entfernt" },
+  "sheets.tooFar": { en: "That does not fit: a sheet has 256 columns, and one change takes up to 50,000 cells", sk: "To sa nezmestí: hárok má 256 stĺpcov a jedna zmena najviac 50 000 buniek", de: "Das passt nicht: Ein Blatt hat 256 Spalten, und eine Änderung fasst bis zu 50.000 Zellen" },
   "sheets.chartRemove": { en: "Remove chart", sk: "Odstrániť graf", de: "Diagramm entfernen" },
   "sheets.chartEmpty": { en: "No numeric values in this range yet", sk: "Zatiaľ žiadne číselné hodnoty v tomto rozsahu", de: "Noch keine Zahlenwerte in diesem Bereich" },
 });

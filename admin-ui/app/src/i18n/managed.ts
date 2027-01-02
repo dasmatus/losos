@@ -1,6 +1,7 @@
 import { defineMessages } from "./define";
 import fleet from "./fleet";
 import gatewayAdmins from "./gateway-admins";
+import newPcs from "./new-pcs";
 import gatewayPeople from "./gateway-people";
 
 /* A box that joined a local edge gateway (src/lib/managed.ts): the sidebar's
@@ -69,4 +70,4 @@ const box = defineMessages({
   },
 });
 
-export default { ...box, ...fleet, ...gatewayAdmins, ...gatewayPeople };
+export default { ...box, ...fleet, ...gatewayAdmins, ...gatewayPeople, ...newPcs };

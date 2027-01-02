@@ -19,8 +19,11 @@ use crate::agent::Controls;
 use crate::frame::Frame;
 #[cfg(desktop)]
 use crate::lan::Lan;
+#[cfg(desktop)]
+use crate::slides::Slides;
 use crate::titlebar::Titlebar;
 use crate::window::scale::Scale;
+use crate::window::Window;
 use crate::{Failure, Start};
 
 /// The gate, once the app has started it.
@@ -42,6 +45,7 @@ impl Guard {
                 .transpose()?;
             let gate = tauri::async_runtime::block_on(Gate::start(store, Arc::new(Lan)))?;
             app.manage(Guard { gate });
+            app.manage(Slides::default());
         }
         #[cfg(mobile)]
         app.manage(Guard {});
@@ -59,8 +63,8 @@ impl Guard {
             .windows
             .iter()
             .find(|window| window.label == "main")
-            .ok_or("the window named main is missing")?
-            .clone();
+            .map(Window::tiled)
+            .ok_or("the window named main is missing")?;
         let bar = Titlebar::ask(app);
         let controls = bar.controls();
         let mut builder = WebviewWindowBuilder::from_config(app, &config)?
@@ -77,7 +81,10 @@ impl Guard {
         {
             let guard = app.state::<Guard>();
             let gate = &guard.gate;
-            let builder = builder.proxy_url(gate.proxy_url().parse()?);
+            let own = app.clone();
+            let builder = builder
+                .proxy_url(gate.proxy_url().parse()?)
+                .on_new_window(move |url, asked| Slides::asked(&own, &url, asked));
             // WebView2 takes its proxy from the arguments once they are set, so
             // they carry it, the key the gate signs with and Tauri's own.
             #[cfg(windows)]
@@ -92,6 +99,8 @@ impl Guard {
             app.run_on_main_thread(move || {
                 #[cfg(target_os = "macos")]
                 crate::window::glass::Glass::lay(&own);
+                #[cfg(target_os = "linux")]
+                crate::window::pinch::Pinch::take(&own);
                 Scale::start(&own);
             })?;
             Ok(window)

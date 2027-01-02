@@ -1,7 +1,7 @@
 //! The stack file a shaped app becomes.
 
 use super::*;
-use crate::apps::ShapeCtx;
+use crate::RunAs;
 use alloc::{borrow::ToOwned, string::ToString};
 
 /// An app's folder in memory: each file and what it holds.
@@ -25,17 +25,22 @@ impl AppFolder for Folder<'_> {
     }
 }
 
-/// An app with the files `files`, as the stack of the release `board`.
-fn stack(doc: Value, files: &[(&str, &str)]) -> Result<Stack, Refusal> {
-    let ctx = ShapeCtx::build()
-        .release("board".into())
+fn ctx(release: &str) -> ShapeCtx {
+    ShapeCtx::build()
+        .release(release.into())
         .run_as(RunAs::Notshared)
         .reserved(Vec::new())
         .taken(Vec::new())
-        .done();
+        .service(None)
+        .done()
+}
+
+/// An app with the files `files`, as the stack of the release `board`.
+fn stack(doc: Value, files: &[(&str, &str)]) -> Result<Stack, Refusal> {
+    let ctx = ctx("board");
     let shipped: Vec<String> = files.iter().map(|(name, _)| (*name).to_string()).collect();
     let project = Project::shape(doc, &ctx, &shipped)?;
-    Stack::build(&project, RunAs::Notshared, "board", Some(&Folder(files)))
+    Stack::build(&project, &ctx, Some(&Folder(files)))
 }
 
 #[test]
@@ -129,7 +134,7 @@ fn names_fit_swarms_64_characters() {
         .primary(None)
         .images(Vec::new())
         .done();
-    let made = Stack::build(&project, RunAs::Notshared, &release, Some(&source)).unwrap();
+    let made = Stack::build(&project, &ctx(&release), Some(&source)).unwrap();
     let name = made.doc["secrets"]["pw"]["name"].as_str().unwrap();
     assert!(name.len() <= 64, "{name}");
 }

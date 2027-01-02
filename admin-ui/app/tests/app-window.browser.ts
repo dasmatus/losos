@@ -10,7 +10,7 @@
  * LOSOS_SHOTS=<dir> also writes a screenshot of each there. */
 
 import assert from './assert.ts';
-import { acts, type AppPage, bar, open, shot, stop, synced, syncRows } from './app-frame.ts';
+import { acts, type AppPage, bar, open, shot, stop, synced, appRows } from './app-frame.ts';
 import { runner } from './harness.ts';
 
 const { check, finish } = runner();
@@ -82,7 +82,7 @@ await check('its actions are on the Overview, and nothing on syncing is in the s
 await check('how sync is doing is in Settings, on the page of the person\'s account', async () => {
   const { page, close } = await open({ controls: 'page', path: '/settings/account' });
   await synced(page, false);
-  const held = await syncRows(page);
+  const held = await appRows(page);
   await held.getByRole('button', { name: 'Sync files to this device' }).click();
   await synced(page, true, { stays: true });
   await held.getByRole('button', { name: 'Up to date' }).click();
@@ -93,6 +93,23 @@ await check('how sync is doing is in Settings, on the page of the person\'s acco
   const done = await acts(page);
   const due = ['sync-on', 'open-folder', 'stay', 'sync-off'];
   assert.deepEqual(due.filter((name) => !done.includes(name)), []);
+  await close();
+});
+
+await check('the options of the app come first on that page, and a small window shows them', async () => {
+  const { page, close } = await open({ controls: 'page', path: '/settings/account' });
+  await synced(page, false);
+  const held = await appRows(page);
+  const own = await held.boundingBox();
+  const next = await page.getByTestId('folds-toggle-all').boundingBox();
+  assert.ok(own !== null && next !== null && own.y + own.height <= next.y && own.y + own.height <= 800);
+  const rows = await held.locator('.losos-app-button').evaluateAll((all) => all.map((at) => at.title || at.textContent));
+  assert.deepEqual(rows, ['Sync files to this device', 'Set up this computer', 'Switch box']);
+  for (const name of rows) await held.getByRole('button', { name: `${name}` }).click();
+  const done = await acts(page);
+  assert.deepEqual(['sync-on', 'set-up', 'switch-box'].filter((name) => !done.includes(name)), []);
+  assert.deepEqual(await page.evaluate(() => (window as unknown as AppPage).__violations), []);
+  await shot(page, 'app-window-options');
   await close();
 });
 
@@ -152,9 +169,20 @@ await check('the app on an iPhone is not told to install LosOS', async () => {
 await check('a browser shows no trace of it', async () => {
   const { page, close } = await open({ path: '/settings/account' });
   await page.getByTestId('account-details').or(page.getByTestId('folds-toggle-all')).first().waitFor();
-  assert.equal(await page.getByText('Files on this device').count(), 0);
+  assert.equal(await page.getByTestId('app-options').count(), 0);
   assert.equal(await page.locator(':is([data-losos-app-slot], [data-losos-app-space]):visible').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.lososApp), undefined);
+  await close();
+});
+
+await check('a tile 300 pixels wide keeps a setting and its field side by side', async () => {
+  const { page, close } = await open({ controls: 'none', width: 300, path: '/settings/network' });
+  const label = page.getByText('This box is called', { exact: true });
+  await label.waitFor();
+  const lines = await label.evaluate((at) => at.getClientRects().length);
+  assert.ok(lines <= 2, `the label takes ${lines} lines`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await shot(page, 'app-window-tile');
   await close();
 });
 

@@ -11,7 +11,7 @@ use alloc::{format, vec};
 #[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
 #[fields(get(tang), copy(fixed), new)]
 pub struct Preset<Server> {
-    /// A fixed way. None (`ask`): the installer decides by itself.
+    /// A fixed way. None (`auto`): the installer decides by itself.
     fixed: Option<Mode>,
     /// A Tang server `URL#THUMBPRINT`, used when the fixed way is Tang.
     tang: Option<Server>,
@@ -29,7 +29,7 @@ pub struct Plan<Server> {
 
 impl<Server: Clone> Preset<Server> {
     // A typo must not silently install with the default.
-    /// Read the preset from the two environment values. Empty is unset; `ask`
+    /// Read the preset from the two environment values. Empty is unset; `auto`
     /// leaves the choice to the installer; no other word is taken.
     ///
     /// # Errors
@@ -42,9 +42,9 @@ impl<Server: Clone> Preset<Server> {
         let unlock = unlock.map(str::trim).filter(|word| !word.is_empty());
         let tang = tang.map(str::trim).filter(|word| !word.is_empty());
         let fixed = match unlock {
-            None | Some("ask") => None,
+            None | Some("auto") => None,
             Some(word) => Some(Mode::parse(word).ok_or_else(|| {
-                format!("LOSOS_UNLOCK={word}: expected ask, tpm, keyfile, tang or tang-edge")
+                format!("LOSOS_UNLOCK={word}: expected auto, tpm, keyfile, tang or tang-edge")
             })?),
         };
         let tang = tang.map(parse).transpose()?;

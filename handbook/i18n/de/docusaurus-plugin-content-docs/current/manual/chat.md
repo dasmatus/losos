@@ -63,15 +63,22 @@ Die Chat-Adresse aller ist `@<Anmeldename>:<name>.local`, zum Beispiel
 ## Nachrichtenschlüssel
 
 Deine verschlüsselten Nachrichten brauchen Schlüssel, und Chat erstellt und
-speichert sie für dich.
+speichert sie für dich. Der Passkey, mit dem du dich bei LosOS Login
+anmeldest, öffnet sie. Du musst keinen Schlüssel aufschreiben.
 
-Beim ersten Öffnen bittet dich dein Browser, einen Passkey für Chat auf
-dieser Box anzulegen. Bestätige ihn so, wie du diesen Computer oder dein
-Telefon entsperrst (Fingerabdruck, Gesicht, PIN oder Sicherheitsschlüssel).
-Chat erstellt dann deine Schlüssel, versiegelt sie mit diesem Passkey und
-bewahrt die versiegelte Kopie auf der Box auf. Nur dein Passkey öffnet
-sie: weder die Box noch ihre Administration noch die anderen Personen
-darauf.
+Beim ersten Öffnen von Chat fragt dein Browser nach diesem Passkey. Bestätige
+ihn so, wie du diesen Computer oder dein Telefon entsperrst (Fingerabdruck,
+Gesicht, PIN oder Sicherheitsschlüssel). Chat erstellt dann deine Schlüssel,
+versiegelt sie mit dem Passkey und bewahrt die versiegelte Kopie auf der Box
+auf. Nur dein Passkey öffnet sie: weder die Box noch ihre Administration noch
+die anderen Personen darauf.
+
+Meldest du dich nur mit einem Passwort an, öffne **Nachrichtenschlüssel**
+unter der Liste der Unterhaltungen und klick auf **Passkey hinzufügen**. LosOS
+Login fragt noch einmal nach deinem Passwort und fügt den Passkey zu [deinem
+Konto](sign-in-and-spare-key#your-account) hinzu. Ab dann fragt es bei jeder
+Anmeldung mit Passwort auch nach dem Passkey, oder nach einer
+Authenticator-App, wenn du eine hast.
 
 Wenn du Chat in einem anderen Browser oder auf einem anderen Computer
 öffnest, fragt dein Browser einmal nach dem Passkey, und deine früheren
@@ -80,30 +87,37 @@ Passkey, den dein Telefon oder dein Passwortmanager synchronisiert,
 funktioniert überall, wo du dort angemeldet bist. Ein
 Sicherheitsschlüssel funktioniert dort, wo du ihn ansteckst.
 
-Fragt dein Browser nicht von selbst, zeigt Chat eine kleine Schaltfläche
-**Nachrichten entsperren** (oder **Nachrichtenschlüssel aufbewahren** auf
-deinem ersten Gerät). Klick darauf und bestätige den Passkey.
+Fragt dein Browser nicht von selbst oder hast du seine Abfrage
+geschlossen, öffne **Nachrichtenschlüssel**, klick auf **Deinen Passkey
+verwenden** und bestätige ihn. Eine Nachricht, die dieses Gerät noch nicht
+lesen kann, hat daneben eine Schaltfläche **Nachrichtenschlüssel**, die
+dieselbe Stelle öffnet.
+
+Manche Passkeys melden dich an, können aber keine Nachrichten öffnen, und
+**Nachrichtenschlüssel** sagt dir das. Oft sind es Passkeys, die du angelegt
+hast, bevor LosOS das verlangt hat. Entferne einen solchen Passkey unter
+**Einstellungen** > **Dein Konto** und füge ihn neu hinzu.
 
 Ein Passkey gehört zu einer Adresse der Box. Öffnest du Chat unter einer
-anderen Adresse (etwa ihrer IP-Adresse statt ihres `.local`-Namens) oder
-in einem Browser, der Schlüssel nicht mit einem Passkey versiegeln kann,
-öffnet dieselbe Schaltfläche **Nachrichtenschlüssel**: Gib dort deinen
-Wiederherstellungsschlüssel ein, oder bestätige das neue Gerät von einem,
-das du schon verwendest, indem du die Emoji vergleichst, die beide zeigen.
-Sobald du den Wiederherstellungsschlüssel eingegeben hast, versiegelt
-Chat die Schlüssel auch für diese Adresse mit einem Passkey, sodass du
-ihn nur einmal eingibst.
+anderen Adresse, etwa einem anderen Namen der Box, öffnet dort noch kein
+Passkey deine Nachrichten. **Nachrichtenschlüssel** bietet dann **Von einem
+anderen Gerät bestätigen** an: Vergleiche die Emoji, die beide Geräte zeigen,
+und klick danach auf **Deinen Passkey verwenden**. So machst du das für jede
+Adresse nur einmal. Eine IP-Adresse kann keinen Passkey haben, dort bestätigst
+du jedes neue Gerät auf diesem Weg.
 
-**Nachrichtenschlüssel** unter der Liste der Unterhaltungen lässt sich
-jederzeit öffnen. Dort stehen deine Geräte, du
-kannst jedes einzelne verifizieren, und auf einem Gerät, das deine
-Nachrichten entsperrt hat, zeigt sie deinen Wiederherstellungsschlüssel.
-Bewahre ihn an einem sicheren Ort getrennt von diesem Computer auf: Du brauchst
-ihn, um deine Nachrichten zu lesen, wenn du deinen Passkey verlierst. Ohne
-Passkey, Wiederherstellungsschlüssel und ein anderes Gerät kann ein neues Gerät
-keine Nachrichten lesen, die vor seiner Anmeldung gesendet wurden.
-Niemand kann sie für dich wiederherstellen, auch nicht die Administration
-der Box.
+Auf einem Gerät, das deine Nachrichten lesen kann, zeigt
+**Nachrichtenschlüssel** deine Geräte, und du kannst jedes einzelne
+verifizieren.
+
+Verlierst du deinen Passkey, entferne ihn unter **Einstellungen** > **Dein Konto**
+und füge dort einen neuen hinzu. Öffne dann auf einem Gerät, das deine
+Nachrichten noch lesen kann, **Nachrichtenschlüssel** und klick auf **Deinen
+Passkey verwenden**. Ohne den Passkey und ohne ein solches Gerät kann
+niemand die früheren Nachrichten öffnen, auch die Administration der Box
+nicht. Ein Passkey, den dein Passwortmanager synchronisiert, ist sicherer als
+einer, den es nur auf einem Gerät gibt.
+
 
 ## Super-duper-sicherer Nachrichtenmodus
 
@@ -205,9 +219,11 @@ ist ein Bild einer Firma außerhalb der Box, und diese Firma sieht, wer es
 anschaut.
 
 **GIPHY.** Hol dir einen API-Schlüssel im Entwickler-Dashboard von GIPHY,
-setz dann unter Einstellungen › Erweitert `chat.gifs.giphy.key` darauf,
-schalte `chat.gifs.giphy.enable` ein und wähl mit `chat.gifs.giphy.rating`
-die stärkste Altersfreigabe, die eine Suche zeigen darf (ohne Änderung `g`).
+setz dann unter Einstellungen › Erweitert `chat.gifs.giphy.key` darauf und
+wähl mit `chat.gifs.giphy.rating` die stärkste Altersfreigabe, die eine Suche
+zeigen darf (ohne Änderung `g`). Schalte GIPHY danach unter Einstellungen ›
+Funktionen ein; der Schalter wartet auf den Schlüssel, und ohne ihn bleibt
+GIPHY aus.
 Die GIF-Taste neben der Emoji-Taste im Eingabefeld sucht dann auf GIPHY
 oder zeigt, was gerade beliebt ist, und ein Klick sendet das GIF. Die
 Bedingungen von GIPHY verlangen, dass die Suche und jedes Bild direkt vom

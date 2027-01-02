@@ -7,7 +7,9 @@ slug: /manual/ai
 # KI auf dieser Box
 
 LosOS kann Sprachmodelle auf der Box selbst laufen lassen. Nichts, was du
-ihnen tippst, verlässt die Box, und nichts wird berechnet. Ein
+ihnen tippst, verlässt die Box, und nichts wird berechnet. Die einzige
+Ausnahme, die nicht auf der Box läuft und einen eigenen Schalter hat, sind
+[Reparaturen mit OpenCode](repairs.md). Ein
 **Hauptschalter** unter **Einstellungen → KI** schaltet jede KI-Funktion
 aus. Er ist **standardmäßig an**, deshalb holt eine neue Box kein Modell,
 startet keines und verbirgt die Knöpfe „KI fragen“.
@@ -39,6 +41,7 @@ eigenen Schalter:
 | Issue-Aufteilung | `losos.ai.issues.enable` | Issues in LosOS Repos aufteilen und zusammenfassen |
 | Sprachagent in Anrufen | `losos.calls.agent.enable` | LosOS in einem Anruf im Browser hinzufügen; schaltet LosOS Tag mit ein |
 | Gesichter in Fotos gruppieren | `losos.cloud.photos.faces` | Gesichter in den Fotos von LosOS Cloud gruppieren |
+| [Reparaturen mit OpenCode](repairs.md) | `losos.repair.enable` | Herausfinden, warum eine App oder ein Dienst nicht startet; das Modell betreibt OpenCode |
 
 Das Verleihen des Speichers dieser Box an aufgeteilte Modelle liegt unter
 **Einstellungen → Markt** (`losos.inference.lend.enable`). Auch das ist
@@ -89,6 +92,22 @@ Modell der Box. Im Browser läuft nichts, und auf dein Gerät wird nichts
 heruntergeladen. Ein Browser, in dem noch das kleine Modell einer älteren
 Version liegt, löscht es beim nächsten Öffnen von LosOS. Unter jeder
 Antwort steht im Dialog **Auf der Box beantwortet**.
+
+## Fragen zu LosOS \{#questions-about-losos}
+
+Wenn du etwas über LosOS oder deine Box fragst, suchen „KI fragen“ und LosOS
+Tag die Frage zuerst in diesem Handbuch. Die Box hat eine eigene Kopie, also
+geht das auch ohne Internet. Das Modell liest höchstens drei kurze passende
+Teile, und die Antwort verlinkt sie unter **Aus dem Handbuch**. Im Chat
+stehen die Links in der letzten Zeile der Antwort.
+
+Die Box sucht zuerst in der Sprache der Seite, dann in den beiden anderen.
+Passt nichts im Handbuch, bekommt das Modell nur deine Frage und das, was du
+ihm gezeigt hast.
+
+Das Modell kann sich bei einem Schritt trotzdem irren. Lies die verlinkte
+Seite, bevor du etwas tust, das sich nicht rückgängig machen lässt, etwa die
+Box löschen.
 
 ## Keine Schleifen, und Nachdenken, wenn du willst \{#no-loops-and-thinking-if-you-want-it}
 

@@ -39,10 +39,6 @@ impl Shown {
         let report = report.clone();
         self.0.update(|item| item.report = report);
     }
-
-    pub(super) fn end(self, _app: &AppHandle) {
-        self.0.shutdown().wait();
-    }
 }
 
 impl Item {

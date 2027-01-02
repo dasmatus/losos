@@ -53,6 +53,41 @@ export interface ComposeAppInput {
   compose: string;
   /** The files beside it: an object of path to text. */
   files?: unknown;
+  /** The version this change started from, or `new`. With another one there by now, nothing is saved. */
+  revision?: string | null;
+}
+
+export interface AppCompose {
+  release: string;
+  title: string | null;
+  /** The Compose file as it was written. */
+  compose: string;
+  /** The files beside it: an object of path to text. */
+  files: unknown;
+  /** A name for exactly this text, sent back with a change to it. */
+  revision: string;
+  /** The last version that ran, when this one does not. */
+  worked: ComposeText | null;
+}
+
+export interface ComposeText {
+  compose: string;
+  files: unknown;
+}
+
+export interface ComposeVerdict {
+  /** What the box refuses, in a sentence; null when it takes the file. */
+  problem: string | null;
+  /** The port its page is on, when it has one. */
+  port: number | null;
+}
+
+export interface AppComposeCheckInput {
+  release: string;
+  /** Compose YAML or JSON. */
+  compose: string;
+  /** The files beside it: an object of path to text. */
+  files?: unknown;
 }
 
 export interface AppRemoveInput {

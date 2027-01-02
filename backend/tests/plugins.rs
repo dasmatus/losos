@@ -26,6 +26,8 @@ mod dechunk;
 mod held_port;
 #[path = "plugins/hidden.rs"]
 mod hidden;
+#[path = "plugins/mason.rs"]
+mod mason;
 #[path = "plugins/services.rs"]
 mod services;
 #[path = "plugins/t3code.rs"]
@@ -48,7 +50,7 @@ fn components() -> &'static Vec<Built> {
         // workspace's, and its flags are for the host, not wasm32.
         let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/plugins-wasm");
         let names = [
-            "look", "pins", "hidden", "pages", "probe", "services", "t3code",
+            "look", "mason", "pins", "hidden", "pages", "probe", "services", "t3code",
         ];
         let mut cargo = Command::new(env!("CARGO"));
         cargo.args(["build", "--release", "--target", "wasm32-unknown-unknown"]);
@@ -208,10 +210,8 @@ impl Daemon {
             dir,
             store_root,
         };
-        // Generous because the pre-push gate runs this suite beside other
-        // crates' builds and VM tests: a loaded machine can take a minute to
-        // start a debug lososd, and a short deadline would fail a test that
-        // is not broken.
+        // Generous: beside other builds and VM tests, as in the pre-push
+        // gate, a debug lososd can take a minute to start.
         let deadline = Instant::now() + Duration::from_secs(180);
         while Instant::now() < deadline {
             if d.try_call("GET", "/api/health", &[], b"").is_some() {
@@ -755,7 +755,7 @@ fn programs_endpoints_and_locks_need_the_manifest() {
 #[test]
 fn http_reaches_a_granted_endpoint() {
     // A one-shot server standing in for Ollama or LosOS Cloud.
-    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", HeldPort::new().number())).unwrap();
     let origin = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
     std::thread::spawn(move || {
         for stream in listener.incoming().take(1) {

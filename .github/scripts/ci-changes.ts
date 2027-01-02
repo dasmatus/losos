@@ -41,7 +41,7 @@ const fullPatterns = [
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
-const pkgs = ["flake.nix", "nix/packages.nix", "nix/bun-deps.nix", "nix/common.nix", ...bunWorkspace];
+const pkgs = ["flake.nix", "nix/packages.nix", "nix/release.nix", "nix/bun-deps.nix", "nix/common.nix", ...bunWorkspace];
 
 const tuiReads = [
   "admin-ui/app/src/i18n/*",
@@ -52,7 +52,7 @@ const tuiReads = [
 
 const installer = [
   "backend/src/install*",
-  "backend/src/autoprovision.rs",
+  "backend/src/autoprovision.rs", "backend/src/provision*", "backend/gateway-core/src/installs*",
   "backend/state-core/src/autoprovision*",
   "backend/installer-core/*",
   "backend/plugins/report/*",
@@ -111,7 +111,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "!edge/contracts/solana/*",
     "backend/src/cloud/boards.rs",
   ],
-  ctl: ["backend/*", "edge/graph/*", "!backend/plugins/*", "backend/plugins/report/*", "backend/plugins/gate/*", "modules/overrides.nix", ...pkgs],
+  ctl: ["backend/*", "edge/graph/*", "!backend/plugins/*", "backend/plugins/ai-guard/*", "backend/plugins/report/*", "backend/plugins/gate/*", "modules/overrides.nix", ...pkgs],
   ui: [
     "admin-ui/*",
     "!admin-ui/design-system/*",
@@ -155,7 +155,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/credentials*",
     "modules/console.nix",
     "modules/defaults.nix",
-    "modules/autoprovision.nix",
+    "modules/autoprovision.nix", "modules/netboot-offer.nix",
     "nix/tests/iso-install.nix",
     ...pkgs,
   ],
@@ -238,7 +238,7 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "modules/credentials*",
     "modules/console.nix",
     "modules/defaults.nix",
-    "modules/autoprovision.nix",
+    "modules/autoprovision.nix", "modules/netboot-offer.nix",
     "nix/tests/iso-install.nix",
     ...pkgs,
   ],

@@ -11,6 +11,9 @@ du mietest, und sie kann sich selbst vollständig löschen. Du kannst beides
 zusammen nutzen: sichern, löschen, und der Wiederherstellungscode stellt alles
 wieder her, auf dieselbe Box oder auf eine neue.
 
+Um deine Box zu sichern, öffne **Einstellungen → Sicherung**, trage den
+gemieteten Bucket ein und drücke **Jetzt sichern**.
+
 ## Der Bucket \{#the-bucket}
 
 **Einstellungen → Sicherung** nimmt jeden S3-kompatiblen Bucket: Amazon S3

@@ -14,9 +14,9 @@
 // beside the keyfile.
 
 use losos_install_core::{
-    Committer, Config, Drives, Format, Lsblk, Note, Paths, Refusal, System, Target, Unlock,
-    UnlockKind, Until,
+    Config, Drives, Format, Lsblk, Note, Paths, Refusal, System, Target, Unlock, Until,
 };
+use losos_installer_core::carried::Carried;
 use losos_installer_core::edge::EdgeChoice;
 use std::path::{Path, PathBuf};
 
@@ -99,16 +99,11 @@ pub struct Options {
     /// credential (`report-client-id`), handed to the installed box. None
     /// on a medium built without one.
     report_client_id: Option<String>,
-    /// The stage `losos-ctl provision` laid the mesh's configuration into.
-    /// `Some` makes the plan chasing the provision variant: the staged
-    /// overrides are laid into the clone, and the finished box is recorded on
-    /// the mirror the install came from. The CLI is what guarantees the pair
-    /// (stage, mirror, name) is complete; the planner re-checks it.
+    /// Where `losos-ctl provision` staged another box's settings
+    /// ([`crate::provision`]): the plan lays them into the clone.
     provision_stage: Option<PathBuf>,
-    /// The mirror the provision came from (`crate::autoprovision::MirrorPath::Branch`).
-    mirror: Option<String>,
-    /// The name this provisioned box takes on the mirror.
-    box_name: Option<String>,
+    /// The key those settings are signed with, which the new box trusts.
+    mesh_keys: Vec<String>,
     /// Install the box with no edge (`--edgeless`, `losos.edgeless`,
     /// modules/edgeless.nix): written into install-target.nix so every later
     /// rebuild of `#install` keeps it. Never with an edge's Tang key.
@@ -119,6 +114,9 @@ pub struct Options {
     /// `modules/overrides.nix` so the first boot already answers to it. Empty:
     /// the clone's own, which the plan leaves alone.
     host_name: String,
+    /// The finished system this medium installs in place of a box
+    /// (`installer/carried.rs`). `None` on a box's medium.
+    carried: Option<Carried>,
 }
 
 /// Where the installer leaves the report client ID for the installed box:
@@ -131,8 +129,7 @@ pub const REPORT_CLIENT_ID_HANDOVER: &str = "/mnt/persist/var/lib/losos/report-c
 pub enum Extra {
     /// A line on the console.
     Log(String),
-    /// Put the mesh's staged configuration into the clone: `stage`'s
-    /// `overrides.nix` becomes the clone's own [`crate::autoprovision::MirrorPath::Overrides`],
+    /// Put the staged settings into the clone: `stage`'s `overrides.nix` becomes the clone's own [`crate::autoprovision::MeshPath::Overrides`],
     /// ahead of a `nixos-install` evaluation that builds it. Source
     /// directory, clone.
     LayProvision(PathBuf, PathBuf),
@@ -141,10 +138,8 @@ pub enum Extra {
     NameBox(PathBuf, String),
     /// Hand a file to the installed box: the report client ID.
     HandOver(PathBuf, String),
-    /// Record the box on the mirror: stage, work dir, mirror, name. The
-    /// clone already has the configuration to record; the push never makes
-    /// an install fail.
-    RegisterProvision(PathBuf, PathBuf, String, String),
+    /// Point the names a carried layout knows its disks by at the disks.
+    PointDrives(Vec<(String, String)>),
 }
 
 /// What a keyfile install costs, in one line the owner sees on the console. The
@@ -181,10 +176,11 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Plan<Extra>, St
     let lsblk = Lsblk {
         blockdevices: devs.to_vec(),
     };
-    let drives = opts
-        .wanted_drives()
-        .resolve(&lsblk)
-        .map_err(|r| Options::refusal(&r))?;
+    let drives = opts.drives_among(&lsblk)?;
+    if let Some(carried) = opts.carried.as_ref().filter(|_| opts.emit_target.is_none()) {
+        let core = opts.carried_core(carried, &drives)?;
+        return core.plan(&lsblk).map_err(|r| Options::refusal(&r));
+    }
     let target = EdgeChoice::of(opts.edgeless, opts.official_edge.as_deref())?
         .mark(&opts.target_file(&drives).render());
     if let Some(f) = &opts.emit_target {
@@ -219,6 +215,7 @@ impl Options {
             )
             .firmware(self.firmware)
             .gpg_keys(&self.gpg_keys)
+            .mesh_keys(&self.mesh_keys)
             .done()
     }
 
@@ -234,11 +231,6 @@ impl Options {
             );
         }
         if self.provision_stage.is_some() {
-            // The CLI is what assembles the trio the plan needs; this keeps
-            // the planner honest against a caller that skipped its half.
-            if self.mirror.is_none() || self.box_name.as_deref().is_none_or(str::is_empty) {
-                return Err("a provision needs --mirror and a name".to_string());
-            }
             if self.disko_script.is_some() {
                 // The script flow formats from a fixed file and stops: there
                 // is no clone to lay the mesh's configuration into, and a
@@ -249,23 +241,13 @@ impl Options {
                 );
             }
             if self.emit_target.is_some() {
-                return Err("provision cannot write a target file and stop; it installs the mesh's configuration".to_string());
+                return Err("provision cannot write a target file and stop; it installs with the mesh's settings".to_string());
             }
         }
         if self.edgeless && self.tang.iter().any(|t| t.required) {
             return Err(EDGELESS_TANG_EDGE.to_string());
         }
         Ok(())
-    }
-
-    /// The explicit drive list, or auto-detection over [`MIN_BYTES`].
-    fn wanted_drives(&self) -> Drives {
-        match &self.drives {
-            Some(ds) => Drives::Named(ds.clone()),
-            None => Drives::Detect {
-                min_bytes: MIN_BYTES,
-            },
-        }
     }
 
     /// A refusal in the words of LosOS's flags.
@@ -297,22 +279,7 @@ impl Options {
         let mut after = Vec::new();
         if script.is_none() {
             if let Some(stage) = &self.provision_stage {
-                let (mirror, name) = (
-                    self.mirror.clone().unwrap_or_default(),
-                    self.box_name.clone().unwrap_or_default(),
-                );
-                before.push(Extra::Log(format!(
-                    "autoprovision: installing the mesh's configuration ({mirror}) as {name}"
-                )));
                 before.push(Extra::LayProvision(stage.clone(), work.clone()));
-                // After the configuration is on the disk, so the record the
-                // mirror gains is one of a box that exists.
-                after.push(Extra::RegisterProvision(
-                    stage.clone(),
-                    work.clone(),
-                    mirror,
-                    name,
-                ));
             }
             if !self.host_name.is_empty() {
                 before.push(Extra::Log(format!(
@@ -382,34 +349,6 @@ impl Options {
         .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
         .collect()
     }
-
-    /// Who commits the configuration laid on the box.
-    #[must_use]
-    pub fn committer() -> Committer {
-        Committer {
-            name: "losos-install".into(),
-            email: "losos@local".into(),
-            message: "losos install".into(),
-        }
-    }
-
-    /// What the console says for a note of the plan.
-    #[must_use]
-    pub fn note_text(&self, note: &Note) -> String {
-        match note {
-            Note::Drives(ds) => format!("losos-install: target drives: {}", ds.join(" ")),
-            Note::Unlock(UnlockKind::Clevis) => format!(
-                "losos-install: unlock: TPM2 and a Tang server on this network ({}); recovery key kept inside /persist",
-                self.tang.iter().map(|t| t.url.as_str()).collect::<Vec<_>>().join(", ")
-            ),
-            Note::Unlock(UnlockKind::Tpm) => "losos-install: unlock: TPM2 (disk key sealed to the chip; recovery key kept inside /persist)".to_string(),
-            Note::Unlock(UnlockKind::Keyfile) => "losos-install: unlock: keyfile in the initrd (no TPM2 chip, or --no-tpm)".to_string(),
-            Note::KeyOnBootPartition => NO_TPM_WARNING.to_string(),
-            Note::Stopped(Until::Formatted) => "losos-install: format+mount complete (test mode, no install).".to_string(),
-            Note::Stopped(Until::Mounted) => "losos-install: --no-install set; stopping after disko. /mnt is ready.".to_string(),
-            Note::Stopped(Until::Installed) | Note::Done => "losos-install: done. Remove the install medium and reboot into the installed system.".to_string(),
-        }
-    }
 }
 
 /// Where the box's key on its edge is staged, `{"url", "claim"}`: the
@@ -421,5 +360,8 @@ pub fn staged_claim(keyfile: &Path) -> PathBuf {
     keyfile.with_file_name("tang-edge.json")
 }
 
+mod carried;
+mod drives;
 #[cfg(test)]
 mod tests;
+mod words;

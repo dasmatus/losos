@@ -85,6 +85,6 @@ fn a_lone_dash_reads_the_words_from_stdin() {
     assert_eq!(line(&["ask", "-"], "\n"), None);
     assert_eq!(line(&["ask", "-"], "pair-type\tws://home"), None, "cut off");
     assert_eq!(line(&["ask", "-"], "pair-show\r\n"), None);
-    let long = "x".repeat(64 * 1024);
+    let long = "x".repeat(512 * 1024);
     assert_eq!(line(&["ask", "-"], &format!("{long}\n")), None);
 }

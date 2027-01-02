@@ -1,5 +1,5 @@
 /* The decision on tests/fixtures/sensitive/evalset.json, rules then the e5
- * model: at least 85% of grounded messages caught, at most 10% of everyday
+ * model: at least 85% of grounded messages caught, at most 5% of everyday
  * ones flagged, median under 100 ms after warm-up. Skipped without the model:
  *   LOSOS_SENSITIVE_MODEL_DIR=/path/to/e5 bun tests/sensitive-model.unit.ts */
 
@@ -42,6 +42,6 @@ async function measure(dir: string): Promise<void> {
   const median = timings[Math.floor(timings.length / 2)] ?? 0;
   console.log(`sensitive-model: caught ${caught}/${grounded}, flagged ${alarms}/${everyday} everyday, median ${median.toFixed(1)} ms`);
   assert.ok(caught / grounded >= 0.85, `caught ${caught}/${grounded} < 85%`);
-  assert.ok(alarms / everyday <= 0.1, `flagged ${alarms}/${everyday} > 10%`);
+  assert.ok(alarms / everyday <= 0.05, `flagged ${alarms}/${everyday} > 5%`);
   assert.ok(median < 100, `median ${median.toFixed(1)} ms >= 100 ms`);
 }

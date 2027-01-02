@@ -15,7 +15,7 @@
 const exists = (file: string): Promise<boolean> => Bun.file(file).exists();
 const { chromium } = await import(Bun.env.CHAT_PLAYWRIGHT ?? "playwright");
 const { layoutShots } = await import("./chat-layout-shots.ts");
-const { unlockLabels, unlockWithKey } = await import("./chat-unlock.ts");
+const { addInChat, addInSettings, passkeys, signInWithPasskey, syncPasskey, unlockOnClick } = await import("./chat-unlock.ts");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
 const HOST = Bun.env.CHAT_HOST ?? "teambox.local";
@@ -44,8 +44,9 @@ const problems: string[] = [];
 const network: string[] = [];
 const start = performance.now();
 
-/** A browser of its own for one person, signed in through LosOS Login. */
-async function person(name: string, colorScheme = "dark", locale = "en-US") {
+/** A browser of its own for one person, signed in through LosOS Login: with
+ *  the password, or with the passkey the page `synced.from` holds. */
+async function person(name: string, colorScheme = "dark", locale = "en-US", synced?: { from; refuse: boolean }) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     deviceScaleFactor: 2,
@@ -58,7 +59,8 @@ async function person(name: string, colorScheme = "dark", locale = "en-US") {
   });
   // Each has taken their tour (src/tour/) here before; first loads are slow under emulation.
   await context.addInitScript((who) => ["losos-tour", `losos-tour:${who}`].forEach((key) => localStorage.setItem(key, "seen")), name);
-  const page = await passkeys(context);
+  if (synced !== undefined) await syncPasskey(context, synced.from, synced.refuse);
+  const page = synced === undefined ? await passkeys(context) : await context.newPage();
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
   // What the network did, in <out>/network-<phase>.log, and its tail when a step fails.
@@ -77,21 +79,14 @@ async function person(name: string, colorScheme = "dark", locale = "en-US") {
       problems.push(`${name}: ${msg.text()}`);
     }
   });
+  if (synced !== undefined) {
+    await signInWithPasskey(page, ORIGIN);
+    return page;
+  }
   const answer = await context.request.post(`${ORIGIN}/auth/api/firstfactor`, {
     data: { username: name, password: PEOPLE[name] },
   });
   if (!answer.ok()) throw new Error(`${name} could not sign in: ${answer.status()} ${await answer.text()}`);
-  return page;
-}
-
-/** A page with a passkey authenticator that has PRF, as a phone or a
- *  password manager offers: chat seals its keys with it (src/chat/keys/). */
-async function passkeys(context) {
-  const page = await context.newPage();
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  const options = { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true };
-  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { ...options, hasPrf: true, automaticPresenceSimulation: true } });
   return page;
 }
 
@@ -124,22 +119,16 @@ async function shot(page, name: string) {
 }
 
 /** The handbook's picture of the conversation (handbook/docs/img/chat*.png),
- *  light, in each of its languages, on a device of Juraj's without his
- *  passkey, unlocked with the recovery key. */
-async function handbook(key: string) {
+ *  light, in each of its languages, on a device of Juraj's that his
+ *  passkey is synced to, so Chat opens unlocked. */
+async function handbook(owner) {
   for (const [lang, locale] of [["en", "en-US"], ["sk", "sk-SK"], ["de", "de-DE"]]) {
-    const page = await person("juraj", "light", locale);
+    const page = await person("juraj", "light", locale, { from: owner, refuse: false });
     await page.goto(`${ORIGIN}/chat/`);
     await page.getByRole("button", { name: /Eva/ }).first().click();
-    await unlockWithKey(page, unlockLabels[lang], key);
     await page.getByRole("log").getByText("Morning Eva, the boot times are in SL-1.").waitFor();
     await page.getByRole("log").getByText("Nice. Can we pick the kernel in today's call?").waitFor();
     Bun.spawnSync(["mkdir", "-p", `${out}/handbook/${lang}`]);
-    // The unlock's toast, which can come after the messages, would sit
-    // over the top bar in the picture.
-    const toast = page.locator("[data-toast]").filter({ hasText: unlockLabels[lang][3] });
-    await toast.waitFor();
-    await toast.waitFor({ state: "hidden" });
     await page.mouse.move(1279, 899); // off every message's buttons
     await settle(page);
     await page.screenshot({ path: `${out}/handbook/${lang}/chat.png`, timeout: 300_000 });
@@ -169,21 +158,23 @@ async function on() {
   await owner.waitForURL(`${ORIGIN}/chat/**`);
   await owner.getByRole("heading", { name: "Conversations" }).waitFor();
 
-  // The message keys set themselves up, sealed with the passkey; the box
-  // got a seal, and the recovery key behind it is shown on request.
-  await owner.locator('[data-trust="ready"]').waitFor();
+  // Juraj signs in with only a password: Message keys adds a passkey to his
+  // sign-in, and the box gets a seal made with that one.
+  await addInChat(owner, PEOPLE.juraj, (name) => shot(owner, name));
   if ((await (await owner.request.get(`${ORIGIN}/api/chat/keys`)).json()).seals?.length !== 1) throw new Error("no seal on the box");
   await owner.getByRole("button", { name: "Message keys" }).click();
-  await owner.getByRole("button", { name: "Show recovery key" }).click();
-  const key = ((await owner.getByTestId("recovery-key").textContent()) ?? "").trim();
-  if (key.split(/\s+/).length < 10) throw new Error(`not a recovery key: ${key}`);
-  await shot(owner, "recovery-key");
+  await owner.getByRole("dialog").getByRole("listitem").first().waitFor();
+  await shot(owner, "keys-ready");
   await owner.keyboard.press("Escape");
 
   // Juraj writes to Eva; the room is end to end encrypted.
+  // Eva added hers in Settings, so Chat sets itself up with it.
   const eva = await person("eva");
+  await eva.goto(`${ORIGIN}/`);
+  await addInSettings(eva, PEOPLE.eva);
   await eva.goto(`${ORIGIN}/chat/`);
   await eva.getByRole("heading", { name: "Conversations" }).waitFor();
+  await eva.locator('[data-trust="ready"]').waitFor();
   await owner.getByRole("button", { name: "Message someone" }).first().click();
   await owner.getByRole("textbox", { name: "Name or @name:server" }).fill("eva");
   await owner.getByRole("dialog").getByRole("button", { name: /Eva/ }).first().click();
@@ -331,17 +322,18 @@ async function on() {
   await eva.waitForTimeout(2000);
   await shot(eva, "picture-and-edit");
 
-  // A second device, without that passkey, reads the past with the recovery key.
-  const second = await person("juraj");
+  // A second device signs in with that passkey and reads the past with it.
+  const second = await person("juraj", "dark", "en-US", { from: owner, refuse: true });
   await second.goto(`${ORIGIN}/chat/`);
   await second.getByRole("heading", { name: "Conversations" }).waitFor();
   await second.getByRole("button", { name: /Eva/ }).first().click();
   await second.getByRole("log").getByText(/no key for this message/).first().waitFor();
-  await unlockWithKey(second, unlockLabels.en, key);
+  await shot(second, "second-device-locked");
+  await unlockOnClick(second, (name) => shot(second, name));
   await second.getByRole("log").getByText("Morning Eva, the boot times are in SL-1.").waitFor();
   await shot(second, "second-device");
   // A picture the handbook lacks is no reason to fail the test.
-  if (Bun.env.LOSOS_HANDBOOK_SHOTS === "1") await handbook(key).catch((e) => console.error(`handbook: ${e}`));
+  if (Bun.env.LOSOS_HANDBOOK_SHOTS === "1") await handbook(owner).catch((e) => console.error(`handbook: ${e}`));
 
   // Contacts, Mail and Cloud link a person as /chat/?with=<sign-in name>:
   // Eva's link to Juraj opens the conversation they already have, not a
@@ -401,6 +393,8 @@ async function on() {
   await eva.waitForFunction((name) => [...document.querySelectorAll('[role="log"] p')].filter((p) => p.textContent === name).length >= 2, PLAN);
 
   await safety(owner, eva);
+  // His password alone no longer signs Juraj in: chat.nix goes on with this.
+  await Bun.write(`${out}/juraj.cookie`, (await owner.context().cookies()).filter((c) => c.name === "losos_session").map((c) => `${c.name}=${c.value}`).join("; "));
 }
 
 /* Pictures and private details (backend/src/pictures.rs,

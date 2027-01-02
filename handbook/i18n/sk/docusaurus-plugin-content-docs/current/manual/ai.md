@@ -7,7 +7,9 @@ slug: /manual/ai
 # AI na tomto zariadení
 
 LosOS vie na samotnom zariadení spúšťať jazykové modely. Nič, čo im
-napíšete, zariadenie neopustí a nič sa neúčtuje. **Hlavný vypínač** v
+napíšete, zariadenie neopustí a nič sa neúčtuje. Jedinou výnimkou, ktorá na
+zariadení nebeží a má vlastný prepínač, sú
+[opravy pomocou OpenCode](repairs.md). **Hlavný vypínač** v
 **Nastavenia → AI** vypne každú funkciu AI. Je **predvolene zapnutý**,
 takže nové zariadenie nenaťahuje žiadny model, nespúšťa žiadny a skryje
 tlačidlá Spýtať sa AI.
@@ -38,6 +40,7 @@ prepínač:
 | Rozdelenie úloh | `losos.ai.issues.enable` | Rozdeliť a zhrnúť úlohy v LosOS Repos |
 | Hlasový agent v hovoroch | `losos.calls.agent.enable` | Pridať LosOS do hovoru v prehliadači; zapne aj LosOS Tag |
 | Zoskupovanie tvárí na fotkách | `losos.cloud.photos.faces` | Zoskupiť tváre na fotkách v LosOS Cloud |
+| [Opravy pomocou OpenCode](repairs.md) | `losos.repair.enable` | Zistiť, prečo sa aplikácia alebo služba nespustí; model prevádzkuje OpenCode |
 
 Požičiavanie pamäte tohto zariadenia rozdeleným modelom je v
 **Nastavenia → Trh** (`losos.inference.lend.enable`). Tiež je
@@ -89,6 +92,22 @@ zariadenia. V prehliadači nič nebeží a do vášho zariadenia sa nič
 nesťahuje. Prehliadač, v ktorom ešte zostal malý model zo staršej verzie,
 ho zmaže pri ďalšom otvorení LosOS. Pod každou odpoveďou dialóg uvádza
 **Odpovedalo sa na boxe**.
+
+## Otázky o LosOS \{#questions-about-losos}
+
+Keď sa pýtate na LosOS alebo na svoje zariadenie, Opýtať sa AI a LosOS Tag
+otázku najprv vyhľadajú v tejto príručke. Zariadenie má vlastnú kópiu, takže
+to funguje aj bez internetu. Model si prečíta najviac tri krátke časti,
+ktoré k otázke patria, a pod odpoveďou sú na ne odkazy v časti **Z
+príručky**. V chate sú odkazy v poslednom riadku odpovede.
+
+Zariadenie hľadá najprv v jazyku stránky, potom v ostatných dvoch. Keď v
+príručke nič zodpovedajúce nie je, model dostane iba vašu otázku a to, čo
+ste mu ukázali.
+
+Model sa môže v niektorom kroku pomýliť. Pred krokom, ktorý sa nedá vrátiť,
+napríklad pred vymazaním zariadenia, si prečítajte stránku, na ktorú vedie
+odkaz.
 
 ## Bez opakovania, a premýšľanie, ak ho chcete \{#no-loops-and-thinking-if-you-want-it}
 

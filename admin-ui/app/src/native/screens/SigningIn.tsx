@@ -30,7 +30,6 @@ export function SigningIn({ entering }: { entering: Entering }) {
       <Say>
         <Rich k="native.enter.signing" vars={{ name: <Name>{called(url)}</Name> }} />
       </Say>
-      {stage.kind === "getting" && <Note>{t("native.enter.getting")}</Note>}
       <div className="mt-6">
         <WaitCells />
       </div>

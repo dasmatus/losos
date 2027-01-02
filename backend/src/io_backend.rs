@@ -14,6 +14,7 @@ mod confined;
 mod edge_path;
 mod managed;
 mod market_call;
+mod sources;
 mod turns;
 
 use crate::app_repo::Kept;
@@ -1633,7 +1634,7 @@ pub fn backup_launch_args(
 }
 
 /// `$LOSOS_APPS_DIR`, one directory per installed app.
-fn apps_dir() -> PathBuf {
+pub(crate) fn apps_dir() -> PathBuf {
     PathBuf::from(env_or("LOSOS_APPS_DIR", "/var/lib/losos/apps"))
 }
 
@@ -2447,18 +2448,7 @@ impl Losos for IoLosos {
     }
 
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
-        // modules/apps/ wires the job only while apps are on.
-        std::env::var_os("LOSOS_APPS_JOB")?;
-        let ports =
-            crate::apps::Config::parse_port_range(&std::env::var("LOSOS_APPS_PORTS").ok()?)?;
-        let builtin = std::env::var("LOSOS_APPS_BUILTIN")
-            .unwrap_or_default()
-            .split(',')
-            .map(str::trim)
-            .filter(|n| !n.is_empty())
-            .map(str::to_string)
-            .collect();
-        Some(crate::apps::Config::new(ports, builtin))
+        crate::apps::Settings::read()
     }
 
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {
@@ -2481,40 +2471,6 @@ impl Losos for IoLosos {
         }
         records.sort_by(|a, b| a.release().cmp(b.release()));
         Ok(records)
-    }
-
-    fn save_app_source(
-        &mut self,
-        release: &str,
-        compose: &str,
-        files: &[(String, String)],
-    ) -> anyhow::Result<()> {
-        // Written beside the record, root's alone like it: the files can
-        // carry the app's passwords. The job copies them into the app's
-        // project, owned by the app's user. Staged under a temporary name
-        // and swapped in whole, so a job never reads half of one install
-        // and half of the next.
-        let dir = apps_dir().join(release);
-        std::fs::create_dir_all(&dir).context("creating the app's directory")?;
-        let staged = dir.join("source.new");
-        if staged.exists() {
-            std::fs::remove_dir_all(&staged).context("clearing a staged source")?;
-        }
-        atomic_write_secret(&staged.join("compose.yaml"), compose.as_bytes())?;
-        if !files.is_empty() {
-            let files_dir = Confined::join_under(&staged, Path::new("files"))?;
-            std::fs::create_dir_all(&files_dir).context("creating the app's files directory")?;
-            for (path, text) in files {
-                let dest = Confined::join_under(&files_dir, Path::new(path))?;
-                atomic_write_secret(&dest, text.as_bytes())?;
-            }
-        }
-        let live = dir.join("source");
-        if live.exists() {
-            std::fs::remove_dir_all(&live).context("clearing the old source")?;
-        }
-        std::fs::rename(&staged, &live).context("putting the source in place")?;
-        Ok(())
     }
 
     fn save_app_record(&mut self, record: &crate::apps::Record) -> anyhow::Result<()> {

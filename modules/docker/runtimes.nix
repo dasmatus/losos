@@ -26,6 +26,7 @@ let
     # runc, not crun: `crun exec` writes to the container's cgroup itself, and
     # only the user's systemd may (user-manager.nix). runc asks it to.
     kvmOwner = runc;
+    manyFiles = true;
     inherit plugins;
   };
   # crun picks its krun handler from the name it is called by.

@@ -5,10 +5,13 @@
 {
   imports = [
     ./options-ai.nix
+    ./options-app-pool.nix
     ./options-docker.nix
+    ./options-installer.nix
     ./options-chat-gifs.nix
     ./options-identity-rqlite.nix
     ./options-retired.nix
+    ./options-repair.nix
     ./options-t3code.nix
     ./apps/internal-options.nix
     # LosOS Login is the box's own service now; Authelia is gone.

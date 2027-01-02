@@ -7,7 +7,9 @@ slug: /manual/ai
 # AI on this box
 
 LosOS can run language models on the box itself. Nothing you type to them
-leaves the box, and nothing is charged. A **master switch** on
+leaves the box, and nothing is charged. The one exception, which does not run
+on the box and has a switch of its own, is
+[repairs with OpenCode](repairs.md). A **master switch** on
 **Settings → AI** turns every AI feature off. It is **on by default**, so a
 new box pulls no model, starts none, and hides the Ask AI buttons.
 
@@ -35,6 +37,7 @@ on, and they may not work. Each one has its own switch on the same pane:
 | Issue breakdown | `losos.ai.issues.enable` | Break down and summarise issues in LosOS Repos |
 | Voice agent in calls | `losos.calls.agent.enable` | Add LosOS to a call in the browser; turns LosOS Tag on too |
 | Face grouping in photos | `losos.cloud.photos.faces` | Group faces in LosOS Cloud's photos |
+| [Repairs with OpenCode](repairs.md) | `losos.repair.enable` | Find out why an app or a service does not start; the model is hosted by OpenCode |
 
 Lending this box's memory to split models is on **Settings → Market**
 (`losos.inference.lend.enable`). It is experimental too, and off by
@@ -83,6 +86,21 @@ browser, and nothing is downloaded to your device. A browser that still
 holds the small model an earlier version kept there deletes it the next
 time it opens LosOS. The dialog says **Answered on the box** under each
 answer.
+
+## Questions about LosOS
+
+When you ask about LosOS or your box, Ask AI and LosOS Tag first look the
+question up in this handbook. The box has its own copy, so this works
+without the internet. The model reads up to three short parts that match,
+and the answer links them under **From the handbook**. In a chat the links
+are on the last line of the answer.
+
+The box looks in the language of the page first, then in the other two.
+When nothing in the handbook matches, the model gets only your question and
+what you showed it.
+
+The model can still get a step wrong. Read the linked page before you do
+something you can't undo, such as erasing the box.
 
 ## No loops, and thinking if you want it
 

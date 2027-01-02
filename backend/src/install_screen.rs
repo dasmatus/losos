@@ -5,7 +5,7 @@
 use crate::installer::{Extra, Step as PlanStep};
 use crate::installer_io::Splash;
 
-pub use losos_installer_core::screen::{Ending, FirmwareMenu, Offer, Progress, Row, Sending, Step};
+pub use losos_installer_core::screen::{Ending, Offer, Product, Progress, Row, Sending, Step};
 
 /// The plan as the screen's steps.
 pub struct PlanSteps;

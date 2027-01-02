@@ -2,7 +2,7 @@ name: stale-branches
 
 on:
   schedule:
-    # ~05:41 UTC Sundays, clear of lockfile-updates (Mondays 04:17).
+    # ~05:41 UTC Sundays, clear of lockfile-updates (daily 04:17).
     - cron: "41 5 * * 0"
   workflow_dispatch:
     inputs:
@@ -24,6 +24,9 @@ on:
 #   - the default branch, `gh-pages`, `release/*` and the release channels
 #     `channel/*`, which a monthly channel can leave alone for 31 days
 #     (KEEP below);
+#   - `app-repos`, which the site's app downloads are copied from, and
+#     `t3/deploy-edge-gateway-render`, which Render deploys the demo edge from
+#     (KEEP too): both are in use however old their last commit is;
 #   - any branch that is the head of an open pull request from this
 #     repository, so an open PR is never closed by the job;
 #   - any branch that is the base of an open pull request, so a stacked PR
@@ -62,7 +65,7 @@ jobs:
       DRY_RUN: ${{ inputs.dry_run == true }}
       DAYS: ${{ inputs.days || vars.STALE_BRANCH_DAYS || '30' }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      KEEP: '^(gh-pages|release/.*|channel/.*)$'
+      KEEP: '^(gh-pages|release/.*|channel/.*|app-repos|t3/deploy-edge-gateway-render)$'
     steps:
       - name: find stale branches
         run: |

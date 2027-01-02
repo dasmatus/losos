@@ -11,6 +11,7 @@ import { losos, workers } from "./bundler";
 import { KeepAsWritten } from "./compiler/keep-as-written";
 import { fontFiles, guestFonts } from "./fonts";
 import { basicClasses } from "./scripts/basic-classes.ts";
+import { writeLanguageServers } from "./language-servers";
 import { loginField } from "./login-field";
 import { basicPages } from "./basic-pages";
 import { compilePages } from "./pages";
@@ -114,7 +115,6 @@ export function classicScripts(html: Response | string): Response {
  * to one download. The runtime lands under ort/ — Kokoro (src/voice/mouth.ts)
  * loads the same files — and the model under nudity/, both outside assets/,
  * so the 14 MB runtime and the 22 MB model load only when a page asks.
- *
  * Each is [served path, source file]; dev.ts serves the same list. */
 export function copiedFiles(): [string, string][] {
   const wasm = Bun.resolveSync("@mediapipe/tasks-vision/package.json", root).replace(/package\.json$/, "wasm");
@@ -210,7 +210,7 @@ async function main() {
   const frame = await appFrame(true);
   await Bun.write(`${dist}/app-frame/runtime.js`, frame.js);
   await Bun.write(`${dist}/app-frame/runtime.css`, frame.css);
-  await basicPages(root, dist);
+  await Promise.all([basicPages(root, dist), writeLanguageServers(dist)]);
   await pageSources();
   for (const [path, src] of copiedFiles()) await Bun.write(`${dist}/${path}`, Bun.file(src));
 

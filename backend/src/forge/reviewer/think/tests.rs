@@ -1,8 +1,7 @@
 use super::super::model::Ollama;
+use crate::stand_in::StandIn;
 use losos_forge_core::reviewer::model::Config;
 use std::fmt::Write as _;
-use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
 
 /// A `curl` that answers each request with the next of `replies`, a
 /// streamed reply each, and keeps the bodies it was sent.
@@ -29,11 +28,7 @@ EOF
             );
         }
         script.push_str("esac\n");
-        let path = dir.path().join("curl");
-        let mut file = std::fs::File::create(&path).expect("the stand-in");
-        file.write_all(script.as_bytes()).expect("written");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-            .expect("executable");
+        StandIn::write(&dir.path().join("curl"), &script);
         Stand { dir }
     }
 

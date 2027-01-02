@@ -88,7 +88,10 @@ in
           path = opened;
           steps =
             ready
-            ++ [ (card "Install on lab-03") ]
+            ++ [
+              (card "Install on lab-03")
+              { waitFor.selector = "[data-testid=live-people]"; }
+            ]
             ++ write "tool-note" "Ask Marek for a second USB stick"
             ++ [
               { press = "Escape"; }

@@ -9,6 +9,7 @@ use clap::Parser;
 use losos_ctl::office::archive::{self, Kind};
 use losos_ctl::office::extension;
 use losos_ctl::office::host::Host;
+use losos_office_core::package::MemberName;
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Parser)]
@@ -20,12 +21,12 @@ struct Cli {
     /// The Unix socket nginx relays the Office page's calls to.
     #[arg(long, required_unless_present_any = ["pack", "unpack"])]
     socket: Option<PathBuf>,
-    /// Pack a plain .paper/.slides/.tmplt (and its sibling pictures) into a
-    /// `.paperx`/`.slidesx`/`.tmpltx` next to it; does not start the server.
+    /// Pack a plain .paper/.slides/.tmplt/.canvas (and its pictures) into a
+    /// `.paperx`/`.slidesx`/`.tmpltx`/`.canvasx` next to it; does not start the server.
     #[arg(long, conflicts_with = "unpack")]
     pack: Option<PathBuf>,
-    /// Unpack a `.paperx`/`.slidesx`/`.tmpltx` into a plain file plus sibling
-    /// pictures next to it; does not start the server.
+    /// Unpack a `.paperx`/`.slidesx`/`.tmpltx`/`.canvasx` into a plain file
+    /// plus its pictures next to it; does not start the server.
     #[arg(long, conflicts_with = "pack")]
     unpack: Option<PathBuf>,
 }
@@ -69,8 +70,12 @@ fn read_picture_fs(folder: &Path, relative: &str) -> Option<Vec<u8>> {
 /// `--pack FILE`: a plain document into a packed sibling.
 fn pack_file(file: &Path) -> anyhow::Result<()> {
     let ext = extension(file.to_string_lossy().as_ref()).unwrap_or_default();
-    let kind = Kind::from_plain_ext(&ext)
-        .with_context(|| format!("{}: not a .paper/.slides/.tmplt file", file.display()))?;
+    let kind = Kind::from_plain_ext(&ext).with_context(|| {
+        format!(
+            "{}: not a .paper/.slides/.tmplt/.canvas file",
+            file.display()
+        )
+    })?;
     let document = std::fs::read_to_string(file)
         .with_context(|| format!("{}: could not read", file.display()))?;
     let stem = file
@@ -93,7 +98,7 @@ fn unpack_file(file: &Path) -> anyhow::Result<()> {
     let name = file.to_string_lossy();
     anyhow::ensure!(
         archive::is_packed(name.as_ref()),
-        "{}: not a .paperx/.slidesx/.tmpltx file",
+        "{}: not a .paperx/.slidesx/.tmpltx/.canvasx file",
         file.display()
     );
     let bytes =
@@ -109,8 +114,13 @@ fn unpack_file(file: &Path) -> anyhow::Result<()> {
     // Plan every target; refuse to overwrite anything, including duplicates.
     let mut targets: Vec<(PathBuf, Vec<u8>)> =
         vec![(out_doc.clone(), package.document().clone().into_bytes())];
+    // A canvas names its pictures by where they are in the package.
+    let pictures = match package.kind() {
+        Kind::Canvas => folder.join(MemberName::media_prefix()),
+        Kind::Paper | Kind::Slides | Kind::Template => folder.to_path_buf(),
+    };
     for (pic_name, data) in package.media() {
-        targets.push((folder.join(pic_name), data.clone()));
+        targets.push((pictures.join(pic_name), data.clone()));
     }
     let mut seen: Vec<PathBuf> = Vec::new();
     for (path, _) in &targets {
@@ -122,6 +132,10 @@ fn unpack_file(file: &Path) -> anyhow::Result<()> {
             path.display()
         );
         seen.push(path.clone());
+    }
+    if !package.media().is_empty() {
+        std::fs::create_dir_all(&pictures)
+            .with_context(|| format!("{}: could not make", pictures.display()))?;
     }
     for (path, data) in &targets {
         std::fs::write(path, data)

@@ -39,22 +39,14 @@ os-release (`NAME=LosOS`, `IMAGE_VERSION`), and keeps `ID=nixos`.
   not signed, so the box itself needs Secure Boot off. The handbook's *Secure
   Boot and signed media* page has the steps and the `SHA256SUMS.sig` check.
   `nix/tests/secure-boot.nix` tests this.
-- **UEFI or BIOS, both work.** On the installer ISO, a menu on the boot screen
-  lets you choose BIOS, UEFI, or autodetect (the firmware that booted the ISO)
-  by pressing 1, 2 or 3. Both boot with GRUB: UEFI from the ESP, legacy BIOS
-  from a 1 MiB BIOS boot partition on the first disk. With no answer within 30
-  seconds the menu takes autodetect, so an unattended boot still installs.
-  `losos-install --bios` and `--uefi` select a mode without showing the menu.
-  UEFI, from the menu or `--uefi`, needs the stick itself booted in UEFI mode,
-  because GRUB's install writes the firmware's boot entry. From a BIOS-booted
-  stick the installer refuses it before writing to any disk. BIOS is mainly for
-  testing in a VM. The menu is part of the installer ISO only. The installed
-  appliance never shows it.
-- **Choose how the disk opens, or let it choose.** On a machine with a TPM
-  chip a second menu follows: Automatic, the TPM chip alone, a key on
-  the boot partition, and on a stick made for an edge, the chip and the edge. Press the number. With no answer within
-  30 seconds it takes Automatic. [TPM and the disk key](../reference/tpm.md#choosing-at-install)
-  explains each choice.
+- **UEFI or BIOS, both work.** The installer takes the firmware that
+  booted the ISO and asks nothing. Both boot with GRUB: UEFI from the ESP,
+  legacy BIOS from a 1 MiB BIOS boot partition on the first disk.
+  `losos.installer.firmware` fixes the mode when a medium is built, and
+  `losos-install --bios` and `--uefi` outrank it. UEFI needs the stick itself
+  booted in UEFI mode, because GRUB's install writes the firmware's boot
+  entry. From a BIOS-booted stick the installer refuses it before writing to
+  any disk. BIOS is mainly for testing in a VM.
 - **Connect the network.** The installer clones the flake at run time.
   Without a network the screen says it is waiting for one, and the install
   goes on by itself once a cable is in. For Wi-Fi, press Alt+F2 for a root
@@ -62,16 +54,23 @@ os-release (`NAME=LosOS`, `IMAGE_VERSION`), and keeps `ID=nixos`.
 
 ## What the installer does
 
-After these two choices, the installer runs unattended. It finds every fixed
+The installer starts by itself and runs unattended. It first counts down 10
+seconds and names the disks it is about to erase. Any key cancels the install
+before anything is written, and the next key restarts the machine. A PC
+installed over the network has no countdown: its disks were empty, or an
+administrator accepted the erase. The installer finds every fixed
 disk, puts them in one LVM volume group, encrypts it with LUKS, formats
-`/persist` as ext4, and installs.
+`/persist` as ext4, and installs. It also decides by itself how the disk opens
+when the box starts. [TPM and the disk key](../reference/tpm.md#choosing-at-install)
+says how.
 
 The boot screen lists the steps under the salmon and marks the one that is
 running. At the end it says LosOS is installed and restarts the machine on a
 key press, once the stick is out. If the install stops, the screen says why,
 and a key press closes the boot screen and shows the installer's full output
 with a root shell under it. On a machine where the boot screen finds no display
-early, the installer prints the same on tty1 as text.
+early, the installer prints the same on tty1 as text, and Enter
+cancels the countdown.
 
 - On a machine with a TPM 2.0 chip, the installer seals the disk key to the
   chip right after formatting (`systemd-cryptenroll`). Most mini-PCs have one

@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 # Attach assets to a tag's release, without touching its publish state.
-# desktop-release.yml's and mobile-release.yml's jobs use this: ci.yml owns
-# a release's life (the github-release action drafts it, attaches the
-# installer ISO, then publishes it immutably when the repository has that
-# setting on). An immutable release rejects asset edits after the publish,
-# so a build that finishes first lands in the draft. A release published
-# without immutability (by hand, from the release page) still takes new
-# assets, so the builds attach to it as well. This script waits for the
-# release to exist, folds its section into the release notes between its
-# own marker comments (the same merge pattern the action's merge_body
-# carries), then uploads.
+# desktop-release.yml, mobile-release.yml, cli-release.yml and appimage.yml
+# use this. The Release workflow makes the draft, ci.yml puts the installer
+# on it, and publish-release.yml publishes it once every file is there. A
+# release published before v1.0.0 without immutability still takes files,
+# an immutable one takes none. This script waits for the release to exist,
+# folds its section into the release notes between its own marker comments
+# (the same merge pattern the github-release action's merge_body carries),
+# then uploads.
 #
 # Usage: attach-release-asset.sh <section-id> <file> [<file> ...]
 #   RELEASE_BODY  the markdown notes section to fold in (required); each
@@ -64,11 +62,10 @@ api() {
   cat /tmp/api.out
 }
 
-# The release lane's ISO build takes hours; the app builds are usually
-# done first. Wait (4-hour budget: 720 x 20s) for the tag's release to
-# appear, as a draft or published. Only an immutable release is a hard
-# error: its assets are write-once and nothing can be attached afterwards.
-# The draft lives only while ci.yml uploads the ISO, so look every 20 s.
+# The Release workflow makes the draft before the tag. For a tag pushed by
+# hand ci.yml makes it hours later, once the ISO is built, so wait for it
+# (720 x 20 s, four hours). Only an immutable release is a hard error: its
+# assets are write-once and nothing can be attached afterwards.
 found=""
 for attempt in $(seq 1 720); do
   CODE=404
@@ -77,7 +74,7 @@ for attempt in $(seq 1 720); do
     if jq -e '(.draft == true) or (.immutable != true)' /tmp/rel.json >/dev/null; then
       found=yes; break
     fi
-    echo "::error::${TAG} is published as immutable. Its assets are write-once; the app builds attach to it only while ci.yml has it as a draft. Re-run this workflow on a not-yet-published tag, or make a new release."
+    echo "::error::${TAG} is published as immutable. Its assets are write-once: fix this in a new version."
     exit 1
   fi
   # A draft is invisible to the by-tag lookup; walk the list for it (the
@@ -129,6 +126,10 @@ drop_existing() {
   api DELETE "$API/releases/assets/$aid" >/dev/null || true
   echo "replaced the existing $want (asset $aid)"
 }
+
+# Every old file goes before the first new one, so the old checksum never
+# stands beside a new file.
+for f in "$@"; do drop_existing "$(basename "$f")"; done
 
 for f in "$@"; do
   test -f "$f" || { echo "::error::asset not found: $f" >&2; exit 1; }

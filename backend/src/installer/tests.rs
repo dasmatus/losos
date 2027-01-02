@@ -1,6 +1,8 @@
 use super::*;
 use losos_install_core::{ClevisPolicy, Mountpoints, Removable};
 
+mod carried;
+mod drives;
 mod edge_pin;
 mod finding;
 mod keyfile;
@@ -28,11 +30,11 @@ fn opts() -> Options {
         gpg_keys: Vec::new(),
         report_client_id: None,
         provision_stage: None,
-        mirror: None,
-        box_name: None,
+        mesh_keys: Vec::new(),
         edgeless: false,
         official_edge: None,
         host_name: String::new(),
+        carried: None,
     }
 }
 

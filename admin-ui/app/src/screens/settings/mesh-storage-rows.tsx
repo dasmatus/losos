@@ -21,6 +21,7 @@ export function BoxRow({ box, here }: { box: StorageBox; here: boolean }) {
           <span className="inline-flex flex-wrap items-center gap-2">
             {box.name}
             {here && <Badge>{t("meshStorage.thisBox")}</Badge>}
+            {box.pooled && <Badge>{t("hive.pooled")}</Badge>}
           </span>
         }
         detail={box.on ? t(box.shares ? "meshStorage.box.sizes" : "meshStorage.box.keeps", sizes) : undefined}

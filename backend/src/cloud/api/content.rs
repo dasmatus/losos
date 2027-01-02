@@ -1,9 +1,11 @@
 //! A file's content up and down, and its earlier versions.
 
 use super::packing::Packing;
+use super::pictures::Pictures;
 use super::{json_body, locked, ok, param, path_param, store_error, Call};
 use crate::cloud::dav::{receive, serve_file, Served};
 use crate::cloud::store::{Commit, StoreError};
+use crate::office::archive::is_packed;
 use actix_web::{web, HttpResponse};
 use losos_cloud_core::api::VersionRef;
 use serde_json::json;
@@ -38,7 +40,9 @@ impl Call<'_> {
                     .and_then(|v| v.to_str().ok())
                     .and_then(|v| v.parse().ok());
                 let pack = param(req, "pack").is_some();
-                if pack && expected.is_some_and(Packing::is_too_large) {
+                let kind = Packing::named(&path).map(|(_, kind)| kind).filter(|_| pack);
+                let too_large = |(kind, size)| Packing::is_too_large(kind, size);
+                if kind.zip(expected).is_some_and(too_large) {
                     return Ok(Packing::TooLarge.answer());
                 }
                 let (temp, sha) = match receive(cloud, login, body, expected).await {
@@ -46,7 +50,9 @@ impl Call<'_> {
                     Err(r) => return Ok(*r),
                 };
                 let (temp, sha) = if pack {
-                    match Packing::upload(cloud, login, &path, temp).await {
+                    let from = param(req, "from").unwrap_or_else(|| path.clone());
+                    let pictures = Pictures::new(self.shared(), login.to_owned(), Some(from));
+                    match Packing::upload(cloud, login, &path, temp, pictures).await {
                         Ok(v) => v,
                         Err(r) => return Ok(*r),
                     }
@@ -84,6 +90,9 @@ impl Call<'_> {
                     Ok(_) => return Ok(store_error(&StoreError::Conflict)),
                     Err(e) => return Ok(store_error(&e)),
                 };
+                if param(req, "unpack").is_some() && is_packed(e.name()) {
+                    return Ok(self.unpacked(&e).await);
+                }
                 serve_file(
                     req,
                     &store.disk_path(login, &path),

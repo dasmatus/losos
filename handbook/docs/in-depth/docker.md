@@ -127,6 +127,8 @@ box's. The machine's sockets are opened in the daemon's network namespace, so
 a service on the host network still answers on the box's addresses. A store
 service's machine gets one virtual CPU and at most 512 MiB of memory, and the
 box gives it a page only once the machine uses it.
+The box keeps a file open for each one the machine uses, so the machine's own
+program may have as many open as the daemon's hard limit allows.
 
 A box without `/dev/kvm` (an old processor, or a virtual machine without
 nested virtualisation) runs its containers with runc as before, and so does a
@@ -225,7 +227,9 @@ Swarm on and off together. Which Swarm depends on the network:
 A gateway hands its worker token only to boxes of its own network, at
 `POST /cluster/lan`. The box asks again every minute, so it follows a gateway
 that got a new address or a new Swarm. `losos.edgeGateway.cluster.openJoin`
-turns this on, and the [gateway image](edge-federation.md) has it on.
+turns this on, and the [gateway image](edge-federation.md) has it on. Boxes of
+one gateway also [keep copies of each other's
+volumes](docker-volumes.md#same-gateway), at `POST /cluster/pool`.
 
 A manager decides what runs, so whoever runs a gateway on your network can
 start containers in `docker-mesh` of every box that shares with it. They run

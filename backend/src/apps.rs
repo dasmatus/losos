@@ -8,6 +8,12 @@ pub use losos_apps_core::apps::{
     ShapeCtx,
 };
 
+mod editor;
+mod settings;
+pub use editor::AppEditor;
+pub(crate) use settings::Settings;
+
+use crate::compose::SourceOf;
 use crate::losos::Losos;
 use crate::store::StoreInstalled;
 use serde_json::{json, Value};
@@ -29,19 +35,23 @@ pub(crate) fn cmd_apps<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 }
 
 /// `POST /api/apps/compose`: install an app from a Compose file, or change
-/// one installed that way under the same name. It runs as `notshared`, on
-/// Podman (`crate::compose`); the job checks the file and says what it
-/// refused.
+/// one installed that way under the same name. It runs as `notshared`
+/// (`crate::compose`). A file the box refuses, or one that was changed since
+/// the revision the request names, changes nothing.
 pub(crate) fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyhow::Result<Value> {
     let Some(config) = l.apps_config() else {
-        let why = "This box runs no apps of its own, so it cannot install one.";
-        return Err(Conflict::new(why.into()).into());
+        return Err(Conflict::none_here().into());
     };
     config.check_name(req.release())?;
     let records = l.load_app_records()?;
-    if req.replaces(&records)?.is_some() && l.app_job_active(req.release()) {
+    let old = req.replaces(&records)?;
+    if old.is_some() && l.app_job_active(req.release()) {
         return Err(Conflict::still_changing(req.release()).into());
     }
+    let editor = AppEditor::new(req.release());
+    editor.unchanged(l, req.revision().as_deref())?;
+    editor.check(l, req.source())?;
+    let worked = old.is_some_and(|old| old.phase() == Phase::Running);
     let record = {
         let store = l.load_store()?;
         let held: Vec<u16> = store
@@ -51,7 +61,7 @@ pub(crate) fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyh
             .collect();
         config.installing(req, &records, &held, l.now())?
     };
-    l.save_app_source(req.release(), req.compose(), req.files())?;
+    l.save_source(SourceOf::App(req.release()), req.source(), worked)?;
     l.save_app_record(&record)?;
     l.start_app_job(record.release(), Action::Install)?;
     Ok(record.view())
@@ -62,7 +72,7 @@ pub(crate) fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyh
 pub(crate) fn cmd_app_remove<L: Losos>(l: &mut L, release: &str) -> anyhow::Result<Value> {
     Record::check_release(release)?;
     let Some(config) = l.apps_config() else {
-        return Err(Conflict::new("This box runs no apps of its own.".into()).into());
+        return Err(Conflict::none_here().into());
     };
     config.check_removable(release)?;
     let records = l.load_app_records()?;

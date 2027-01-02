@@ -22,7 +22,7 @@ pub enum ArchiveError {
     BadMimetype,
     #[error("mimetype does not match manifest kind")]
     KindMismatch,
-    #[error("document.mdx is not valid UTF-8")]
+    #[error("the document is not valid UTF-8")]
     NotUtf8,
     #[error("xz: {0}")]
     Xz(String),

@@ -3,7 +3,6 @@
 //! signed as Mastodon reads them (draft-cavage, rsa-sha256).
 
 mod actor;
-mod addresses;
 mod calls;
 mod incoming;
 mod keys;
@@ -13,7 +12,6 @@ mod vocabulary;
 mod webfinger;
 
 pub use actor::Actor;
-pub use addresses::Addresses;
 pub use calls::Call;
 pub use incoming::{Incoming, Reply};
 pub use keys::Keys;

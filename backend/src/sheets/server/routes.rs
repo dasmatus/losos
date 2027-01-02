@@ -1,10 +1,11 @@
 //! The sheets service's routes, in three groups.
 
+use super::writes::Writes;
 use super::{
-    add_field, clear_merge, create_sheet, create_workbook, delete_field, delete_sheet, export,
-    export_csv, export_ods, export_xlsx, import_excel, import_sheets, list_charts, list_sheets,
-    list_workbooks, remove_chart, render_mdx, rows, set_cell, set_chart, set_merge, set_styles,
-    shift_row, update_field, update_sheet,
+    clear_merge, create_sheet, create_workbook, delete_field, delete_sheet, export, export_csv,
+    export_ods, export_xlsx, import_excel, import_sheets, list_charts, list_sheets, list_workbooks,
+    remove_chart, render_mdx, rows, set_chart, set_merge, set_styles, shift_row, update_field,
+    update_sheet,
 };
 use actix_web::web;
 
@@ -44,7 +45,7 @@ impl Routes {
     pub(super) fn sheet(cfg: &mut web::ServiceConfig, prefix: &str) {
         cfg.route(
             &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields"),
-            web::post().to(add_field),
+            web::post().to(Writes::add_field),
         )
         .route(
             &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields/{{field}}"),
@@ -92,7 +93,15 @@ impl Routes {
         )
         .route(
             &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/cells"),
-            web::put().to(set_cell),
+            web::put().to(Writes::set_cell),
+        )
+        .route(
+            &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/cells/many"),
+            web::put().to(Writes::set_cells),
+        )
+        .route(
+            &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/columns"),
+            web::put().to(Writes::ensure_columns),
         );
     }
 

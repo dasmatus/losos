@@ -115,7 +115,7 @@ it, and pushes the real hashes back to the branch as one commit. It runs as `pul
 Dependabot branch gets a token that can push, and for the same reason it
 never takes a fork's branch. With the `LOCKFILE_UPDATE_TOKEN` secret its
 push starts CI on the branch like any other; without it the job starts
-`ci.yml` itself. The weekly `lockfile-updates.yml` runs the same script
+`ci.yml` itself. The daily `lockfile-updates.yml` runs the same script
 before it opens its pull request. Run it by hand from the Actions tab with a
 branch name, and tick `all` to check every lock file.
 
@@ -127,11 +127,41 @@ opens a pull request from a `bot/dependency-hashes-<sha>` branch with the fix
 and closes any older one it made. It never pushes to `main`, which takes
 signed commits only.
 
+`lockfile-updates.yml` refreshes every lock file each day at 04:17 UTC: Nix
+(`flake.lock`), devenv, Cargo, Bun and Foundry (`edge/contracts/foundry.lock`).
+npm packages have to be three days old, as for Dependabot. It writes the next
+minor version into the tree with the refresh (`.github/scripts/next-minor.ts`),
+runs the Git hooks on the result, without the VM tests, and pushes it straight
+to `main` with `[skip ci]`. When a check fails, OpenCode on its free tier changes
+the code that uses the newer libraries, as a commit of its own, and the hooks run
+again. It gets two tries. The web UI's browser check, 85 minutes long, runs only
+once all others pass, so that both tries fit into GitHub's six hours for a job.
+`.github/scripts/refresh-fix.ts` keeps it off the
+workflows, the hooks, the gates and the lock files, and refuses a change that
+drops or skips a test. If the hooks still fail, nothing is pushed that day.
+Started by hand with `push` off, the workflow runs all of this and pushes
+nothing. A new package manager needs its line in that workflow, and a new
+Foundry library its repository in `.github/scripts/foundry-lock.ts`.
+
+`minor-release.yml` releases that version by starting `release.yml`, once a
+week from Monday 00:00 UTC on. The refreshes between two releases share one
+version. While the release of the week is still to come, the refresh is pushed
+without `[skip ci]`, because only a commit that passed CI on `main` is released. It waits until the newest finished CI run on `main` is green as a whole, advisory
+jobs included, and the release before it is complete, with every file, so a
+release that could not go out on Monday follows later in the week. Run it
+by hand from the Actions tab to read what the next release waits for, or
+locally:
+
+```sh
+GITHUB_REPOSITORY=dasmatus/losos bun .github/scripts/minor-release.ts --check
+```
+
 `stale-branches.yml` deletes stale branches every Sunday:
 any branch whose last commit is older than 30 days (the `STALE_BRANCH_DAYS`
 repository variable overrides it), except the default branch, `gh-pages`,
-`release/*`, the release channels `channel/*`, and branches that are the
-head or base of an open pull request.
+`release/*`, the release channels `channel/*`, `app-repos` (the site's app
+downloads), `t3/deploy-edge-gateway-render` (Render deploys the demo edge from
+it), and branches that are the head or base of an open pull request.
 Each deletion applies only while the branch still has the tip the run checked,
 so a branch pushed to during the run is kept. The job summary lists the deleted
 branches, with the
@@ -149,9 +179,8 @@ lists each one. Run it by hand from the Actions tab for a dry run, or untick
 
 ## Release channels
 
-Boxes follow `channel/daily`, `channel/weekly` or `channel/monthly`
-(`losos.updates.channel`), never `main` unless the owner picks "Every
-change". `channels.yml` moves them and `.github/scripts/channels.py` contains
+Boxes follow `channel/weekly` by default. The owner can pick `channel/daily`,
+`channel/monthly` or, as "Every change", `main` (`losos.updates.channel`). `channels.yml` moves them and `.github/scripts/channels.py` contains
 the logic; its header describes this section in more detail, and the handbook's
 Administration page is for the owner.
 
@@ -233,8 +262,7 @@ pull request, it merges the base into each conflicting branch of this
 repository and lets OpenCode resolve the conflicted files on its free
 tier, with no account or key. OpenCode gets the tree only: no token in its
 environment, read and edit tools but no shell or web
-(`.github/scripts/merge-conflicts-opencode.json`, installed as the
-machine's managed config), and no plugins. `bun.lock` and `Cargo.lock` are
+(`.github/actions/opencode`, shared by every workflow that uses OpenCode). `bun.lock` and `Cargo.lock` are
 not given to it: the base's copy is regenerated from the merged manifests
 and `fix-hashes.py` refreshes the Nix hashes. Nothing is pushed unless no
 conflict marker is left, nothing either side added was lost
@@ -243,24 +271,62 @@ conflict marker is left, nothing either side added was lost
 comment names the files OpenCode wrote, for the reviewer. The label
 `no-conflict-bot` makes it skip a pull request.
 
+`opencode-issues.yml` has OpenCode fix issues. Every hour, and after
+`package-freshness.yml`, it takes up to two of these:
+
+- a report this repository's workflows filed: a package behind upstream, or a
+  Nix build that failed on `main` or a tag;
+- an issue a maintainer wrote and labelled `opencode`.
+
+Anyone can open an issue here, so nobody else's issue is read, even with the
+label, and comments never are. OpenCode changes a checkout of `main`, and
+`fix.sh` runs the code rules, `nix/check-flake.ts` and the builds the change
+needs; what fails goes back to OpenCode, three tries in all. Both run as an account of their own on the runner
+(`.github/scripts/opencode/guest.sh`), since a job on `main` may write the
+build cache that `main` reads. That job's token only reads. A second job, which runs none of the changed code, pushes
+`bot/issue-<issue>-<run>` with `LOCKFILE_UPDATE_TOKEN` and opens the pull
+request. It refuses a change to a workflow, a gate, a lock file or the agents'
+instructions, and one that sets up an SSH server
+(`.github/scripts/opencode/patch-guard.ts`). A comment on the
+issue says what came of it, and the issue is not taken again until the report
+names other releases. To have one taken again, run the workflow by hand with
+its number; with `publish` off it only tries.
+
+`opencode-babysit.yml` has another OpenCode look after those pull requests.
+When a check fails that is green on `main`, or a maintainer leaves a review,
+it works on the branch the same way and pushes, five rounds at most. Conflicts
+and branches that fell behind stay with the two bots above. The label
+`no-opencode` keeps both off an issue or a pull request. Neither merges
+anything.
+
 `dependency-hashes.yml` and `channels.yml` start on `pull_request_target`,
 which GitHub blocks on public repositories until the owner allows it in
 the repository's Actions event policy (Settings, Actions, General).
 
 Runs on `main` are never cancelled by a newer push (`concurrency` in
 `ci.yml`), so every merge gets a finished run. Only a pull request's
-superseded runs are cancelled.
+superseded runs are cancelled. The site's deploy (`handbook.yml`) keeps its
+place in the queue the same way: a newer push waits behind it, and only the
+newest waiting push is kept.
 
 ## Releases
 
-Push a `v*` tag, or draft a release with a new `v*` tag in the web UI.
-The version needs no bump first. The boot menus, the boot pictures,
-os-release, the console banners and `losos --version` show
-`nix/version.nix`. Every crate has the same version: each inherits it from
-`[workspace.package]` in the root `Cargo.toml`, `Cargo.lock` repeats it, and
-`tauri.conf.json` gives it to the LosOS app. `nix/check-crates.ts` fails when
-one of them differs or a crate names a version of its own. CI keeps them all
-on the newest tag:
+Run the *Release* workflow. It makes a draft release and the tag, the builds
+put their files on the draft, and `publish-release.yml` publishes it once
+every file is there and matches its checksum. From v1.0.0 on GitHub then locks
+the files and the tag. `.github/RELEASING.md` has the steps.
+
+Every version of LosOS is the one in `nix/version.nix`, and *Release* makes
+no tag that differs from it. The boot menus, the boot pictures, os-release,
+the console banners and `losos --version` show it. Our Nix packages take it
+from `nix/release.nix`, and the `package.json` files name no version;
+`nix/check-versions.ts` fails on one written by hand. Every crate has the
+same version: each inherits it from `[workspace.package]` in the root
+`Cargo.toml`, `Cargo.lock` repeats it, and `tauri.conf.json` gives it to the
+LosOS app. `nix/check-crates.ts` fails when one of them differs or a crate
+names a version of its own. `bun .github/scripts/stamp-version.ts v1.1.0`
+moves all of these files to a new version. A tag made by hand can still be
+ahead of them, so CI catches up:
 
 - `version.yml` opens a pull request that moves these files to the
   newest `v*` tag when a tag is pushed, and again on any push to main that
@@ -290,21 +356,31 @@ on the newest tag:
   fine-grained token for the desktop repository with Contents and Pull
   requests read and write; without it the job puts the file in its
   summary. Release candidates are left out; *Run workflow* takes any tag.
-- `appimage.yml` builds the LosOS app for Linux as one AppImage in an
-  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`),
+- `appimage.yml` builds the LosOS app for Linux as one AppImage in a
+  Debian 12 container (`admin-ui/app/scripts/linux-appimage.sh`), whose
+  WebKitGTK it carries and first tests in full screen
+  (`admin-ui/app/src-tauri/tests/full_screen.rs`), puts
+  the terminal client `.#losos-static` in it for the app to install,
   starts it in bare containers of five distributions
   (`.github/scripts/appimage-smoke.sh`) and, on a tag, attaches it the
   same way as the files below.
 - `desktop-release.yml` and `mobile-release.yml` build the LosOS app for
   Windows, macOS, Android and iOS and attach each file with its
   `.sha256` to the tag's release (`.github/scripts/attach-release-asset.sh`).
-  They wait for the release to exist and attach to it while it is a draft,
-  or after it was published without immutability, as a release published
-  from the web UI is. An immutable release takes no new assets, so they
-  fail on one. *Run workflow* with the tag builds and attaches again.
+  They attach to it while it is a draft, or to a release from before v1.0.0
+  that was published without immutability. An immutable release takes no
+  new assets, so they fail on one. *Run workflow* with the tag builds and
+  attaches again.
 - `cli-release.yml` builds the terminal client (`.#losos-static`) with the
   tag stamped in and attaches it the same way, as
   `losos-linux-x86_64-<tag>` with its `.sha256`.
+- `edge-installer.yml` builds the installer of the edge gateway
+  (`.#losos-edge-iso`, `nix/edge-installer/`), signs its UEFI loader with
+  `SECURE_BOOT_DB_KEY` and attaches it the same way, as
+  `losos-edge-gateway-installer-<tag>.iso` with its `.sha256`. It fails where
+  the key is missing. For an older tag it applies
+  `.github/release-fixes/<tag>/` first. *Run workflow* with `dry_run` only
+  builds.
 
 The release job:
 
@@ -312,11 +388,12 @@ The release job:
    and the demo QCOW2,
 2. signs the ISO's UEFI loader in place with the `SECURE_BOOT_DB_KEY`
    secret (`losos-sign-iso`) and signs `SHA256SUMS` with the same key. If
-   the secret is missing or signing fails, the release still publishes:
+   the secret is missing or signing fails, the job still attaches its files:
    the ISO is the unsigned build, the run carries a warning, and the
-   release notes say *Not signed* and why,
+   release notes say *Not signed* and why. A draft without `SHA256SUMS.sig`
+   is not published; fix the signing and re-run the job,
 3. attaches the ISO, its `.sha256`, `SHA256SUMS`, `SHA256SUMS.sig` and the
-   certificate (`.pem` and `.cer`) to the GitHub release,
+   certificate (`.pem` and `.cer`) to the draft release,
 4. pushes both media to GHCR, since the QCOW2 is over GitHub's 2 GiB asset
    limit.
 
@@ -349,7 +426,8 @@ the `ci` workflow, choose *Run workflow* on `main`, and fill in
 installer ISO, or the tags themselves, separated by spaces (`v0.1.7
 v0.1.8`). Each tag is built from its own tree, the same way a tag push
 builds it, two at a time, and its media are attached to the existing
-release. The release's title and your notes stay as they are. Tags from
+release. An immutable release refuses them. The release's title and your
+notes stay as they are. Tags from
 before the edge gateway image (v0.1.6 and older) cannot build the media
 and are skipped with a notice.
 

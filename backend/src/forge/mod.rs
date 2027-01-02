@@ -34,6 +34,7 @@ pub mod api;
 pub mod auth;
 mod chat_room;
 pub mod code;
+mod commits;
 pub mod db;
 pub mod events;
 pub mod fail;
@@ -50,6 +51,7 @@ pub mod pulls;
 pub mod reviewer;
 pub mod seed;
 pub mod server;
+mod sources;
 pub mod statuses;
 mod store;
 #[cfg(test)]

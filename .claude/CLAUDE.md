@@ -60,11 +60,14 @@ path rule, also read by LosOS Desktop's network machine), `backend/documents-cor
 and profiles, `no_std`), `backend/password-rules-core` (the language of an
 administrator's password rules on Rhai, `no_std`, also built for wasm32) with
 `backend/editor-core` (what a code editor asks of a language), `backend/script-check-core` (the mistakes in a mini-app, with oxc), `backend/code-help-core`
-(help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{admission,agents,edge,
+(help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers), `backend/code-hints-core` (the files and crates a language server is given, `no_std`) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{admission,agents,edge,
 host,market,mcp,mesh,owner,wire}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
-`mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
+`mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/repair-core` (what a repair with OpenCode may send and change, `no_std`), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
-search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
+search, re-exported by `backend/src`; files, HTTP and SQLite stay there),
+`backend/handbook-core` (which parts of the box's handbook belong to a
+question, for Ask AI and LosOS Tag; `handbook/scripts/passages.ts` writes
+the parts, `LOSOS_HANDBOOK_PASSAGES` names their folder) and
 `backend/convert` (number conversions they share), `backend/hivemind`
 and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
 Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps
@@ -134,13 +137,29 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   configuration — `losos.autoprovision.enable` keeps every local-mesh
   box's `modules/overrides.nix` in step through lososd's reconciler over a
   hivemind folder of paired boxes (`backend/src/mesh_folder.rs`, each box
-  writes its own signed copy, `mesh_sign` gates a take), and
-  `nixosConfigurations.netboot` (flake.nix) is the install medium for
-  machines the mesh netboots: its autorun runs `losos-ctl provision`,
-  `losos-ctl install` with the mesh's configuration fetched first.
+  writes its own signed copy, `mesh_sign` gates a take).
+- New PCs (`modules/edge-netboot.nix`, `modules/netboot-offer.nix`,
+  `backend/gateway-core/src/installs/`, `edge/registrar/src/server/manage/installs/`,
+  `backend/src/provision/`): while the switch on the edge's page is on, the
+  registrar broadcasts a DISCOVER (UDP 4793) and each sharing box offers its
+  `nixosConfigurations.netboot` image with its signed settings. dnsmasq on the
+  edge answers PXE beside the network's own DHCP server and sends iPXE
+  (`nix/netboot-loader.nix`); the PC loads a box's image, whose autorun is
+  `losos-ctl provision`. Empty disks install with no press; a PC with anything
+  on a disk waits for Accept, and nothing is written before that.
+  `nix/demo/box-edge-box/netboot.nix` boots it.
 - `flake.nix` builds two systems from one module set: `iso` (options, disko,
   installer) and `install` (everything). `specialArgs.self` lets
   `defaults.nix` wire `losos-ctl` and `losos-admin-ui` in.
+- `nix/edge-installer/` (`.#losos-edge-iso`, released by
+  `edge-installer.yml`): the box's medium carrying a finished edge gateway
+  instead of cloning a box. `losos.installer.carriedSystem` names four
+  toplevels (`{uefi,bios}-{tpm,keyfile}`) and a disk layout per number of
+  drives; `losos-ctl install` picks by what the PC is
+  (`installer-core`'s `Carried`) and points `/dev/losos-install/driveN` at
+  the disks, since the layouts are built ahead. The gateway's root is the
+  encrypted volume itself. `nix/tests/edge-installer.nix` boots the medium
+  offline, then the disk.
 - `modules/options.nix` declares every knob under `options.losos`;
   `defaults.nix` sets them. Modules read `config.losos.X`, never bare
   `config.X`.
@@ -413,7 +432,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `volumes.nix` + `backend/volumes` (`losos-volumes`, its rules in
   `backend/volumes-core`): the Docker volume
   driver `losos` while the box is in a Swarm: a volume in 1 to 5 copies on
-  mutually paired boxes, written by one box at a time. `losos-hivemind`
+  mutually paired boxes, or boxes of one gateway, written by one box at a time. `losos-hivemind`
   (`backend/hivemind-server`, its rules in `backend/hivemind-server-core`) holds
   the copies (files on Turso) and answers for them on `/volume` of its LAN port;
   `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
@@ -422,6 +441,26 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   unit must keep the host's mount namespace: `ProtectSystem`, `PrivateTmp`
   and their like would hide every volume from Docker.
   `nix/tests/swarm-volumes.nix` cuts the power of two boxes in turn.
+- The pool of one gateway (`docker/storage-pool.nix`,
+  `edge/registrar/src/{pool,server/pool}.rs`, `hivemind-server/src/pool.rs`):
+  every minute a box that shares gives its name, port and key to the gateway's
+  `POST /cluster/pool` and gets the other boxes'. Such a box is not paired: it
+  reaches `/volume` alone, never `/link`, and `volumes-core`'s `Guest`
+  (`scope.rs`) files its copies under `pool.<box>.local.` and shows it nothing
+  else. Only volumes with `Record.sealed` go there, and only between boxes
+  whose `About.apart` says they keep to this. Never send an unsealed volume to
+  a pooled box: on an open gateway any device of the LAN can be one.
+- Apps in the pool (`modules/apps/pool.nix`, `pool/*.sh`, `losos.apps.pool`,
+  `backend/volumes/src/sealing.rs`): with three sharing boxes in reach, each
+  app and Store service of `notshared` keeps its folder on a `losos` volume of
+  three copies, mounted over the old path. The app still runs only on its own
+  box. Every volume of an account other than `mesh` is `Record.sealed`:
+  dm-crypt here, keyed from the recovery code, so the peers hold ciphertext.
+  `losos-app-pool home` brings the files back and must succeed before a system
+  without the driver is switched to (`preSwitchChecks`) and before a restore
+  replaces the recovery code: never drop either, or the files cannot be opened
+  again. The box's own backups do not hold them. `nix/tests/app-pool.nix` boots
+  three boxes.
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
@@ -458,6 +497,20 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   of the box or its networks. An import from GitHub (`forge/importing.rs`)
   goes the same way, its code through `losos-repos-code@`.
   `nix/tests/repos-outside.nix` boots both.
+- Hints in Repos' diffs (`modules/mason.nix`, `backend/plugins/mason`,
+  `admin-ui/app/src/{language-servers,repos/hints}/`): language servers that
+  run in the reader's browser, never on the box. The plugin is a port of
+  mason.nvim's registry: it reads the newest release of mason-registry, takes
+  the servers with a browser build (`Server`: TypeScript, basedpyright) from
+  npm, checks both sums, and keeps them with an `index.json` in
+  `/var/lib/losos-mason/servers`, which nginx serves at
+  `/language-servers/kept/`. rust-analyzer has no published browser build, so
+  `nix/rust-analyzer-web` makes one, from nixpkgs' source and a patch. The page
+  puts a server in `<iframe sandbox="allow-scripts">` under a policy with no
+  network, and hands it the package and
+  `GET /repos/api/v1/repos/{owner}/{repo}/sources/{commit}/{language}`
+  (`forge/sources.rs`, which files is `backend/code-hints-core`).
+  `nix/tests/language-servers.nix` boots it with the real servers.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
   a repository's wiki is `<name>.wiki.git` beside it (`names::repo` refuses
   `.wiki` names, adoption skips them). The repository's people read and write it;
@@ -496,6 +549,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `nix/tests/apps-update.nix` updates, breaks and rolls one back. The store's
   services are stacks too, `store-<id>` (`modules/store/`,
   `nix/tests/store-docker.nix`); its MCPs stay Podman quadlets.
+  A Compose file is read, checked and saved through `apps::AppEditor` (an
+  app) or `store::ServiceEditor` (a Store service, administrators only), and
+  the page is `/apps/compose` (`src/apps/compose/`). A service's own file lies
+  in `<store>/sources/<id>/source`; the sync writes the Store's version of it
+  to `held/store-<id>/stores` (`modules/store/service-compose.sh`), and a file
+  it refuses leaves the running one. `nix/tests/store-own-compose.nix` runs it
+  for every listed service with no VM.
 - `chat.nix` + `backend/src/chat.rs` + `admin-ui/app/src/chat/` (LosOS
   Chat, `/chat/`, its own page of the admin UI): Synapse (unit
   `losos-chat`, SQLite) as `notshared` in `/home/notshared/data/chat/synapse`
@@ -702,6 +762,21 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   purpose: the 1.5B model cannot call tools. The prompts are chat turns with
   examples: `backend/ai-core/src/builder/{widget,app}-prompt.md`. No edge,
   no key, no charge.
+- `repair.nix` + `backend/repair-core` + `backend/src/repair/`
+  (`losos.repair.*`, off by default, needs `losos.ai.disable` off too):
+  OpenCode's hosted models find out why an app or a Store service does not
+  start. This is the one AI feature that leaves the box, so what it may do is
+  code, not a prompt: every image is first proven public by asking its
+  registry as a stranger (`probe.rs`; a registry off the list, or no clear
+  answer, is private), names and values are veiled (`veil.rs`), the log is
+  redacted, and an answer is a list of typed changes checked in `guard.rs`.
+  A change that does not help is taken back, also after a restart
+  (`repair-undo.json`). No switch may let a private image through. OpenCode
+  runs in `losos-repair.service`: rootful podman over a read-only root file
+  system from the store with no shell, uid 8010, an nft table that leaves it
+  https to public IPv4 addresses. It is told nothing of the box; lososd hands
+  it a prompt on stdin and reads its output. `nix/tests/repair.nix` boots it
+  against stand-ins for the models and the registries.
 - Your apps (`backend/src/{user_apps,jsx}.rs`, `admin-ui/app/src/apps/`,
   `src/app-frame/`): an app is one React component in JSX that lososd
   parses, checks for names that do not exist and compiles with oxc, then
@@ -729,9 +804,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   losos-project/common's `losos.common.updates`. `nix/tests/invariants.nix`
   pins these at eval time.
 - Release channels (`losos.updates.channel`, `channels.yml`,
-  `.github/scripts/channels.py`): boxes follow `channel/daily` before
-  1.0.0 and `channel/weekly` from then on (`nix/version.nix` decides), or
-  `channel/monthly`. A cut takes the newest main whose `ci` passed with
+  `.github/scripts/channels.py`): boxes follow `channel/weekly`
+  unless the owner picks `channel/daily`, `channel/monthly` or `main`. A cut takes the newest main whose `ci` passed with
   `publish-cache`, as a fast-forward or a merge commit with main's tree; a
   merged PR labelled `hotfix` is cherry-picked onto each channel as
   `hotfix/<channel>/<n>`, CI is dispatched there, and the channel
@@ -739,6 +813,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Each channel commit carries `Channel-Base: <sha> <unix>`, and
   `FollowPlan::decide` holds a box that moved to a slower channel
   until the channel passes it. The installer clones the channel.
+- `lockfile-updates.yml` (daily, 04:17 UTC) refreshes Nix, devenv, Cargo, Bun
+  and Foundry locks, moves the tree to the next minor version
+  (`next-minor.ts`), runs the Git hooks (`refresh-checks.ts`), has OpenCode fix
+  what fails within `refresh-fix.ts`, and pushes to main with `[skip ci]`,
+  which it leaves out while the week's release is still due.
+  `minor-release.yml` releases once a week, from Monday on, when main's CI is
+  green and the last release has every file.
 - `logs.nix` (install and edge) caps every log: the journal at
   `losos.logs.journalMaxUse` and a month, container logs by the
   daemon that writes them, logrotate for lososd's `audit.log`
@@ -898,7 +979,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   to main (rules in `.github/scripts/scrub-message.py`), pushing branches
   with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key and tags with the CI token.
   `stale-branches.yml` deletes, each Sunday, branches with no commit in 30
-  days that no open PR uses as head or base, never `channel/*`.
+  days that no open PR uses as head or base, never `channel/*`, `app-repos` or the branch
+  Render deploys the demo edge from (`KEEP`).
   `failed-runs.yml` deletes, each day, unsuccessful workflow runs whose
   commit is no longer a branch tip or an open PR's head.
   `branch-update.yml` merges `main` (or the branch below, in a stack)
@@ -909,6 +991,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   shell) resolve the conflicted files, regenerates lock files, refuses a
   resolution that loses anything either side added
   (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
+  `opencode-issues.yml` has OpenCode (`.github/actions/opencode`, free models,
+  no shell, no web) fix the issues our own workflows file and the ones a
+  maintainer wrote and labelled `opencode`, and opens `bot/issue-<n>-<run>`;
+  `opencode-babysit.yml` mends those pull requests when a check or a
+  maintainer's review asks. The job that runs a model's code holds no secret,
+  and `.github/scripts/opencode/patch-guard.ts` keeps it out of the workflows
+  and the gates: never join the two jobs or widen who is trusted.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
   a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes a
@@ -1055,11 +1144,20 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     `nix/tree-rules.json`.
 30. A list of old violations is never raised by hand.
     `nix/check-baselines.ts` compares each with main's; a renamed file keeps
-    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29, 31 and this
+    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29, 31, 33 and this
     in one go, and CI's `pins` job blocks a merge on it.
 31. No gray text on a screen (`nix/check-gray.ts`): words are `text-ink`, an
     explanation is a `<Hint>` (`ui::hint` in the no-JS pages), an icon is
     `text-glyph`. `nix/gray-text.json` may only fall.
+32. Every AI feature's system prompt is built with `Writing::with`
+    (`losos_ai_guard`, `losos_ai_core::writing`), the one text that says LosOS
+    draws answers in Slop Sans and asks for wording it does not underline.
+    `nix/check-prompts.ts` fails on a system message without it.
+33. `nix/version.nix` is the one version of LosOS. A Nix package of ours says
+    `version = import ./release.nix;`, a `package.json` names none
+    (`nix/check-versions.ts`), the crates inherit the workspace's
+    (`nix/check-crates.ts`), and `release.yml` makes no tag that differs.
+    Move it with `bun .github/scripts/stamp-version.ts vX.Y.Z`, never by hand.
 
 ## Rationalizations to reject
 
@@ -1377,13 +1475,12 @@ The order is the whole correctness argument and the failure is silent, so it is
 asserted against the *plan* in `grow.rs` and end-to-end in `nix/tests/resize.nix`.
 
 **BIOS and the tty1 banner** (`losos.bios`, `modules/console.nix`): the
-installer ISO's firmware menu writes `losos.bios` into `install-target.nix`:
-BIOS and UEFI can be chosen explicitly, or autodetect uses the absence of
-`/sys/firmware/efi` (also available noninteractively with `--bios`/`--uefi`).
-The menu exists only on the installer ISO, not the installed system, and
-takes autodetect after 30 s unanswered: the medium is meant to install
-unattended, and `nix/tests/iso-boot.py` never types. Under the splash the
-menu is on the panel and answered with 1, 2 or 3. BIOS
+installer writes `losos.bios` into `install-target.nix` and asks nobody:
+`--bios`/`--uefi` decides, then the medium's `losos.installer.firmware`
+(`LOSOS_FIRMWARE` in an impure build), then whether `/sys/firmware/efi`
+exists (`backend/installer-core/src/firmware.rs`). Booting the medium
+therefore erases the disks with no key pressed, after a 10 s countdown any key
+cancels (`backend/src/bin/losos-ctl/countdown.rs`; none over the network). BIOS
 switches `boot.nix` to GRUB and adds an EF02 partition to the first drive in
 `disko.nix`; the ESP stays `/boot` either way. `console.nix` replaces getty on
 tty1 with a banner service showing the LAN IPv4 and `<hostName>.local`.

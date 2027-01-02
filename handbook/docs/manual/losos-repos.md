@@ -27,14 +27,17 @@ A repository's pages are in the sidebar:
 
 - **Code** shows the files of a branch, with the README under them. Pick
   another branch at the top, or open a file to read it with line numbers.
-  Markdown files are shown as text with formatting.
+  Markdown files are shown as text with formatting. HTML and `style`
+  attributes in them work too, and pictures and links are found from the
+  file's own folder. Scripts, forms and `<style>` blocks are left out.
 - **Pull requests** lists the open and the closed ones.
 - **Commits** and **Branches** show the history. **Compare** on a branch
   shows what it has that the default branch has not.
 - **Worktrees** lists the checkouts that push to the repository (see
   below).
 - **Settings** renames the repository, changes its description and who
-  can see it. Only the repository's owner and its admins see it.
+  can see it, and deletes it. Only the repository's owner and its admins see
+  it.
 
 ![LosOS Repos's first page: the repositories, each with a badge for who can see it, and New repository.](../img/git-repos.png)
 
@@ -56,11 +59,28 @@ who opens `/repos/` without signing in sees the public repositories and a
 
 ![A repository's Settings: its name and description, Who can see it set to This box, and the AI review switch.](../img/git-settings.png)
 
-### Import from GitHub
+### Choose who works on it
 
-**Import from GitHub** on the first page copies a repository to the box: the
-code with every branch and tag, the issues, the pull requests, the comments and
-the labels. Numbers, dates and authors stay the same, so `#12` still means
+A repository's **Settings** have a **People** section. Type a part of a name
+under **Add someone**: the field offers everyone with an account on this box,
+and the people of the boxes [paired](../in-depth/hivemind.md#pairing) with it,
+each with the name of their box. Pick one, choose what they may do and press
+**Add**:
+
+- **Read**: open a private repository and clone it.
+- **Write**: push as well, and merge pull requests.
+- **Administer**: change its settings too. Only for people of this box.
+
+The list below the field shows everyone you added. Change what someone may do
+there, or remove them. A chat address of a box that is not paired, such as
+`eva@kitchenbox.local`, can be typed whole. How they then sign in is under
+[People of other boxes](#people-of-other-boxes).
+
+### Import from VCS
+
+**Import from VCS** on the first page copies a repository from GitHub to the box:
+the code with every branch and tag, the issues, the pull requests, the comments
+and the labels. Numbers, dates and authors stay the same, so `#12` still means
 the same issue. The reviews, the line comments and the checks come with the
 pull requests that are open. Assignees, the wiki and releases are not copied,
 and nothing changes on GitHub.
@@ -71,7 +91,20 @@ private repository also needs a
 contents, issues, pull requests and checks. A large public one needs a token
 too, because without one GitHub answers only 60 questions an hour. The box does
 not store the token. A line above the repository says how far the import is. If
-it stops, delete the repository and import it again.
+GitHub does not answer, the box asks again three times, over about three minutes.
+If the import still stops, [delete the repository](#delete-a-repository) and
+import it again.
+
+### Delete a repository
+
+At the end of a repository's **Settings**, press **Delete this repository**, type
+its name and press **Delete**. The code, the pull requests, the issues and the
+wiki are deleted for everyone, and nothing brings them back. If the repository is
+still being imported, the import stops.
+
+Its project in [Issues](issues) goes too, unless you renamed the project, linked
+another repository to it or gave it an issue that belongs to no repository. Copies
+that people cloned stay on their computers.
 
 ## Clone and push
 
@@ -97,6 +130,18 @@ credential helper:
 speedrun clone https://<name>.local/repos/notshared/notes
 speedrun sync push https://<name>.local/repos/notshared/notes
 ```
+
+## Commits
+
+Click a commit to open its page, from **Commits**, from the last commit of a
+branch, or from a pull request. The page shows who made the commit and when,
+its whole message, its parent, and every line it changed.
+
+- **Files at this commit** shows the repository's files as they were then.
+- **Go back to this commit** puts all files of the branch back to how they
+  were at that commit. LosOS Repos adds a new commit for it, so the later
+  commits stay in the history, and you can go back to one of those the same
+  way. Only people who can push see it.
 
 ## Issues
 
@@ -136,7 +181,8 @@ A pull request has three tabs:
 - **Files changed** shows the changes, file by file. The list of files finds
   one by name and takes you to it. **Unified** shows old and new lines under
   each other, **Split** next to each other. A changed picture is shown before
-  and after.
+  and after. **Show hints** names the parameters in calls (see
+  [Hints in changed code](#hints-in-changed-code)).
 
 The author and everyone who can push can change the title, the branch it goes
 into and the description. The menu on a comment changes or deletes your own;
@@ -145,6 +191,32 @@ an administrator of the repository can delete anyone's. A changed comment says
 
 **Assignees** and **Labels** are on the right, with the issues that merging
 closes under them.
+
+### Hints in changed code
+
+Turn on **Show hints** on **Files changed** to see the name of a parameter in
+front of the value a call gives it: `water(litres: 12, minutes: 45)`. The hints
+are in the new lines only, and copying a line leaves them out. The switch is
+there when a pull request, a comparison or a commit changes Rust, TypeScript,
+JavaScript or Python.
+
+The names come from a language server: rust-analyzer for Rust, TypeScript's own
+for TypeScript and JavaScript, basedpyright for Python. It runs in your browser
+and not on the box, so your browser loads the repository's code at that commit
+and needs a few hundred megabytes of memory. A repository with more than 64 MB
+of such code is too large. Rust takes the longest, about ten seconds on a
+laptop for LosOS's own code. The server has no access to your sign-in or to
+the network. Calls to a package that is not in the repository get no names, and
+neither do calls inside a Rust macro such as `vec![…]`.
+
+The box gets a language server the first time somebody turns the hints on. It
+looks up the version in the registry of
+[Mason](https://mason-registry.dev), which editors use too, downloads the
+package from npm, checks it and keeps it. Once a day it looks for a newer
+version. rust-analyzer comes with LosOS. Most of Mason's language servers are
+programs for Linux, macOS and Windows, which a browser cannot run, so these
+three are the ones the box installs. A visitor who has not signed in sees
+hints only from servers the box already has.
 
 ### Review
 

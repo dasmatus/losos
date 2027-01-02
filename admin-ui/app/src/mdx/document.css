@@ -115,12 +115,10 @@
   padding-left: 1em;
 }
 
-/* A slide outside a deck: a frame with the slide's own proportions. */
+/* A slide outside a deck: a block with the slide's own proportions. */
 :where(.mdx-document, .note-body) .mdx-slide {
   aspect-ratio: 16 / 9;
   padding: 1.5em 2em;
-  border: 1px solid var(--hair);
-  border-radius: 8px;
   background: var(--surface);
   margin: 0 0 1em;
   overflow: hidden;

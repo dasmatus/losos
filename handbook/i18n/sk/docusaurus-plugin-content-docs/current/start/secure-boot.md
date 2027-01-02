@@ -30,7 +30,7 @@ aby táto jedna kontrola pokryla celý štart:
 
 ![USB kľúč, ktorého obraz systému bol po podpísaní zmenený: zavádzač ho odmietne hláškou THE MEDIUM HAS BEEN ALTERED a vypíše očakávaný a nájdený hash.](@site/docs/img/secure-boot-refused-tampered.png)
 
-Inštalátor potom pri svojom menu firmvéru oznámi, čo sa stalo:
+Inštalátor potom nad svojimi krokmi oznámi, čo sa stalo:
 
 ```
 Secure Boot: enabled. The firmware verified this medium's signature.
@@ -40,8 +40,6 @@ alebo `Secure Boot: disabled ...`, keď firmvér nič nekontroloval, alebo
 `Secure Boot: not available (legacy BIOS boot)`. Secure Boot je funkcia UEFI.
 USB kľúč naštartovaný v režime BIOS neoveruje nič, rovnako ako pri
 akomkoľvek inom štarte cez BIOS.
-
-![Prvá obrazovka inštalátora na podpísanom USB kľúči: Secure Boot je zapnutý, firmvér overil podpis tohto média.](@site/docs/img/installer-menu.png)
 
 :::warning[Nainštalované zariadenie potrebuje Secure Boot vypnutý]
 Čo pokryté **nie je**, je nainštalovaný systém. Zariadenie štartuje cez

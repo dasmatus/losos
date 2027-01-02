@@ -27,14 +27,16 @@ Stránky repozitára sú v bočnom paneli:
 
 - **Kód** ukazuje súbory vetvy a pod nimi README. Hore vyberiete inú
   vetvu, alebo otvoríte súbor a čítate ho s číslami riadkov. Súbory
-  Markdown sa zobrazia ako formátovaný text.
+  Markdown sa zobrazia ako formátovaný text. Funguje v nich aj HTML
+  a atribúty `style` a obrázky a odkazy sa hľadajú od priečinka súboru.
+  Skripty, formuláre a bloky `<style>` sa vynechajú.
 - **Pull requesty** zobrazujú otvorené a zatvorené.
 - **Commity** a **Vetvy** ukazujú históriu. **Porovnať** pri vetve ukáže,
   čo v nej je a v predvolenej vetve nie.
 - **Pracovné stromy** zobrazujú checkouty, ktoré do repozitára pushujú
   (pozri nižšie).
-- **Nastavenia** premenujú repozitár, zmenia jeho popis a to, kto ho vidí.
-  Vidí ich len vlastník repozitára a jeho správcovia.
+- **Nastavenia** premenujú repozitár, zmenia jeho popis a to, kto ho vidí,
+  a odstránia ho. Vidí ich len vlastník repozitára a jeho správcovia.
 
 ![Prvá stránka LosOS Repos: repozitáre, každý s odznakom, kto ho vidí, a tlačidlo Nový repozitár.](@site/docs/img/git-repos-sk.png)
 
@@ -55,9 +57,25 @@ otvorí `/repos/` bez prihlásenia, uvidí verejné repozitáre a tlačidlo
 
 ![Nastavenia repozitára: názov a popis, Kto ho vidí nastavené na Tento box a prepínač kontroly s AI.](@site/docs/img/git-settings-sk.png)
 
-### Import z GitHubu \{#import-from-github}
+### Kto na ňom pracuje \{#choose-who-works-on-it}
 
-**Importovať z GitHubu** na prvej stránke skopíruje repozitár na box: kód so
+V **Nastaveniach** repozitára je časť **Ľudia**. Do poľa **Pridať niekoho**
+napíšte časť mena: ponúkne každého, kto má účet na tomto boxe, aj ľudí
+z boxov, ktoré sú s ním [spárované](../in-depth/hivemind.md#párovanie),
+s názvom ich boxu. Vyberte človeka, zvoľte, čo môže, a stlačte **Pridať**:
+
+- **Čítať**: otvoriť súkromný repozitár a klonovať ho.
+- **Zapisovať**: aj pushovať a zlučovať pull requesty.
+- **Spravovať**: aj meniť nastavenia. Len pre ľudí z tohto boxu.
+
+Zoznam pod poľom ukazuje všetkých, ktorých ste pridali. Dá sa v ňom zmeniť, čo
+kto môže, alebo človeka odobrať. Adresu v chate z boxu, ktorý nie je spárovaný,
+napríklad `eva@kitchenbox.local`, môžete napísať celú. Ako sa potom taký človek
+prihlási, je v časti [Ľudia z iných boxov](#people-of-other-boxes).
+
+### Import z VCS \{#import-from-vcs}
+
+**Importovať z VCS** na prvej stránke skopíruje repozitár z GitHubu na box: kód so
 všetkými vetvami a tagmi, úlohy, pull requesty, komentáre a štítky. Čísla,
 dátumy a autori zostanú rovnaké, takže `#12` stále znamená tú istú úlohu.
 Review, komentáre k riadkom a kontroly sa prenesú pri otvorených pull
@@ -68,8 +86,22 @@ Zadajte adresu repozitára, napríklad `https://github.com/owner/name`. Súkromn
 repozitár potrebuje aj [token](https://github.com/settings/personal-access-tokens),
 ktorý smie čítať jeho obsah, úlohy, pull requesty a kontroly. Potrebuje ho aj
 veľký verejný repozitár, lebo bez neho GitHub odpovie len na 60 otázok za hodinu.
-Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak sa
-zastaví, odstráňte repozitár a importujte ho znova.
+Box token neukladá. Riadok nad repozitárom hovorí, ako ďaleko import je. Ak
+GitHub neodpovie, box sa spýta ešte trikrát v priebehu asi troch minút. Ak sa
+import aj tak zastaví, [odstráňte repozitár](#delete-a-repository) a importujte
+ho znova.
+
+### Odstránenie repozitára \{#delete-a-repository}
+
+Na konci **Nastavení** repozitára stlačte **Odstrániť tento repozitár**, napíšte
+jeho názov a stlačte **Odstrániť**. Kód, pull requesty, úlohy a wiki sa odstránia
+pre všetkých a nedajú sa obnoviť. Ak sa repozitár ešte importuje, import sa
+zastaví.
+
+Odstráni sa aj jeho projekt v [Úlohách](issues), ak ste ho nepremenovali,
+nepripojili k nemu iný repozitár a nepridali doň úlohu, ktorá nepatrí žiadnemu
+repozitáru.
+Kópie, ktoré si ľudia naklonovali, zostanú v ich počítačoch.
 
 ## Klonovanie a push \{#clone-and-push}
 
@@ -94,6 +126,19 @@ prihlasovacích údajov gitu:
 speedrun clone https://<name>.local/repos/notshared/notes
 speedrun sync push https://<name>.local/repos/notshared/notes
 ```
+
+## Commity \{#commits}
+
+Kliknutím na commit otvoríte jeho stránku: zo zoznamu **Commity**, z
+posledného commitu vetvy alebo z pull requestu. Stránka ukazuje, kto a kedy
+commit vytvoril, celú jeho správu, jeho rodiča a každý riadok, ktorý zmenil.
+
+- **Súbory pri tomto commite** ukážu súbory repozitára v stave, v akom boli
+  vtedy.
+- **Vrátiť sa k tomuto commitu** vráti všetky súbory vetvy do stavu, v akom
+  boli pri tomto commite. LosOS Repos na to pridá nový commit, takže
+  neskoršie commity zostanú v histórii a rovnako sa dá vrátiť aj k nim.
+  Tlačidlo vidia len ľudia, ktorí môžu pushovať.
 
 ## Úlohy \{#issues}
 
@@ -133,6 +178,8 @@ Pull request má tri karty:
 - **Zmenené súbory** ukazujú zmeny, súbor po súbore. V zozname súborov nájdete
   súbor podľa mena a prejdete naň. **Pod sebou** ukáže staré a nové riadky pod
   sebou, **Vedľa seba** vedľa seba. Zmenený obrázok vidíte predtým a potom.
+  **Zobraziť nápovedy** pomenuje parametre vo volaniach (pozri
+  [Nápovedy v zmenenom kóde](#hints-in-changed-code)).
 
 Autor a každý, kto môže pushovať, môžu zmeniť názov, cieľovú vetvu a popis.
 Ponuka pri komentári zmení alebo vymaže ten váš; správca repozitára môže
@@ -140,6 +187,31 @@ vymazať komentár kohokoľvek. Zmenený komentár má pri sebe **upravené**. `
 v texte je odkaz na ten pull request alebo úlohu.
 
 **Pridelené** a **Štítky** sú vpravo a pod nimi úlohy, ktoré zlúčenie zatvorí.
+
+### Nápovedy v zmenenom kóde \{#hints-in-changed-code}
+
+Zapnite **Zobraziť nápovedy** v **Zmenených súboroch** a pred hodnotou vo
+volaní funkcie uvidíte názov parametra: `water(litres: 12, minutes: 45)`.
+Nápovedy sú len v nových riadkoch a pri kopírovaní riadka sa vynechajú.
+Prepínač je tam, keď pull request, porovnanie alebo commit mení Rust,
+TypeScript, JavaScript alebo Python.
+
+Názvy pochádzajú z jazykového servera: pre Rust je to rust-analyzer, pre
+TypeScript a JavaScript server TypeScriptu, pre Python basedpyright. Beží vo
+vašom prehliadači, nie na zariadení. Prehliadač preto načíta kód repozitára pri
+danom commite a potrebuje niekoľko stoviek megabajtov pamäte. Repozitár s viac
+než 64 MB takého kódu je príliš veľký. Najdlhšie trvá Rust, pri kóde LosOS-u
+asi desať sekúnd na notebooku. Server nemá prístup k vášmu prihláseniu ani
+k sieti. Volania balíka, ktorý v repozitári nie je, názvy nedostanú a volania
+vnútri makra v Ruste, napríklad `vec![…]`, tiež nie.
+
+Zariadenie získa jazykový server, keď si niekto prvýkrát zapne nápovedy. Verziu
+nájde v registri [Mason](https://mason-registry.dev), ktorý používajú aj
+editory, balík stiahne z npm, skontroluje ho a uloží. Raz za deň sa pozrie, či
+je novšia verzia. rust-analyzer prichádza s LosOS-om. Väčšina jazykových
+serverov v registri Mason sú programy pre Linux, macOS a Windows, ktoré
+prehliadač nespustí, preto zariadenie inštaluje tieto tri. Neprihlásený
+návštevník vidí nápovedy len zo serverov, ktoré zariadenie už má.
 
 ### Review \{#review}
 

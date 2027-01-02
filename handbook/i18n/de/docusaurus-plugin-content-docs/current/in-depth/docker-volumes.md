@@ -10,7 +10,8 @@ mdx:
 Ein gewöhnliches Docker-Volume bleibt auf der Box, die es angelegt hat.
 Verschiebt der Swarm einen Dienst auf eine andere Box, startet er dort mit
 einem leeren Volume. Der Volume-Treiber `losos` hält ein Volume in mehreren
-Kopien auf Boxen, die über [Hivemind](hivemind.md) gekoppelt sind. So sind
+Kopien auf Boxen, die über [Hivemind](hivemind.md) gekoppelt sind oder [hinter
+demselben Edge-Gateway](#same-gateway) stehen. So sind
 die Daten überall da, wo der Dienst startet. Jede Box im Mesh hat den
 Treiber.
 
@@ -55,6 +56,42 @@ deshalb mehr Kopien (`copies`), als gekoppelte Boxen nicht antworten. Sonst
 nennt Docker diese Boxen: Schalten Sie sie ein, entkoppeln Sie sie oder
 verlangen Sie mehr Kopien.
 
+## Boxen hinter einem Edge-Gateway {#same-gateway}
+
+Boxen, die mit demselben Edge-Gateway teilen, halten Kopien füreinander, und
+niemand muss sie koppeln. Schalten Sie auf jeder Box **Mit den Edge-Gateways
+dieses Netzwerks teilen** ein. Nach etwa zwei Minuten kennen sie einander, und
+die Seite Mesh führt sie als **Gleiches Gateway** auf.
+
+Einer solchen Box wird weniger anvertraut als einer gekoppelten:
+
+- Sie bekommt nur Volumes, die die Box, der sie gehören, vorher verschlüsselt.
+  Ein Volume, das nicht verschlüsselt ist, bleibt auf gekoppelten Boxen.
+- Sie hält die Kopien getrennt von ihren eigenen Volumes, unter dem Namen der
+  Box, der sie gehören. Deren andere Volumes kann sie weder finden noch öffnen.
+- Ein Volume, das auf ihr angelegt wird, ist ihr eigenes, auch wenn eine andere
+  Box den Namen benutzt.
+- Sie nimmt Kopien nur an, solange mindestens ein Zehntel ihrer Platte frei
+  bleibt.
+
+Wählt ein neues Volume seine Boxen, kommen gekoppelte zuerst. Koppeln Sie zwei
+Boxen hinter demselben Gateway, sind sie ab dann gekoppelt, und ein Gateway
+kann das nicht aufheben.
+
+Wer auf der Liste steht, entscheidet das Gateway. Mit
+`losos.edgeGateway.lan.openEnrolment`, im [Gateway-Image](edge-federation.md)
+eingeschaltet, kann jedes Gerät in seinem Netzwerk beitreten und Kopien
+bekommen. Es sieht verschlüsselte Daten, ihre Größe und die Namen der Volumes
+und der Boxen, denen sie gehören. Es kann seine Kopien auch löschen oder nicht
+mehr antworten, wie bei einer kaputten Platte, und ein Gateway, das lügt, kann
+nur solche Boxen aufführen. Machen Sie von Daten, die Sie nicht verlieren
+dürfen, [Backups](../manual/backup-and-erase.md).
+
+Ein Gateway führt bis zu 64 Boxen auf und streicht eine, von der es 30 Tage
+nichts gehört hat. Gateways eines [Clusters](edge-federation.md) tauschen ihre
+Listen nicht aus. Schalten Sie das Teilen aus, verlässt die Box die Liste, und
+die Kopien, die sie hält, bleiben auf ihrer Platte, bis sie wieder teilt.
+
 ## Was passiert, wenn eine Box aus ist
 
 Ein Schreibvorgang, den eine App auf die Platte erzwungen hat (`fsync`),
@@ -87,9 +124,9 @@ warten.
 ## Den Speicher ansehen {#combined-storage}
 
 Die Seite **Speicher** zeigt Administratoren den Abschnitt **Gemeinsamer
-Speicher**, sobald eine Box im Mesh mit einer anderen gekoppelt ist.
-Einzurichten gibt es nichts. Der Abschnitt zählt den Speicher dieser Box und
-ihrer gekoppelten Boxen zusammen, fragt sie alle 15 Sekunden neu und listet
+Speicher**, sobald eine Box im Mesh mit einer anderen gekoppelt ist oder mit
+ihr hinter demselben Gateway steht. Einzurichten gibt es nichts. Der Abschnitt
+zählt den Speicher dieser Box und dieser anderen Boxen zusammen, fragt sie alle 15 Sekunden neu und listet
 auf, was jede Box beiträgt, und jedes Volume mit seinen Kopien. Ein Volume
 mit Kopien auf Boxen, mit denen diese nicht gekoppelt ist, steht nur dann
 dort, wenn auch diese Box eine Kopie hat.
@@ -112,6 +149,35 @@ Administratoren lesen dieselben Zahlen im Feld `hiveStorage` der
 gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen
 gekoppelt ist und ihren Speicher teilt.
 
+## Die Dateien Ihrer Apps {#apps}
+
+Ihre Apps und die Dienste aus dem Store, die unter Ihrem Konto laufen, legen
+ihre Dateien von selbst in solche Volumes. Jede App bekommt ein Volume in drei
+Kopien. Dafür braucht es mindestens drei Boxen, die ihren Speicher teilen und
+alle miteinander gekoppelt oder [hinter demselben Edge-Gateway](#same-gateway)
+sind, und 10 GB Platz für neue Daten. Mit weniger
+Boxen oder weniger Platz bleiben die Dateien auf dieser Box. Die Einstellung
+heißt `losos.apps.pool` und ist standardmäßig an.
+
+- **Eine App, die Sie installieren**, beginnt im gemeinsamen Speicher.
+- **Eine App, die es schon gab**, zieht von selbst dorthin um. Während der
+  ersten Kopie läuft sie weiter, für eine zweite, kurze hält sie an.
+  Funktioniert sie dort nicht, kehrt sie in ihren Ordner zurück und bleibt da
+  bis zu ihrer nächsten Version.
+- **Die App läuft nur auf Ihrer Box.** Die anderen Boxen halten Kopien und
+  starten nichts. Der Ordner der App hat denselben Pfad wie vorher.
+- **Ist eine der drei Boxen aus**, läuft die App weiter. Sind zwei aus, warten
+  ihre Schreibvorgänge, bis eine zurück ist. Kommen zwei nie wieder, lassen
+  sich die Dateien der App nicht mehr öffnen. Die Backups der Box enthalten sie
+  nicht. Exportieren Sie deshalb aus der App, was Sie nicht verlieren dürfen.
+- **Schalten Sie das Teilen aus**, kopiert die Box die Dateien zuerst zurück.
+  Passen sie nicht auf die Box oder sind zwei der drei Boxen aus, bleibt das
+  Teilen an, das Anwenden schlägt fehl und nichts geht verloren.
+- **Eine App, die Sie entfernen**, lässt ihre Dateien im gemeinsamen Speicher,
+  so wie sie sonst ihren Ordner auf der Box lässt.
+
+Höchstens 12 Apps nutzen den gemeinsamen Speicher gleichzeitig.
+
 ## Einen Dienst aktualisieren
 
 Ein Update eines Dienstes mit einem solchen Volume muss die alte Aufgabe
@@ -128,12 +194,19 @@ nachdem sie zurück ist.
 ## Wer es lesen kann
 
 Die Kopien werden über die versiegelten Verbindungen von Hivemind gesendet und
-liegen auf der verschlüsselten Platte jeder Box. Vor den Boxen, die sie
-halten, sind sie nicht versiegelt: Eine gekoppelte Box, die ihren Speicher
-teilt, kann die Volumes lesen, die sie hält, und eine gekoppelte Box kann die
-Blöcke jedes Volumes anfordern. Bei den Dateien der Personen in einem Hive ist
-das anders. Koppeln Sie nur Boxen, deren Besitzern Sie die Daten der Dienste
-anvertrauen.
+liegen auf der verschlüsselten Platte jeder Box. Alles Weitere hängt davon ab,
+wessen Docker das Volume angelegt hat.
+
+- **Die eigenen Dienste des Mesh** können auf jeder der Boxen starten. Ihre
+  Volumes sind deshalb vor den Boxen, die sie halten, nicht versiegelt: Eine
+  gekoppelte Box, die ihren Speicher teilt, kann die lesen, die sie hält, und
+  eine gekoppelte Box kann die Blöcke jedes Volumes anfordern. Koppeln Sie nur
+  Boxen, deren Besitzern Sie die Daten der Dienste anvertrauen.
+- **Alles andere**, auch Ihre Apps, verschlüsselt Ihre Box vor dem Senden. Der
+  Schlüssel entsteht aus dem
+  [Wiederherstellungscode](../reference/credentials.md) der Box. Die anderen
+  Boxen halten also Blöcke, die sie nicht lesen können. Sie sehen, wie groß ein
+  Volume ist und welche Teile sich ändern.
 
 Auf einer Box liegt ein eingehängtes Volume in einem Ordner, den nur der
 Docker seines eigenen Kontos öffnen darf.

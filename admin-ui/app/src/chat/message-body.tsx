@@ -22,7 +22,8 @@ import { saveAttachment, useCloud, useSaved } from "./cloud";
 import { OfficeComment } from "./office-comment";
 import { download } from "./media";
 import { fileNameOf, formatSize, infoOf, sourceOf } from "./media-content";
-import { OFFICE_COMMENT_EVENT } from "./model";
+import { boxNames, OFFICE_COMMENT_EVENT } from "./model";
+import { LockedMessage } from "./keys/locked-message";
 import { MentionChip } from "@/components/mention-chip";
 import { Button } from "@/components/ui/button";
 import { mentionSegments } from "@/lib/mentions";
@@ -31,7 +32,7 @@ import { GifOrText } from "./gifs/message";
 import { Playable } from "./playable";
 import { useMedia } from "./use-media";
 import { KeylineIcon } from "@/lib/icon";
-import { Brain, CloudCheck, CloudUpload, Download, File, Lock, Wrench } from "@keyline-icons/react";
+import { Brain, CloudCheck, CloudUpload, Download, File, Wrench } from "@keyline-icons/react";
 
 export { carriesFile, fileNameOf, infoOf, sourceOf } from "./media-content";
 
@@ -299,14 +300,7 @@ export interface BodyProps {
 export function MessageBody({ client, event, content, me, onOpenImage }: BodyProps) {
   const t = useT();
   if (event.isRedacted()) return <p className="text-[13.5px] text-ink italic">{t("chat.message.deleted")}</p>;
-  if (event.isDecryptionFailure()) {
-    return (
-      <p className="flex items-center gap-1.5 text-[13.5px] text-ink italic">
-        <KeylineIcon icon={Lock} className="size-4" />
-        {t("chat.message.undecryptable")}
-      </p>
-    );
-  }
+  if (event.isDecryptionFailure()) return <LockedMessage />;
   if (event.getType() === EventType.RoomMessageEncrypted || event.isBeingDecrypted()) {
     return <p className="text-[13.5px] text-ink italic">{t("chat.message.decrypting")}</p>;
   }
@@ -340,11 +334,11 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
       case "m.emote":
         return (
           <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap italic">
-            * {event.sender?.name ?? event.getSender()} <RichText text={body} me={me} />
+            * {event.sender?.name ?? event.getSender()} <RichText text={body} me={me} names={boxNames} />
           </p>
         );
       case "m.notice":
-        return <MarkdownText text={body} me={me} className="text-ink" />;
+        return <MarkdownText text={body} me={me} names={boxNames} className="text-ink" />;
       case "m.location": {
         const geo = typeof content["geo_uri"] === "string" ? content["geo_uri"] : "";
         const [lat, lon] = geo.replace(/^geo:/, "").split(/[,;]/);

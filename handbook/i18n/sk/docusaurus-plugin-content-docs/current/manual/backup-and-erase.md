@@ -11,6 +11,9 @@ prenajmete, a dokáže sa úplne vymazať. Obe funkcie môžete použiť spolu:
 zálohujete, vymažete a kód obnovy všetko obnoví, na tom istom zariadení alebo
 na novom.
 
+Ak chcete zariadenie zálohovať, otvorte **Nastavenia → Záloha**, vyplňte
+bucket, ktorý si prenajímate, a stlačte **Zálohovať teraz**.
+
 ## Bucket \{#the-bucket}
 
 **Nastavenia → Záloha** prijme akýkoľvek bucket kompatibilný s S3: Amazon S3

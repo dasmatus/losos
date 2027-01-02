@@ -1,14 +1,14 @@
 import { defineMessages } from "./define";
 
 /* Storage › Combined storage (screens/settings/mesh-storage.tsx):
- * the storage the paired boxes have together, and the volumes on it. */
+ * the storage the boxes have together, and the volumes on it. */
 
 export default defineMessages({
   "meshStorage.title": { en: "Combined storage", sk: "Spoločné úložisko", de: "Gemeinsamer Speicher" },
   "meshStorage.caption": {
-    en: "The storage this box and its paired boxes have together. Services in the mesh keep their data here, in copies on several boxes.",
-    sk: "Úložisko, ktoré má toto zariadenie spolu so spárovanými zariadeniami. Služby v meshi si sem ukladajú dáta v kópiách na viacerých zariadeniach.",
-    de: "Der Speicher, den diese Box zusammen mit ihren gekoppelten Boxen hat. Dienste im Mesh legen ihre Daten hier ab, in Kopien auf mehreren Boxen.",
+    en: "The storage this box has together with its paired boxes and those behind the same edge gateway. Services in the mesh keep their data here, in copies on several boxes.",
+    sk: "Úložisko, ktoré má toto zariadenie spolu so spárovanými zariadeniami a so zariadeniami za rovnakou edge bránou. Služby v meshi si sem ukladajú dáta v kópiách na viacerých zariadeniach.",
+    de: "Der Speicher, den diese Box zusammen mit ihren gekoppelten Boxen und denen hinter demselben Edge-Gateway hat. Dienste im Mesh legen ihre Daten hier ab, in Kopien auf mehreren Boxen.",
   },
   "meshStorage.sizes": { en: "{used} used · {free} free", sk: "{used} obsadené · {free} voľné", de: "{used} belegt · {free} frei" },
   "meshStorage.old": { en: "Not up to date", sk: "Neaktuálne", de: "Nicht aktuell" },
@@ -43,17 +43,17 @@ export default defineMessages({
   "meshStorage.noRoomHint": {
     en: {
       one: "New data needs free space on this box.",
-      other: "New data needs {count} boxes that answer, share their storage, are paired with each other and have space free.",
+      other: "New data needs {count} boxes that answer, share their storage, are paired or behind the same edge gateway, and have space free.",
     },
     sk: {
       one: "Nové dáta potrebujú voľné miesto na tomto zariadení.",
-      few: "Nové dáta potrebujú {count} zariadenia, ktoré odpovedajú, zdieľajú úložisko, sú navzájom spárované a majú voľné miesto.",
-      many: "Nové dáta potrebujú {count} zariadenia, ktoré odpovedajú, zdieľajú úložisko, sú navzájom spárované a majú voľné miesto.",
-      other: "Nové dáta potrebujú {count} zariadení, ktoré odpovedajú, zdieľajú úložisko, sú navzájom spárované a majú voľné miesto.",
+      few: "Nové dáta potrebujú {count} zariadenia, ktoré odpovedajú, zdieľajú úložisko, sú spárované alebo za rovnakou edge bránou a majú voľné miesto.",
+      many: "Nové dáta potrebujú {count} zariadenia, ktoré odpovedajú, zdieľajú úložisko, sú spárované alebo za rovnakou edge bránou a majú voľné miesto.",
+      other: "Nové dáta potrebujú {count} zariadení, ktoré odpovedajú, zdieľajú úložisko, sú spárované alebo za rovnakou edge bránou a majú voľné miesto.",
     },
     de: {
       one: "Neue Daten brauchen freien Platz auf dieser Box.",
-      other: "Neue Daten brauchen {count} Boxen, die antworten, ihren Speicher teilen, miteinander gekoppelt sind und Platz frei haben.",
+      other: "Neue Daten brauchen {count} Boxen, die antworten, ihren Speicher teilen, gekoppelt oder hinter demselben Edge-Gateway sind und Platz frei haben.",
     },
   },
   "meshStorage.thisBox": { en: "This box", sk: "Toto zariadenie", de: "Diese Box" },

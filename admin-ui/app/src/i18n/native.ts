@@ -5,11 +5,6 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "native.connect.title": { en: "Connect to your box", sk: "Pripojte sa k zariadeniu", de: "Mit deiner Box verbinden" },
   "native.enter.title": { en: "Signing in", sk: "Prihlasovanie", de: "Anmeldung" },
-  "native.enter.getting": {
-    en: "Downloading losos, the terminal client…",
-    sk: "Sťahujem losos, terminálového klienta…",
-    de: "Lade losos herunter, den Terminal-Client …",
-  },
   "native.enter.stuck": { en: "losos could not sign in", sk: "losos sa nepodarilo prihlásiť", de: "losos konnte sich nicht anmelden" },
   "native.enter.again": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
   "native.enter.without": { en: "Open without it", sk: "Otvoriť bez neho", de: "Ohne ihn öffnen" },
@@ -25,7 +20,6 @@ export default defineMessages({
   "native.setup.open": { en: "Open LosOS", sk: "Otvoriť LosOS", de: "LosOS öffnen" },
   "native.setup.terminal": { en: "Use the terminal client", sk: "Použiť terminálového klienta", de: "Terminal-Client verwenden" },
   "native.setup.done": { en: "Done", sk: "Hotovo", de: "Fertig" },
-  "native.here.title": { en: "This computer", sk: "Tento počítač", de: "Dieser Computer" },
   "native.here.button": { en: "Set up this computer", sk: "Nastaviť tento počítač", de: "Diesen Computer einrichten" },
   "native.connect.address": { en: "Box address", sk: "Adresa zariadenia", de: "Adresse der Box" },
   "native.connect.asking": { en: "Asking the box…", sk: "Pýtam sa zariadenia…", de: "Frage die Box …" },

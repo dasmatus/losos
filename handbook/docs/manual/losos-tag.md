@@ -73,6 +73,10 @@ the messages that name it with `@`, mention it or reply to it, and it writes
 nothing otherwise. In a room of just you and the assistant it answers
 everything. You can remove it again from the room's settings.
 
+A question about LosOS or the box is [looked up in this
+handbook](./ai.md#questions-about-losos) first, and the last line of the
+answer links the pages.
+
 An assistant reads only the rooms it is a member of. It reads the room's
 last messages before it answers, including what the other assistants there
 said, so you don't have to repeat yourself. Apart from the questions put to

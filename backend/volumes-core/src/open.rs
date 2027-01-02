@@ -15,7 +15,6 @@ use crate::link::Link;
 use crate::message::{Holder, Reply, Request};
 use crate::quorum::{Quorum, Slot};
 use crate::record::Record;
-use crate::state::State;
 use crate::step::Step;
 
 impl<Port: Link> Quorum<Port> {
@@ -43,6 +42,7 @@ impl<Port: Link> Quorum<Port> {
             .dirty(alloc::collections::BTreeMap::new())
             .over(Arc::new(AtomicBool::new(false)))
             .turns(AtomicU64::new(1))
+            .rooted(Step::default())
             .record(record)
             .done();
         if let Err(error) = quorum.take_over().await {
@@ -57,18 +57,18 @@ impl<Port: Link> Quorum<Port> {
         let holder = self.claim().get();
         let me = holder.writer();
         let states = join_all(self.slots().iter().map(|slot| self.look(slot.port()))).await;
-        let there: Vec<&State> = states.iter().flatten().collect();
-        let answered = there.len();
+        let answered = states.iter().flatten().count();
         ensure!(
             answered >= majority,
             "{answered} of {all} copies are in reach, {majority} are needed"
         );
+        let there = self.trust(&states);
         let writers = there.iter().filter_map(|state| state.writer().as_ref());
         if let Some(writer) = writers.into_iter().find(|name| *name != me) {
             bail!("{writer} has it mounted");
         }
-        let newest = there.iter().map(|state| state.epoch()).max();
-        self.claim().raise(newest.unwrap_or_default() + 1);
+        let next = self.newest_epoch(&states, &there).checked_add(1);
+        self.claim().raise(next.context("no epoch is left")?);
 
         let volume = &self.claim().get();
         let promises = self.slots().iter().zip(&states).map(|(slot, state)| async {
@@ -81,15 +81,22 @@ impl<Port: Link> Quorum<Port> {
             given >= majority,
             "{given} of {all} copies gave their promise, {majority} are needed"
         );
-        self.set_version(versions.iter().flatten().max().copied().unwrap_or_default());
+        let decides = |slot: &Slot<Port>| !self.is_rooted() || self.is_home(slot);
+        let slots = self.slots().iter().zip(&versions);
+        let newest = slots
+            .filter(|(slot, _)| decides(slot))
+            .filter_map(|(_, version)| *version);
+        let newest = newest.max();
+        ensure!(newest.is_some(), "this box's own copy gave no promise");
+        self.set_version(newest.unwrap_or_default());
         for (slot, version) in self.slots().iter().zip(versions) {
             slot.in_step().set(version == Some(self.version()));
         }
-        if self.in_step() < majority {
+        if !self.is_enough() {
             self.rejoin_all().await;
         }
         let ready = self.in_step();
-        ensure!(ready >= majority, "{ready} of {all} copies caught up");
+        ensure!(self.is_enough(), "{ready} of {all} copies caught up");
         // An empty commit marks the majority with the new epoch, so no
         // later writer picks up what an earlier one left on a lone copy.
         // Whoever opens it waits for this one, so it does not wait for ever.

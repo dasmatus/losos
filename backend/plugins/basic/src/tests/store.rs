@@ -11,7 +11,7 @@ impl Fake {
         f.set(
             "/api/store/services",
             json!({"items": [
-                {"id": "svc:jellyfin", "kind": "service", "name": "Jellyfin", "summary": "Films", "publisher": "jellyfin", "source": "Docker Hub", "category": "media", "verified": true},
+                {"id": "svc:jellyfin", "kind": "service", "name": "Jellyfin", "summary": "Films", "publisher": "jellyfin", "author": "jellyfin", "authorUrl": "https://github.com/jellyfin", "source": "Docker Hub", "category": "media", "verified": true},
                 {"id": "svc:n8n", "kind": "service", "name": "n8n", "summary": "Flows", "publisher": "n8nio", "source": "Docker Hub", "category": "automation"}
             ], "refreshing": true, "unread": ["dasmatus/dots"], "runAs": ["notshared"]}),
         );

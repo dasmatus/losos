@@ -1,5 +1,6 @@
-import { LinkIndex, isNote, noteName } from "./links";
+import { LinkIndex, bareCanvas, isCanvas, isNote, isPackedCanvas, noteName, packedPicture } from "./links";
 import type { Resolver } from "./markdown";
+import type { Source } from "./source";
 import type { VaultNote, VaultFile, VaultIndex } from "./vault-index";
 export type { ScannedLink, VaultNote, VaultFile, VaultIndex } from "./vault-index";
 
@@ -8,20 +9,7 @@ export type { ScannedLink, VaultNote, VaultFile, VaultIndex } from "./vault-inde
  * the graph. One model serves LosOS Cloud's Notes and a knowledge base's
  * pages; where text and files come from is the `Source`. */
 
-export interface Hit {
-  path: string;
-  line: number;
-  text: string;
-}
-
-/** Where a vault's text and files come from. */
-export interface Source {
-  text(path: string, signal?: AbortSignal): Promise<string>;
-  fileUrl(path: string): string;
-  /** Where a note opens: `sub` is "Heading" or "^block" or "". */
-  href(path: string, sub: string): string;
-  search(q: string, signal?: AbortSignal): Promise<Hit[]>;
-}
+export type { Hit, Source } from "./source";
 
 export type NodeKind = "note" | "canvas" | "tag" | "file" | "missing";
 
@@ -60,7 +48,7 @@ export interface Resolved {
 }
 
 export function displayName(note: Pick<VaultNote, "path" | "title">): string {
-  return noteName(note.path).replace(/\.canvas$/i, "");
+  return bareCanvas(noteName(note.path));
 }
 
 export class Vault {
@@ -132,10 +120,13 @@ export class Vault {
       note: (target) => {
         const n = this.links.note(target, from);
         if (n !== null) return { path: n.path };
-        const canvas = /\.canvas$/i.test(target) ? this.links.file(target, from) : null;
+        const canvas = isCanvas(target) ? this.links.file(target, from) : null;
         return canvas !== null && this.#byPath.has(canvas.path) ? { path: canvas.path } : null;
       },
       file: (target) => {
+        const name = isPackedCanvas(from) ? packedPicture(target) : null;
+        const canvas = this.#byPath.get(from);
+        if (name !== null && canvas !== undefined) return source.fileUrl(from, { id: canvas.id, name });
         const f = this.links.file(target, from);
         return f === null || this.#byPath.has(f.path) ? null : source.fileUrl(f.path);
       },

@@ -1,7 +1,10 @@
 {
   "why": {
+    "bun:@neon/functions": "Its parseTriggerDelivery tells a scheduled call that Neon made from a request anyone sent to the public address.",
+    "bun:@neon/config": "The types of tools/cache-functions/neon.ts, which `neon deploy` reads; it is not part of a deployed function.",
     "cargo:rhai": "The language an administrator writes password rules in is Rhai with a few words of its own, as the owner asked.",
     "cargo:ksni": "The LosOS app's tray icon on Linux over D-Bus. Tauri's own needs libappindicator, which no Flatpak runtime has.",
+    "cargo:toml": "A language server in the browser is told which crates a repository has, which only its Cargo.toml files say. serde_json and the config readers here do not read TOML.",
     "cargo:tauri-plugin-single-instance": "Opening the LosOS app while it runs in the tray shows that one's window, where a second one would sync the same folder.",
     "cargo:math-core": "It draws the formulas of papers through losos-mdx; backend/formula-help-core asks the same version whether a formula can be drawn, so the editor and the page agree.",
     "cargo:actix-http": "LosOS Cloud calls its own routes inside the process, and only this crate builds the request they take.",
@@ -624,12 +627,6 @@
       "dependency": 1
     },
     "cargo:wit-bindgen": {
-      "dependency": 1
-    },
-    "cargo:wit-bindgen-core": {
-      "dependency": 1
-    },
-    "cargo:wit-bindgen-rust": {
       "dependency": 1
     },
     "cargo:wit-component": {

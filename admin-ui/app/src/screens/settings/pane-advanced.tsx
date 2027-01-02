@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/input";
 import type { OptionDoc, OptionEditor, OptionValue, SettingsResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { onPane } from "@/lib/on-pane";
 import {
   nixUnquote,
   featurePaneOwns,
-  ON_PANE,
   OWNED,
   toLiteral,
 } from "@/lib/option-value";
@@ -19,7 +19,7 @@ import { paneHref } from "@/lib/routes";
 import { AdvancedText } from "./advanced-text";
 import { AdvancedToolbar, type AdvancedView } from "./advanced-toolbar";
 import { DangerDialog } from "./danger-dialog";
-import { firstOff } from "./needs";
+import { firstOff, needsText } from "./needs";
 import { ValueEditor } from "./option-editor";
 import { fold, matches } from "./option-search";
 import { paneById } from "./panes";
@@ -47,7 +47,7 @@ import { Info, X } from "@keyline-icons/react";
  *
  * Three kinds of row:
  *   - an option one of the other panes owns (lib/option-value.ts, OWNED
- *     and ON_PANE, plus the Features pane's derived rows) shows its value
+ *     and onPane, plus the Features pane's derived rows) shows its value
  *     and links to that pane, so there is one editor per setting and the
  *     two cannot disagree.
  *   - a read-only option (set by the installer at normal priority, or a
@@ -246,8 +246,8 @@ function OptionRow({
   /* Drawn with its own editor on another pane: shown here with a link. The
    * Features pane's rows are derived from the document (featurePaneOwns),
    * not listed anywhere. */
-  const onPane = ON_PANE[option.name];
-  const elsewhere = onPane !== undefined || featurePaneOwns(option);
+  const otherPane = onPane(option.name);
+  const elsewhere = otherPane !== undefined || featurePaneOwns(option);
   const editable = !option.readOnly && owned === undefined && !elsewhere;
   const off = firstOff(form, option);
   const gated = off !== null;
@@ -279,7 +279,7 @@ function OptionRow({
       </span>
       {off !== null && (
         <span className="mt-1 block text-[12.5px] text-warn" data-testid="option-needs">
-          {t("advanced.needs", { name: off })}
+          {t(needsText(form, off), { name: off })}
         </span>
       )}
       {badges}
@@ -317,11 +317,11 @@ function OptionRow({
           <>
             <RowValue className="text-ink">{describeLiteral(raw ?? defaultRaw, t)}</RowValue>
             <PaneLink
-              pane={onPane ?? "features"}
-              hash={onPane === "apps" ? appFold(option.name) : undefined}
+              pane={otherPane ?? "features"}
+              hash={otherPane === "apps" ? appFold(option.name) : undefined}
               className="text-[12.5px] text-accent underline-offset-4 hover:underline"
             >
-              {t("advanced.owned.changeIn", { pane: t(paneById(onPane ?? "features").labelKey) })}
+              {t("advanced.owned.changeIn", { pane: t(paneById(otherPane ?? "features").labelKey) })}
             </PaneLink>
           </>
         ) : (

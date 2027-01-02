@@ -9,14 +9,16 @@ import { useT } from "@/lib/i18n-react";
 import { AiReviewSetting } from "./ai-review";
 import { git, type Repo } from "./api";
 import { ChatRoomSetting } from "./chat-room";
+import { CollaboratorsSetting } from "./collaborators";
+import { DeleteRepoSetting } from "./delete-repo";
 import { explain, NotFound, RepoHeader, VisibilityField, WithRepo } from "./parts";
 import { gp } from "./paths";
 import { PaneFolds } from "@/screens/settings/folds";
 import { PaneSection } from "@/screens/settings/rows";
 
 /* A repository's own settings, for the people who administer it: its
- * name, its description, who may see it, its room in LosOS Chat, and
- * whether LosOS Reviewer reviews its pull requests. */
+ * name, its description, who may see it and work on it, its room in LosOS Chat,
+ * whether LosOS Reviewer reviews its pull requests, and deleting it. */
 
 export function SettingsView() {
   return <WithRepo>{(repo, reload) => (repo.permissions.admin ? <Settings repo={repo} reload={reload} /> : <NotFound />)}</WithRepo>;
@@ -78,8 +80,10 @@ function Settings({ repo, reload }: { repo: Repo; reload: () => void }) {
             </div>
           </form>
         </PaneSection>
+        <CollaboratorsSetting repo={repo} />
         <ChatRoomSetting repo={repo} reload={reload} />
         <AiReviewSetting owner={repo.owner.login} repo={repo.name} />
+        <DeleteRepoSetting repo={repo} />
       </PaneFolds>
     </div>
   );

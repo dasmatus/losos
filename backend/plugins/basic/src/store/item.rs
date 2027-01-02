@@ -1,7 +1,7 @@
 //! One thing of a catalogue: what it is called, what it does, who it comes
 //! from, and Install or Remove.
 
-use super::Store;
+use super::{catalogue::Column, Store};
 use crate::encode;
 use alloc::{format, vec::Vec};
 use losos_page::html::{el, El, Html};
@@ -12,17 +12,9 @@ use losos_page::ui::{self, Size, Variant};
 use serde_json::Value;
 
 impl Store<'_> {
-    /// A row; `from` is the field its second column shows.
-    pub(super) fn item(&self, item: &Value, from: &str) -> El {
+    /// A row; `from` is what its middle column shows.
+    pub(super) fn item(&self, item: &Value, from: Column) -> El {
         let text = |key: &str| item[key].as_str().unwrap_or_default();
-        let verified = (item["verified"] == true).then(|| {
-            el("span")
-                .class("shrink-0 text-ok")
-                .attr("role", "img")
-                .attr("aria-label", &self.messages().t("store.verified"))
-                .child(ui::icon(icons::CHECKMARK_CIRCLE_02, 14, ""))
-                .render()
-        });
         Table::row()
             .attr("data-testid", "store-item")
             .attr("data-item-id", text("id"))
@@ -31,15 +23,42 @@ impl Store<'_> {
                     .attr("title", text("summary"))
                     .text(text("name")),
             )
-            .child(
-                Table::cell("max-w-52 max-sm:hidden").child(
-                    el("span")
-                        .class("flex min-w-0 items-center gap-1.5")
-                        .child(el("span").class("truncate").text(text(from)))
-                        .child(verified),
-                ),
-            )
+            .child(Table::cell(from.classes()).child(match from {
+                Column::Author => Self::author(item),
+                _ => self.publisher(item, text(from.field())),
+            }))
             .child(Table::actions(self.item_buttons(item)))
+    }
+
+    /// The author, whose name leads to their account on the forge.
+    fn author(item: &Value) -> El {
+        let publisher = item["publisher"].as_str().unwrap_or_default();
+        let name = item["author"].as_str().unwrap_or(publisher);
+        match item["authorUrl"].as_str() {
+            Some(address) if address.starts_with("https://") => el("a")
+                .attr("href", address)
+                .attr("rel", "noreferrer")
+                .class("block w-fit max-w-full truncate text-ink underline underline-offset-2")
+                .attr("data-testid", "store-author")
+                .text(name),
+            _ => el("span").class("block truncate").text(name),
+        }
+    }
+
+    /// The publisher or the repository, and whether the source checked it.
+    fn publisher(&self, item: &Value, name: &str) -> El {
+        let verified = (item["verified"] == true).then(|| {
+            el("span")
+                .class("shrink-0 text-ok")
+                .attr("role", "img")
+                .attr("aria-label", &self.messages().t("store.verified"))
+                .child(ui::icon(icons::CHECKMARK_CIRCLE_02, 14, ""))
+                .render()
+        });
+        el("span")
+            .class("flex min-w-0 items-center gap-1.5")
+            .child(el("span").class("truncate").text(name))
+            .child(verified)
     }
 
     /// Remove once it is there, and Install while there is a place left.

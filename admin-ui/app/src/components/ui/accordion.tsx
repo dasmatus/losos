@@ -128,6 +128,8 @@ function AccordionContent({ className, keepMounted = true, children, ...props }:
       className={cn(
         "h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out",
         "data-starting-style:h-0 data-ending-style:h-0 data-still:transition-none",
+        // A picker's open list may reach past the end of its section.
+        "has-[[role=listbox]:not([hidden])]:overflow-visible",
       )}
       {...props}
     >

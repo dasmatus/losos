@@ -129,7 +129,7 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
     let entry = fake_mcp(&dir);
     let mut registry = Registry::default();
     registry.install("eva", false, entry, &Dns::lookup).unwrap();
-    let tools = unsloth::local_tools_for(&registry);
+    let tools = unsloth::Unsloth::tools_for(&registry);
     let names: Vec<&str> = tools
         .iter()
         .map(|t| t["function"]["name"].as_str().unwrap())
@@ -148,7 +148,7 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
 
     // A disabled entry advertises nothing.
     registry.entries_mut()[0].set_enabled(false);
-    let disabled_tools = unsloth::local_tools_for(&registry);
+    let disabled_tools = unsloth::Unsloth::tools_for(&registry);
     let names: Vec<&str> = disabled_tools
         .iter()
         .map(|t| t["function"]["name"].as_str().unwrap())
@@ -184,7 +184,7 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
     registry
         .install("eva", false, fake_mcp(&dir), &Dns::lookup)
         .unwrap();
-    let tools = unsloth::local_tools_for(&registry);
+    let tools = unsloth::Unsloth::tools_for(&registry);
     let calls: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = calls.clone();
     let mut turn = 0u8;

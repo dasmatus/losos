@@ -92,6 +92,11 @@ Zväzky:
 | samotné `/path` | anonymný zväzok v úložisku Dockeru, vymaže sa s kontajnerom |
 | `type: tmpfs` | pamäť |
 
+Keď úložisko zdieľajú aspoň tri zariadenia, všetky pomenované zväzky aplikácie
+sú [uložené na troch z nich](docker-volumes.md#apps) a v súbore na to netreba
+nič písať. `driver: losos` je povolený a nič nemení. Veľkosť a počet kópií
+vyberá zariadenie.
+
 Zo `secrets:` a `configs:` so súborom `file:`, ktorý aplikácia prináša, sa
 stanú tajomstvá (secrets) a konfigurácie (configs) Swarmu. Služba ich číta na
 `/run/secrets/<name>` a `/<name>`. Tajomstvo je zašifrované vo vlastnom
@@ -103,8 +108,9 @@ Zariadenie odmietne, vetou, ktorá pomenuje službu a kľúč: `privileged`,
 `cap_add`, `devices`, `pid` alebo `ipc`, akýkoľvek `network_mode` okrem
 `host`, `build` (aplikácie sa na zariadení nezostavujú), `extends`,
 `volumes_from`, `sysctls`, cestu mimo aplikácie (`/etc`, `../`), pomenovaný
-zväzok s ovládačom alebo označený ako `external`, port pod 1024 alebo port,
-ktorý si zariadenie necháva, a port, ktorý používa iná aplikácia.
+zväzok s iným ovládačom než `losos` alebo `local`, s `driver_opts` alebo
+označený ako `external`, port pod 1024 alebo port, ktorý si zariadenie
+necháva, a port, ktorý používa iná aplikácia.
 
 Ešte predtým zariadenie prečíta každý kľúč a hodnotu súboru, v akejkoľvek
 hĺbke, a odmietne ten, ktorý pomenúva niečo, čo dáva prístup ku kontajnerovému

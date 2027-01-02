@@ -90,7 +90,11 @@ Um eine Stelle zu kommentieren, markiere sie, drücke in der Leiste darüber **K
 
 Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, Erwähnungen, Kopieren und **KI fragen** auf der Box, deren Antwort die Auswahl ersetzen kann. KI fragen in LosOS Office ist die KI-Funktion, die funktioniert; sie erscheint, sobald der Hauptschalter unter [Einstellungen → KI](./ai.md) aus ist. Rechtsklick auf die Seite bietet dieselben Aktionen sowie Suchen, Seiteneinrichtung und Drucken. **Strg /** öffnet die Tastenkürzel. **Strg Alt 1** bis **Strg Alt 4** erzeugen Überschriften, **Strg 0** Fließtext, **Strg Shift 7** und **Strg Shift 8** Listen, **Strg H** Suchen und Ersetzen, **Strg M** eine neue Folie, **Strg Shift D** ihre Kopie und **F** im Folienbereich startet die Präsentation.
 
-In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** zeigt die aktuelle Folie vollbild, daneben die nächste Folie, eine Uhr und die Sprechernotizen. Mit **N** zeigst du die Notizen.
+In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** füllt den Bildschirm mit der aktuellen Folie und sonst nichts.
+
+Mit einem zweiten Bildschirm kommen die Folien auf den größeren, und die Referentenansicht bleibt auf dem anderen: diese und die nächste Folie, deine Notizen und die Zeit. Beim ersten Mal fragt der Browser, ob LosOS deine Bildschirme sehen darf; wähle **Zulassen**. Klicke in die Referentenansicht, um die Folien aus ihrem Fenster zu wechseln. Auf manchen Linux-Desktops (unter Wayland, zum Beispiel Hyprland) darf ein Browser den Bildschirm nicht wählen. Dort öffnen sich die Folien in einem eigenen Fenster: Schiebe es auf den anderen Bildschirm und klicke es einmal an. In Firefox und Safari öffnest du dieses Fenster beim Präsentieren mit **P**. Die LosOS-App auf einem Computer braucht nichts davon: Sie bringt die Folien von selbst auf den anderen Bildschirm.
+
+Mit einem Bildschirm zeigt **N** die nächste Folie, deine Notizen und die Zeit, und **N** blendet sie wieder aus.
 
 ### Diagramme
 
@@ -266,6 +270,8 @@ die Bilder darin.
   außer diesen Bestandteilen als einfache Dateien mit sicheren Namen enthält
   und die Grenzen einhält (64 MiB gepackt, 160 MiB entpackt, 32 MiB je Bild).
   Alles andere wird ganz abgelehnt.
+
+Diagramme werden genauso gepackt, als `.canvasx`: siehe [Diagrams](../in-depth/diagrams#files).
 
 Die einfachen Formate funktionieren weiter; nichts wird umgewandelt, solange
 Sie es nicht verlangen.

@@ -2,16 +2,18 @@
  * and sidebar: one card holding the top bar, the layers panel on the left,
  * the canvas with its floating tool bar, and the properties panel on the
  * right, as in Figma, over a canvas that works like Obsidian's. Boot runs
- * once per page: the core, LosOS Cloud, ordering, the machines, the
- * diagram from last time, and a `?file=` or `?share=&fileId=` address. */
+ * once per page: the core, LosOS Cloud, ordering, the machines and the
+ * diagram from last time. Each visit then opens what its own address names,
+ * `?file=` or `?share=&fileId=`. */
 
 import * as React from "react";
+import { useLocation } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
+import { useKept } from "@/kept/use-kept";
 import "./styles/canvas.css";
 import "./styles/cards.css";
 import "./styles/markdown.css";
@@ -22,11 +24,14 @@ import { watchMachines } from "./canvas/machines";
 import { Core } from "./core";
 import { readLast } from "./files";
 import { Ops, ops, setOps } from "./ops";
+import { showAddress } from "./ops/address";
 import { readOrdering } from "./order";
+import { useFixedPageSize } from "./page-size";
 import { Layers } from "./panels/layers";
 import { Properties } from "./panels/properties";
 import { ToolBar } from "./panels/tools";
 import { TopBar } from "./panels/top-bar";
+import { UnopenedFile } from "./panels/unopened";
 import { Stage } from "./stage/stage";
 import { DiagramStore, setStore, useDiagram } from "./store";
 
@@ -41,12 +46,6 @@ async function bootOnce(): Promise<void> {
   watchMachines(s);
   const last = readLast();
   if (last) ops().files.load(last, "");
-  const q = new URLSearchParams(window.location.search);
-  const share = q.get("share");
-  const id = Number(q.get("fileId"));
-  const file = q.get("file");
-  if (share && Number.isSafeInteger(id) && cloud) await ops().room.openShared(share, id);
-  else if (file && cloud) await ops().files.openCloud(file);
   window.setInterval(() => ops().files.keepLast(), 2000);
   window.addEventListener("pagehide", () => ops().files.keepLast());
 }
@@ -63,15 +62,32 @@ class Boot {
     );
     return Boot.#started;
   }
+
+  /** The core, then the file the address names. */
+  static async visit(key: string, search: string): Promise<string | null> {
+    const failed = await Boot.start();
+    if (failed === null) await ops().address.follow(key, search);
+    return failed;
+  }
 }
 
-/** Start the core before the screen that needs it is opened. */
+/** Start the core before the screen that needs it is opened. A pointer only
+ *  rests on a link here, so the file behind it is not opened yet. */
 export function readAhead(): void {
-  keepAhead("diagrams core", () => Boot.start());
+  void Boot.start();
 }
 
 function Workbench() {
   const s = useDiagram();
+  const path = s.cloudFile?.path;
+  const shared = Boolean(s.live?.from);
+  const unopened = s.unopened !== null;
+  // The address names what is on the canvas, so a reload or a step back does
+  // not open a file the person has left.
+  React.useEffect(() => {
+    if (!unopened && !shared) showAddress(path);
+  }, [path, shared, unopened]);
+  if (s.unopened !== null) return <UnopenedFile {...s.unopened} />;
   return (
     <>
       <TopBar />
@@ -99,8 +115,10 @@ function Workbench() {
 
 /** /diagrams in the admin UI (App.tsx). */
 export default function DiagramsScreen() {
-  const { value: failed } = useKept("diagrams core", () => Boot.start());
+  const { key, search } = useLocation();
+  const { value: failed } = useKept(`diagrams visit ${key}`, () => Boot.visit(key, search));
   const tr = useT();
+  useFixedPageSize();
   React.useEffect(() => {
     const before = document.title;
     document.title = "LosOS Diagrams";

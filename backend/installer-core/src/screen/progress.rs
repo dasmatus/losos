@@ -1,6 +1,6 @@
 //! The panel while the install runs.
 
-use super::{Row, Step};
+use super::{Product, Row, Step};
 use alloc::string::String;
 use alloc::vec::Vec;
 use alloc::{format, vec};
@@ -10,10 +10,13 @@ use core::cmp::Ordering;
 #[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
 #[fields(get(steps, current), set(current, network_wait), edit(activity), build)]
 pub struct Progress {
+    product: Product,
     steps: Vec<Step>,
     current: usize,
     drives: Vec<String>,
     tpm: bool,
+    /// What the firmware did about Secure Boot, in one line.
+    secure_boot: &'static str,
     /// Seconds spent waiting for the network so far, while waiting.
     network_wait: Option<u64>,
     /// Short, truthful sub-activity inside the current step.
@@ -26,8 +29,9 @@ impl Progress {
     #[must_use]
     pub fn rows(&self, watch_url: Option<&str>) -> Vec<Row> {
         let mut rows = vec![
-            Row::Head("Installing LosOS".into()),
+            Row::Head(self.product.installing().into()),
             Row::Muted(format!("Onto {}", self.drives.join(", "))),
+            Row::Muted(self.secure_boot.into()),
             Row::Gap,
         ];
         for (index, step) in self.steps.iter().enumerate() {

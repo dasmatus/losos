@@ -39,10 +39,10 @@
     "em-dash": 9
   },
   "modules/installer.nix": {
-    "em-dash": 4
+    "em-dash": 1
   },
   "modules/options.nix": {
-    "em-dash": 23
+    "em-dash": 22
   },
   "modules/overrides.nix": {
     "em-dash": 3
@@ -55,9 +55,6 @@
   },
   "modules/recovery.nix": {
     "em-dash": 9
-  },
-  "modules/secure-boot.nix": {
-    "em-dash": 4
   },
   "modules/services.nix": {
     "em-dash": 1

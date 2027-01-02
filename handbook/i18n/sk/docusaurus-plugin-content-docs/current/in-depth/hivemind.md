@@ -87,7 +87,15 @@ svojimi kľúčmi, ECDSA P-521 a ML-DSA-87 spolu, a box, ktorý sa pripája, po�
 kľúč urobený len pre toto spojenie, P-521 a ML-KEM-1024 spolu. Každý rámec po
 handshaku je zapečatený AES-256-GCM kľúčmi z tejto výmeny, jedným pre každý
 smer, a očíslovaný, takže box uprostred rámec neprečíta ani ho nezopakuje,
-neprehodí či nevráti. Nespárovaný box je odmietnutý pri handshaku.
+neprehodí či nevráti. Nespárovaný box je odmietnutý pri handshaku, okrem boxu
+[za rovnakou edge bránou](docker-volumes.md#same-gateway), ktorý brána uvedie
+aj s jeho kľúčom. Ten sa tu dostane k šifrovaným kópiám zväzkov a k ničomu
+inému.
+
+Box, ktorého ľudia používajú LosOS Chat, povie spárovaným boxom aj to, kto na
+ňom je: prihlasovacie meno každého človeka a meno, ktoré si zvolil. Opakuje to
+každú polminútu a nič sa neukladá na disk. LosOS Repos týchto ľudí ponúka, keď
+niekto [zdieľa repozitár](../manual/losos-repos.md#choose-who-works-on-it).
 
 ## Kandidáti
 

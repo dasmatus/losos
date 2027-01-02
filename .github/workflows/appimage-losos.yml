@@ -1,0 +1,47 @@
+name: "AppImage: losos"
+
+# The terminal client that appimage.yml puts in the LosOS app's AppImage for
+# the app to install: the same static build a release carries
+# (cli-release.yml), as the artifact losos-app-cli.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag to build. Empty builds the caller's own tree."
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: "build losos-static"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      - uses: actions/checkout@v7
+        with:
+          path: .ci
+          sparse-checkout: |
+            .github/actions
+            .github/scripts
+      - uses: ./.github/actions/setup-nix
+      - uses: ./.ci/.github/actions/stamp-release
+        with:
+          tag: ${{ inputs.tag }}
+      - name: build losos-static
+        run: |
+          set -euo pipefail
+          nix build .#losos-static -o result-tui -L
+          mkdir -p losos
+          install -m 755 result-tui/bin/losos losos/losos
+      - uses: actions/upload-artifact@v7
+        with:
+          name: losos-app-cli
+          path: losos
+          if-no-files-found: error
+          retention-days: 7

@@ -32,7 +32,7 @@ const { check, finish } = runner();
 
 const DOC: {
   version: number;
-  options: { name: string; hidden?: boolean; readOnly?: boolean; editor: { kind: string } }[];
+  options: { name: string; default?: unknown; hidden?: boolean; readOnly?: boolean; editor: { kind: string } }[];
   excluded: Record<string, unknown>;
 } = await Bun.file(Bun.env.LOSOS_OPTIONS_JSON ?? 'tests/fixtures/options.json').json();
 
@@ -60,7 +60,7 @@ const OWNED: Record<string, string> = {
  * box-wide settings on the Apps pane, the memory this box lends to AI
  * models on the Market pane, the Windows share and the Tor and I2P
  * addresses on the Network pane and the release channel on the History
- * pane (lib/option-value.ts, ON_PANE). The Advanced row shows the value and
+ * pane (lib/on-pane.ts). The Advanced row shows the value and
  * links there, to the app's fold on the Apps pane. */
 const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
   DOC.options.flatMap((option) =>
@@ -80,7 +80,7 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
                 option.name === 'builder.enable' ||
                 option.name === 'tag.enable' ||
                 option.name === 'calls.agent.enable' ||
-                option.name === 'cloud.photos.faces'
+                /^(cloud\.photos\.faces|repair\.(enable|automatic))$/.test(option.name)
               ? [[option.name, 'ai']]
               : [],
   ),
@@ -520,19 +520,19 @@ await check('History says when the box kept an edit instead of updating, and whe
 await check('History picks the release channel, Apply writes its line, and a slower channel says it waits', async () => {
   const { page, applies, errors } = await open({ path: '/settings/history' });
   const picker = main(page).getByLabel('Release channel', { exact: true });
-  assert.equal(await picker.inputValue(), 'daily');
-  // Back to the default is no line at all.
+  const usual = String(DOC.options.find((option) => option.name === 'updates.channel')!.default);
+  assert.equal(await picker.inputValue(), usual);
   await picker.selectOption('monthly');
   await applyButton(page).waitFor();
-  await picker.selectOption('daily');
+  await picker.selectOption(usual);
   assert.equal(await applyButton(page).count(), 0, 'the default left a change');
-  await picker.selectOption('weekly');
-  await main(page).getByText('A new version each Monday. Hotfixes still arrive the same day.').waitFor();
+  await picker.selectOption('monthly');
+  await main(page).getByText('A new version on the 1st of each month. Hotfixes still arrive the same day.').waitFor();
   await applyButton(page).click();
   await page.waitForTimeout(200);
   assert.equal(applies.length, 1);
   const lines = nixLines(applies[0]!);
-  assert.ok(lines.includes('  losos.updates.channel = "weekly";'), lines.join('\n'));
+  assert.ok(lines.includes('  losos.updates.channel = "monthly";'), lines.join('\n'));
   assert.deepEqual(errors, []);
   await page.close();
 

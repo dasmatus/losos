@@ -171,7 +171,9 @@ the toolbar.
 - **Cards and arrows in Diagrams**: **Ask AI** when the cards have text, a
   colour, editing the text of one card, an arrow between two cards,
   grouping, duplicating and deleting. Each one does the same as the
-  canvas's own keys and panels, so one undo takes it back.
+  canvas's own keys and panels, so one undo takes it back. Ask AI reads the
+  text of the cards, the names of the groups, what stands in a picked group
+  and the arrows between the cards.
 
 With Mail or Chat on the box, the bar over text also sends the words by
 mail or in a chat. **Ask AI** shows only while the box's AI is turned on

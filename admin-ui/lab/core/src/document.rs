@@ -4,7 +4,7 @@
 use crate::diagram::{Diagram, Text};
 use crate::fail::Fail;
 use crate::file::Parsed;
-use crate::model::Canvas;
+use crate::model::{Canvas, Unread};
 use crate::style::Limit;
 use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
@@ -25,17 +25,23 @@ impl Diagram {
         let mut doc = Parsed::from_text(text)?;
         self.start_new();
         self.set_name(Text::cut(
-            label.trim_end_matches(".canvas"),
+            label
+                .trim_end_matches(".canvasx")
+                .trim_end_matches(".canvas"),
             Limit::NameChars.get(),
         ));
         self.adopt_name(doc.extra_mut());
         let placed = self.read_fragment(&doc, false, (0.0, 0.0));
+        let unread = Unread::of(&doc, self.canvas());
+        self.canvas_mut().set_unread(unread.into());
         self.canvas_mut().set_extra(doc.into_extra().into());
         Ok(json!({ "name": self.name(), "skipped": placed.skipped() }))
     }
 
-    /// The whole diagram as a JSON Canvas document.
+    /// The whole diagram as a JSON Canvas document, with what a file held
+    /// that is not drawn.
     pub(crate) fn document(&self) -> Value {
+        let unread = self.canvas().unread();
         let mut m = Map::clone(self.canvas().extra());
         m.insert(
             "nodes".into(),
@@ -43,6 +49,7 @@ impl Diagram {
                 .nodes()
                 .iter()
                 .map(|node| node.json())
+                .chain(unread.nodes().iter().cloned())
                 .collect(),
         );
         m.insert(
@@ -51,6 +58,7 @@ impl Diagram {
                 .edges()
                 .iter()
                 .map(|edge| edge.json())
+                .chain(unread.edges().iter().cloned())
                 .collect(),
         );
         if !self.name().is_empty() {
@@ -84,7 +92,7 @@ impl Diagram {
             })
             .collect();
         let text = serde_json::to_string_pretty(&self.document()).unwrap_or_default() + "\n";
-        json!({ "name": self.name(), "filename": format!("{}.canvas", stem.trim_matches('-')), "text": text })
+        json!({ "name": self.name(), "filename": format!("{}.canvasx", stem.trim_matches('-')), "text": text })
     }
 
     /// The document to keep in the browser, when anything changed.

@@ -2,57 +2,82 @@ name: lockfile-updates
 
 on:
   schedule:
-    # ~04:17 UTC Mondays, offset from the main scheduled CI run.
-    - cron: "17 4 * * 1"
+    # ~04:17 UTC every day, after the channel cuts (channels.yml), so a cut is
+    # never the first build on a fresh nixpkgs.
+    - cron: "17 4 * * *"
   workflow_dispatch:
+    inputs:
+      push:
+        description: "Push the result to main. Off, the refresh and its checks run and nothing is pushed."
+        type: boolean
+        default: true
+      model:
+        description: "OpenCode model, provider/model."
+        type: string
+        default: "opencode/big-pickle"
+
+# ── What this is ────────────────────────────────────────────────────────────
+#
+# Refreshes every lock file on main once a day: flake.lock, devenv.lock,
+# Cargo.lock, bun.lock and edge/contracts/foundry.lock, with the pins and
+# hashes that follow them, and moves the tree to the next minor version.
+#
+#   - There is no pull request. The Git hooks (nix/hooks) check the refresh in
+#     the first job: pre-push, which has every check of pre-commit, the tests
+#     and the wasm32 lint. The VM tests are left to CI.
+#   - When a check fails, OpenCode on its free tier changes the code that uses
+#     the newer libraries, as a commit of its own, and the hooks run again. It
+#     has no shell, and refresh-fix.ts keeps it off the workflows, the hooks,
+#     the gates and the tests' names. After two tries nothing is pushed.
+#   - The second job pushes straight to main with `[skip ci]`. The first has run
+#     code out of new libraries and from a model, so it is given no token.
+#   - While the week's minor release is still to come, from Monday on, the push
+#     carries no `[skip ci]`: minor-release.yml releases only what passed CI on
+#     main, and a tag on a skipped commit would start no build either.
 
 concurrency:
   group: lockfile-updates
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  # refresh: whether the week's release is out.
+  actions: read
 
 jobs:
-  update:
-    name: "bot: weekly lockfile refresh"
+  refresh:
+    name: "bot: daily lockfile refresh"
     runs-on: ubuntu-latest
+    timeout-minutes: 350
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+      due: ${{ steps.due.outputs.due }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # The PR branch is pushed later with LOCKFILE_UPDATE_TOKEN so the
-          # resulting push/PR can trigger downstream CI.
+          fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+      - name: see whether this week's release is still to come
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "due=$(bun .github/scripts/minor-release.ts --due)" >> "$GITHUB_OUTPUT"
+      # Every crate is compiled here, for Clippy, the tests and wasm32.
+      - name: free runner disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/dotnet || true
+          df -h /
       - uses: ./.github/actions/setup-nix
-      # flake.lock and devenv.{yaml,lock} are coupled: the flake's nixpkgs rev
-      # must be copied into devenv.yaml before devenv.lock is regenerated.
+      # flake.lock and devenv.{yaml,lock} are coupled: the revs of nixpkgs and
+      # rust-overlay must be in devenv.yaml before devenv.lock is regenerated.
       - name: refresh lockfiles
         run: |
           set -euo pipefail
 
           nix flake update
 
-          python3 - <<'PY'
-          import json
-          import re
-          from pathlib import Path
-
-          rev = json.loads(Path("flake.lock").read_text())["nodes"]["nixpkgs"]["locked"]["rev"]
-          path = Path("devenv.yaml")
-          text = path.read_text()
-          updated, count = re.subn(
-              r"(^\s+url:\s+github:NixOS/nixpkgs/)[0-9a-f]{40}(\s*$)",
-              rf"\g<1>{rev}\g<2>",
-              text,
-              count=1,
-              flags=re.MULTILINE,
-          )
-          if count != 1:
-              raise SystemExit("failed to sync devenv.yaml nixpkgs revision")
-          path.write_text(updated)
-          PY
+          bun .github/scripts/devenv-pins.ts
 
           # The devenv CLI comes from a nixpkgs whose build of it is on
           # cache.nixos.org, not from the one just locked: devenv 2.4.0 does
@@ -67,17 +92,7 @@ jobs:
           nixpkgs_rev="$(jq -r '.nodes.nixpkgs.locked.rev' flake.lock)"
           nix run "github:NixOS/nixpkgs/${devenv_nixpkgs}#devenv" -- update
 
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          flake_rev = json.loads(Path("flake.lock").read_text())["nodes"]["nixpkgs"]["locked"]["rev"]
-          devenv_rev = json.loads(Path("devenv.lock").read_text())["nodes"]["nixpkgs"]["locked"]["rev"]
-          if flake_rev != devenv_rev:
-              raise SystemExit(
-                  f"devenv.lock drifted from flake.lock: {devenv_rev} != {flake_rev}"
-              )
-          PY
+          bun nix/check-pins.ts
 
           # The browser tests run Playwright against nixpkgs' own browsers, and
           # nix/tests/{admin-ui,design-system}.nix refuse to evaluate when the
@@ -86,97 +101,93 @@ jobs:
           playwright="$(nix eval --raw "github:NixOS/nixpkgs/${nixpkgs_rev}#playwright-driver.version")"
           export playwright
 
-          nix develop -c bash -euo pipefail -c '
+          # .#ci, not the default shell: that one installs the git hooks, and
+          # the commit below would run them before the hashes are right. A step
+          # of their own runs them further down. `--recursive` reaches the packages of the
+          # workspace; without it only the root's own dependencies move. The
+          # minimum age is Dependabot's cooldown, three days in seconds.
+          nix develop .#ci -c bash -euo pipefail -c '
             for member in admin-ui/app admin-ui/design-system/react; do
               (cd "$member" && bun pm pkg set "devDependencies.playwright=$playwright")
             done
             cargo update
-            bun update --ignore-scripts
+            bun update --recursive --ignore-scripts --minimum-release-age=259200
           '
-      # The new lock files vendor to new hashes; without this step the pull
-      # request carries the old ones and every package that vendors them fails.
+          bun .github/scripts/foundry-lock.ts
+      # The new lock files vendor to new hashes; without this step the commit
+      # carries the old ones and every package that vendors them fails.
       - name: refresh the hashes the lock files pin
         run: python3 .github/scripts/fix-hashes.py --base HEAD
-      - name: open or update pull request
+      - name: commit it
+        id: commit
         env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          LOCKFILE_UPDATE_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+          DUE: ${{ steps.due.outputs.due }}
         run: |
           set -euo pipefail
-
-          if [ -z "${LOCKFILE_UPDATE_TOKEN}" ]; then
-            echo "LOCKFILE_UPDATE_TOKEN is required for branch pushes that trigger CI." >&2
-            exit 1
-          fi
-
-          branch=bot/weekly-lockfile-updates
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$branch"
 
-          git add \
-            flake.lock \
-            devenv.yaml \
-            devenv.lock \
-            Cargo.lock \
-            bun.lock \
-            package.json \
-            admin-ui/app/package.json \
-            admin-ui/design-system/react/package.json \
-            handbook/package.json \
-            edge/contracts/wallet/package.json \
-            nix/bun-deps.nix \
-            nix/cargo-git-hashes.json \
-            nix/packages.nix \
-            nix/tests/admin-ui.nix \
-            nix/tests/design-system.nix
-
-          if git diff --cached --quiet; then
+          # Tracked files alone: node_modules and build output stay out.
+          git add --update
+          # A release needs a commit that CI runs on, changed locks or not.
+          if git diff --cached --quiet && [ "$DUE" != true ]; then
             echo "lockfiles already up to date"
             exit 0
           fi
 
-          body="$(mktemp)"
-          cat >"$body" <<'EOF'
-          ## Summary
-          - refresh the repository lockfiles
-          - keep `flake.lock`, `devenv.yaml` and `devenv.lock` in sync
-          - refresh Cargo and Bun lockfiles
-          EOF
-          git commit -m "chore: weekly lockfile updates"
-          auth_header="$(
-            printf 'x-access-token:%s' "$LOCKFILE_UPDATE_TOKEN" | base64 -w0
-          )"
-          remote_sha="$(
-            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth_header}" \
-              ls-remote origin "refs/heads/$branch" | awk '{print $1}'
-          )"
-          push_args=(origin "$branch")
-          if [ -n "$remote_sha" ]; then
-            push_args=(--force-with-lease="refs/heads/$branch:$remote_sha" origin "$branch")
-          fi
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth_header}" \
-            push "${push_args[@]}"
+          bun .github/scripts/next-minor.ts
+          bun nix/check-crates.ts
+          git add --update
+          git commit --allow-empty -m "chore(deps): refresh the lockfiles"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/opencode
+        if: steps.commit.outputs.changed == 'true'
+      - name: run the Git hooks, with OpenCode on what fails
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          MODEL: ${{ inputs.model || 'opencode/big-pickle' }}
+          # The whole workspace with debug info does not fit the runner.
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+        run: |
+          set -euo pipefail
+          bun .github/scripts/refresh-checks.ts origin/main
+          git bundle create "$RUNNER_TEMP/refresh.bundle" origin/main..HEAD
+      - uses: actions/upload-artifact@v7
+        if: steps.commit.outputs.changed == 'true'
+        with:
+          name: refresh
+          path: ${{ runner.temp }}/refresh.bundle
+          retention-days: 3
 
-          export GH_TOKEN="${LOCKFILE_UPDATE_TOKEN}"
-          number="$(
-            gh pr list \
-              --base "$DEFAULT_BRANCH" \
-              --state open \
-              --json number,headRefName,isCrossRepository \
-              --jq \
-              '.[] | select(.headRefName == "'"$branch"'" and (.isCrossRepository | not)) | .number' \
-              | head -n1
-          )"
-          if [ -n "$number" ]; then
-            gh pr edit "$number" \
-              --title "chore: weekly lockfile updates" \
-              --body-file "$body"
-          else
-            head_ref="${GITHUB_REPOSITORY_OWNER}:$branch"
-            gh pr create \
-              --base "$DEFAULT_BRANCH" \
-              --head "$head_ref" \
-              --title "chore: weekly lockfile updates" \
-              --body-file "$body"
-          fi
+  push:
+    name: "bot: push the refresh to main"
+    needs: refresh
+    if: ${{ needs.refresh.outputs.changed == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.push) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Starting history-scrub.yml, which a skipped push does not.
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v8
+        with:
+          name: refresh
+          path: ${{ runner.temp }}
+      - name: put it on the newest main and push
+        env:
+          DUE: ${{ needs.refresh.outputs.due }}
+          GH_TOKEN: ${{ github.token }}
+          LOCKFILE_UPDATE_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/refresh-push.sh "$RUNNER_TEMP/refresh.bundle"
+          # A release starts only once the scrub is done with main's newest commit.
+          [ "$DUE" = true ] || gh workflow run history-scrub.yml --ref main -f dry_run=false

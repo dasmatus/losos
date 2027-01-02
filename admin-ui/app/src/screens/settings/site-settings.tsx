@@ -18,7 +18,7 @@ import type { SettingsForm } from "./use-settings-form";
  * overrides.nix through form.extra, exactly as the Advanced pane edits it:
  * the same draft, the same Apply, the same gate in lososd, the same commit
  * in the box's history. The Advanced pane shows these rows with a link back
- * here (lib/option-value.ts, ON_PANE) rather than a second editor.
+ * here (lib/on-pane.ts) rather than a second editor.
  *
  * A row is drawn only when the box's option document declares its option:
  * an older box would refuse the line at Apply.

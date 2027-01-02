@@ -185,9 +185,6 @@
   min-height: calc(min(960px, 100vw) * 9 / 16);
   padding: 28px 40px;
   background: var(--surface);
-  border-radius: 6px;
-  box-shadow: var(--elev-card);
-  outline: 1px solid var(--line);
 }
 .paper-text .paper-slide + .paper-slide { margin-top: 28px; }
 .paper-slide-label::before { content: counter(paper-slide) " · "; }
@@ -197,7 +194,7 @@
 
 /* Slides as they are shown: the strip, full screen, and the print. Sized
  * by their box, so the same slide reads at any size. */
-.paper-thumb { display: block; width: 168px; aspect-ratio: 16 / 9; container-type: size; border-radius: 4px; overflow: hidden; outline: 1px solid var(--line); background: var(--surface); }
+.paper-thumb { display: block; width: 168px; aspect-ratio: 16 / 9; container-type: size; overflow: hidden; background: var(--surface); }
 .paper-show {
   box-sizing: border-box;
   width: 100%;
@@ -215,27 +212,11 @@
 .paper-show li + li { margin-top: 0.3em; }
 .paper-show img { max-height: 60cqh; max-width: 100%; margin: 0 auto; }
 .paper-show .mdx-speaker-notes { display: none; }
-.paper-show .mdx-slide { height: 100%; }
+.paper-show .mdx-slide { height: 100%; aspect-ratio: auto; margin: 0; padding: 0; overflow: visible; }
 .paper-show .mdx-slide[data-layout="title"] { display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .paper-show .mdx-slide[data-layout="two-columns"] { columns: 2; column-gap: 2em; }
 .paper-show .mdx-slide[data-layout="two-columns"] > :first-child { column-span: all; }
 .paper-show .mdx-slide[data-layout="picture"] { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5em; align-items: center; }
-.paper-presenter { container-type: size; }
-.paper-show-full { width: min(100cqw, 100cqh * 16 / 9); height: auto; aspect-ratio: 16 / 9; container-type: size; }
-.paper-presenter[data-notes] .mdx-speaker-notes {
-  display: block;
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  max-height: 30vh;
-  overflow: auto;
-  padding: 12px 24px 36px;
-  background: rgb(0 0 0 / 0.85);
-  color: #fff;
-  font-size: 16px;
-}
-
 /* Other people's carets and selections, in their colour. */
 .paper-who-amber { --who: var(--person-amber); --who-wash: var(--person-amber-wash); }
 .paper-who-blue { --who: var(--person-blue); --who-wash: var(--person-blue-wash); }
@@ -334,23 +315,6 @@
 .paper-page-menu-item:hover { background: var(--accent-wash); color: var(--accent); }
 .paper-page-menu-rule { height: 1px; margin: 4px 2px; background: var(--hair); }
 
-/* The presenter's console: the slide that is coming and how long we have
- * been speaking. */
-.paper-present-side {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 220px;
-  padding: 12px;
-  border-radius: 8px;
-  background: rgb(0 0 0 / 0.6);
-  color: #fff;
-}
-.paper-present-side .paper-thumb { width: 100%; background: #fff; }
-.paper-present-side-label { margin-bottom: 6px; color: rgb(255 255 255 / 0.6); font: 500 11px/16px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
-.paper-present-side-empty { display: flex; height: 100%; align-items: center; justify-content: center; color: rgb(255 255 255 / 0.5); font-size: 12px; }
-.paper-present-clock { color: #fff; }
-
 /* The print: only the copy of the page (editor.tsx, printPage), in black
  * on white, the page rule from page.ts setting size, margins, header and
  * footer. */
@@ -365,6 +329,6 @@
   .paper-print :is(pre, table, img, figure, .callout) { break-inside: avoid; }
   .paper-print .ProseMirror-selectednode { outline: none; }
   .paper-print .mdx-comment { background: none; border: 0; }
-  .paper-print-slides .paper-slide { break-after: page; box-shadow: none; outline: none; min-height: 0; height: 180mm; }
+  .paper-print-slides .paper-slide { break-after: page; min-height: 0; height: 180mm; }
   .paper-print-slides .mdx-speaker-notes { display: none; }
 }

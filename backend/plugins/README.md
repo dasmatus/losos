@@ -9,13 +9,14 @@ manifest lists and reaches the box only through the host's imports.
 | Path | What it is |
 |---|---|
 | `widget/` | `losos-widget`, hand-written widget files, shared by the look plugin and lososd's builder. |
-| `ai-guard/` | `losos-ai-guard`, how the box's model is asked for a short answer (reasoning first, bounded) and where a looping answer is cut, shared by the assistant plugin and lososd's issue helpers. |
+| `ai-guard/` | `losos-ai-guard`, how the box's model is asked for a short answer (reasoning first, bounded) and where a looping answer is cut, shared by the assistant plugin and lososd's issue helpers. It also holds the rule on wording that every AI feature's system prompt carries (`Writing`) and the careful settings for an answer made from the handbook (`Steady`). |
 | `names/` | `losos-names`, the names lososd and the pins plugin both take: an app's release name, a LosOS Repos owner or repository, a LosOS Cloud path. |
 | `look/` | The look: background picture and hand-written widgets (`/api/look*`). |
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |
 | `pages/` | The pages as MDX: an administrator's changes and stylesheet, each save a commit in `/var/lib/losos/pages` (`/api/pages*`). |
 | `swarmnet/` | Swarm networking on rootless Docker: the peers of the encrypted data path between boxes (`/api/swarm/net`). |
 | `services/` | How every app and store service is doing, and the port of its page (`GET /api/services`). |
+| `mason/` | Language servers from Mason's registry, checked and kept for the browser to run (`/api/mason/servers`). |
 | `t3code/` | The T3 Code runner: where each copy stands, its sign-in code, and the disks it left (`/api/t3code*`). |
 | `probe/` | A test plugin that tries every import, and loops, uses up its memory or panics when a test asks for it. Never shipped. |
 | `../src/plugin/` | Where lososd loads plugins from, and its name. |

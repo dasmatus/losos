@@ -42,6 +42,11 @@ export class Kept {
     for (const [key, answer] of this.#answers) if (answer.shown() && about(key)) void answer.ask();
   }
 
+  /** Forgets every answer whose key `about` takes. */
+  forget(about: (key: string) => boolean): void {
+    for (const key of this.#answers.keys()) if (about(key)) this.#answers.delete(key);
+  }
+
   forgetRefused(): void {
     for (const [key, answer] of this.#answers) if (answer.failed() !== null) this.#answers.delete(key);
   }

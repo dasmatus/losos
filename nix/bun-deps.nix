@@ -26,11 +26,13 @@ let
     "admin-ui/design-system/react"
     "handbook"
     "edge/contracts/wallet"
+    "tools/cache-functions"
   ];
 in
 pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "losos-node-modules";
-  version = "0";
+  # No version: the hash alone says which modules these are, and a release
+  # that leaves bun.lock as it is keeps them.
+  name = "losos-node-modules";
   src = lib.fileset.toSource {
     inherit root;
     fileset = lib.fileset.unions (
@@ -80,7 +82,7 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
   # added, so the hash depends on the lock alone.
   dontFixup = true;
 
-  outputHash = "sha256-XB9xre9tFyBW35p/dXm2FWj1Fw5WYhX+hqq9yAxBA58=";
+  outputHash = "sha256-NQrO1gurKBSeUzRPl4IuEj/QfnXGJ/Tu8y7RgyptKgo=";
   outputHashAlgo = "sha256";
   outputHashMode = "recursive";
 

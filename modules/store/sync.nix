@@ -53,11 +53,14 @@ pkgs.writeShellApplication {
     pkgs.gnused
     pkgs.jq
     config.systemd.package
+    pkgs.util-linux
     config.lososInternal.stacks.deploy
-    (import ./service-stack.nix { inherit pkgs; })
+    config.lososInternal.appPool.tool
+    (import ./service-stack.nix { inherit pkgs lib config; })
   ];
   text = lib.concatStringsSep "\n" [
     settings
+    "hold_files() {\n${config.lososInternal.appPool.hold "$1"}}"
     (builtins.readFile ./deploy-report.sh)
     (builtins.readFile ./sync/read.sh)
     (builtins.readFile ./sync/mcp.sh)

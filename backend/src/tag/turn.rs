@@ -4,8 +4,10 @@
 
 use std::sync::Arc;
 
+use losos_ai_core::tag::model::Manner;
 use losos_ai_core::tag::turn_setup::TurnSetup;
 
+use super::handbook::TagHandbook;
 use super::mesh::{MeshHead, MeshTurn};
 use super::queue::{Job, MadeFrom, Runner};
 use super::tools::{unsloth_turn, Dispatch};
@@ -20,6 +22,18 @@ pub struct TurnResult {
     thinking: String,
     tool_calls: Vec<crate::chat::AgentToolCall>,
     made_from: MadeFrom,
+    /// Links to what it read of the handbook; empty when it read none.
+    links: String,
+}
+
+impl TurnResult {
+    /// The answer as a room sees it, with the links under it.
+    pub(super) fn posted(&self) -> String {
+        if self.links.is_empty() {
+            return self.answer.clone();
+        }
+        format!("{}\n\n{}", self.answer, self.links)
+    }
 }
 
 /// Bridge the self-hosted model's reply to the chat's wire type without
@@ -41,6 +55,7 @@ pub(crate) fn turn_result(reply: &crate::tag::unsloth::Reply) -> TurnResult {
             })
             .collect(),
         made_from: MadeFrom::default(),
+        links: String::new(),
     }
 }
 
@@ -71,22 +86,26 @@ pub fn turn(
         .clearance(setup.clearance())
         .done();
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());
-    let prompts = tag.prompts(job, &setup.system_prompt(&lang), setup.clearance());
-    if prompts.has_material() {
+    let handbook = TagHandbook::for_question(job.question(), &lang);
+    let system = handbook.under(&setup.system_prompt(job.question(), &lang));
+    let prompts = tag.prompts(job, &system, setup.clearance());
+    if prompts.has_material() || !handbook.is_empty() {
         say("is reading what it found");
     }
     say("is writing");
     let model = setup.model(config);
-    let unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
+    let mut unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
+    unsloth.set_manner(Manner::of(prompts.small_talk(), !handbook.is_empty()));
     match unsloth
         .ensure_model(say)
-        .and_then(|()| unsloth_turn(&unsloth, prompts.local(), say, &dispatch))
+        .and_then(|()| unsloth_turn(&unsloth, &prompts, say, &dispatch))
     {
         // Our built-in dispatcher consumes model tool calls internally
         // (bounded, local-only); chat-facing `tool_calls` stays empty
         // for Unsloth, while `turn_result` keeps main's wire type.
         Ok(reply) => Ok(TurnResult {
             made_from: prompts.made_from(reply.used_tools()),
+            links: handbook.links(),
             ..turn_result(&reply)
         }),
 
@@ -106,6 +125,7 @@ pub fn turn(
                 thinking: String::new(),
                 tool_calls: Vec::new(),
                 made_from: MadeFrom::Public,
+                links: handbook.links(),
             })
             .map_err(|mesh| format!("the box: {local}; the mesh: {mesh}")),
             _ => Err(local),

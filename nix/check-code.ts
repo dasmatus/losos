@@ -16,8 +16,10 @@ class CodeGates {
       ["nix/check-rules.ts"],
       ["nix/check-tree.ts"],
       ["nix/check-gray.ts"],
+      ["nix/check-prompts.ts"],
+      ["nix/check-versions.ts"],
       ["nix/check-baselines.ts", ...commit],
-      ["test", "./nix/code-rules", "./nix/gray-text", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
+      ["test", "./tools/cache-functions/tests", "./nix/code-rules", "./nix/gray-text", "./nix/ai-prompts", "./nix/versions", ...["pr-text", "crate-version", "sync-version", "release-tag", "release-name", "release-publisher", "minor-release-plan", "lockfile-refresh", "refresh-fix"].map((name) => `./.github/scripts/${name}.test.ts`), "./.github/scripts/opencode"],
     ];
   }
 

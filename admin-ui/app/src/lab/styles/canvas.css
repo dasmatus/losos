@@ -14,6 +14,11 @@
   --dg-guide: oklch(from var(--crit) l c 20);
 }
 
+/* Two fingers never enlarge the page Diagrams is on (page-size.ts). */
+.dg-fixed-size {
+  touch-action: pan-x pan-y;
+}
+
 .dg-canvas {
   display: block;
   width: 100%;
@@ -21,6 +26,7 @@
   background: var(--ground);
   cursor: default;
   touch-action: none;
+  -webkit-user-select: none; /* WebKit, the Linux app included, reads only this name */
   user-select: none;
   outline: none;
 }

@@ -100,7 +100,8 @@ otvorí jeho stránku.
 Každý na zariadení má svoju profilovú stránku. Otvorí ju **Zobraziť celý
 profil** na karte človeka a na vašej karte rovnaký odkaz otvorí tú vašu.
 
-Na svojej stránke zapnete úpravy tlačidlom **Usporiadať stránku**:
+Tú svoju vypĺňate a usporadúvate v časti **Nastavenia > Váš účet**, v oddiele
+Profil, pod nadpisom **Vaša profilová stránka**:
 
 - **Úspechy** sú veci, na ktoré ste hrdí, vážne aj pre zábavu. **Pridať** si
   vypýta emoji, za čo úspech je, a príbeh, ak nejaký je. Prvé tri vidno aj na

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="570" viewBox="0 0 1000 570" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'DejaVu Sans', sans-serif" font-size="14" fill="#18212a">
+  <title>The LosOS binary cache and where it keeps its data</title>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5c6a77"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="999" height="569" rx="12" fill="#ffffff" stroke="#dce1e6"/>
+  <path d="M500 84V196" fill="none" stroke="#5c6a77" stroke-width="1.5" marker-end="url(#ar)"/>
+  <path d="M622 53C780 53 860 90 860 196" fill="none" stroke="#5c6a77" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ar)"/>
+  <path d="M252 229H378" fill="none" stroke="#5c6a77" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <path d="M622 229H748" fill="none" stroke="#5c6a77" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <path d="M440 260C440 330 190 310 190 386" fill="none" stroke="#5c6a77" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <path d="M500 260V386" fill="none" stroke="#5c6a77" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <path d="M560 260C560 330 810 310 810 386" fill="none" stroke="#5c6a77" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <path d="M810 450C810 565 190 565 190 450" fill="none" stroke="#5c6a77" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <rect x="380" y="24" width="240" height="58" rx="8" fill="#f3f5f7" stroke="#dce1e6" stroke-width="1"/>
+  <text x="500.0" y="49" text-anchor="middle" font-weight="650" fill="#18212a">GHCR</text>
+  <text x="500.0" y="68" text-anchor="middle" fill="#5c6a77" font-size="13">signed packages</text>
+  <rect x="30" y="200" width="220" height="58" rx="8" fill="#f3f5f7" stroke="#dce1e6" stroke-width="1"/>
+  <text x="140.0" y="225" text-anchor="middle" font-weight="650" fill="#18212a">Totals database</text>
+  <text x="140.0" y="244" text-anchor="middle" fill="#5c6a77" font-size="13">on Neon</text>
+  <rect x="380" y="200" width="240" height="58" rx="8" fill="#e2eff1" stroke="#0e6e7d" stroke-width="1"/>
+  <text x="500.0" y="225" text-anchor="middle" font-weight="650" fill="#18212a">LosOS cache</text>
+  <text x="500.0" y="244" text-anchor="middle" fill="#5c6a77" font-size="13">on Render</text>
+  <rect x="750" y="200" width="220" height="58" rx="8" fill="#f3f5f7" stroke="#dce1e6" stroke-width="1"/>
+  <text x="860.0" y="225" text-anchor="middle" font-weight="650" fill="#18212a">Nix</text>
+  <text x="860.0" y="244" text-anchor="middle" fill="#5c6a77" font-size="13">CI, developers</text>
+  <rect x="70" y="390" width="240" height="58" rx="8" fill="#f3f5f7" stroke="#dce1e6" stroke-width="1"/>
+  <text x="190.0" y="415" text-anchor="middle" font-weight="650" fill="#18212a">Object storage</text>
+  <text x="190.0" y="434" text-anchor="middle" fill="#5c6a77" font-size="13">on Neon</text>
+  <rect x="380" y="390" width="240" height="58" rx="8" fill="#f3f5f7" stroke="#dce1e6" stroke-width="1"/>
+  <text x="500.0" y="415" text-anchor="middle" font-weight="650" fill="#18212a">Paths database</text>
+  <text x="500.0" y="434" text-anchor="middle" fill="#5c6a77" font-size="13">on Neon</text>
+  <rect x="690" y="390" width="240" height="58" rx="8" fill="#f3f5f7" stroke="#dce1e6" stroke-width="1"/>
+  <text x="810.0" y="415" text-anchor="middle" font-weight="650" fill="#18212a">KV cache</text>
+  <text x="810.0" y="434" text-anchor="middle" fill="#5c6a77" font-size="13">on Render</text>
+  <text x="500" y="144" text-anchor="middle" fill="#5c6a77" font-size="12" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">package information</text>
+  <text x="800" y="85" text-anchor="middle" fill="#5c6a77" font-size="12" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">files</text>
+  <text x="315" y="218" text-anchor="middle" fill="#5c6a77" font-size="12" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">every hour</text>
+  <text x="500" y="541" text-anchor="middle" fill="#5c6a77" font-size="12" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">copied every minute</text>
+</svg>

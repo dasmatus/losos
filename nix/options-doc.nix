@@ -126,23 +126,14 @@ let
     "edgeGateway.tokenFile"
     "edgeGateway.tunnelPinFile"
     "cache"
-    # Whose signed word this box takes from the mesh's mirror.
+    # Whose signed word this box takes from the mesh.
     "autoprovision.trustedKeys"
   ];
 
   isDangerous = name: lib.any (p: name == p || lib.hasPrefix "${p}." name) dangerous;
 
-  # Options that take effect only while another (a bool) is on. The pane greys
-  # the row while that one is off in the draft; the value still saves.
-  needs = {
-    "vms.host" = "sharingMyStorage";
-    "t3code.enable" = "vms.host";
-    "inference.lend.enable" = "edgeGateway.tunnel.enable";
-    # The Order button buys from the official edge's catalogue.
-    "lab.ordering.enable" = "edgeGateway.tunnel.enable";
-    # Super duper secure messaging mode rides on LosOS Chat.
-    "superDuperSecureMessaging.enable" = "chat.enable";
-  };
+  # What one option asks of another.
+  inherit (import ./options-needs.nix) needs requires;
 
   # The two integer bounds a NixOS int type carries only in its description.
   # `ints.between 50 100` says "integer between 50 and 100 (both inclusive)".
@@ -304,7 +295,8 @@ let
       hidden = (opt.visible or true) == false;
     }
     // managed.row { inherit name editor readOnly; }
-    // lib.optionalAttrs (needs ? ${name}) { needs = needs.${name}; };
+    // lib.optionalAttrs (needs ? ${name}) { needs = needs.${name}; }
+    // lib.optionalAttrs (requires ? ${name}) { requires = requires.${name}; };
 
   walk =
     path: v:

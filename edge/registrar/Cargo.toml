@@ -9,6 +9,7 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 losos-fields = { path = "../../backend/fields" }
+losos-public-address = { workspace = true }
 # "signal": the serve loop installs a SIGTERM/SIGINT handler for graceful
 # shutdown. "process": the operator's sealing scripts and Tang's tools run
 # as children.

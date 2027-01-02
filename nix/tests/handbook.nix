@@ -19,7 +19,7 @@
 # for a pull request's Before column:
 #
 #   nix build --impure --expr '(import ./nix/tests/handbook.nix {
-#     pkgs = import <nixpkgs> {}; handbook = /nix/store/…-losos-handbook-0.1.0; })'
+#     pkgs = import <nixpkgs> {}; handbook = /nix/store/…-losos-handbook-…; })'
 #
 # Nothing but nginx runs on the box: lososd's API is a stub, as in
 # front-vhost.nix, because the handbook is static files.

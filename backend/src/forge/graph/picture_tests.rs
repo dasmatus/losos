@@ -20,9 +20,7 @@ impl Site {
             "#!/bin/sh\nfor last; do :; done\necho \"$last\" >> '{}'\nprintf '{body}\\n<<losos-outside>>200'\n",
             log.display()
         );
-        std::fs::write(&path, script).unwrap();
-        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-        std::fs::set_permissions(&path, mode).unwrap();
+        crate::stand_in::StandIn::write(&path, &script);
     }
 
     fn log(dir: &Path) -> std::path::PathBuf {

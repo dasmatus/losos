@@ -5,6 +5,7 @@
 mod capabilities;
 mod endpoint;
 mod functions;
+mod manner;
 mod name;
 mod reply;
 mod request;
@@ -14,6 +15,7 @@ mod tool_calls;
 pub use capabilities::Capabilities;
 pub use endpoint::Endpoint;
 pub use functions::{Function, McpTool};
+pub use manner::Manner;
 pub use name::ModelName;
 pub use reply::{Reply, ToolCall};
 pub use request::ChatRequest;

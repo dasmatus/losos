@@ -58,9 +58,10 @@ impl Store {
         out: &mut [Value],
     ) -> Result<(), String> {
         for (at_row, field_id, height, width) in self.merges(sheet)? {
-            let Some(at_col) = fields.iter().position(|f| f.id == field_id) else {
+            let Some(anchor) = fields.iter().find(|f| f.id == field_id) else {
                 continue;
             };
+            let covered = anchor.position..anchor.position + width.index();
             for r in at_row..at_row + height {
                 let Some(row) = out.iter_mut().find(|item| {
                     item.get("_row").and_then(Value::as_u64) == Some(r.max(0).unsigned())
@@ -70,10 +71,7 @@ impl Store {
                 let Some(cells) = row.get_mut("cells").and_then(Value::as_object_mut) else {
                     continue;
                 };
-                for c in at_col..at_col + width.index() {
-                    let Some(field) = fields.get(c) else {
-                        continue;
-                    };
+                for field in fields.iter().filter(|f| covered.contains(&f.position)) {
                     if !cells.contains_key(&field.column) {
                         cells.insert(
                             field.column.clone(),
@@ -82,7 +80,7 @@ impl Store {
                     }
                     if let Some(cell) = cells.get_mut(&field.column).and_then(Value::as_object_mut)
                     {
-                        if r == at_row && c == at_col {
+                        if r == at_row && field.position == anchor.position {
                             cell.insert(
                                 "merge".to_string(),
                                 json!({ "rowspan": height, "colspan": width }),

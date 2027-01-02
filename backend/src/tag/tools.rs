@@ -5,6 +5,7 @@
 use serde_json::{json, Value};
 
 use losos_ai_core::tag::model::{Function, Reply, ToolCall};
+use losos_ai_core::tag::prompts::Prompts;
 use losos_ai_core::tag::rights::{Rights, ToolRun};
 use losos_ai_core::tag::tool_loop::ToolLoop;
 
@@ -77,15 +78,16 @@ impl<'a> Dispatch<'a> {
 /// calling and a thinking trace. No key, loopback only.
 pub(super) fn unsloth_turn(
     unsloth: &Unsloth,
-    prompt: &str,
+    prompts: &Prompts,
     say: &dyn Fn(&str),
     ctx: &Dispatch<'_>,
 ) -> Result<Reply, String> {
     let registry = StoreDir::registry();
-    let offered = crate::tag::unsloth::local_tools_for(&registry);
+    let offered = crate::tag::unsloth::Unsloth::tools_for(&registry);
     // A model that cannot call tools gets none; an assistant that has not
-    // been granted an MCP never sees its functions either.
-    let tools: Vec<Value> = if unsloth.supports_tools() {
+    // been granted an MCP never sees its functions either. A greeting
+    // needs none.
+    let tools: Vec<Value> = if unsloth.supports_tools() && !prompts.small_talk() {
         let rights = ctx.rights(&registry);
         offered
             .into_iter()
@@ -98,7 +100,7 @@ pub(super) fn unsloth_turn(
         say,
         ToolLoop::usual_rounds(),
         &tools,
-        ToolLoop::opening(prompt),
+        ToolLoop::opening(prompts.system(), prompts.local(), &tools),
         ctx,
         &registry,
         |messages, tools, say| unsloth.chat_messages(messages, tools, say),

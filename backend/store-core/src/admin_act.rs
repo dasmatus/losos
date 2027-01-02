@@ -8,6 +8,7 @@ use crate::Forbidden;
 pub enum AdminAct {
     InstallService,
     RemoveService,
+    ChangeService,
     Share,
     Revoke,
 }
@@ -17,6 +18,7 @@ impl AdminAct {
         match self {
             Self::InstallService => "only an administrator can install a service on this box",
             Self::RemoveService => "only an administrator can remove a service from this box",
+            Self::ChangeService => "only an administrator can change a service on this box",
             Self::Share => "only an administrator can share a store item from this box",
             Self::Revoke => "only an administrator can revoke a store share on this box",
         }

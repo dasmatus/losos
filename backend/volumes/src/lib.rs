@@ -9,6 +9,7 @@ pub mod closing;
 pub mod copy;
 pub mod device;
 pub mod docker;
+mod guests;
 pub mod keeping;
 mod lease;
 pub mod looking;
@@ -19,6 +20,7 @@ pub mod placing;
 pub mod plugin;
 pub mod relay;
 pub mod rooms;
+pub mod sealing;
 pub mod share;
 pub mod shelf;
 mod spare;
@@ -28,4 +30,6 @@ pub mod tending;
 pub mod timer;
 pub mod writer;
 
-pub use losos_volumes_core::{block, kept, link, message, options, record, room, state, survey};
+pub use losos_volumes_core::{
+    block, kept, link, message, options, record, room, scope, state, survey,
+};

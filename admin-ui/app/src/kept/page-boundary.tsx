@@ -47,6 +47,6 @@ export class PageBoundary extends React.Component<Props, State> {
   override render(): React.ReactNode {
     const { error } = this.state;
     if (error === null) return this.props.children;
-    return <NoPage slow={error instanceof NoAnswer} />;
+    return <NoPage error={error} />;
   }
 }

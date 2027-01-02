@@ -1,12 +1,16 @@
 name: Release
 
+# Starts a release: makes the draft, then the tag, whose push starts every
+# build. The builds put their files on the draft, and publish-release.yml
+# publishes it once all of them are there (.github/RELEASING.md).
+
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to publish, e.g. 0.7.0 or 0.7.0-rc.1 (without the leading v)"
+        description: "Empty publishes the version nix/version.nix names. A release candidate of it is given whole, e.g. 1.1.0-rc.1"
         type: string
-        required: true
+        required: false
       channel:
         description: "Whether the GitHub release is a pre-release or a stable release"
         type: choice
@@ -15,99 +19,119 @@ on:
           - stable
         required: true
         default: prerelease
+      commit:
+        description: "Commit of main to release, by its full hash. Empty: main's newest."
+        type: string
+        default: ""
 
 permissions:
   contents: write
-  actions: write
+  actions: read
 
-# Never let two release requests race to create or dispatch the same tag.
+# Never let two release requests race to create the same tag.
 concurrency:
   group: losos-release
   cancel-in-progress: false
 
 jobs:
-  create-tag-and-dispatch:
-    name: "release: create immutable release from CI"
+  start:
+    name: "release: make the draft and the tag"
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
     steps:
-      - name: require the default branch
-        shell: bash
+      - name: require the default branch and the key that pushes the tag
+        env:
+          DEPLOY_KEY: ${{ secrets.HISTORY_SCRUB_DEPLOY_KEY }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
             echo "::error::Run this workflow from the main branch."
             exit 1
           fi
-
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::HISTORY_SCRUB_DEPLOY_KEY is not set. A tag pushed with the workflow's own token starts no build."
+            exit 1
+          fi
+      # The deploy key, because GitHub starts workflows for its pushes.
       - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
-
-      - name: validate version and create an annotated tag
-        id: tag
+          ssh-key: ${{ secrets.HISTORY_SCRUB_DEPLOY_KEY }}
+      - uses: oven-sh/setup-bun@v2
+      - name: check the version against nix/version.nix
+        id: version
         env:
           VERSION: ${{ inputs.version }}
-          REPO: ${{ github.repository }}
-        shell: bash
+          COMMIT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
-          version="${VERSION#v}"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
-            echo "::error::Version must be SemVer, e.g. 0.7.0 or 0.7.0-rc.1 (no leading v needed)."
+          commit="${COMMIT:-$(git rev-parse HEAD)}"
+          if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$commit" HEAD; then
+            echo "::error::$commit is no commit of main. Give its full hash."
             exit 1
           fi
-          tag="v$version"
-
-          # Check both the checkout's refs and the remote. Never move or reuse a tag.
-          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null ||
-             git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+          tag=$(bun .github/scripts/release-tag.ts "$commit" "$VERSION")
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
             echo "::error::Tag $tag already exists. Releases are write-once; choose a new version."
             exit 1
           fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$tag" -m "LosOS $tag" HEAD
-          git push origin "refs/tags/$tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Created ${tag} at $(git rev-parse HEAD)."
-
-      # Pushes made with GITHUB_TOKEN intentionally do not trigger other
-      # workflows, so dispatch the normal CI explicitly on the new tag.
-      - name: run the release CI on the tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ steps.tag.outputs.tag }}
-          CHANNEL: ${{ inputs.channel }}
-        shell: bash
+          {
+            echo "tag=$tag"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+      # The scrub never moves a tag from v1.0.0 on, so the tag has to be made
+      # on a commit the scrub has finished with.
+      - name: wait for the history scrub
         run: |
           set -euo pipefail
-          gh workflow run ci.yml --repo "$REPO" --ref "$TAG" -f "release_channel=$CHANNEL"
-
-      # Keep nix/version.nix on main aligned with the newest tag. That workflow
-      # commits the version file and dispatches the main-branch CI if needed.
-      - name: sync the version on main
+          head=$(git rev-parse HEAD)
+          newest=$(gh api "repos/$REPO/actions/workflows/history-scrub.yml/runs?branch=main&per_page=1" \
+            --jq '.workflow_runs[0] | "\(.head_sha) \(.conclusion)"')
+          if [ "$newest" != "$head success" ]; then
+            echo "::error::history-scrub has not finished on main's newest commit $head (its newest run: $newest). Run this again once it has."
+            exit 1
+          fi
+      # First the draft, so that a build never finds a tag without one. GitHub
+      # fills its notes with the pull requests since the last release, and its
+      # title is a random name (release-name.ts). A draft there is already, from
+      # an earlier run or written by hand, keeps its title and notes.
+      - name: make the draft
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        shell: bash
-        run: gh workflow run version.yml --repo "$REPO" --ref main
-
-      - name: summary
-        env:
-          REPO: ${{ github.repository }}
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ steps.version.outputs.commit }}
           CHANNEL: ${{ inputs.channel }}
-        shell: bash
         run: |
+          set -euo pipefail
+          prerelease=true
+          if [ "$CHANNEL" = stable ]; then prerelease=false; fi
+          releases=$(gh api "repos/$REPO/releases?per_page=100")
+          found=$(jq -c --arg t "$TAG" 'map(select(.tag_name == $t)) | .[0] // empty' <<<"$releases")
+          if [ -z "$found" ]; then
+            name=$(bun .github/scripts/release-name.ts <<<"$releases")
+            gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f name="$name" \
+              -f target_commitish="$COMMIT" -F generate_release_notes=true -F draft=true -F prerelease="$prerelease" --jq .html_url
+          elif [ "$(jq .draft <<<"$found")" = true ]; then
+            gh api -X PATCH "repos/$REPO/releases/$(jq .id <<<"$found")" -F prerelease="$prerelease" --jq .html_url
+          else
+            echo "::error::$TAG is published already."
+            exit 1
+          fi
+      - name: make the tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "LosOS $TAG" "$COMMIT"
+          git push origin "refs/tags/$TAG"
           {
-            echo "## Release CI started"
+            echo "## $TAG is building"
             echo
-            echo "- Tag: [\`${TAG}\`](${GITHUB_SERVER_URL}/${REPO}/releases/tag/${TAG})"
-            echo "- Channel: $CHANNEL"
-            echo "- Build and publication: [CI workflow](${GITHUB_SERVER_URL}/${REPO}/actions/workflows/ci.yml)"
-            echo
-            echo "The release workflow publishes assets from a draft, then publishes the release. Ensure repository release immutability is enabled in Settings → Releases before running this workflow."
+            echo "The release is a draft: edit its title and notes under [Releases](${GITHUB_SERVER_URL}/${REPO}/releases)."
+            echo "[Publish release](${GITHUB_SERVER_URL}/${REPO}/actions/workflows/publish-release.yml) publishes it once every file is on it."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -12,6 +12,13 @@ export function inLososApp(): boolean {
   return "__LOSOS_APP__" in globalThis;
 }
 
+/** The app, where it gives the slides of a presentation a window of their
+ * own on a second screen (src-tauri/src/slides.rs). */
+export function appSlides(): { slidesOver: () => void } | null {
+  const app = (globalThis as { __LOSOS_APP__?: { slidesOver?: () => void } }).__LOSOS_APP__;
+  return app?.slidesOver === undefined ? null : { slidesOver: app.slidesOver };
+}
+
 /** Open the app's setup page. The app stops the page load itself. */
 export function openDesktopSetup(): void {
   window.location.assign("/losos-app/setup");

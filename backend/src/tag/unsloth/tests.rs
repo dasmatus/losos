@@ -10,7 +10,7 @@ fn a_model_without_tools_never_receives_a_tools_field() {
     assert!(!u.supports_tools());
     // `chat` cannot reach an endpoint here; the guard is the field
     // the body builder reads, so check it directly.
-    assert!(!u.tools && local_tools_for(&crate::tag::mcps::load()).len() > 1);
+    assert!(!u.tools && Unsloth::tools_for(&crate::tag::mcps::load()).len() > 1);
 }
 
 fn pulls(seen: &std::sync::Mutex<Vec<String>>) -> usize {

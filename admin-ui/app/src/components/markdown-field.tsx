@@ -3,29 +3,29 @@
 import * as React from "react";
 import { history, historyKeymap } from "@codemirror/commands";
 import { syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorSelection, EditorState, Prec, type Extension } from "@codemirror/state";
-import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
+import { Compartment, EditorSelection, EditorState, Prec } from "@codemirror/state";
+import { drawSelection, EditorView, keymap } from "@codemirror/view";
 import type { MentionFieldHandle, MentionFieldProps } from "@/components/mention-field";
 import { liveMarkdown, liveMarkdownKeymap, liveMarkdownTheme, setMentionNames } from "@/components/live-markdown";
 import { markdownHighlight } from "@/lib/markdown-highlight";
 import { cn } from "@/lib/utils";
 import { clampPosition, syncDataValue } from "./markdown-field-doc";
+import { Echoes } from "./markdown-field-echo";
+import { disabledExtensions, hintExtensions } from "./markdown-field-hint";
 import { compactTheme } from "./markdown-field-theme";
 
 export type MarkdownFieldProps = MentionFieldProps;
 
 const EMPTY_NAMES: ReadonlyMap<string, string> = new Map();
 
-function disabledExtensions(disabled: boolean): Extension {
-  return [EditorView.editable.of(!disabled), EditorState.readOnly.of(disabled)];
-}
-
 export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldProps>(function MarkdownField(props, ref) {
   const hostRef = React.useRef<HTMLDivElement>(null);
   const viewRef = React.useRef<EditorView | null>(null);
   const last = React.useRef(props.value);
   const programmatic = React.useRef(false);
+  const echoes = React.useRef(new Echoes());
   const editable = React.useRef(new Compartment());
+  const hint = React.useRef(new Compartment());
   const emit = React.useRef(props.onChange);
   emit.current = props.onChange;
   const onKeyDownRef = React.useRef(props.onKeyDown);
@@ -82,7 +82,7 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
           history(),
           drawSelection(),
           EditorView.lineWrapping,
-          placeholder(props.placeholder ?? ""),
+          hint.current.of(hintExtensions(props.placeholder, props["aria-label"])),
           liveMarkdown({ names: props.names ?? EMPTY_NAMES }),
           liveMarkdownTheme,
           syntaxHighlighting(markdownHighlight),
@@ -93,8 +93,6 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
           EditorView.contentAttributes.of({
             role: "textbox",
             "aria-multiline": "true",
-            "aria-label": props["aria-label"] ?? "",
-            "aria-placeholder": props.placeholder ?? "",
             "aria-autocomplete": "list",
             "data-slot": "mention-field",
             spellcheck: "true",
@@ -121,6 +119,7 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
             if (update.docChanged && !programmatic.current) {
               const next = update.state.doc.toString();
               last.current = next;
+              echoes.current.sent(next);
               emit.current(next);
             }
             if (update.selectionSet || update.docChanged) onSelectRef.current?.();
@@ -139,14 +138,13 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
   }, []);
 
   React.useEffect(() => {
+    viewRef.current?.dispatch({ effects: hint.current.reconfigure(hintExtensions(props.placeholder, props["aria-label"])) });
+  }, [props.placeholder, props["aria-label"]]);
+
+  React.useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;
-    const current = view.state.doc.toString();
-    if (current === props.value) {
-      last.current = props.value;
-      syncDataValue(view);
-      return;
-    }
+    if (echoes.current.returned(props.value) || view.state.doc.toString() === props.value) return syncDataValue(view);
     replaceAll(props.value);
   }, [props.value, replaceAll]);
 

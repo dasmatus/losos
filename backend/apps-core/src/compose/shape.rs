@@ -1,9 +1,7 @@
 //! The top of a Compose file shaped for this box: the `x-losos` settings,
 //! the keys a file may have, its named volumes and its shipped files.
 
-use super::{
-    page_ports::PagePorts, scalar::Scalar, service_text::ServiceText, Project, StackPlace,
-};
+use super::{page_ports::PagePorts, scalar::Scalar, service_text::ServiceText, Project};
 use crate::apps::{Refusal, ShapeCtx};
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -12,6 +10,7 @@ use alloc::{
     vec::Vec,
 };
 use image_archives::ImageArchives;
+use named_volume::NamedVolume;
 use names::Name;
 use serde_json::{json, Map, Value};
 
@@ -19,6 +18,7 @@ mod environment;
 mod image_archives;
 mod labels;
 mod mount;
+mod named_volume;
 mod names;
 mod service;
 mod service_key;
@@ -42,7 +42,6 @@ impl Limit {
 pub(super) struct Shaper<'a> {
     ctx: &'a ShapeCtx,
     shipped_files: &'a [String],
-    root: String,
     named: BTreeSet<String>,
     /// The shipped file of each secret and config, by kind and name.
     shared_files: BTreeMap<String, BTreeMap<String, String>>,
@@ -74,7 +73,6 @@ impl<'a> Shaper<'a> {
         let mut shaper = Shaper {
             ctx,
             shipped_files,
-            root: ctx.run_as().data_root(ctx.release()),
             named: Self::named_volumes(&top)?,
             shared_files: BTreeMap::new(),
             service_names: Vec::new(),
@@ -139,17 +137,7 @@ impl<'a> Shaper<'a> {
                     "The compose file names a strange volume ({name})."
                 ));
             }
-            if let Value::Object(def) = def {
-                if def.get("external").and_then(Value::as_bool) == Some(true)
-                    || def.get("driver").is_some()
-                    || def.get("driver_opts").is_some()
-                {
-                    return Refusal::because(format!(
-                        "The volume {name} asks for a driver or for something outside the app, \
-                         which apps on this box cannot have."
-                    ));
-                }
-            }
+            NamedVolume::new(name, def).check()?;
             named.insert(name.clone());
         }
         Ok(named)
@@ -178,7 +166,7 @@ impl<'a> Shaper<'a> {
             return Refusal::because(format!("The compose file names a strange service ({bad})."));
         }
         // Swarm calls it `<stack>_<service>`, in 63 characters at most.
-        let room = 62 - StackPlace::of(self.ctx.release()).name().len();
+        let room = 62 - self.ctx.place().name().len();
         if let Some(long) = self.service_names.iter().find(|name| name.len() > room) {
             return Refusal::because(format!(
                 "The service name {long} is too long: this app's may have {room} characters."

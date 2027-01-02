@@ -47,6 +47,15 @@ fn a_new_key_is_taken_with_its_challenge() {
 }
 
 #[test]
+fn a_new_key_is_asked_to_unlock_chat_too() {
+    let options = Options::create(&party(), &holder(), b"c", &[]);
+    assert_eq!(
+        options["publicKey"]["extensions"],
+        serde_json::json!({ "prf": {} })
+    );
+}
+
+#[test]
 fn a_key_made_for_another_name_or_page_is_refused() {
     let mut key = SoftKey::new();
     let options = Options::create(&party(), &holder(), b"c", &[]);

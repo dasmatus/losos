@@ -76,12 +76,17 @@ impl Unpacked {
     pub fn document(&self) -> Result<(Package, Manifest), ArchiveError> {
         let mimetype = self.member(MemberName::mimetype())?;
         let manifest_bytes = self.member(MemberName::manifest())?;
-        let document_bytes = self.member(MemberName::document())?;
         let manifest = Manifest::read(manifest_bytes)?;
         let kind = manifest.kind();
         Self::check_mimetype(mimetype, kind)?;
+        let document_bytes = self.member(MemberName::document(kind))?;
+        if self.members.contains_key(MemberName::other_document(kind)) {
+            return Err(ArchiveError::Unexpected(
+                MemberName::other_document(kind).to_string(),
+            ));
+        }
         let document = core::str::from_utf8(document_bytes).map_err(|_| ArchiveError::NotUtf8)?;
-        if document.len() > PackageLimits::document() {
+        if document.len() > PackageLimits::document(kind) {
             return Err(ArchiveError::TooLarge);
         }
         let media = self.media(&manifest)?;

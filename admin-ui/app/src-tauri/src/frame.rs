@@ -38,6 +38,8 @@ pub(crate) enum Action {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// The page stopped presenting: its slides' window goes (`slides`).
+    SlidesOver,
 }
 
 impl Action {
@@ -134,9 +136,13 @@ impl Frame {
             Action::ZoomOut => Scale::zoom(window, Zoom::Out),
             Action::ZoomReset => Scale::zoom(window, Zoom::Reset),
             Action::SwitchBox => {
-                window.state::<Desk>().begin(None);
+                window.state::<Desk>().choose();
                 Start::open(window.app_handle());
             }
+            #[cfg(desktop)]
+            Action::SlidesOver => crate::slides::Slides::over(window.app_handle()),
+            #[cfg(mobile)]
+            Action::SlidesOver => {}
             Action::SetUp => Start::open(window.app_handle()),
             Action::Terminal => {
                 let window = window.clone();

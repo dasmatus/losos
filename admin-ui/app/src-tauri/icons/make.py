@@ -110,9 +110,15 @@ def ios():
 
 
 def tray():
-    """The tray icon in each of its moods. Linux and Windows get the fish
-    with a round badge in the corner; macOS gets one colour and its alpha,
-    which the menu bar tints, with a gap cut around the badge."""
+    """The tray icon, plain while nothing is synced and else in each of its
+    moods. Linux and Windows get the fish with a round badge in the corner;
+    macOS gets one colour and its alpha, which the menu bar tints, with a
+    gap cut around the badge."""
+    size = 44
+    shape = lay(clear(size), DIAGONAL.silhouette(size * 94 // 100), (size / 2, size / 2))
+    shape.save(out("tray", "plain-mac.png"))
+    for size in (24, 48):
+        free_standing(size).save(out("tray", f"plain-{size}.png"))
     for mood in MOODS:
         for size in (24, 48):
             art = free_standing(size)

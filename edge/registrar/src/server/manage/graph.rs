@@ -12,7 +12,7 @@ use losos_edge_graph::{BadSchema, ManageGraph};
 use losos_graph::{Asked, Schema};
 
 use super::{
-    admins, boxes, fleet, gateway, off, people, plain, statistics, unauthorized, AppState,
+    admins, boxes, fleet, gateway, installs, off, people, plain, unauthorized, AppState, Manage,
 };
 use crate::server::graph::inside::{Inside, Sign};
 
@@ -36,12 +36,16 @@ impl ManageApi {
 
     /// The JSON routes, with GraphQL beside them.
     pub(super) fn routes(state: &AppState) -> Router<AppState> {
+        let counted = |State(st): State<AppState>, headers: HeaderMap| async move {
+            Manage::statistics(&st, &headers)
+        };
         let routes = Router::new()
             .route("/manage/api/boxes", get(boxes))
-            .route("/manage/api/statistics", get(statistics))
+            .route("/manage/api/statistics", get(counted))
             .merge(admins::AdminRoutes::routes())
             .merge(fleet::Fleet::routes())
             .merge(people::PeopleRoutes::routes())
+            .merge(installs::NewPcs::routes())
             .merge(gateway::routes());
         let api = ManageApi {
             state: state.clone(),

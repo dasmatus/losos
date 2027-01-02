@@ -71,7 +71,7 @@ zu Hause keinen eingehenden Port öffnest.
 | `<name>.<edge domain>`      | Die Box über ihre Edge, für LosOS Cloud und LosOS Repos  |
 | `register.dasmat.us`        | Die Steuerebene des Live-LosOS-Edge-Gateways (optional; Boxen finden ein Edge-Gateway per mDNS, solange du `losos.edgeGateway.registrarUrl` nicht setzt) |
 | `losos-edge.dasmat.us`      | Die Seite „Find my box“ |
-| `proxy.losos.dasmat.us`     | Der Binär-Cache, aus dem sich die Box aktualisiert       |
+| `proxy.losos.dasmat.us`     | Der [Binär-Cache auf Render](/in-depth/binary-cache.md), für die CI und Leute, die LosOS bauen |
 | `127.0.0.1:8787`            | Lokaler GHCR-Nix-Cache auf Gerät und Installationsmedium |
 | `127.0.0.1:8790`            | Die lokale Kopie all dieser Caches auf der Platte der Box |
 | `losos.dasmat.us`           | Dieses Handbuch im Web                                   |

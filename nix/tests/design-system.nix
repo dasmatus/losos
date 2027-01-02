@@ -22,7 +22,7 @@ assert lib.assertMsg (pinnedPlaywright == pkgs.playwright-driver.version)
   "losos-ds-render: package.json pins playwright ${pinnedPlaywright} but nixpkgs ships playwright-driver ${pkgs.playwright-driver.version}; bump the devDependency (bun add --dev --exact playwright@${pkgs.playwright-driver.version}) and refresh the node_modules hash in nix/bun-deps.nix";
 pkgs.stdenvNoCC.mkDerivation {
   pname = "losos-ds-render";
-  version = "0.1.0";
+  version = import ../release.nix;
 
   # src is the whole admin-ui/design-system/ dir: the package build script
   # reaches ../tokens.css and ../losos.css. sourceRoot stays relative to the

@@ -6,11 +6,14 @@
 
 extern crate alloc;
 
+pub mod blank;
+pub mod carried;
 pub mod clone;
 pub mod command_line;
 pub mod drive_list;
 pub mod edge;
 pub mod edge_request;
+pub mod firmware;
 pub mod gpg_file;
 pub mod keystroke;
 pub mod medium;

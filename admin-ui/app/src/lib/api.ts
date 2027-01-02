@@ -41,7 +41,7 @@ import { picturesSender, picturesSettings, picturesSettingsSet, picturesTrust } 
 import { pins, pinsSet } from "@/graph/box/pins";
 import { problemCancel, problemDismiss, problemRead, problemSend, problemSendPreview, problemsList } from "@/graph/box/problems";
 import { accountBannerRemove, accountPictureRemove, accountProfileUpdate, personProfileClear, profileRead, profiles } from "@/graph/box/profiles";
-import { cloudListFolder, contactsSuggest, reposList, search } from "@/graph/box/search";
+import { cloudListFolder, reposList, search } from "@/graph/box/search";
 import { peopleRules, personTwoFactorReset } from "@/graph/box/sign-in-rules";
 import { statistics } from "@/graph/box/statistics";
 import { tagArea, tagAsk, tagAskRead, tagAskStop, tagAssistant, tagClearanceSet, tagSkill, tagSkillRemove, tagView } from "@/graph/box/tag";
@@ -3363,8 +3363,8 @@ export interface OptionDoc {
   hidden?: boolean | null;
   /** The literal modules/overrides.nix assigns it, or null for none. */
   set: string | null;
-  /** The bool option this one takes effect under; while that is off the
-   *  pane shows this row as unavailable. */
+  /** The option this one takes effect under; while that is off or empty
+   *  the pane shows this row as unavailable. */
   needs?: string | null;
   /** A local edge gateway sets it on the boxes that joined it. */
   managed?: boolean | null;
@@ -3821,35 +3821,8 @@ export function mailTextFile(name: string, type: string, text: string): MailFile
   return { name, type, data: btoa(binary) };
 }
 
-// ── The people a picker offers, from lososd (backend/src/contacts.rs) ──
-
-/** One person a picker offers: a contact, or someone on this box. */
-export interface ContactSuggestion {
-  key: string;
-  source: "contact" | "box";
-  name: string;
-  picture?: string | null;
-  emails: string[];
-  matrixId?: string | null;
-  meshAddress?: string | null;
-  contactId?: string | null;
-}
-
-/** GET /api/contacts/suggest — the people a picker offers for `q`: the
- *  caller's contacts and the people on this box. Empty for the spare key. */
-export async function suggestContacts(
-  q: string,
-  want: "any" | "email" | "matrix" | "mesh" | "box" = "any",
-  { limit = 8, ...options }: RequestOptions & { limit?: number } = {},
-): Promise<ContactSuggestion[]> {
-  try {
-    const answer = await contactsSuggest<{ contacts?: ContactSuggestion[] | null }>({ q, want, limit }, options);
-    return answer.contacts ?? [];
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return [];
-    throw error;
-  }
-}
+// ── The people a picker offers ──
+export * from "./suggest-api";
 
 // ── The box's AI on what the person shows it: ./assistant-api.ts ──
 export * from "./assistant-api";

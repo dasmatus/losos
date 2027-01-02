@@ -2,12 +2,12 @@
 # (modules/installer.nix, modules/splash.nix, backend/installer-core/src/screen).
 #
 # Booting the stick runs the installer on tty1. Where the boot screen draws,
-# the installer runs under it and its panel is the installer's screen: the
-# firmware menu answered with a key, the unlock menu on a machine with a TPM2
-# chip, the steps, and how it ended. Where it
-# does not, tty1 shows the same in text. Both are wiring facts (who owns
-# tty1, who reads the keyboard, what is left on the screen afterwards) that
-# only a booted machine shows.
+# the installer runs under it and its panel is the installer's screen: a
+# countdown that a key cancels, the steps, and how it ended. Nothing is asked: the box gets the firmware that
+# started the stick, and with a TPM2 chip its disk key is sealed to that. Where
+# the boot screen does not draw, tty1 shows the same in text. Both are wiring
+# facts (who owns tty1, who reads the keyboard, what is left on the screen
+# afterwards) that only a booted machine shows.
 #
 # The installer runs through its --disko-script seam, as in nix/tests/install.nix,
 # with a script that holds until the test lets it go, so the running step
@@ -70,7 +70,7 @@ pkgs.testers.nixosTest {
     boot.initrd.kernelModules = [ "bochs" ];
   };
 
-  # A TPM2 chip in the machine: the unlock menu follows the firmware menu.
+  # A TPM2 chip in the machine: the disk key goes to the chip.
   nodes.chip = {
     imports = [ medium ];
     boot.initrd.kernelModules = [ "bochs" ];
@@ -84,27 +84,6 @@ pkgs.testers.nixosTest {
   };
 
   testScript = ''
-    def listening(machine):
-        return machine.execute("pgrep -f '[w]atch-keystroke'")[0] == 0
-
-    def menu_shown(machine, times):
-        # The installer notes the menu in tty1's text, under the picture.
-        # Answering inside its 30 s matters more than reading it first:
-        # OCR under emulation is slower than that.
-        def shown(_):
-            lines = machine.get_tty_text("1").count("firmware menu on the boot screen")
-            return lines >= times and listening(machine)
-        retry(shown)
-
-    def press(machine, key, taken):
-        # Plymouth drops a key that comes just before a menu listens, so press
-        # again until it is taken. A menu that never takes it fails in a minute.
-        def pressed(_):
-            machine.send_key(key)
-            machine.sleep(6)
-            return taken()
-        retry(pressed, timeout_seconds=60)
-
     splash.start()
 
     with subtest("the installer owns tty1, under the splash"):
@@ -114,15 +93,18 @@ pkgs.testers.nixosTest {
         splash.succeed("plymouth --ping")
         splash.succeed("${mode} | grep -qx graphics")
 
-    with subtest("the firmware menu is on the panel and takes a key"):
-        menu_shown(splash, 1)
-        # The panel's opening, slow under emulation, well inside the 30 s.
-        splash.sleep(8)
-        splash.screenshot("menu")
-        press(splash, "1", lambda: "firmware mode: BIOS" in splash.get_tty_text("1"))
+    with subtest("it starts by itself, for the firmware that started the stick"):
+        # tty2, the log, names each choice the installer made, and why.
+        splash.wait_until_tty_matches("2", "firmware: BIOS .the firmware that started this medium")
+
+    with subtest("it counts down, naming the disk, and goes on with no answer"):
+        splash.wait_until_tty_matches("2", "erasing /dev/vdb in 10 s; press any key to cancel")
+        splash.sleep(2)
+        splash.screenshot("countdown")
 
     with subtest("the steps, with the running one marked"):
         splash.wait_for_text("Erasing and encrypting")
+        splash.wait_for_text("Secure Boot")
         splash.screenshot("progress")
         # The long-running script keeps a PTY on tty1 and mirrors its output
         # to tty2 without replacing the main progress panel.
@@ -142,26 +124,51 @@ pkgs.testers.nixosTest {
         splash.screenshot("log")
 
     with subtest("a refused choice says why on the panel"):
-        # UEFI, on a machine that booted the stick in BIOS mode.
+        # A medium made for UEFI, on a machine that booted it in BIOS mode.
+        splash.succeed("systemctl set-environment LOSOS_FIRMWARE=uefi")
         splash.succeed("systemctl restart plymouth-start.service")
         splash.succeed("systemctl restart losos-installer.service")
-        menu_shown(splash, 2)
-        press(splash, "2", lambda: "cannot install for UEFI" in splash.get_tty_text("2"))
         splash.wait_for_text("The install failed")
         splash.wait_for_text("UEFI")
         splash.screenshot("failed")
         splash.send_key("ret")
         splash.wait_until_fails("plymouth --ping")
 
+    with subtest("a key cancels the countdown, and nothing is erased"):
+        splash.succeed("systemctl unset-environment LOSOS_FIRMWARE")
+        before = splash.succeed("vgs --noheadings -o vg_uuid persist-vg")
+        splash.succeed("systemctl restart plymouth-start.service")
+        splash.succeed("systemctl restart losos-installer.service")
+        splash.wait_until_tty_matches("2", "erasing /dev/vdb in 10 s")
+        # A key pressed before the watch listens is dropped: press again.
+        for _ in range(4):
+            splash.send_key("spc")
+            splash.sleep(2)
+            if "nothing was erased" in splash.get_tty_text("2"):
+                break
+        splash.wait_until_tty_matches("2", "cancelled; nothing was erased")
+        splash.wait_for_text("Nothing was erased")
+        splash.screenshot("cancelled")
+        assert "disko script started" not in splash.get_tty_text("2")
+        assert splash.succeed("vgs --noheadings -o vg_uuid persist-vg") == before
+        splash.send_key("ret")
+        splash.wait_for_shutdown()
+
     with subtest("without the splash, the same on tty1 in text"):
         text.start()
-        text.wait_until_tty_matches("1", "Choose the firmware mode")
-        text.fail("plymouth --ping")
-        text.screenshot("text-menu")
-        text.send_chars("1\n")
+        text.wait_until_tty_matches("1", "in 10 s; press Enter to cancel")
         text.wait_until_tty_matches("1", "target drives: /dev/vdb")
+        text.fail("plymouth --ping")
+        text.screenshot("text-progress")
         text.succeed("touch /run/losos-go")
         text.wait_until_tty_matches("1", "format\\+mount complete")
+        text.wait_until_tty_matches("1", "This is a root shell")
+
+    with subtest("in text, Enter cancels the countdown"):
+        text.succeed("systemctl restart losos-installer.service")
+        text.wait_until_tty_matches("1", "in 10 s; press Enter to cancel")
+        text.send_key("ret")
+        text.wait_until_tty_matches("1", "cancelled; nothing was erased")
         text.wait_until_tty_matches("1", "This is a root shell")
 
     with subtest("tty2 is the live log and tty3 remains a root shell"):
@@ -170,19 +177,16 @@ pkgs.testers.nixosTest {
         text.succeed("chvt 3")
         text.wait_until_tty_matches("3", "root@")
 
-    with subtest("with a chip, the unlock menu, which offers no Tang server"):
+    with subtest("with a chip, nobody is asked how the disk opens"):
         text.shutdown()
         chip.start()
-        menu_shown(chip, 1)
-        press(chip, "1", lambda: "firmware mode: BIOS" in chip.get_tty_text("1"))
-        chip.wait_until_tty_matches("1", "unlock menu on the boot screen")
-        chip.sleep(8)
-        chip.screenshot("unlock-menu")
-        assert "Tang" not in chip.get_tty_text("1")
-        press(chip, "3", lambda: "unlock: A key on" in chip.get_tty_text("1"))
+        chip.wait_until_tty_matches("2", "disk unlock: TPM2 where a chip is visible")
         chip.wait_for_text("Erasing and encrypting")
+        chip.screenshot("chip-progress")
         chip.succeed("touch /run/losos-go")
         chip.wait_for_text("The disks are ready")
-        chip.wait_for_text("TPM chip holds")
+        chip.screenshot("chip-finished")
+        dump = chip.succeed("${pkgs.cryptsetup}/bin/cryptsetup luksDump /dev/persist-vg/persist")
+        assert "systemd-tpm2" in dump, dump
   '';
 }

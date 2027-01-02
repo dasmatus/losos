@@ -39,12 +39,27 @@ assert must (
 assert must (
   off.system.preSwitchChecks ? losos-swarm-off && !(on.system.preSwitchChecks ? losos-swarm-off)
 ) "turning sharing off does not leave the Swarm before the switch";
+assert must (
+  runs on "losos-app-pool" && runs on "losos-app-pool-tend" && !(runs off "losos-app-pool")
+) "the apps' files are not kept in the pool exactly while the box shares";
+# Checks run in the order of their names, so the files come home first.
+assert must (
+  off.system.preSwitchChecks ? losos-app-pool
+  && !(on.system.preSwitchChecks ? losos-app-pool)
+  && "losos-app-pool" < "losos-swarm-off"
+) "turning sharing off does not bring the apps' files home before it leaves the Swarm";
 assert must (runs on "losos-swarm-gateway") "a sharing box does not look for its gateway's Swarm";
 assert must (runs on "losos-swarm-drain") "a sharing box does not leave its Swarm when it stops";
 assert must (
   runs alone "losos-hivemind" && (told alone).LOSOS_SWARM_BOX == "kitchenbox"
 ) "an edgeless box that shares does not form a Swarm with its paired boxes";
 assert must (!(runs alone "losos-swarm-gateway")) "an edgeless box waits for a gateway";
+assert must (
+  runs on "losos-storage-pool" && on.systemd.timers ? losos-storage-pool
+) "a sharing box does not ask its gateway which boxes share with it";
+assert must (
+  !(runs off "losos-storage-pool") && !(runs alone "losos-storage-pool")
+) "a box that shares nothing, or has no gateway, asks for a storage pool";
 assert must (
   !(told unnamed ? LOSOS_SWARM_BOX)
 ) "a box that still has the name every box starts with takes part in a Swarm";

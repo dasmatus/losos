@@ -8,7 +8,9 @@ import { toursSeen } from './tours-seen';
 
 const src = `${import.meta.dirname}/../src-tauri/src`;
 const buttons = await Bun.file(`${src}/buttons.js`).text();
-const frame = (await Bun.file(`${src}/frame.js`).text()).replace('__LOSOS_BUTTONS__', () => buttons);
+/** What the app runs first on every page (src/frame/look.rs). */
+const locked = await Bun.file(`${src}/locked.js`).text();
+const frame = locked + (await Bun.file(`${src}/frame.js`).text()).replace('__LOSOS_BUTTONS__', () => buttons);
 const drawings = await Bun.file(`${src}/controls.json`).json();
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -113,12 +115,11 @@ export const acts = (page: Page) => page.evaluate(() => (window as unknown as Ap
 export const synced = (page: Page, on: boolean, more: { stays?: boolean } = {}) =>
   page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync(next), { on, label: 'Up to date', state: 'synced', ...more });
 
-/** Its rows in Settings › Your account, unfolded. */
-export const syncRows = async (page: Page) => {
-  const fold = page.getByRole('button', { name: 'Files on this device' });
-  await fold.waitFor();
-  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
-  return page.locator('main [data-losos-app-slot=sync]');
+/** Its rows in Settings › Your account, which are there with no press. */
+export const appRows = async (page: Page) => {
+  const rows = page.getByTestId('app-options');
+  await rows.waitFor();
+  return rows;
 };
 
 export const stop = async () => {

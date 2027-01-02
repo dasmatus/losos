@@ -29,6 +29,8 @@ impl ContactPicker {
                 let shown =
                     crate::profiles::render(&p, &api.profiles.get(p.name()).unwrap_or_default());
                 crate::contacts::Neighbour::build()
+                    .account(Some(crate::app_names::Profile::account_of(&p)))
+                    .box_name(None)
                     .email(api.mail.address(p.name()))
                     .picture(shown["picture"].as_str().map(str::to_string))
                     .matrix_id(chat.then(|| api.chat.user_id(p.name()).ok()).flatten())
@@ -39,9 +41,10 @@ impl ContactPicker {
             .collect()
     }
 
-    /// `GET /api/contacts/suggest?q=&want=any|email|matrix|mesh|box&limit=8`:
+    /// `GET /api/contacts/suggest?q=&want=any|email|matrix|mesh|box|repos&limit=8`:
     /// the people a picker offers, the caller's contacts (from LosOS Cloud)
-    /// and the people on this box, best match first. `{"contacts": [...]}`.
+    /// and the people on this box, best match first, or for `repos` those of
+    /// the paired boxes too. `{"contacts": [...]}`.
     pub(in crate::http) async fn get_contacts_suggest(
         api: web::Data<Api>,
         req: HttpRequest,
@@ -88,7 +91,10 @@ impl ContactPicker {
             } else {
                 crate::cloud::contacts::Matches::default()
             };
-            let neighbours = Self::contacts_neighbours(&worker);
+            let mut neighbours = Self::contacts_neighbours(&worker);
+            if want == crate::cloud::contacts::Want::Repos {
+                neighbours.extend(worker.mesh_people.everyone());
+            }
             book.suggest(&neighbours, person.name(), &text, want, limit)
         })
         .await;

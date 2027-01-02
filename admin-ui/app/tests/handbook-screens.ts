@@ -16,6 +16,7 @@
  * downscaled (handbook/docs/reference/for-developers.md, "Pictures"). */
 
 import type { Page, Route } from "playwright";
+import { lososSemver } from "../losos-version.cjs";
 import { launch, serve } from "./harness.ts";
 import { edgeShots, stubEdgePages } from "./handbook-edge.ts";
 import { storeShots, stubStorePages } from "./handbook-store.ts";
@@ -33,8 +34,7 @@ const renderedPage = (source: string, id: string): string =>
 
 type Rect = { x: number; y: number; width: number; height: number };
 
-const [outDir = "/tmp/handbook-screens", only = "", platformArg = ""] =
-  Bun.argv.slice(2);
+const [outDir = "/tmp/handbook-screens", only = "", platformArg = ""] = Bun.argv.slice(2);
 const platform = (
   process.env.SCREENSHOT_PLATFORM ||
   platformArg ||
@@ -166,7 +166,7 @@ const EDGE_LIST = {
       member: "office",
       cluster: "office",
       latencyMs: 12,
-      version: "0.6.0",
+      version: lososSemver(),
     },
     {
       name: "garage",
@@ -1544,7 +1544,7 @@ const logLine = (
   ...extra,
 });
 const LOG_LINES = [
-  logLine(1, "08:02:11", "lososd 0.9.4 started on mattbox.local"),
+  logLine(1, "08:02:11", `lososd ${lososSemver()} started on mattbox.local`),
   logLine(2, "08:02:12", "loaded settings from /var/lib/losos/settings.json"),
   logLine(3, "08:02:14", "LosOS Login answered; 2 people, 1 spare key"),
   logLine(4, "08:02:19", "LosOS Cloud is up (status.php answered in 41 ms)"),
@@ -1652,7 +1652,7 @@ const stubProblems =
           "",
           "### Machine",
           "",
-          "LosOS 0.9.4 on x86_64, 15.5 GiB of memory, kernel 6.12",
+          `LosOS ${lososSemver()} on x86_64, 15.5 GiB of memory, kernel 6.12`,
           "",
         ].join("\n"),
         problem: PROBLEM_CRASH,
@@ -1729,7 +1729,7 @@ const stubSheets = async (page: Page): Promise<void> => {
   await page.route(`${base}/rows`, (route) => json(route, 200, SHEET_ROWS));
   await page.route(`${base}/charts`, (route) => json(route, 200, []));
   await page.route(`${base}/charts/*`, (route) => json(route, 200, { ok: true }));
-  await page.route(`${base}/cells`, (route) => json(route, 200, { ok: true }));
+  await page.route(`${base}/cells/many`, (route) => json(route, 200, { ok: true }));
   await page.route(`${base}/styles`, (route) => json(route, 200, { ok: true }));
   await page.route(`${base}/merges/set`, (route) => json(route, 200, { ok: true }));
   await page.route(`${base}/merges/clear`, (route) => json(route, 200, { ok: true }));
@@ -2598,7 +2598,7 @@ const SHOTS: Shot[] = [
     crop: "fit",
     langs: true,
     act: async (page) => {
-      await page.getByLabel("Subtotal 2", { exact: true }).click();
+      await page.locator(`[data-cell="2:f4"]`).click();
       await settle(page);
     },
   },

@@ -7,7 +7,6 @@ PASSWORD = "Correct-Horse-Battery-9"
 DOCKER = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
 
 boot(internet)
-internet.wait_for_unit("nginx.service")
 internet.wait_for_open_port(443)
 boot(box)
 box.wait_for_unit("lososd.service")
@@ -49,7 +48,7 @@ def api(method, path, body=None):
         timeout=400,
     )
     text, code = out.rsplit("\n", 1)
-    assert int(code) == 200, (path, code, text)
+    assert int(code) in (200, 202), (path, code, text)
     return json.loads(text)
 
 

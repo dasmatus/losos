@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The LosOS app for Linux as one AppImage that starts on a machine with
-# nothing but glibc 2.35 or newer: no WebKitGTK, GTK, X11 libraries,
+# nothing but glibc 2.36 or newer: no WebKitGTK, GTK, X11 libraries,
 # fonts, GPU driver or libfuse2 needed.
 #
 # Tauri's bundler (linuxdeploy) leaves out the libraries on the AppImage
@@ -15,17 +15,25 @@
 # The runtime is AppImage's static type2-runtime, pinned by hash: it needs
 # no libfuse2, and extracts itself to run where FUSE is missing.
 #
-# Run from admin-ui/app on Ubuntu 22.04 (the oldest glibc the file should
-# start on) as root, with the packages appimage.yml's build job installs.
-# Usage: scripts/linux-appimage.sh OUT_FILE [TAURI_CONFIG_JSON]
+# Run from admin-ui/app on Debian 12 as root, with the packages appimage.yml's
+# build job installs. The file starts on no glibc older than that, and carries
+# that system's WebKitGTK, so it has to be one that still gets updates.
+# LOSOS_BINARY is the static terminal client (.#losos-static), which the app
+# installs on the person's computer.
+# Usage: scripts/linux-appimage.sh OUT_FILE LOSOS_BINARY [TAURI_CONFIG_JSON]
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  printf 'usage: %s OUT_FILE [TAURI_CONFIG_JSON]\n' "$0" >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  printf 'usage: %s OUT_FILE LOSOS_BINARY [TAURI_CONFIG_JSON]\n' "$0" >&2
   exit 2
 fi
 out="$(realpath -m "$1")"
-config="${2:-}"
+losos="$(realpath "$2")"
+config="${3:-}"
+if readelf -d "$losos" | grep -q '(NEEDED)'; then
+  echo "::error::$losos links a shared library; it must run on any Linux" >&2
+  exit 1
+fi
 
 runtime_tag=20251108
 runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
@@ -50,6 +58,9 @@ bun x @tauri-apps/cli@2.13.0 "${args[@]}" -- --locked
 
 appdir="$target/release/bundle/appimage/LosOS.AppDir"
 test -x "$appdir/AppRun.wrapped" || { echo "no AppDir at $appdir" >&2; exit 1; }
+# Not in usr/bin, which AppRun puts on PATH: the app must install this one,
+# not run it from a folder that goes when the app closes.
+install -D -m 755 "$losos" "$appdir/usr/libexec/losos"
 lend="$appdir/usr/lib/losos-lend"
 mesa="$appdir/usr/lib/losos-mesa"
 fonts="$appdir/usr/share/losos-fonts"

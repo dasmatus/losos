@@ -21,7 +21,7 @@ async function cloudRoutes(page: Page): Promise<void> {
   await shellRoutes(page);
   await page.route('**/cloud/api/**', (route) => route.fulfill(json({})));
   await page.route('**/cloud/api/files?path=**', (route) =>
-    route.fulfill(json({ folder: entry(1, '', true), entries: [entry(2, 'Diagram.canvas'), entry(3, 'talk.paperx')] })),
+    route.fulfill(json({ folder: entry(1, '', true), entries: [entry(2, 'Diagram.canvas'), entry(3, 'talk.paperx'), entry(4, 'Pets.canvasx')] })),
   );
   await page.route('**/cloud/api/notes/vault**', (route) =>
     route.fulfill(
@@ -38,9 +38,32 @@ await check('a .canvas file opens Diagrams in this window, not a page inside Clo
   const link = page.locator('[data-entry="Diagram.canvas"] a', { hasText: 'Diagram.canvas' });
   await link.waitFor();
   assert.equal(await link.getAttribute('href'), '/diagrams/?file=Diagram.canvas');
+  const packed = page.locator('[data-entry="Pets.canvasx"] a', { hasText: 'Pets.canvasx' });
+  assert.equal(await packed.getAttribute('href'), '/diagrams/?file=Pets.canvasx');
   assert.equal(await link.getAttribute('target'), null, 'Diagrams opens in this window, not a tab');
   const paper = page.locator('[data-entry="talk.paperx"] a', { hasText: 'talk.paperx' });
   assert.equal(await paper.getAttribute('href'), '/cloud/office/3');
+  await context.close();
+});
+
+await check('New diagram makes a packed diagram with a free name and opens it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const page = await context.newPage();
+  await cloudRoutes(page);
+  const asked: string[] = [];
+  await page.route('**/cloud/api/files/content?*', (route) => {
+    const url = new URL(route.request().url());
+    const path = url.searchParams.get('path')!;
+    asked.push(`${route.request().method()} ${path} ${url.searchParams.get('pack')} ${url.searchParams.get('ifNew')}`);
+    const taken = path === 'Untitled diagram.canvasx';
+    const body = taken ? { code: 'exists', error: 'already there' } : entry(9, path);
+    return route.fulfill({ status: taken ? 412 : 201, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto(`${origin}/cloud/files`);
+  await page.locator('[data-new="menu"]').click();
+  await page.getByRole('menuitem', { name: 'New diagram' }).click();
+  await page.waitForURL(/\/diagrams\/?\?file=Untitled(%20|\+)diagram(%20|\+)2\.canvasx/);
+  assert.deepEqual(asked.slice(0, 2), ['PUT Untitled diagram.canvasx 1 1', 'PUT Untitled diagram 2.canvasx 1 1']);
   await context.close();
 });
 

@@ -26,7 +26,7 @@
 //!
 //! # Tools
 //!
-//! [`local_tools_for`] is `losos_search` plus one `OpenAI` function per tool
+//! [`Unsloth::tools_for`] is `losos_search` plus one `OpenAI` function per tool
 //! advertised by an enabled, registered MCP server
 //! ([`crate::tag::mcps`]). A model without tools never receives a `tools`
 //! field at all. Skills are deliberately *not* tools: they are prose
@@ -38,18 +38,21 @@ use std::sync::{Mutex, PoisonError};
 use serde_json::{json, Value};
 
 pub use losos_ai_core::tag::model::{Capabilities, Reply, ToolCall};
-use losos_ai_core::tag::model::{ChatRequest, Endpoint, Function, McpTool, ModelStream, Progress};
+use losos_ai_core::tag::model::{ChatRequest, Endpoint, Manner, ModelStream, Progress};
 
 use super::post_json::PostJson;
 
+mod offered;
+
 /// The box's Ollama as an OpenAI-compatible endpoint. Loopback only; no key.
 #[derive(Debug, Clone, losos_fields::Fields)]
-#[fields(get(at))]
+#[fields(get(at), set(manner))]
 pub struct Unsloth {
     at: Endpoint,
     /// Whether to send `tools` at all. A model without native tool
     /// calling must never receive a tool schema it cannot honour.
     tools: bool,
+    manner: Manner,
 }
 
 impl Unsloth {
@@ -59,7 +62,11 @@ impl Unsloth {
     }
 
     fn with(at: Endpoint) -> Self {
-        Self { at, tools: true }
+        Self {
+            at,
+            tools: true,
+            manner: Manner::default(),
+        }
     }
 
     /// What the model can do, from Ollama's `/api/show`. A server that
@@ -180,6 +187,7 @@ impl Unsloth {
                 &[]
             })
             .can(caps)
+            .manner(self.manner)
             .done()
             .body();
         let url = format!("{}/v1/chat/completions", self.at.base_url());
@@ -207,26 +215,6 @@ impl Unsloth {
         PostJson::finished(child).map_err(|e| format!("the box's model answered {e}"))?;
         Ok(stream.reply())
     }
-}
-
-/// The native tools the model may ask for, against one registry, so a turn
-/// can use the same allowlist it will dispatch from: the box's own graded
-/// search, one function per tool of each enabled registered MCP, and the
-/// read-only views. One MCP's bad `tools/list` costs only that MCP its
-/// tools; it never fails the turn.
-pub fn local_tools_for(registry: &crate::tag::mcps::Registry) -> Vec<Value> {
-    let mut out = vec![Function::Search.definition()];
-    for entry in registry.entries().iter().filter(|entry| entry.enabled()) {
-        match crate::tag::mcps::list_tools(entry) {
-            Ok(list) => out.extend(
-                list.iter()
-                    .filter_map(|tool| McpTool::definition(entry.slug(), tool)),
-            ),
-            Err(why) => tracing::warn!(mcp = %entry.slug(), error = %why, "an MCP listed no tools"),
-        }
-    }
-    out.extend(Function::read_only().map(Function::definition));
-    out
 }
 
 #[cfg(test)]

@@ -86,7 +86,7 @@ príponou `.rhai`.
 | Pravidlá | 30 |
 | Veta pravidla | 160 znakov na jednom riadku |
 | Skript | 64 KiB |
-| Kroky pre jedno heslo | 50 000 |
+| Kroky pre jedno heslo | 250 000 |
 | Text, ktorý skript vytvorí | 4 096 bajtov |
 | Položky zoznamu alebo mapy | 500 |
 | Rôzne regulárne výrazy | 40, každý do 1 000 znakov |

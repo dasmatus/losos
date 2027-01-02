@@ -7,6 +7,7 @@ use crate::{context, env_flag, model_name, save, stop_key, WRITE_EVERY_MS};
 use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
 use losos_ai_guard::{Chunk, Mode, Step, Turn};
+use losos_handbook_core::Found;
 use losos_plugin::{http, Cache, Clock};
 
 impl Kept {
@@ -16,10 +17,13 @@ impl Kept {
     /// What went wrong with the model, in a sentence for the page.
     pub fn answer(&mut self, ask: &Ask, url: &str) -> Result<(), String> {
         self.state_mut().set_status(losos_states::State::Running);
+        let found = crate::handbook::Shelf::find(ask);
+        self.state_mut()
+            .set_pages(crate::handbook::Shelf::places(found.as_ref()));
         save(self);
         for &mode in Mode::order(env_flag("thinking") == Some(true)) {
             let mut turn = Turn::new(mode);
-            let step = self.stream(ask, url, &mut turn)?;
+            let step = self.stream(ask, found.as_ref(), url, &mut turn)?;
             self.state_mut().set_thinking(false);
             if step == Step::Again {
                 continue;
@@ -44,8 +48,14 @@ impl Kept {
 
     /// One request in `turn`'s mode, read until it is done, cut, or stopped
     /// by the person.
-    fn stream(&mut self, ask: &Ask, url: &str, turn: &mut Turn) -> Result<Step, String> {
-        let body = ask.chat(&model_name(), context(), turn.mode());
+    fn stream(
+        &mut self,
+        ask: &Ask,
+        found: Option<&Found>,
+        url: &str,
+        turn: &mut Turn,
+    ) -> Result<Step, String> {
+        let body = ask.chat(&model_name(), context(), turn.mode(), found);
         let reply = http::Request::post(&format!("{url}/api/chat"))
             .json(&body)
             // The whole job but ten seconds: the first token can be minutes

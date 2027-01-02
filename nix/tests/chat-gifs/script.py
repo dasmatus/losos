@@ -4,7 +4,8 @@ import subprocess
 
 API = "http://127.0.0.1:8082"
 URL = "https://mattbox.local"
-OFF = "/run/current-system/specialisation/gifsOff/bin/switch-to-configuration test"
+OFF = "/run/booted-system/specialisation/gifsOff/bin/switch-to-configuration test"
+NO_KEY = OFF.replace("gifsOff", "noKey")
 ON = "/run/booted-system/bin/switch-to-configuration test"
 TENOR_LINK = "https://tenor.com/view/salmon-linux-dobra-praca-gif-15689004941277764080"
 
@@ -68,6 +69,17 @@ with subtest("off, as main ships it: no GIFs offered and none let in"):
     capture("before", [{"live": True, "name": "composer", "path": "/chat/", "waitFor": {"role": "button", "name": "New room"},
                         "steps": [{"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}},
                                   {"type": ROOM}, {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER}, {"sleep": 1500}]}])
+
+with subtest("GIPHY on without a key: none offered, none let in, and Settings names the key"):
+    row = {"selector": "[data-option='chat.gifs.giphy.enable'] label"}
+    capture("features", [{"live": True, "name": "giphy", "path": "/settings/features", "waitFor": row,
+                          "steps": [{"hover": row}, {"waitFor": {"selector": "[data-slot=hint-popup]"}}, {"sleep": 800}]}])
+    box.succeed(NO_KEY)
+    box.wait_for_unit("lososd.service")
+    box.wait_for_open_port(8082)
+    box.wait_until_succeeds(f"curl -sf -H 'Authorization: Bearer {spare}' -H 'X-Losos-As: matus' {API}/api/chat | grep -q '\"available\":true'", timeout=300)
+    assert chat_view()["gifs"] == {"giphy": None, "tenor": False}, chat_view()
+    assert "giphy" not in chat_policy(), chat_policy()
 
 with subtest("on: the key, the rating and Tenor reach the page, and its policy lets them in"):
     box.succeed(ON)

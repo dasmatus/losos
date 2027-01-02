@@ -1,10 +1,9 @@
-//! The native page's calls over `losos`: get it, sign in, set up this computer,
+//! The native page's calls over `losos`: install it, sign in, set up this computer,
 //! and ask an edge for the person's box. `lib.rs` finds and opens boxes.
 
 use std::path::PathBuf;
 
 use losos::app::Program;
-use losos::self_update::release::{Machine, Release};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::ipc::{Invoke, InvokeBody, InvokeMessage};
@@ -24,10 +23,10 @@ use crate::{Failure, Shared};
 #[serde(tag = "command", rename_all = "snake_case")]
 enum Ask {
     Desk,
-    /// Whether releases carry a `losos` for this computer, and it is here.
+    /// Whether there is a `losos` for this computer, and it is here.
     LososState,
-    /// Download `losos` from the latest release.
-    LososGet,
+    /// Copy the app's own `losos` to where other programs find it.
+    LososInstall,
     SignIn {
         url: String,
         accepted: Option<String>,
@@ -63,14 +62,14 @@ impl Ask {
     fn answer(self, window: &WebviewWindow) -> Result<Value, Failure> {
         let desk = window.state::<Desk>();
         match self {
-            Ask::Desk => Ok(json!(desk.view())),
+            Ask::Desk => Ok(json!(desk.start(|| Shared::last(window)))),
             Ask::LososState => {
                 let published = Setup::published();
                 let found = published && Setup::find(window)?.is_some();
                 Ok(json!({ "published": published, "found": found }))
             }
-            Ask::LososGet => {
-                Program::download(&Setup::releases(), &Setup::home(window)?, &Machine::this()?)?;
+            Ask::LososInstall => {
+                Program::install(&Setup::carried()?, &Setup::home(window)?)?;
                 Ok(Value::Null)
             }
             Ask::SignIn { url, accepted } => {
@@ -129,17 +128,17 @@ impl Setup {
         None
     }
 
-    /// Whether releases carry a `losos` this app can set the computer up with.
+    /// Whether there is a `losos` this app can set the computer up with.
     pub(crate) fn published() -> bool {
         !Sandbox::here() && Program::published(std::env::consts::OS, std::env::consts::ARCH)
     }
 
-    /// Where releases are listed; a debug build can be shown others.
-    fn releases() -> String {
-        let shown = std::env::var("LOSOS_SELF_UPDATE_API").ok();
-        shown
-            .filter(|_| cfg!(debug_assertions))
-            .unwrap_or_else(|| Release::api_base().to_string())
+    /// The `losos` the `AppImage` carries. Not beside the app: that folder is
+    /// on its `PATH`, and `find` would take a `losos` that goes with the app.
+    fn carried() -> Result<PathBuf, Failure> {
+        std::env::current_exe()
+            .map(|app| app.with_file_name("../libexec/losos"))
+            .map_err(|e| Failure::new("losos::app::carried", e.to_string()))
     }
 
     fn home(window: &WebviewWindow) -> Result<PathBuf, Failure> {

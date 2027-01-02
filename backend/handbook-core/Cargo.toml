@@ -1,0 +1,21 @@
+# Which parts of the box's own handbook answer a question. The box's language
+# model is small and knows nothing of LosOS, so Ask AI and LosOS Tag put these
+# parts in front of it. The parts are cut by handbook/scripts/passages.ts.
+[package]
+name = "losos-handbook-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "Which parts of the box's handbook answer a question"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+libm = "0.2"
+losos-fields = { path = "../fields" }
+losos-search-core = { path = "../search-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

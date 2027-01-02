@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 mod labels;
 mod shares;
+mod volumes;
 
 fn ctx() -> ShapeCtx {
     ShapeCtx::build()
@@ -15,6 +16,7 @@ fn ctx() -> ShapeCtx {
         .run_as(RunAs::Notshared)
         .reserved(vec![8082, 3000])
         .taken(vec![(9000, "other".into())])
+        .service(None)
         .done()
 }
 

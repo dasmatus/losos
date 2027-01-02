@@ -45,7 +45,12 @@ in
 
     # The hive plugin (backend/plugins/hive, Settings › Mesh) runs
     # `losos-hivemind ask` from lososd: plugins reach programs, not sockets.
-    systemd.services.lososd.path = [ cfg.package ];
+    systemd.services.lososd = {
+      path = [ cfg.package ];
+      # lososd tells the paired boxes who is on this one
+      # (backend/src/http/chat/mesh_people.rs).
+      environment.LOSOS_PEOPLE_HIVEMIND = "/run/losos-hivemind/control.sock";
+    };
 
     systemd.services.losos-hivemind = {
       description = "hivemind: people's files kept ready on paired boxes";
@@ -59,6 +64,8 @@ in
         LOSOS_HIVEMIND_STATE = "/var/lib/losos-hivemind";
         LOSOS_HIVEMIND_CONTROL = "/run/losos-hivemind/control.sock";
         LOSOS_HIVEMIND_STANDBY = if config.losos.sharingMyStorage then "1" else "0";
+        # The boxes this network's gateway listed (docker/storage-pool.nix).
+        LOSOS_HIVEMIND_POOL = if config.losos.sharingLocally then "1" else "0";
       };
       serviceConfig = {
         ExecStart = lib.getExe cfg.package;

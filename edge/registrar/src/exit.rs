@@ -28,6 +28,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
+use losos_public_address::Internet;
 use rand::Rng as _;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq as _;
@@ -306,7 +307,7 @@ pub async fn run_socks(opts: SocksOpts) -> miette::Result<()> {
         };
         let peers_file = peers_file.clone();
         tokio::spawn(async move {
-            if let Err(e) = serve_one(client, &peers_file, &public_destination).await {
+            if let Err(e) = serve_one(client, &peers_file, &Internet::contains).await {
                 tracing::debug!(target: Action::Exit.target(), "connection closed: {e}");
             }
         });
@@ -471,49 +472,6 @@ async fn request(client: &mut TcpStream) -> std::io::Result<Target> {
 
 async fn reply(client: &mut TcpStream, code: u8) -> std::io::Result<()> {
     client.write_all(&[5, code, 0, 1, 0, 0, 0, 0, 0, 0]).await
-}
-
-/// Whether the exit may connect to `ip`: an address on the internet, never
-/// the edge itself, its LAN, the exit's own subnet or anything else private.
-#[must_use]
-pub fn public_destination(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => public_v4(v4),
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                public_v4(v4)
-            } else {
-                let s = v6.segments();
-                !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                // fc00::/7 unique local, fe80::/10 link-local
-                || (s[0] & 0xfe00) == 0xfc00
-                || (s[0] & 0xffc0) == 0xfe80
-                // 2001:db8::/32 documentation, 64:ff9b::/96 NAT64
-                || (s[0] == 0x2001 && s[1] == 0x0db8)
-                || (s[0] == 0x0064 && s[1] == 0xff9b))
-            }
-        }
-    }
-}
-
-fn public_v4(ip: Ipv4Addr) -> bool {
-    let o = ip.octets();
-    !(ip.is_private()
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || ip.is_broadcast()
-        || ip.is_documentation()
-        || ip.is_unspecified()
-        || ip.is_multicast()
-        || o[0] == 0
-        // 100.64.0.0/10, carrier-grade NAT
-        || (o[0] == 100 && (o[1] & 0xc0) == 64)
-        // 192.0.0.0/24, 198.18.0.0/15, 240.0.0.0/4
-        || (o[0] == 192 && o[1] == 0 && o[2] == 0)
-        || (o[0] == 198 && (o[1] & 0xfe) == 18)
-        || o[0] >= 240)
 }
 
 #[cfg(test)]

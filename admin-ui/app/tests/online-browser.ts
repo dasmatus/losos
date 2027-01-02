@@ -8,9 +8,11 @@ import { chromium, type Browser, type CDPSession } from 'playwright';
 import { bridgeGraphs } from './graph-bridge.ts';
 import { films } from './video.ts';
 
-export async function launch({ args = [] as string[] }: { args?: string[] } = {}): Promise<Browser> {
+/** `whole`: all of Chromium, not its headless shell, which gives no window
+ * but the first a full screen. */
+export async function launch({ args = [] as string[], whole = false }: { args?: string[]; whole?: boolean } = {}): Promise<Browser> {
   const executablePath: string | undefined = Bun.env.LOSOS_CHROMIUM || undefined;
-  const browser = await chromium.launch({ chromiumSandbox: false, executablePath, args });
+  const browser = await chromium.launch({ chromiumSandbox: false, executablePath, args, ...(whole && executablePath === undefined ? { channel: 'chromium' } : {}) });
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext(films.options(options));

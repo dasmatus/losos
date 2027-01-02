@@ -54,6 +54,7 @@ mod password_rules;
 mod people;
 mod plugin_route;
 mod profile_page;
+mod repairs;
 mod reply;
 mod routes_box;
 mod routes_chat;
@@ -64,6 +65,7 @@ mod routes_store;
 mod routes_swarm;
 mod search;
 mod serve;
+mod service_compose;
 mod store_catalogue;
 mod store_routes;
 mod super_duper_secure;
@@ -126,6 +128,8 @@ struct Api {
     /// LosOS Cloud runs here, and with it LosOS Contacts' address books
     /// and LosOS Calendar (`LOSOS_CLOUD_CONTACTS`, `modules/cloud.nix`).
     contacts: bool,
+    /// The people of the boxes paired with this one.
+    mesh_people: chat::mesh_people::MeshPeople,
     /// LosOS Mail (`crate::mail`).
     mail: crate::mail::Mail,
     /// People's `OpenPGP` keys for LosOS Mail (`crate::mail_pgp`), while mail

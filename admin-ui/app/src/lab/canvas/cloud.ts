@@ -11,6 +11,7 @@ import { CloudError } from "@/cloud/error";
 import { me } from "@/graph/cloud/account";
 import { folder } from "@/graph/cloud/files";
 import { document as room } from "@/graph/cloud/mesh";
+import { isCanvas, isPackedCanvas } from "@/lib/canvas-files";
 
 export interface CloudEntry {
   id: number;
@@ -63,26 +64,28 @@ export async function probeCloud(): Promise<boolean> {
   }
 }
 
-export class DiagramFiles {
-  static readonly #pattern = /\.canvas$/i;
-  static get pattern() { return DiagramFiles.#pattern; }
+/** One call to LosOS Cloud, with a refusal thrown as this page's own error. */
+export async function api(path: string, init: RequestInit = {}): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`${Api.Base}${path}`, { credentials: "same-origin", cache: "no-store", ...init });
+  } catch {
+    throw new CloudFail(0, "network");
+  }
+  if (res.ok) return res;
+  const said = (await res.json().catch(() => null)) as { code?: string } | null;
+  throw new CloudFail(res.status, res.status === 401 ? "signIn" : res.status === 404 ? "notFound" : (said?.code ?? "internal"));
 }
 
 export async function listFolder(path: string): Promise<CloudEntry[]> {
   const { entries } = await orFail(folder({ path }, { quiet: true }));
   return entries
-    .filter((e) => e.dir || DiagramFiles.pattern.test(e.name))
+    .filter((e) => e.dir || isCanvas(e.name))
     .sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
 }
 
 export async function readFile(path: string): Promise<{ text: string; etag: string; id?: number }> {
-  let res: Response;
-  try {
-    res = await fetch(`${Api.Base}/files/content?path=${q(path)}`, { credentials: "same-origin", cache: "no-store" });
-  } catch {
-    throw new CloudFail(0, "network");
-  }
-  if (!res.ok) throw new CloudFail(res.status, res.status === 401 ? "signIn" : res.status === 404 ? "notFound" : "internal");
+  const res = await api(`/files/content?path=${q(path)}${isPackedCanvas(path) ? "&unpack=1" : ""}`);
   const text = await res.text();
   // The folder's listing has the file's number, which its live-editing
   // room goes by; a box without one opens the file all the same.
@@ -95,24 +98,15 @@ export async function readFile(path: string): Promise<{ text: string; etag: stri
 }
 
 /** Writes the diagram. `etag`: the version this tab read (refused when the
- *  file changed since), or null for a new file (refused when one is there). */
-export async function writeFile(path: string, text: string, etag: string | null): Promise<CloudEntry> {
+ *  file changed since), or null for a new file (refused when one is there).
+ *  Text for a `.canvasx` is packed by the box, with the pictures it names
+ *  from LosOS Cloud and from the packed file `from`. */
+export async function writeFile(path: string, body: string | Blob, etag: string | null, from?: string): Promise<CloudEntry> {
   const guard = etag ? `&ifMatch=${q(etag)}` : "&ifNew=1";
-  let res: Response;
-  try {
-    res = await fetch(`${Api.Base}/files/content?path=${q(path)}${guard}`, {
-      method: "PUT",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: text,
-    });
-  } catch {
-    throw new CloudFail(0, "network");
-  }
-  const said = (await res.json().catch(() => null)) as (CloudEntry & { code?: string }) | null;
-  if (!res.ok) throw new CloudFail(res.status, res.status === 401 ? "signIn" : (said?.code ?? "internal"));
-  return said as CloudEntry;
+  const packs = isPackedCanvas(path) && typeof body === "string" ? `&pack=1${from === undefined ? "" : `&from=${q(from)}`}` : "";
+  const type = typeof body === "string" ? "application/json" : "application/octet-stream";
+  const res = await api(`/files/content?path=${q(path)}${guard}${packs}`, { method: "PUT", headers: { "Content-Type": type }, body });
+  return (await res.json()) as CloudEntry;
 }
 
 export function parentOf(path: string): string {

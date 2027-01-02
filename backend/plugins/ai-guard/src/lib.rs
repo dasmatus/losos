@@ -10,9 +10,13 @@ extern crate alloc;
 mod chunk;
 mod repeats;
 mod sampling;
+mod steady;
 mod turn;
+pub mod writing;
 
 pub use chunk::Chunk;
 pub use repeats::Repeats;
 pub use sampling::{Budget, Mode, Penalty};
+pub use steady::Steady;
 pub use turn::{Step, Turn};
+pub use writing::Writing;

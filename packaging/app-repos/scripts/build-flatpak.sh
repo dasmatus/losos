@@ -61,6 +61,11 @@ flatpak build-init "$build" us.dasmat.losos.companion \
 mkdir -p "$build/files/bin" "$build/files/share/applications" \
   "$build/files/share/metainfo" "$build/files/share/icons/hicolor" "$build/files/libexec"
 mv "$downloads/squashfs-root" "$build/files/appimage"
+# The hook of v0.9.1 and older misses the runtime's GPU driver and draws on the CPU.
+install -m 644 "$ROOT/admin-ui/app/scripts/appimage-hook.sh" \
+  "$build/files/appimage/apprun-hooks/losos-fallbacks.sh"
+# The app does not use the terminal client in a Flatpak (sandbox.rs).
+rm -f "$build/files/appimage/usr/libexec/losos"
 install -m 755 "$PACKAGING/flatpak/losos-app" "$build/files/bin/losos-app"
 # The runtime has libsecret but not its command, and without it no token is kept.
 install -m 755 "$(command -v secret-tool)" "$build/files/libexec/secret-tool"
@@ -89,6 +94,15 @@ flatpak build-finish "$build" --command=losos-app --share=network --share=ipc \
   --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=dri \
   --talk-name=org.freedesktop.secrets \
   --talk-name=org.kde.StatusNotifierWatcher "${folders[@]}"
+# A runtime that moves its GPU driver must fail here, not make the app slow.
+# shellcheck disable=SC2016
+flatpak build --with-appdir "$build" bash -c '
+  export APPDIR=/app/appimage
+  source "$APPDIR/apprun-hooks/losos-fallbacks.sh"
+  [ -z "${LIBGL_ALWAYS_SOFTWARE:-}" ]' || {
+  echo "::error::the app finds no GPU driver in runtime ${runtime}" >&2
+  exit 1
+}
 mkdir -p "$build/files/share/app-info/xmls" "$build/files/share/app-info/icons/flatpak"
 appstreamcli compose --no-net --prefix=/ --result-root="$build/files" \
   --data-dir="$build/files/share/app-info/xmls" \

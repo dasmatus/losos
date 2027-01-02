@@ -1,16 +1,18 @@
 /* The bar over the selection (components/quick-actions.tsx draws it): the
- * colour, typing, an arrow between two cards, grouping, a copy, the bin and
- * the box's AI, above the cards and clear of their dots. Each button is an
- * operation the canvas already has, so one undo takes it back. It hides
- * during a drag and while a card is typed into. Other parts add to
- * "diagram.selection". */
+ * colour, an arrow's direction, typing, an arrow between two cards,
+ * grouping, a copy, the bin and the box's AI, above the cards and clear of
+ * their dots. Each button is an operation the canvas already has, so one
+ * undo takes it back. It hides during a drag and while a card is typed
+ * into. Other parts add to "diagram.selection". */
 
 import type * as React from "react";
 import { QuickActions } from "@/components/quick-actions";
 import { useT } from "@/lib/i18n-react";
 import { quickActionsFor, type QuickSection } from "@/lib/quick-actions";
-import { ArrowRight, Copy, Delete, Group, Palette, Pen } from "@keyline-icons/react";
+import { ArrowLeftRight, ArrowRight, Copy, Delete, Group, Palette, Pen } from "@keyline-icons/react";
 import { Colors, colorValue } from "../canvas/colors";
+import { directionOf, directionPatch, directions, shared } from "../canvas/directions";
+import { selectionWords } from "../canvas/words";
 import type { ArrowEdge, CardNode, Rect, Side } from "../core";
 import { ops } from "../ops";
 import { colorNames } from "../panels/swatches";
@@ -61,10 +63,6 @@ function anchorOf(s: DiagramStore, el: SVGSVGElement | null, rects: Rect[]): DOM
   return right > left && bottom > top ? DOMRect.fromRect({ x: left, y: top, width: right - left, height: bottom - top }) : null;
 }
 
-function words(n: CardNode): string {
-  return [n.label, n.text, n.url, n.file].filter((x): x is string => typeof x === "string" && x.trim() !== "").join("\n");
-}
-
 export function SelectionBar({ svg, busy }: { svg: React.RefObject<SVGSVGElement | null>; busy: boolean }) {
   const s = useDiagram();
   useDiagram("cam");
@@ -93,6 +91,16 @@ export function SelectionBar({ svg, busy }: { svg: React.RefObject<SVGSVGElement
         onChange: (value) => ops().cards.restyle(sel, { color: value || null }, { color: value || null }),
       },
       {
+        kind: "choice",
+        id: "direction",
+        label: t("dg.style.ends"),
+        icon: ArrowLeftRight,
+        hidden: edges.length === 0,
+        value: shared(edges, directionOf),
+        options: directions().map((d) => ({ ...d, label: t(d.label) })),
+        onChange: (value) => ops().cards.restyle({ nodes: [], edges: sel.edges }, {}, directionPatch(value)),
+      },
+      {
         id: "edit",
         label: t(one?.type === "group" ? "quick.dg.rename" : "quick.dg.edit"),
         icon: Pen,
@@ -119,13 +127,13 @@ export function SelectionBar({ svg, busy }: { svg: React.RefObject<SVGSVGElement
     quickActionsFor("diagram.selection", { nodes, edges }),
     [{ id: "delete", label: t("quick.dg.delete"), icon: Delete, keys: ["Delete"], danger: true, onSelect: () => ops().arrange.remove(sel) }],
   ];
-  const text = nodes.map(words).filter((x) => x !== "");
+  const text = selectionWords(s.snap, sel);
   return (
     <QuickActions
       anchor={anchor}
       label={t("quick.diagram")}
       sections={sections}
-      ask={text.length > 0 ? { context: "diagrams", sources: () => [{ title: s.snap.name || t("quick.diagram"), text: text.join("\n\n---\n\n") }] } : undefined}
+      ask={text !== "" ? { context: "diagrams", sources: () => [{ title: s.snap.name || t("dg.untitled"), text }] } : undefined}
       onReturn={() => svg.current?.focus({ preventScroll: true })}
       onDismiss={() => ops().cards.clear()}
       ceiling={() => svg.current?.getBoundingClientRect().top ?? 0}

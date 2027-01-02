@@ -41,6 +41,13 @@ export interface AssistantSource {
   text: string;
 }
 
+/** A page of the handbook on the box, or one of its headings. */
+export interface HandbookPlace {
+  title: string;
+  /** Below /handbook/. */
+  href: string;
+}
+
 export interface AssistantAsk {
   id: string;
   state: "queued" | "running" | "done" | "failed" | "stopped";
@@ -51,6 +58,8 @@ export interface AssistantAsk {
   thinking?: boolean | null;
   /** The answer started to repeat itself and was cut there. */
   repeated?: boolean | null;
+  /** What it read of the box's handbook. Unset on an older box. */
+  pages?: HandbookPlace[] | null;
   error?: string | null;
 }
 

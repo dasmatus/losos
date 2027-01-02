@@ -31,6 +31,9 @@ export interface StoreItem {
   source: string;
   /** Who published it. */
   publisher: string;
+  /** Who wrote it: their account on the forge with the source code. */
+  author?: string | null;
+  authorUrl?: string | null;
   /** True when the source has checked it; absent or false when nobody has. */
   verified?: boolean | null;
   /** Free-form grouping ("productivity", "databases", …), when the source has one. */

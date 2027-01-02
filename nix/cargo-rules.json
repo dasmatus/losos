@@ -590,9 +590,8 @@
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-ctl.rs": {
-      "constant": 1,
-      "free-function": 15,
-      "long-doc-comment": 6,
+      "free-function": 9,
+      "long-doc-comment": 4,
       "short-name": 2
     },
     "backend/src/bin/losos-mail.rs": {
@@ -926,7 +925,7 @@
     },
     "backend/src/forge/api.rs": {
       "constant": 1,
-      "free-function": 35,
+      "free-function": 34,
       "long-doc-comment": 1,
       "short-name": 4
     },
@@ -1103,8 +1102,8 @@
       "short-name": 1
     },
     "backend/src/installer_io.rs": {
-      "free-function": 15,
-      "long-doc-comment": 12
+      "free-function": 12,
+      "long-doc-comment": 9
     },
     "backend/src/io_backend.rs": {
       "constant": 13,
@@ -1165,7 +1164,7 @@
       "free-function": 6
     },
     "backend/src/office/archive.rs": {
-      "constant": 3,
+      "constant": 2,
       "free-function": 7,
       "long-doc-comment": 1
     },
@@ -1246,13 +1245,13 @@
     },
     "backend/src/sheets/server.rs": {
       "constant": 1,
-      "free-function": 30,
+      "free-function": 28,
       "long-doc-comment": 1
     },
     "backend/src/sheets/store.rs": {
       "constant": 1,
-      "free-function": 10,
-      "short-name": 3
+      "free-function": 8,
+      "short-name": 2
     },
     "backend/src/signin.rs": {
       "free-function": 3,
@@ -1296,7 +1295,6 @@
     },
     "backend/src/tag/unsloth.rs": {
       "constant": 1,
-      "free-function": 1,
       "long-doc-comment": 1
     },
     "backend/src/textsearch/extract.rs": {
@@ -1481,7 +1479,7 @@
     },
     "edge/registrar/src/exit.rs": {
       "constant": 2,
-      "free-function": 13,
+      "free-function": 11,
       "long-doc-comment": 1,
       "short-name": 3
     },
@@ -1634,8 +1632,8 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 21,
-      "free-function": 90,
-      "long-doc-comment": 18,
+      "free-function": 89,
+      "long-doc-comment": 17,
       "short-name": 3
     },
     "edge/registrar/src/server/ci.rs": {
@@ -1652,8 +1650,8 @@
       "short-name": 1
     },
     "edge/registrar/src/server/manage.rs": {
-      "constant": 5,
-      "free-function": 11,
+      "constant": 4,
+      "free-function": 9,
       "long-doc-comment": 1
     },
     "edge/registrar/src/server/manage/gateway.rs": {

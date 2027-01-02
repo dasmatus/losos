@@ -2,7 +2,7 @@
  * frontend (src/native) in Chromium. Tauri's `window.__TAURI__` is a fake
  * that keeps a desk as src-tauri/src/desk.rs does, under the app's CSP.
  *
- * Checks: a missing `losos` is downloaded before the sign-in, and one that
+ * Checks: a missing `losos` is installed before the sign-in, and one that
  * is there is not; a sign-in that stops says why and offers both ways on;
  * the three switches, one button, and what each command came to; the page
  * runs nothing by itself.
@@ -31,7 +31,7 @@ interface Fake {
 
 type InPage = { __calls: { command: string; args: Record<string, unknown> }[]; __violations: string[]; __fake: Fake };
 
-const nobody: View = { url: null, name: null, running: false, steps: [], tools: [], problem: null };
+const nobody: View = { url: null, name: null, running: false, steps: [], tools: [], problem: null, straight: null };
 const eva: View = { ...nobody, url: 'https://mattbox.local', name: 'eva' };
 
 async function open(fake: Partial<Fake> = {}, platform = 'windows', locale = 'en-GB'): Promise<Page> {
@@ -90,32 +90,32 @@ const done = async (page: Page, name: string) => {
   await page.context().close();
 };
 
-await check('a missing losos is downloaded, then signs in', async () => {
+await check('a missing losos is installed, then signs in', async () => {
   const page = await open({ found: false });
   await connect(page);
   await waitFor(page, 'sign_in');
-  const order = (await calls(page)).map((call) => call.command).filter((c) => ['losos_get', 'sign_in', 'open_box'].includes(c));
-  assert.deepEqual(order, ['losos_get', 'sign_in']);
+  const order = (await calls(page)).map((call) => call.command).filter((c) => ['losos_install', 'sign_in', 'open_box'].includes(c));
+  assert.deepEqual(order, ['losos_install', 'sign_in']);
   assert.deepEqual((await made(page, 'sign_in'))[0]?.args, { url: 'https://mattbox.local', accepted: null });
   await page.getByRole('status').getByText('Signing in to').waitFor();
   await done(page, 'signing-in');
 });
 
-await check('a losos that is here is not downloaded again', async () => {
+await check('a losos that is here is not installed again', async () => {
   const page = await open();
   await connect(page);
   await waitFor(page, 'sign_in');
-  assert.deepEqual(await made(page, 'losos_get'), []);
+  assert.deepEqual(await made(page, 'losos_install'), []);
   await done(page, 'found');
 });
 
-await check('a download that fails says why, and the box still opens without losos', async () => {
-  const page = await open({ found: false, refuse: { losos_get: 'could not reach GitHub' } });
+await check('an install that fails says why, and the box still opens without losos', async () => {
+  const page = await open({ found: false, refuse: { losos_install: 'could not write losos' } });
   await connect(page);
-  await page.getByText('could not reach GitHub Then this.').waitFor();
+  await page.getByText('could not write losos Then this.').waitFor();
   assert.deepEqual(await made(page, 'sign_in'), []);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await page.waitForFunction(() => (window as unknown as InPage).__calls.filter((c) => c.command === 'losos_get').length === 2);
+  await page.waitForFunction(() => (window as unknown as InPage).__calls.filter((c) => c.command === 'losos_install').length === 2);
   await page.getByRole('button', { name: 'Open without it' }).click();
   await waitFor(page, 'open_box');
   await done(page, 'stuck');

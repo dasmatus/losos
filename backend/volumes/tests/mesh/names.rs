@@ -16,6 +16,7 @@ async fn two_boxes_that_make_one_name_at_once_end_with_one_volume() {
         .id("rival".into())
         .blocks(16_384)
         .boxes(vec!["box1".into()])
+        .sealed(false)
         .done();
     *hive.rival().lock().expect("rival") = Some(rival);
     hive.create("mesh", "1").await.expect("the other one's");
@@ -33,6 +34,7 @@ async fn a_name_two_boxes_half_took_is_made_once_the_other_steps_back() {
         .id("rival".into())
         .blocks(16_384)
         .boxes(vec!["box1".into(), "box0".into()])
+        .sealed(false)
         .done();
     *hive.rival().lock().expect("rival") = Some(rival);
     let other = hive.mesh().hosts()[1].clone();

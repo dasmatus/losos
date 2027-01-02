@@ -393,9 +393,9 @@ boots machines with the NixOS configuration. It checks the key file, `/relay`
 with a pass, the binding being written to `relay-routes.json`, and the binding
 still being there after the registrar restarts.
 
-## Delivery: the gateway, without an ISO
+## Delivery: the gateway on a machine of its own
 
-Two forms, one configuration:
+Three forms, one configuration:
 
 1. **A VM image**, `nix build .#losos-disk-edge-qcow2` (`nix run
    .#losos-disk-edge-qcow2-run` boots it in QEMU), attached to every tagged
@@ -413,7 +413,17 @@ Two forms, one configuration:
    id, the registrar URL (for example `https://register.losos.cfd`), the
    tunnel endpoint (`edge.losos.cfd:2333`) and the token. **Stop relaying**
    clears it. The page calls `PUT` and `DELETE /manage/api/gateway/uplink`.
-2. **An existing NixOS machine**: import `nixosModules.edge` and either set
+2. **An installer ISO**, `nix build .#losos-edge-iso`, attached to every
+   release as `losos-edge-gateway-installer-<tag>.iso`. It puts the same
+   gateway on a PC. The medium and its screens are the box installer's, but it
+   carries the finished system (`losos.installer.carriedSystem`,
+   `nix/edge-installer/`), so the install copies it and needs no network. It
+   erases every disk in the PC after a ten-second countdown that any key
+   cancels. The gateway's whole root is one encrypted volume over those disks.
+   A TPM 2.0 chip opens it. Without a chip the key is on the boot partition,
+   as on a box. The gateway does not update itself. To update it, install a
+   newer release, which erases its settings and its list of boxes.
+3. **An existing NixOS machine**: import `nixosModules.edge` and either set
    `losos.edgeGateway.appliance.enable = true` (the image's configuration) or
    write the options above by hand, as the two-VM demo and
    `nix/tests/edge-lan.nix` do.

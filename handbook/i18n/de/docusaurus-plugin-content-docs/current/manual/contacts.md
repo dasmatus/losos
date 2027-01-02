@@ -106,7 +106,8 @@ Alle auf der Box haben eine Profilseite. **Ganzes Profil ansehen** auf der
 Karte einer Person öffnet sie, und auf deiner eigenen Karte öffnet derselbe
 Link deine.
 
-Auf deiner Seite schaltet **Seite gestalten** das Bearbeiten ein:
+Deine füllst und ordnest du unter **Einstellungen > Dein Konto**, im Abschnitt
+Profil unter **Deine Profilseite**:
 
 - **Auszeichnungen** sind Dinge, auf die du stolz bist, ernst oder albern.
   **Hinzufügen** fragt nach einem Emoji, wofür es ist, und nach der Geschichte

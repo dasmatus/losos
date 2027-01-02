@@ -1,0 +1,184 @@
+name: opencode-issues
+
+# OpenCode fixes issues. For each issue it may work on, it changes a checkout
+# of main until the checks pass, and the result becomes a pull request.
+# opencode-babysit.yml then has another OpenCode look after that one.
+#
+# Which issues (.github/scripts/opencode/issue-kinds.ts): the ones this
+# repository's workflows file, a package behind upstream or a Nix build that
+# failed on main, and the ones a maintainer wrote and labelled `opencode`.
+# Anyone may open an issue here, so nobody else's text reaches the model, and
+# no comment does. The label `no-opencode` keeps it off an issue.
+#
+# Three jobs, so that no job has both a secret and code a model wrote:
+#   pick     lists the issues.
+#   fix      asks OpenCode and runs the checks (fix.sh). Its token only reads,
+#            and both run as an account of their own (guest.sh).
+#   publish  has the push token. It runs no code from the change, and refuses
+#            one that touches the workflows, the gates, a lock file or the
+#            agents' instructions (patch-guard.ts).
+# Nothing merges by itself: auto-merge is not turned on.
+#
+# An issue is taken once, which a comment on it records. Run this by hand with
+# its number to have it taken again. When no free model answers, nothing is
+# recorded and the next run asks again.
+#
+# An issue opened with GITHUB_TOKEN starts no workflow, hence the schedule.
+
+on:
+  issues:
+    types: [labeled]
+  workflow_run:
+    workflows: [package-freshness]
+    types: [completed]
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Only this issue (number), also when it was worked on before."
+        type: string
+        default: ""
+      model:
+        description: "OpenCode model to ask first, provider/model."
+        type: string
+        default: ""
+      publish:
+        description: "Push the fix and open the pull request. Off: only try."
+        type: boolean
+        default: true
+
+concurrency:
+  group: opencode-issues
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pick:
+    name: "bot: find issues to fix"
+    if: github.event_name != 'issues' || github.event.label.name == 'opencode'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      issues: ${{ steps.pick.outputs.issues }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: list them
+        id: pick
+        env:
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ inputs.issue }}
+        run: bun .github/scripts/opencode/pick-issues.ts >>"$GITHUB_OUTPUT"
+
+  fix:
+    name: "bot: fix #${{ matrix.issue.number }}"
+    needs: pick
+    if: needs.pick.outputs.issues != '[]' && needs.pick.outputs.issues != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      issues: read
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.pick.outputs.issues) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/opencode
+      - name: write the prompt
+        env:
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ matrix.issue.number }}
+        run: |
+          set -euo pipefail
+          bun .github/scripts/opencode/issue-prompt.ts "$RUNNER_TEMP/prompt.md"
+          bash .github/scripts/opencode/package-sources.sh "$RUNNER_TEMP/prompt.md" >"$RUNNER_TEMP/sources.md"
+          cat "$RUNNER_TEMP/sources.md" >>"$RUNNER_TEMP/prompt.md"
+      - name: let OpenCode fix it, and check the fix
+        env:
+          REPO: ${{ github.repository }}
+          MODEL: ${{ inputs.model }}
+          TARGET: ${{ matrix.issue.target }}
+        run: |
+          bash .github/scripts/opencode/guest.sh "$(git rev-parse HEAD)" "$RUNNER_TEMP/prompt.md" "$RUNNER_TEMP/result"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opencode-issue-${{ matrix.issue.number }}
+          path: ${{ runner.temp }}/result
+          retention-days: 7
+
+  publish:
+    name: "bot: open the pull request for #${{ matrix.issue.number }}"
+    needs: [pick, fix]
+    # always(): one issue that fails must not hold back the other. Only a run by
+    # hand has inputs: elsewhere `inputs.publish` is empty, which equals false.
+    if: >-
+      always() && needs.pick.outputs.issues != '[]' && needs.pick.outputs.issues != '' &&
+      needs.fix.result != 'cancelled' &&
+      (github.event_name != 'workflow_dispatch' || inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.pick.outputs.issues) }}
+    env:
+      REPO: ${{ github.repository }}
+      ISSUE: ${{ matrix.issue.number }}
+      BRANCH: bot/issue-${{ matrix.issue.number }}-${{ github.run_id }}
+      BASE: ${{ github.event.repository.default_branch }}
+      READ_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: bot
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - uses: actions/download-artifact@v8
+        with:
+          name: opencode-issue-${{ matrix.issue.number }}
+          path: result
+      # The commit the fix was written on; main may have moved since.
+      - name: push the fix
+        if: hashFiles('result/fix.patch') != ''
+        env:
+          TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+        run: |
+          set -euo pipefail
+          base="$(cat result/base)"
+          [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+          base="$(cd bot && bash .github/scripts/opencode/main-commit.sh "$base" "$BASE")"
+          git -C bot worktree add -q --detach ../change "$base"
+          subject="$(TITLE_ONLY=1 bun bot/.github/scripts/opencode/open-pull.ts result)"
+          results="$PWD/result"
+          cd change && bash ../bot/.github/scripts/opencode/push.sh "$results" "$BRANCH" "$subject"
+      - name: open the pull request and say so on the issue
+        env:
+          PUSH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+        run: bun bot/.github/scripts/opencode/open-pull.ts result

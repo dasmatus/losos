@@ -30,7 +30,7 @@ const profile = (name: string, displayName: string, page: Kept) => ({
   name, displayName, pronouns: '', about: '', accent: 'violet', accentChosen: true, picture: null, banner: null, role: 'member', page,
 });
 
-async function open(path: string, mine: Kept = blank(), viewport = { width: 1280, height: 900 }) {
+async function open(path: string, mine: Kept = blank(), viewport = { width: 1280, height: 900 }, locked: string[] = []) {
   const context = await browser.newContext({ viewport, locale: 'en-US' });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -39,13 +39,21 @@ async function open(path: string, mine: Kept = blank(), viewport = { width: 1280
   page.on('console', (line) => {
     if (/Content Security Policy/i.test(line.text())) errors.push(line.text());
   });
-  await shellRoutes(page, { ...SHELL_ME, shared: ['contacts'] });
+  await shellRoutes(page, { ...SHELL_ME, shared: ['contacts'], locked });
   const people = () => [profile(SHELL_ME.name, 'Matus', mine), profile('eva', 'Eva', evas)];
   await page.route('**/api/profiles', (route) => json(route, 200, { people: people() }));
   await page.route('**/api/profiles/*', (route) => {
     const found = people().find((person) => route.request().url().endsWith(`/${person.name}`));
     return found === undefined ? json(route, 404, { error: 'no account' }) : json(route, 200, found);
   });
+  await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
+  await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
+  await page.route('**/api/settings', (route) =>
+    json(route, 200, { sharingMyStorage: false, hostName: 'mattbox', clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00' }),
+  );
+  await page.route('**/api/account', (route) =>
+    json(route, 200, { name: SHELL_ME.name, displayName: 'Matus', factors: { app: false, passkeys: [] }, passwordSetAt: null, passwordExpiresAt: null, rules: { twoFactor: false, passwordDays: 0 }, locked }),
+  );
   await page.route('**/api/account/page', (route) => {
     const change = route.request().postDataJSON() as Partial<Kept>;
     if (change.accolades?.some((one) => one.title === 'Refused')) return json(route, 400, { error: 'the box said no' });
@@ -72,7 +80,7 @@ await check('a reader sees the parts in the order their owner gave them', async 
   assert.equal(await page.getByTestId('accolade').count(), 4);
   await page.getByRole('heading', { name: 'Now growing' }).waitFor();
   await page.getByTestId('person-card-add').waitFor();
-  assert.equal(await page.getByTestId('profile-arrange').count(), 0, 'a reader arranges nothing');
+  assert.equal(await page.getByTestId('profile-edit').count(), 0, 'a reader edits nothing');
   await page.getByRole('button', { name: 'Report' }).click();
   await page.getByTestId('report-dialog').waitFor();
   assert.deepEqual(errors, []);
@@ -80,7 +88,7 @@ await check('a reader sees the parts in the order their owner gave them', async 
 });
 
 await check('an accolade is written with its emoji, and put first', async () => {
-  const { page, errors, saved } = await open(`/people/${SHELL_ME.name}?edit`);
+  const { page, errors, saved } = await open('/settings/account');
   await page.getByTestId('accolade-add').click();
   await page.getByTestId('accolade-title').fill('Fastest rebuild');
   await page.getByTestId('accolade-emblem').click();
@@ -102,7 +110,7 @@ await check('an accolade is written with its emoji, and put first', async () => 
 });
 
 await check('a refused accolade stays in the dialog to be fixed', async () => {
-  const { page } = await open(`/people/${SHELL_ME.name}?edit`);
+  const { page } = await open('/settings/account');
   await page.getByTestId('accolade-add').click();
   await page.getByTestId('accolade-title').fill('Refused');
   await page.getByTestId('accolade-save').click();
@@ -112,8 +120,7 @@ await check('a refused accolade stays in the dialog to be fixed', async () => {
 });
 
 await check('the parts of a page move, hide and come back', async () => {
-  const { page, saved } = await open(`/people/${SHELL_ME.name}`);
-  await page.getByTestId('profile-arrange').click();
+  const { page, saved } = await open('/settings/account');
   await page.getByRole('button', { name: 'Move Forum up' }).click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid^=showcase-]')[1]?.getAttribute('data-testid') === 'showcase-forum');
   assert.deepEqual(saved[0], { showcases: ['accolades', 'forum', 'words', 'repos'] });
@@ -123,7 +130,7 @@ await check('the parts of a page move, hide and come back', async () => {
   await page.getByTestId('words-title').fill('Now reading');
   await page.getByTestId('words-body').fill('The handbook.');
   await page.getByTestId('words-save').click();
-  await page.getByTestId('profile-arrange').click();
+  await page.goto(`${origin}/people/${SHELL_ME.name}`, { waitUntil: 'networkidle' });
   await page.getByTestId('showcase-words').getByText('The handbook.').waitFor();
   await page.getByTestId('showcase-repos').waitFor({ state: 'detached' });
   assert.deepEqual(await order(page), ['showcase-forum', 'showcase-words'], 'empty parts stay off the page');
@@ -136,8 +143,26 @@ await check('an address with nobody behind it says so', async () => {
   await page.close();
 });
 
-await check('the page fits a phone, arranged or not', async () => {
-  for (const path of ['/people/eva', `/people/${SHELL_ME.name}?edit`]) {
+await check('your own page leads to Your account, where its parts are', async () => {
+  const { page, errors } = await open(`/people/${SHELL_ME.name}`, structuredClone(evas));
+  await page.getByTestId('accolade').first().waitFor();
+  assert.equal(await page.getByTestId('accolade-add').count(), 0, 'the page itself is only read');
+  await page.getByTestId('profile-edit').click();
+  await page.getByTestId('own-parts').getByTestId('accolade-add').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/settings/account');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('someone a sign-in rule holds is not shown parts they cannot save', async () => {
+  const { page } = await open('/settings/account', blank(), undefined, ['password']);
+  await page.getByTestId('profile-card').waitFor();
+  assert.equal(await page.getByTestId('own-parts').count(), 0);
+  await page.close();
+});
+
+await check('the page fits a phone, and so does arranging it', async () => {
+  for (const path of ['/people/eva', '/settings/account']) {
     const { page } = await open(path, structuredClone(evas), { width: 360, height: 740 });
     await page.getByTestId('accolade').first().waitFor();
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);

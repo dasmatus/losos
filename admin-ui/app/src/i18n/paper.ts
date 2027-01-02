@@ -125,11 +125,6 @@ export default defineMessages({
   "paper.layout.two-columns": { en: "Two columns", sk: "Dva stĺpce", de: "Zwei Spalten" },
   "paper.layout.picture": { en: "Picture", sk: "Obrázok", de: "Bild" },
   "paper.slides": { en: "Slides", sk: "Snímky", de: "Folien" },
-  "paper.present.hint": {
-    en: "Arrows move between slides, N shows the notes, Esc ends",
-    sk: "Šípky prepínajú snímky, N ukáže poznámky, Esc ukončí",
-    de: "Pfeiltasten wechseln die Folie, N zeigt die Notizen, Esc beendet",
-  },
   "paper.pack": { en: "Save a packed copy (one file with its pictures)", sk: "Uložiť zbalenú kópiu (jeden súbor s obrázkami)", de: "Gepackte Kopie speichern (eine Datei mit ihren Bildern)" },
   "paper.packFailed": { en: "Couldn't make the packed copy", sk: "Zbalenú kópiu sa nepodarilo vytvoriť", de: "Die gepackte Kopie konnte nicht erstellt werden" },
   "paper.pictureFailed": { en: "Couldn't add the picture", sk: "Obrázok sa nepodarilo pridať", de: "Das Bild konnte nicht hinzugefügt werden" },

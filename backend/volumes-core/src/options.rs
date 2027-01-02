@@ -10,12 +10,14 @@ use crate::record::Record;
 
 /// How big a volume is and how many copies it has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
-#[fields(get(copies))]
+#[fields(get(copies, sealed), with(sealed))]
 pub struct Options {
     /// `None` when not asked for: 10 GiB for a new volume.
     blocks: Option<u64>,
     /// `None` when not asked for: three for a new volume.
     copies: Option<usize>,
+    /// Whether a new volume is sealed, which its account decides.
+    sealed: bool,
 }
 
 impl Options {
@@ -25,6 +27,7 @@ impl Options {
         let mut options = Self {
             blocks: None,
             copies: None,
+            sealed: false,
         };
         for (name, value) in given {
             match name.as_str() {

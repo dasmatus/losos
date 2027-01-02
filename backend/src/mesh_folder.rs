@@ -13,7 +13,7 @@ use anyhow::Context as _;
 use losos_mesh_core::folder::{Answer, Carried, FolderKeys, Word};
 pub use losos_mesh_core::MeshCopy;
 
-use crate::autoprovision::MirrorPath;
+use crate::autoprovision::MeshPath;
 use crate::mesh_sign::Seal;
 
 /// A folder in this box's hivemind service, reached on its control socket.
@@ -54,8 +54,7 @@ impl MeshFolder {
         let mut copies = Vec::new();
         for box_name in self.boxes()? {
             let box_name = box_name.as_str();
-            let Some(text) = self.read(&Self::path(box_name, MirrorPath::Overrides.as_str()))?
-            else {
+            let Some(text) = self.read(&Self::path(box_name, MeshPath::Overrides.as_str()))? else {
                 continue;
             };
             copies.push(
@@ -75,7 +74,7 @@ impl MeshFolder {
     pub fn publish(&self, copy: &MeshCopy) -> anyhow::Result<()> {
         let seal = copy.seal().as_deref().unwrap_or_default();
         for (file, body) in [
-            (MirrorPath::Overrides.as_str(), copy.text().as_str()),
+            (MeshPath::Overrides.as_str(), copy.text().as_str()),
             (Seal::path(), seal),
         ] {
             self.write(&Self::path(copy.box_name(), file), body)?;

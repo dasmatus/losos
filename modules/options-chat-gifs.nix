@@ -9,6 +9,9 @@
 }:
 let
   cfg = config.losos.chat.gifs;
+  # As lososd reads the key (backend/chat-core/src/chat_gifs.rs): without a
+  # usable one GIPHY stays off, and the page's policy stays closed to it.
+  giphy = cfg.giphy.enable && builtins.match "[A-Za-z0-9]+" (lib.trim cfg.giphy.key) != null;
 in
 {
   options.losos.chat.gifs = {
@@ -20,8 +23,8 @@ in
         GIF they pick. GIPHY's terms want the search and every picture
         loaded from the browser itself, never through the box, so turning
         this on lets everyone's browser talk to GIPHY: GIPHY sees what
-        people search for and which GIFs they look at. Needs a key in
-        losos.chat.gifs.giphy.key. Never in Super duper secure messaging
+        people search for and which GIFs they look at. Stays off until
+        losos.chat.gifs.giphy.key holds a key. Never in Super duper secure messaging
         mode.
       '';
     };
@@ -71,8 +74,8 @@ in
     internal = true;
     readOnly = true;
     default = {
-      img = lib.optionalString cfg.giphy.enable " https://*.giphy.com";
-      connect = lib.optionalString cfg.giphy.enable " https://api.giphy.com";
+      img = lib.optionalString giphy " https://*.giphy.com";
+      connect = lib.optionalString giphy " https://api.giphy.com";
       frame = lib.optionalString cfg.tenor.enable "; frame-src https://tenor.com";
     };
   };

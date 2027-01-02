@@ -3,14 +3,14 @@
 import { box, type AskOptions } from "../box";
 import type { Hive, HiveStorage, PairHive, PairHiveInput, ShowHiveCode } from "./hive-types";
 
-/** The boxes paired through hivemind and which of them stands in for this one. */
+/** The boxes of hivemind and which of them stands in for this one. */
 export function hiveStatus<T = Hive>(options: AskOptions = {}): Promise<T> {
-  return box.ask("hiveStatus", "query hiveStatus { hiveStatus { on standby key peers { name url key moved } } }", {}, options);
+  return box.ask("hiveStatus", "query hiveStatus { hiveStatus { on standby key peers { name url key moved } pool { name key } } }", {}, options);
 }
 
-/** The storage the paired boxes have together: what each box adds, how much more fits, and every volume with its copies. */
+/** The storage the boxes have together: what each box adds, how much more fits, and every volume with its copies. */
 export function hiveStorage<T = HiveStorage>(options: AskOptions = {}): Promise<T> {
-  return box.ask("hiveStorage", "query hiveStorage { hiveStorage { on state thisBox total free used copies room boxes { name on shares free used } volumes { name account size boxes current mountedOn state } } }", {}, options);
+  return box.ask("hiveStorage", "query hiveStorage { hiveStorage { on state thisBox total free used copies room boxes { name on shares free used pooled } volumes { name account size boxes current mountedOn state } } }", {}, options);
 }
 
 /** Shows a pairing code for another box to type. */

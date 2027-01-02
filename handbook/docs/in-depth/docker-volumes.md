@@ -10,8 +10,9 @@ mdx:
 An ordinary Docker volume stays on the box that made it. When Swarm moves a
 service to another box, the service starts there with an empty volume. The
 volume driver `losos` keeps a volume in several copies, on boxes that are
-paired over [Hivemind](hivemind.md), so the data is there wherever the
-service starts. Every box in the mesh has the driver.
+paired over [Hivemind](hivemind.md) or [behind the same edge
+gateway](#same-gateway), so the data is there wherever the service starts.
+Every box in the mesh has the driver.
 
 ## Asking for one
 
@@ -52,6 +53,39 @@ empty new one must not replace it. So a new volume needs more `copies` than
 there are paired boxes that do not answer. Otherwise Docker names those boxes:
 switch them on, unpair them, or ask for more copies.
 
+## Boxes behind one edge gateway {#same-gateway}
+
+Boxes that share with the same edge gateway keep copies for each other, and
+nobody has to pair them. Turn on **Share with this network's edge gateways**
+on each box. Within about two minutes they know each other, and the Mesh page
+lists them as **Same gateway**.
+
+Such a box is trusted with less than a paired one:
+
+- It is given only volumes that the box they belong to encrypts first. A
+  volume that is not encrypted stays on paired boxes.
+- It keeps its copies apart from its own volumes, under the name of the box
+  they belong to. It can neither find nor open that box's other volumes.
+- A volume made on it is its own, even under a name another box uses.
+- It takes copies only while at least a tenth of its disk stays free.
+
+Paired boxes come first when a new volume chooses its boxes. If you pair two
+boxes that share a gateway, they are paired from then on, and a gateway cannot
+undo that.
+
+Who is on the list is the gateway's decision. With
+`losos.edgeGateway.lan.openEnrolment`, which the
+[gateway image](edge-federation.md) has on, any device on its network can join
+and be given copies. It sees encrypted data, how large it is, and the names of
+the volumes and of the boxes they belong to. It can also delete its copies or
+stop answering, as a broken disk would, and a gateway that lies can list only
+such boxes. Keep [backups](../manual/backup-and-erase.md) of data you cannot lose.
+
+A gateway lists up to 64 boxes, and drops one it has not heard from for 30
+days. Gateways of one [cluster](edge-federation.md) do not share their lists.
+When you turn sharing off, the box leaves the list, and the copies it holds
+stay on its disk until it shares again.
+
 ## What happens when a box is off
 
 A write that an app has flushed to disk (`fsync`) is on a majority of the
@@ -81,8 +115,8 @@ when a majority has, `stalled` when writes are waiting.
 ## Seeing the storage {#combined-storage}
 
 The **Storage** page shows administrators **Combined storage** once a box in
-the mesh is paired with another. There is nothing to set up. It adds up the
-storage of this box and the boxes it is paired with, asks each of them again
+the mesh is paired with another or shares a gateway with one. There is nothing
+to set up. It adds up the storage of this box and those boxes, asks each of them again
 every 15 seconds, and lists what every box adds and every volume with its
 copies. A volume with copies on boxes this one is not paired with is listed
 only if this box has a copy too.
@@ -105,6 +139,32 @@ administrator can read the same figures from the field `hiveStorage` of
 Each box counts the boxes it is paired with, so all of them give the same
 answer when each is paired with all the others and shares its storage.
 
+## The files of your apps {#apps}
+
+Your apps and the Store's services that run as you keep their files in such
+volumes by themselves. Each app gets one volume in three copies. It needs at
+least three boxes that share their storage, all paired with each other or
+[behind the same edge gateway](#same-gateway), and 10 GB of room for new data.
+With fewer boxes or less room, the files stay on this box. The setting is `losos.apps.pool`, on by default.
+
+- **An app you install** starts in the pool.
+- **An app you had before** moves there by itself. It runs during the first
+  copy and stops for a second, short one. If it does not work from the pool, it
+  goes back to its folder and stays there until its next version.
+- **The app runs on your box only.** The other boxes keep copies and start
+  nothing. The app's folder has the same path as before.
+- **With one of the three boxes away** the app goes on. With two away, its
+  writes wait until one is back. If two are gone for good, the app's files
+  cannot be opened any more. The box's own backups do not hold them, so export
+  from the app what you cannot lose.
+- **When you turn sharing off**, the box first copies the files back. If they
+  do not fit, or two of the three boxes are away, sharing stays on, Apply fails
+  and nothing is lost.
+- **An app you remove** leaves its files in the pool, as it leaves its folder on
+  a box without one.
+
+At most 12 apps use the pool at once.
+
 ## Updating a service
 
 An update of a service with such a volume must stop the old task before it
@@ -119,10 +179,18 @@ off deletes its copy by itself within a few minutes of coming back.
 ## Who can read it
 
 The copies are sent over Hivemind's sealed links and stored on each box's
-encrypted disk. They are not sealed against the boxes that hold them: a paired
-box that shares its storage can read the volumes it keeps, and a paired box
-can ask for any volume's blocks. That is unlike people's files in a hive. Pair
-only boxes whose owners you trust with the services' data.
+encrypted disk. The rest depends on whose Docker made the volume.
+
+- **The mesh's own services** can start on any of the boxes, so their volumes
+  are not sealed against the boxes that hold them: a paired box that shares its
+  storage can read the ones it keeps, and a paired box can ask for any
+  volume's blocks. Pair only boxes whose owners you trust with the services'
+  data.
+- **Everything else**, your apps included, is encrypted on your box before it
+  is sent. The key is made from the box's
+  [recovery code](../reference/credentials.md), so the other boxes hold blocks
+  they cannot read. They can see how big a volume is and which parts of it
+  change.
 
 On one box, a mounted volume is in a folder that only its own account's Docker
 may open.

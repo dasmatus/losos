@@ -9,23 +9,16 @@ import {
   VerifierEvent,
 } from "matrix-js-sdk/lib/crypto-api";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
-import { recoveryKeyBytes } from "./session";
-import type { ChatKeys } from "./keys/flow";
-import { ChatPasskey } from "./keys/passkey";
-import { RecoveryKey } from "./keys/recovery";
-import { Hint, HintMark } from "@/components/hint";
+import { Devices } from "./keys/devices";
+import { PasskeyWay } from "./keys/passkey-way";
+import type { ChatKeysState } from "./keys/use-chat-keys";
 
-/* End-to-end encryption by hand, for where chat cannot do it alone
- * (keys/flow.ts does it with a passkey): the recovery key on a browser
- * without the passkey PRF extension, typing it on a new device, the
- * person's devices, and verifying a device by comparing emoji. */
+/* The Message keys dialog: the passkey (keys/passkey-way.tsx), the person's
+ * devices, and verifying a device by comparing emoji. */
 
 export type Trust = "loading" | "new" | "unverified" | "ready";
 
@@ -59,255 +52,9 @@ export function useTrust(client: MatrixClient): [Trust, () => void] {
   return [trust, recheck];
 }
 
-function saveText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** First device, without a passkey: a recovery key to copy, and a backup. */
-function SetUp({ client, onDone }: { client: MatrixClient; onDone: () => void }) {
-  const t = useT();
-  const [key, setKey] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [saved, setSaved] = React.useState(false);
-  const begin = async (): Promise<void> => {
-    const crypto = client.getCrypto();
-    if (crypto === undefined) return;
-    setBusy(true);
-    try {
-      await crypto.bootstrapCrossSigning({
-        // A first upload needs no password on this homeserver (MSC3967),
-        // and chat has none to give.
-        authUploadDeviceSigningKeys: async (makeRequest) => {
-          await makeRequest(null);
-        },
-      });
-      await crypto.bootstrapSecretStorage({
-        createSecretStorageKey: async () => {
-          const made = await crypto.createRecoveryKeyFromPassphrase();
-          setKey(made.encodedPrivateKey ?? null);
-          return made;
-        },
-        setupNewKeyBackup: true,
-      });
-    } catch (error) {
-      toast.error(t("chat.security.setupFailed"), error instanceof Error ? error.message : String(error), { help: "chat" });
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (key === null) {
-    return (
-      <>
-        <DialogBody className="flex flex-col gap-2 text-[13.5px]">
-          <p className="flex items-start gap-1.5">
-            {t("chat.security.setupLead")}
-            <HintMark text={t("chat.security.setupHow")} className="mt-0.5" />
-          </p>
-        </DialogBody>
-        <DialogFooter>
-          <Button onClick={() => void begin()} disabled={busy}>
-            {busy && <Spinner size={14} />}
-            {t("chat.security.setupGo")}
-          </Button>
-        </DialogFooter>
-      </>
-    );
-  }
-  return (
-    <>
-      <DialogBody className="flex flex-col gap-3 text-[13.5px]">
-        <p>{t("chat.security.keyLead")}</p>
-        <p className="rounded-control border border-line bg-sunk p-3 font-mono text-[14px] leading-relaxed tracking-wide break-words select-all" data-private="" data-testid="recovery-key">
-          {key}
-        </p>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              void navigator.clipboard.writeText(key).then(() => toast.done(t("chat.security.copied")));
-              setSaved(true);
-            }}
-          >
-            {t("chat.security.copy")}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              saveText("losos-chat-recovery-key.txt", `${key}\n`);
-              setSaved(true);
-            }}
-          >
-            {t("chat.security.download")}
-          </Button>
-        </div>
-      </DialogBody>
-      <DialogFooter>
-        <Button onClick={onDone} disabled={!saved}>
-          {t("chat.security.keySaved")}
-        </Button>
-      </DialogFooter>
-    </>
-  );
-}
-
-/** Another device of the person's: the recovery key, or emoji. */
-function Unlock({ chatKeys, onDone, onVerify, client }: { client: MatrixClient; chatKeys: ChatKeys; onDone: () => void; onVerify: (request: VerificationRequest) => void }) {
-  const t = useT();
-  const [text, setText] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [wrong, setWrong] = React.useState(false);
-
-  const useKey = async (): Promise<void> => {
-    const bytes = recoveryKeyBytes(text);
-    if (bytes === null) {
-      setWrong(true);
-      return;
-    }
-    setBusy(true);
-    setWrong(false);
-    try {
-      if (!(await chatKeys.open(bytes))) {
-        setWrong(true);
-        return;
-      }
-      toast.done(t("chat.security.unlocked"));
-      // Sealed with a passkey for this host, so this is the last time.
-      if (await ChatPasskey.hasPrf()) await chatKeys.seal(bytes, false).catch(() => undefined);
-      onDone();
-    } catch (error) {
-      toast.error(t("chat.security.unlockFailed"), error instanceof Error ? error.message : String(error), { help: "chat" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <DialogBody className="flex flex-col gap-3 text-[13.5px]">
-        <p>{t("chat.security.unlockLead")}</p>
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void useKey();
-          }}
-        >
-          <Input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="EsT… …"
-            aria-label={t("chat.security.keyField")}
-            aria-invalid={wrong || undefined}
-            className="font-mono"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          {wrong && <FieldError>{t("chat.security.wrongKey")}</FieldError>}
-          <Button type="submit" disabled={busy || text.trim() === ""}>
-            {busy && <Spinner size={14} />}
-            {t("chat.security.useKey")}
-          </Button>
-        </form>
-        <div className="flex items-center gap-3 text-[12px] text-ink">
-          <span className="h-px flex-1 bg-hair" />
-          {t("chat.security.or")}
-          <span className="h-px flex-1 bg-hair" />
-        </div>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            const crypto = client.getCrypto();
-            if (crypto === undefined) return;
-            crypto
-              .requestOwnUserVerification()
-              .then(onVerify)
-              .catch((error: unknown) => toast.error(t("chat.security.verifyFailed"), String(error), { help: "chat" }));
-          }}
-        >
-          {t("chat.security.withDevice")}
-        </Button>
-      </DialogBody>
-    </>
-  );
-}
-
-interface DeviceRow {
-  id: string;
-  name: string;
-  verified: boolean;
-}
-
-/** This person's devices, and whether each is verified. */
-function Devices({ client, onVerify }: { client: MatrixClient; onVerify: (request: VerificationRequest) => void }) {
-  const t = useT();
-  const [rows, setRows] = React.useState<DeviceRow[] | null>(null);
-  React.useEffect(() => {
-    const crypto = client.getCrypto();
-    if (crypto === undefined) return;
-    let live = true;
-    const me = client.getSafeUserId();
-    (async () => {
-      const map = await crypto.getUserDeviceInfo([me], true);
-      const out: DeviceRow[] = [];
-      for (const device of map.get(me)?.values() ?? []) {
-        const status = await crypto.getDeviceVerificationStatus(me, device.deviceId);
-        out.push({ id: device.deviceId, name: device.displayName ?? device.deviceId, verified: status?.crossSigningVerified === true });
-      }
-      return out;
-    })()
-      .then((found) => live && setRows(found))
-      .catch(() => live && setRows([]));
-    return () => {
-      live = false;
-    };
-  }, [client]);
-  if (rows === null) return <Spinner size={16} />;
-  return (
-    <ul className="flex flex-col divide-y divide-hair rounded-control border border-hair">
-      {rows.map((row) => (
-        <li key={row.id} className="flex items-center gap-2 px-3 py-2">
-          <span className="min-w-0 flex-1">
-            <Hint text={row.id}><span className="block truncate text-[13px] font-medium">
-              {row.name}
-              {row.id === client.getDeviceId() ? ` · ${t("chat.security.thisDevice")}` : ""}
-            </span></Hint>
-          </span>
-          <span className={cn("text-[12px] font-medium", row.verified ? "text-ok" : "text-warn")}>
-            {row.verified ? t("chat.security.verified") : t("chat.security.notVerified")}
-          </span>
-          {!row.verified && row.id !== client.getDeviceId() && (
-            <Button
-              size="xs"
-              variant="secondary"
-              onClick={() => {
-                void client
-                  .getCrypto()
-                  ?.requestDeviceVerification(client.getSafeUserId(), row.id)
-                  .then(onVerify);
-              }}
-            >
-              {t("chat.security.verify")}
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export interface SecurityDialogProps {
   client: MatrixClient;
-  chatKeys: ChatKeys;
+  chatKeys: ChatKeysState;
   trust: Trust;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -317,43 +64,30 @@ export interface SecurityDialogProps {
 
 export function SecurityDialog({ client, chatKeys, trust, open, onOpenChange, onChanged, onVerify }: SecurityDialogProps) {
   const t = useT();
-  // What the dialog opened for stays on screen until it closes: setting up
-  // makes this device ready halfway through, and the recovery key must not
-  // give way to the device list before the person has saved it.
-  const [shown, setShown] = React.useState<Trust>(trust);
-  const wasOpen = React.useRef(false);
-  React.useEffect(() => {
-    if (open && (!wasOpen.current || shown === "loading")) setShown(trust);
-    wasOpen.current = open;
-  }, [open, trust, shown]);
-  const view = wasOpen.current && shown !== "loading" ? shown : trust;
   const done = (): void => {
     onChanged();
     onOpenChange(false);
+  };
+  const otherDevice = (): void => {
+    const asked = client.getCrypto()?.requestOwnUserVerification();
+    asked
+      ?.then((request) => {
+        onOpenChange(false);
+        onVerify(request);
+      })
+      .catch((error: unknown) => toast.error(t("chat.security.verifyFailed"), String(error), { help: "chat" }));
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange} labelledBy="chat-security" dialogClassName="w-[min(30rem,calc(100vw-2rem))]">
       <DialogHeader>
         <DialogTitle id="chat-security">{t("chat.security.title")}</DialogTitle>
         <DialogDescription>
-          {view === "ready" ? t("chat.security.readyLead") : view === "new" ? t("chat.security.newLead") : t("chat.security.unverifiedLead")}
+          {trust === "ready" ? t("chat.security.readyLead") : trust === "new" ? t("chat.security.newLead") : t("chat.security.unverifiedLead")}
         </DialogDescription>
       </DialogHeader>
-      {open && view === "new" && <SetUp client={client} onDone={done} />}
-      {open && view === "unverified" && (
-        <Unlock
-          client={client}
-          chatKeys={chatKeys}
-          onDone={done}
-          onVerify={(request) => {
-            onOpenChange(false);
-            onVerify(request);
-          }}
-        />
-      )}
-      {open && view === "ready" && (
+      {open && trust !== "loading" && <PasskeyWay state={chatKeys} unlocked={trust === "ready"} onDone={done} onOtherDevice={otherDevice} />}
+      {open && trust === "ready" && (
         <DialogBody className="flex flex-col gap-3">
-          <RecoveryKey chatKeys={chatKeys} />
           <Devices
             client={client}
             onVerify={(request) => {
@@ -363,7 +97,14 @@ export function SecurityDialog({ client, chatKeys, trust, open, onOpenChange, on
           />
         </DialogBody>
       )}
-      {open && view === "loading" && (
+      {open && trust === "ready" && (
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {t("chat.dialog.close")}
+          </Button>
+        </DialogFooter>
+      )}
+      {open && trust === "loading" && (
         <DialogBody className="flex justify-center">
           <Spinner size={18} />
         </DialogBody>

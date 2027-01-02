@@ -1,0 +1,53 @@
+diff --git a/modules/edge-gateway.nix b/modules/edge-gateway.nix
+index 9c97d3d62..6d3e3d2df 100644
+--- a/modules/edge-gateway.nix
++++ b/modules/edge-gateway.nix
+@@ -145,10 +145,10 @@ in
+     boot.initrd.systemd.emergencyAccess = false;
+     boot.kernel.sysctl."kernel.sysrq" = lib.mkDefault 0;
+ 
+-    # What tty1 shows instead (`screen` above). Only errors reach the
+-    # console: at the default level the kernel's informational messages
+-    # (VLAN filters, regulatory database) land on top of it.
++    # What tty1 shows instead (`screen` above). Only errors of the kernel
++    # and of systemd reach the console: the rest landed on top of it.
+     boot.consoleLogLevel = lib.mkDefault 3;
++    boot.kernelParams = [ "systemd.show_status=error" ];
+     systemd.services.losos-edge-screen = {
+       description = "Show the gateway's web UI and key on tty1";
+       wantedBy = [ "multi-user.target" ];
+diff --git a/modules/edge-passport.nix b/modules/edge-passport.nix
+index 978a8905e..c27421ee4 100644
+--- a/modules/edge-passport.nix
++++ b/modules/edge-passport.nix
+@@ -38,9 +38,13 @@ in
+ 
+     systemd.services.losos-gateway-tpm = {
+       description = "losos gateway: the TPM's endorsement and attestation keys";
+-      wantedBy = [ "multi-user.target" ];
++      # Wanted, not required: an old chip fails here, and the registrar then
++      # refuses the passport alone. The gateway itself has to run.
++      wantedBy = [
++        "multi-user.target"
++        "losos-registrar.service"
++      ];
+       before = [ "losos-registrar.service" ];
+-      requiredBy = [ "losos-registrar.service" ];
+       unitConfig.ConditionPathExists = "/dev/tpm0";
+       serviceConfig = {
+         Type = "oneshot";
+@@ -65,8 +69,12 @@ in
+           -u "$dir/ak.pub" -n "$dir/ak.name" >/dev/null
+         fl
+         # The maker's certificate for the RSA endorsement key, at the index
+-        # the TCG EK credential profile names.
+-        tpm2_nvread 0x01c00002 -o "$dir/ek.der"
++        # the TCG EK credential profile names. Many chips have none there:
++        # such a gateway works, and no box takes it for an official one.
++        if ! tpm2_nvread 0x01c00002 -o "$dir/ek.der" 2>/dev/null; then
++          echo "this TPM holds no RSA certificate from its maker, so this gateway has no passport"
++          exit 0
++        fi
+         cp /sys/kernel/security/tpm0/binary_bios_measurements "$dir/eventlog.bin"
+       '';
+     };

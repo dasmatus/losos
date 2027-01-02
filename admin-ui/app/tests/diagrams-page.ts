@@ -27,12 +27,16 @@ export interface Opening {
   viewport?: { width: number; height: number };
   locale?: string;
   scheme?: 'light' | 'dark';
+  /** A touchscreen, whose browser enlarges pages for two fingers. */
+  touch?: boolean;
   routes?: ((page: Page) => Promise<void>) | null;
   query?: string;
+  /** What the page shows first: the canvas, or what stands in its place. */
+  first?: 'diagram' | 'unopened';
 }
 
 export async function openDiagrams(browser: Browser, origin: string, o: Opening = {}) {
-  const page = await browser.newPage({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: o.locale ?? 'en-US', colorScheme: o.scheme ?? 'light', acceptDownloads: true });
+  const page = await browser.newPage({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: o.locale ?? 'en-US', colorScheme: o.scheme ?? 'light', acceptDownloads: true, hasTouch: o.touch ?? false, isMobile: o.touch ?? false });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
@@ -48,7 +52,7 @@ export async function openDiagrams(browser: Browser, origin: string, o: Opening 
   await page.route('**/cloud/api/**', (route) => json(route, 401, { error: 'signIn', code: 'signIn' }));
   if (o.routes) await o.routes(page);
   await page.goto(`${origin}/diagrams${o.query ? `?${o.query}` : ''}`);
-  await page.getByTestId('diagram').waitFor({ timeout: 15000 });
+  await page.getByTestId(o.first ?? 'diagram').waitFor({ timeout: 15000 });
   /* Sonner's refused copy of its own stylesheet is logged at load, as on
    * every admin page (tests/app.browser.ts). Nothing after that may add one. */
   const atLoad = await page.evaluate(() => window.__violations);

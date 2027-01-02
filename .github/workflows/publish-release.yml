@@ -1,0 +1,56 @@
+name: Publish release
+
+# The only place a release is published. The Release workflow makes the tag
+# and a draft, ci.yml and the app builds put their files on the draft, and
+# each time one of them ends this looks whether the draft is complete: every
+# file of .github/scripts/release-files.ts is there, and each one matches the
+# checksum beside it. Only then does it go out. From v1.0.0 GitHub locks a
+# published release: its files and its tag never change again.
+#
+# A build that failed keeps the release a draft. Re-run the failed job, and
+# its end starts this again. Run workflow publishes one tag by hand, and
+# `leave_out` names the apps it goes out without, for good.
+
+on:
+  workflow_run:
+    workflows: [ci, Desktop release, Mobile release, CLI release, Linux AppImage, Edge installer]
+    types: [completed]
+    branches: [main, "v[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag whose draft to publish, e.g. v1.0.0. Omit to publish every draft that is complete."
+        type: string
+        required: false
+      leave_out:
+        description: "With a tag: parts to publish without, from windows, macos, linux, android, ios, client and gateway. They can never be added later."
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: "release: publish the drafts that are complete"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # Starting the workflows that follow a published release.
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          sparse-checkout: .github/scripts
+      - uses: oven-sh/setup-bun@v2
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          LEAVE_OUT: ${{ inputs.leave_out }}
+        run: bun .github/scripts/publish-release.ts "$TAG" "$LEAVE_OUT"

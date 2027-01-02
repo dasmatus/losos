@@ -9,6 +9,7 @@ import { AiPane } from "./settings/pane-ai";
 import { CredentialsPane } from "./settings/pane-credentials";
 import { ProblemsPane } from "./settings/pane-problems";
 import { AccountPane } from "./settings/pane-account";
+import { AppSection } from "./settings/app-section";
 import { UsersPane } from "./settings/pane-users";
 import { ModerationPane } from "./settings/pane-moderation";
 import { AdvancedPane } from "./settings/pane-advanced";
@@ -92,6 +93,7 @@ function OpenPane({ pane }: { pane: SettingsPaneId }) {
           replays and the folds start afresh. The stylesheet's
           prefers-reduced-motion block turns `animate-fade-in` off. */}
       <div key={pane} className="animate-fade-in">
+        {pane === "account" && <AppSection />}
         <PaneFolds><Pane id={pane} form={form} storage={storage} /></PaneFolds>
       </div>
 

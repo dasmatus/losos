@@ -39,35 +39,39 @@ wrong; see [Stuck at a passphrase prompt](../troubleshooting/stuck-at-passphrase
 
 ## UEFI or BIOS
 
-This is the only question the installer asks. Both modes boot with GRUB.
+The installer asks nothing here. It installs for the mode the stick was booted
+in, the only one it knows works on the machine. Both modes boot with GRUB.
 **UEFI** puts it in the ESP. **BIOS** adds a 1 MiB boot partition on the
 first disk.
-**Autodetect** picks the mode the stick was booted in, and the menu takes it
-after 30 seconds, so an unattended boot still installs. UEFI needs the stick
-itself booted in UEFI mode. On a BIOS-booted stick the installer refuses UEFI
-before it changes any disk. BIOS is mainly for virtual machines. Under UEFI
-the stick is signed, and a firmware with the LosOS certificate enrolled
-verifies it. The installed box's own loader is not signed, so the box needs
+
+To fix the mode for a stick you build yourself, set
+`losos.installer.firmware` to `bios` or `uefi`, or build it with
+`LOSOS_FIRMWARE=bios` in the environment and `--impure`. An install started by
+hand takes `losos-install --bios` or `--uefi`, which outrank the stick. UEFI
+needs the stick itself booted in UEFI mode. On a BIOS-booted stick the
+installer refuses UEFI before it changes any disk.
+
+BIOS is mainly for virtual machines. Under UEFI the stick is signed, and a
+firmware with the LosOS certificate enrolled verifies it. The installed box's own loader is not signed, so the box needs
 Secure Boot off. See
 [Secure Boot and signed media](../start/secure-boot).
 
-![The installer's firmware menu under the salmon: 1 BIOS, 2 UEFI, 3 Autodetect, which starts by itself after 30 seconds.](../img/installer-screen-menu.png)
-
-## The three media
+## The media
 
 | Medium                       | Size      | Use                                                                                          |
 | ---------------------------- | --------- | -------------------------------------------------------------------------------------------- |
 | **Installer ISO**            | small     | The normal one, attached to every release. The target downloads the system it installs.      |
 | **ISO with the full system** | large     | Carries the built system, so the install copies instead of downloads. Build it yourself.     |
 | **Edge installer ISO**       | small     | The installer ISO prefilled for one edge. It installs by itself, and the disk unlocks with the TPM and that edge. |
+| **Edge gateway installer ISO** | large   | Installs an [edge gateway](company-edge#setting-it-up) instead of a box. Carries the whole system, so it needs no network. Attached to every release. |
 | **Demo disk image** (QCOW2)  | large     | A preinstalled virtual disk for QEMU or virt-manager. No encryption, no installer. For demos. |
 
 ### The edge installer ISO
 
-The edge installer is the installer ISO with the disk
+The edge installer installs a box, not an edge. It is the installer ISO with the disk
 [opened through the edge as a key server](../reference/tpm#opening-the-disk-with-the-edge).
-The edge address is fixed when the ISO is built. Boot it and leave it. When
-the firmware menu times out, the install starts by itself, seals the disk key
+The edge address is fixed when the ISO is built. Boot it and leave it. The
+install starts by itself, seals the disk key
 to the TPM and to that edge, and reboots. Nobody types anything.
 
 On a box with no TPM chip it stops and says why. It does not fall back to the

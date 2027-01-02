@@ -1,5 +1,5 @@
-/* The app's `losos` commands (src-tauri/src/setup.rs): get the terminal
- * client, sign in with it, and set up this computer. The Rust side holds
+/* The app's `losos` commands (src-tauri/src/setup.rs): install the
+ * terminal client, sign in with it, and set up this computer. The Rust side holds
  * the token and the progress; a page only ever reads who is signed in. */
 
 import { run, type Problem } from "./glue";
@@ -32,13 +32,16 @@ export interface View {
   tools: Tool[];
   /** Why the last sign-in ended without one. */
   problem: Problem | null;
+  /** The box to open without asking, when the app has just started. */
+  straight: string | null;
 }
 
 export const desk = {
   view: () => run<View>("desk"),
-  /** Whether releases carry a `losos` for this computer, and it is here. */
+  /** Whether there is a `losos` for this computer, and it is here. */
   state: () => run<{ published: boolean; found: boolean }>("losos_state"),
-  get: () => run<void>("losos_get"),
+  /** Copies the `losos` the app carries to `~/.local/bin`. */
+  install: () => run<void>("losos_install"),
   /** Runs `losos auth login`; the window goes to LosOS Login or the box. */
   signIn: (url: string, accepted: string | null) => run<void>("sign_in", { url, accepted }),
   tools: () => run<Tool[]>("tools"),

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import type { Repo } from "./api";
 import { DiffFiles } from "./diff";
-import { CommitTable } from "./history";
+import { CommitTable } from "./commit/table";
 import { NewPullForm } from "./new-pull";
 import { BranchPicker, ErrorAlert, RepoHeader, WithRepo } from "./parts";
 import { ask } from "./questions";
@@ -79,7 +79,7 @@ function Compared({ repo, base, head }: { repo: Repo; base: string; head: string
       </Alert>
       {repo.permissions.push && <NewPullForm repo={repo} head={head} base={base} compare={compare.data} />}
       <h3 className="text-[14px] font-semibold">{t("git.compare.commits", { count: compare.data.commits.length })}</h3>
-      <CommitTable commits={compare.data.commits} />
+      <CommitTable repo={repo} branch={head} commits={compare.data.commits} />
       <DiffFiles
         files={compare.data.files}
         ends={{ owner: repo.owner.login, repo: repo.name, base: compare.data.merge_base ?? compare.data.base.sha, head: compare.data.head.sha }}

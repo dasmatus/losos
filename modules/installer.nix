@@ -7,9 +7,8 @@
 # `--disko-script …`, `--tpm` / `--no-tpm`, `--drives …`, `--no-install`.
 #
 # It stays free of any flake coupling (no `self`) so the VM test can import it:
-# the losos-ctl derivation is supplied via the `losos.installer.package` option
-# (the flake's iso system sets it to self.packages.<system>.losos-ctl; the test
-# sets it via nix/packages.nix). The flake the installer builds from is
+# losos-ctl comes in as `losos.installer.package` (the flake's iso system sets
+# it, the test does through nix/packages.nix). The flake the installer builds from is
 # cloned at run time (LOSOS_FLAKE_URL, default the public GitHub repo). The
 # plain ISO needs network for that clone and for flake evaluation; the
 # closure-carrying medium (`losos.installer.bundledFlakeUrl`) carries this
@@ -19,9 +18,9 @@
 #
 # When `losos.installer.autorun` is true (installer ISO only), tty1 runs the
 # installer as a service in place of a login prompt, so booting the ISO starts
-# it and its firmware-mode menu before any destructive work. Where the medium's
+# it. It erases the disks after a 10 second countdown any key cancels. Where the medium's
 # boot screen draws (modules/splash.nix), the installer runs under it and
-# shows its menu, its steps and how it ended on the screen's panel
+# shows its steps and how it ended on the screen's panel
 # (backend/installer-core/src/screen.rs). Elsewhere it prints them on tty1 as text.
 # tty2 is reserved for live command logs; tty3 to tty6 log root in to a shell.
 #
@@ -35,13 +34,9 @@
 # Unset on a stock medium too: the installed box discovers its edge over
 # mDNS. Never bake a discovery host into the default.
 #
-# With `losos.autoprovision.medium` too (the netboot medium,
-# nixosConfigurations.netboot), the autorun unit runs `losos-autoprovision`
-# — `losos-ctl provision`, the mesh's configuration from the mirror — instead
-# of the stock install, and the mirror comes with the medium
-# (losos.autoprovision.mirror, or `--mirror` by hand). Same assertions hold:
-# the flavor is the autorun's, and the firmware menu stays ahead of every
-# destructive step.
+# With `losos.autoprovision.medium` too (the netboot medium), the autorun runs
+# `losos-ctl provision`: settings from the edge that booted the PC, and only
+# empty disks or a PC an admin accepted.
 {
   pkgs,
   lib,
@@ -58,11 +53,9 @@ let
   edgeless = config.losos.installer.edgeless;
   bundledFlakeUrl = config.losos.installer.bundledFlakeUrl;
 
-  # Provision flavor: the autorun ends in `losos-ctl provision` (the mirror
-  # comes from the environment at boot), and everywhere else the stock
-  # installer runs.
+  # Provision flavor: the autorun ends in `losos-ctl provision`, and
+  # everywhere else the stock installer runs.
   provision = config.losos.autoprovision.medium;
-  mirror = config.losos.autoprovision.mirror;
 
   # The medium's edge: what `--tang-edge` with no address asks when a URL
   # is set, and what the flavor asserts below is a usable address. Unset on
@@ -74,9 +67,8 @@ let
     && (lib.hasPrefix "http://" registrarUrl || lib.hasPrefix "https://" registrarUrl);
 
   # The flavor's prefilled flags, ahead of "$@": the autorun install asks the
-  # edge without anyone typing `--tang-edge`, and whatever is typed after
-  # still outranks anything the medium preselects. escapeShellArgs holds it
-  # to the CLI's spelling. LOSOS_REGISTRAR_URL is wrapped only on the
+  # edge without anyone typing `--tang-edge`, and flags typed after outrank
+  # them. LOSOS_REGISTRAR_URL is wrapped only on the
   # edge-prefilled medium (tangEdge): the stock stick and the edgeless
   # medium name no host, so a box finds an edge over mDNS, and `--tang-edge`
   # without an address has nothing to ask. The provision flavor prefills
@@ -140,21 +132,12 @@ let
 
   # The box's first commit has to outlive a power cut right after it.
   gitEnv = lib.mapAttrsToList (name: value: "--set ${name} ${value}") (import ../nix/durable-git.nix);
-  # The mesh's configuration mirror (losos.autoprovision.mirror), as a
-  # set-default: a medium built for a mesh carries the address, and
-  # `--mirror` still outranks it. Nothing when the medium has none —
-  # `losos-autoprovision` asks for one at run time (`--mirror`), or the
-  # operator's `$LOSOS_MESH_CONFIG_URL` answers.
-  mirrorEnv =
-    lib.optionals (mirror != null) [
-      "--set-default LOSOS_MESH_CONFIG_URL ${lib.escapeShellArg mirror}"
-    ]
-    # The keys the mirror's configuration must be signed with
-    # (losos.autoprovision.trustedKeys on the medium); `--mesh-key` outranks
-    # them, and a medium with none provisions nothing until one is typed.
-    ++ lib.optionals (config.losos.autoprovision.trustedKeys != [ ]) [
-      "--set-default LOSOS_MESH_TRUSTED_KEYS ${lib.escapeShellArg (lib.concatStringsSep " " config.losos.autoprovision.trustedKeys)}"
-    ];
+  # The keys a provision's settings must be signed with
+  # (losos.autoprovision.trustedKeys on the medium). A medium with none takes
+  # the key that comes with the settings.
+  meshEnv = lib.optionals (config.losos.autoprovision.trustedKeys != [ ]) [
+    "--set-default LOSOS_MESH_TRUSTED_KEYS ${lib.escapeShellArg (lib.concatStringsSep " " config.losos.autoprovision.trustedKeys)}"
+  ];
 
   # Only the edge-prefilled medium names an edge: `--tang-edge` with no
   # address reads this. An empty or relative address is refused above.
@@ -162,10 +145,16 @@ let
     "--set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"
   ];
 
-  # The medium's unlock preset (losos.installer.unlock): nothing for `ask`,
-  # so the installer's screen asks. A flag typed on the CLI outranks it.
-  unlockEnv =
-    lib.optionals (config.losos.installer.unlock != "ask") [
+  # The medium's presets (options-installer.nix): nothing for `auto`, so the
+  # installer decides by itself. A flag typed on the CLI outranks them.
+  presetEnv =
+    lib.optionals (config.losos.installer.carriedSystem != null) [
+      "--set LOSOS_CARRIED_SYSTEM ${config.losos.installer.carriedSystem}"
+    ]
+    ++ lib.optionals (config.losos.installer.firmware != "auto") [
+      "--set-default LOSOS_FIRMWARE ${config.losos.installer.firmware}"
+    ]
+    ++ lib.optionals (config.losos.installer.unlock != "auto") [
       "--set-default LOSOS_UNLOCK ${lib.escapeShellArg config.losos.installer.unlock}"
     ]
     ++ lib.optionals (config.losos.installer.unlockTang != null) [
@@ -188,8 +177,8 @@ let
     exec ${ctl}/bin/losos-ctl install "$@"
   '';
 
-  # The provision flavor of the same: the flags are the installer's, and the
-  # mesh's configuration mirror comes with the medium (or --mirror).
+  # The provision flavor of the same: the flags are the installer's, and
+  # `--lease` names the settings when the command line does not.
   losos-autoprovision = pkgs.writeShellScriptBin "losos-autoprovision" ''
     ${lib.optionalString autorun "export LOSOS_INSTALLER_ISO=1"}
     exec ${ctl}/bin/losos-ctl provision "$@"
@@ -240,7 +229,7 @@ let
       ''
         install -Dm755 ${lib.getExe inner} $out/bin/${binName}
         wrapProgram $out/bin/${binName} --prefix PATH : ${tools} \
-          ${lib.concatStringsSep " " (gitEnv ++ reportEnv ++ mirrorEnv ++ unlockEnv ++ registrarEnv)} \
+          ${lib.concatStringsSep " " (gitEnv ++ reportEnv ++ meshEnv ++ presetEnv ++ registrarEnv)} \
           --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${
             lib.optionalString (
               bundledFlakeUrl != null
@@ -254,13 +243,10 @@ let
 in
 {
   config = lib.mkIf (ctl != null) {
-    # The flavor is the autorun's default and nowhere else's: without the
-    # autorun there is no unattended install for --tang-edge to prefetch.
+    # Without the autorun there is no unattended install to prefill.
     # A named URL that is empty or relative would die mid-unattended-install
-    # on the edge's own check (losos-installer-core, EdgeKey::address) after
-    # the 30 s firmware menu, warranty wiped onto whatever disk was in the
-    # slot. Unset is mDNS. Eval-time here, where CI's check job reaches it,
-    # beats run-time there.
+    # on the edge's own check (losos-installer-core, EdgeKey::address).
+    # Unset is mDNS. CI's check job reaches this one.
     assertions = [
       {
         assertion = config.losos.installer.unlock == "tang" -> config.losos.installer.unlockTang != null;
@@ -319,9 +305,10 @@ in
       losos-autoprovision-wrapped
     ];
 
-    # Destructive reinstall medium: booting the ISO starts the installer on tty1.
-    # Gated so the VM test (which drives the installer manually) and normal
-    # targets never auto-wipe. The other consoles log root in to a shell.
+    # nixpkgs' installation image starts an SSH server; no LosOS medium needs one.
+    services.openssh.enable = false;
+    # Booting the ISO erases the disks, so only the autorun does it: never the
+    # VM tests or normal targets. The other consoles log root in to a shell.
     services.getty.autologinUser = lib.mkIf autorun (lib.mkForce "root");
 
     # A getty would take tty1 by hanging it up and resetting it, which

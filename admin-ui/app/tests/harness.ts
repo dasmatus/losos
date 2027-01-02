@@ -3,6 +3,7 @@
  * check runner. Each *.browser.ts file is its own process so one file's
  * failure cannot hide another's. */
 
+import { policyFor } from './policy.ts';
 import { type ElementHandle, type Locator, type Page, type Route } from 'playwright';
 import { films } from './video.ts';
 
@@ -250,19 +251,10 @@ export async function serve({ csp = false, dist = DIST }: ServeOptions = {}): Pr
   const send = async (file: string) => {
     const body = Bun.file(`${dist}/${file.replace(/^\/+/, '')}`);
     if (!(await body.exists())) return null;
-    const policy = file.startsWith('/widget-frame/')
-      ? WIDGET_FRAME_CSP
-      : file.startsWith('/app-frame/')
-        ? APP_FRAME_CSP
-        : file.startsWith('/manage/') || file === 'manage/index.html'
-          ? MANAGE_CSP
-          : file.startsWith('/chat/') || file === 'chat/index.html'
-            ? file === '/chat/answer.html' ? CHAT_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CHAT_CSP
-          : ADMIN_CSP;
     return new Response(body, {
       headers: {
         'Content-Type': TYPES[file.match(/\.[^./]*$/)?.[0] ?? ''] ?? 'application/octet-stream',
-        ...(csp ? { 'Content-Security-Policy': policy } : {}),
+        ...(csp ? { 'Content-Security-Policy': policyFor(file) } : {}),
         ...(file.includes('/slop-sans-') ? { 'Access-Control-Allow-Origin': '*' } : {}),
       },
     });

@@ -6,8 +6,10 @@ use losos_hivemind::{Error, ObjectId};
 use tokio::net::TcpStream;
 use tokio_tungstenite::MaybeTlsStream;
 
+use crate::dialling::Dialling;
 use crate::frames::Frame;
 use crate::link::{Me, Session};
+use crate::pool::Path;
 use crate::public::PublicBytes;
 use crate::service::Service;
 
@@ -21,16 +23,16 @@ impl Service {
     /// [`Error::WrongId`] for an unpaired box or a wrong key;
     /// [`Error::Malformed`] when it cannot be reached.
     pub async fn dial(&self, name: &str) -> Result<Dialled, Error> {
-        self.dial_at(name, "/link").await
+        self.dial_at(name, Path::Link).await
     }
 
-    pub(crate) async fn dial_at(&self, name: &str, path: &str) -> Result<Dialled, Error> {
-        let peer = self.index().peer(name).await.map_err(|_| Error::Storage)?;
+    pub(crate) async fn dial_at(&self, name: &str, path: Path) -> Result<Dialled, Error> {
+        let known = self.reached(path).await.map_err(|_| Error::Storage)?;
+        let peer = known.into_iter().find(|peer| *peer.name() == name);
         let peer = peer.ok_or(Error::WrongId)?;
         let pinned = PublicBytes::decode(peer.public())?;
-        let (ws, _) = tokio_tungstenite::connect_async(format!("{}{path}", peer.url()))
-            .await
-            .map_err(|_| Error::Malformed)?;
+        let url = format!("{}{}", peer.url(), path.word());
+        let ws = Dialling::new(&url).connect().await?;
         let me = Me::new(self.name(), self.signer());
         Session::dial(ws, &me, name, &pinned).await
     }

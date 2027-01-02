@@ -3,18 +3,13 @@ import { Link, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Button } from "@/components/ui/button";
-import {
-  CodeBlock,
-  CodeBlockContent,
-  CodeBlockLine,
-} from "@/components/ui/code-block";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/apps";
-import type { Dir, File, Repo, TreeEntry } from "./api";
+import type { Dir, Repo, TreeEntry } from "./api";
+import { FileView, Readme } from "./code-file";
 import { EmptyRepo } from "./empty-repo";
-import { Markdown } from "./markdown";
 import { BranchPicker, ErrorAlert, NotFound, RepoHeader, WithRepo } from "./parts";
 import { ask } from "./questions";
 import { notFound } from "./store";
@@ -81,7 +76,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
                 </React.Fragment>
               ))}
             </nav>
-            {ref !== repo.default_branch && repo.permissions.push && (
+            {repo.permissions.push && branches.data?.some((b) => b.name === ref && !b.default) === true && (
               <Button
                 size="sm"
                 variant="secondary"
@@ -103,22 +98,11 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
               {path === "" && <Readme repo={repo} at={asked} />}
             </>
           ) : (
-            <FileView file={entry.data} />
+            <FileView repo={repo} file={entry.data} at={asked} />
           )}
         </>
       )}
     </div>
-  );
-}
-
-function Readme({ repo, at }: { repo: Repo; at: string }) {
-  const readme = useRead(ask.readme(repo.owner.login, repo.name, at)).data;
-  if (typeof readme?.text !== "string") return null;
-  return (
-    <section className="rounded-card border border-line bg-surface" data-readme>
-      <header className="border-b border-line px-4 py-2.5 text-[13px] font-medium">{readme.name}</header>
-      <Markdown source={readme.text} className="px-5 py-4" />
-    </section>
   );
 }
 
@@ -159,42 +143,5 @@ function Entries({ dir, link }: { dir: Dir; link: (path: string, dir: boolean) =
         })}
       </TableBody>
     </Table>
-  );
-}
-
-function FileView({ file }: { file: File }) {
-  const t = useT();
-  const markdown = /\.(md|markdown)$/iu.test(file.name);
-  const lines = React.useMemo(() => {
-    const text = file.text ?? "";
-    const split = text.split("\n");
-    if (split.length > 1 && split[split.length - 1] === "") split.pop();
-    return split;
-  }, [file.text]);
-  return (
-    <section className="overflow-hidden rounded-card border border-line bg-surface" data-file>
-      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5 text-[13px]">
-        <span className="font-medium">{file.name}</span>
-        <span className="text-ink">
-          {file.binary ? formatBytes(file.size) : t("git.code.lines", { count: lines.length, size: formatBytes(file.size) })}
-        </span>
-      </header>
-      {file.binary ? (
-        <p className="px-4 py-6 text-center text-[13px] text-ink">{t("git.code.binary")}</p>
-      ) : markdown ? (
-        <Markdown source={file.text ?? ""} className="px-5 py-4" />
-      ) : (
-        <CodeBlock size="sm" className="rounded-none border-0 ring-0 [--radius-card:0]">
-          <CodeBlockContent lineNumbers className="py-2 text-[12.5px] leading-[1.6] [--code-line-px:0.75rem]">
-            {lines.map((l, i) => (
-              <CodeBlockLine key={i} id={`L${i + 1}`} className="scroll-mt-24">
-                {l}
-              </CodeBlockLine>
-            ))}
-          </CodeBlockContent>
-        </CodeBlock>
-      )}
-      {file.truncated && <p className="border-t border-line px-4 py-2 text-[12px] text-ink">{t("git.code.truncated")}</p>}
-    </section>
   );
 }

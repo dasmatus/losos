@@ -94,7 +94,11 @@ impl Mounts {
             let Some(active) = slot.as_mut().filter(|active| *active.account() == account) else {
                 continue;
             };
-            active.users_mut().clear();
+            // The box's own mounts are not Docker's to end.
+            active.users_mut().retain(|user| user.starts_with("box:"));
+            if !active.users().is_empty() {
+                continue;
+            }
             if let Err(error) = self.close(&mut slot).await {
                 tracing::warn!("{error:#}");
             }
