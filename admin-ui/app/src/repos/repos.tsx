@@ -1,7 +1,6 @@
-import { Explained } from "@/components/hint";
 import { PageHeader } from "@/components/page-header";
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Button } from "@/components/ui/button";
@@ -9,15 +8,14 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/c
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { git, type Visibility } from "./api";
-import { when, whenFull } from "./format";
-import { ErrorAlert, explain, VisibilityBadge, VisibilityField } from "./parts";
+import { ErrorAlert, explain, VisibilityField } from "./parts";
 import { ImportButton } from "./import-dialog";
 import { ask } from "./questions";
-import { useFaces, useMe, useVisitor } from "./store";
+import { RepoTable } from "./repo-table";
+import { useVisitor } from "./store";
 import { madeAnew, useRead } from "./use-read";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
@@ -27,12 +25,10 @@ import { Plus } from "@keyline-icons/react";
 
 export function RepoList() {
   const t = useT();
-  const me = useMe();
   const visitor = useVisitor();
-  const faces = useFaces();
   const repos = useRead(visitor ? ask.open() : ask.mine());
   const [creating, setCreating] = React.useState(false);
-  const list = [...(repos.data ?? [])].sort((a, b) => b.updated.localeCompare(a.updated));
+  const list = repos.data ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,35 +53,7 @@ export function RepoList() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <Table data-repos>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{t("git.repos.col.name")}</TableHead>
-              <TableHead className="max-sm:hidden">{t("git.repos.col.updated")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Explained text={r.description} focusable={false}>
-                      <span className="min-w-0 truncate">
-                        <Link to={gp(`/${r.owner.login}/${r.name}`)} className="font-medium text-ink hover:underline">
-                          {me !== null && r.owner.login === me.login ? r.name : `${faces(r.owner.login).name}/${r.name}`}
-                        </Link>
-                      </span>
-                    </Explained>
-                    <VisibilityBadge visibility={r.visibility} compact />
-                  </span>
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(r.updated)}>
-                  {when(r.updated)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <RepoTable repos={list} />
       )}
       <NewRepoDialog open={creating} onOpenChange={setCreating} />
     </div>

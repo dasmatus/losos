@@ -11,6 +11,7 @@ import { BranchesView, CommitsView } from "./history";
 import { CodeView } from "./code";
 import { CompareView } from "./compare";
 import { ByNumber } from "./by-number";
+import { InvitedView } from "./invited";
 import { PullView } from "./pull";
 import { PullsView } from "./pulls";
 import { RepoList } from "./repos";
@@ -76,6 +77,7 @@ function GitShell() {
       <main className="min-w-0">
         <Routes>
           <Route path="/" element={<RepoList />} />
+          <Route path="/invited" element={<InvitedView />} />
           <Route path="/issues/*" element={<IssuesRoot />} />
           <Route path="/:owner/:repo/issues" element={<RepoIssues />} />
           <Route path="/:owner/:repo/issues/:number" element={<ByNumber />} />

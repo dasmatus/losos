@@ -23,6 +23,10 @@ tie, ktoré môže čítať každý na zariadení. **Nový repozitár** vytvorí
 a spýta sa, kto ho uvidí. Prázdny repozitár ukáže príkazy, ktorými doň
 pushnete prvú vetvu.
 
+**Pozvánky** v bočnom paneli pod **Repos** zobrazia len súkromné repozitáre,
+[do ktorých vás pridali iní](#choose-who-works-on-it). V zozname na prvej
+stránke ostávajú tiež.
+
 Stránky repozitára sú v bočnom paneli:
 
 - **Kód** ukazuje súbory vetvy a pod nimi README. Hore vyberiete inú

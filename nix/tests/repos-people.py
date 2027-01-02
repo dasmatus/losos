@@ -61,7 +61,7 @@ def shared_with():
     return {p["login"]: p["permission"] for p in people}
 
 
-def shoot(folder, shots):
+def shoot(folder, shots, user="matus"):
     plan = json.dumps({
         "width": 1280,
         "height": 1080,
@@ -71,7 +71,7 @@ def shoot(folder, shots):
     laptop.succeed(f"cat > /tmp/{folder}.json << 'PLAN'\n{plan}\nPLAN")
     try:
         laptop.succeed(
-            f"losos-capture --base {TEAM} --plan /tmp/{folder}.json --out /tmp/pics/{folder} --user matus --password '{PASSWORD}'",
+            f"losos-capture --base {TEAM} --plan /tmp/{folder}.json --out /tmp/pics/{folder} --user {user} --password '{PASSWORD}'",
             timeout=1800,
         )
     finally:
@@ -112,13 +112,31 @@ with subtest("Jana can be given it before she ever opened LosOS Repos"):
     forge("collaboratorSet", {**at, "input": {"permission": "read"}}, owner)
     assert shared_with() == {"jana": "read"}, shared_with()
 
+with subtest("Jana has a repository of her own, and everyone may read another of Matus's"):
+    hers = forge("adminTokenCreate", {"login": "jana", "input": wanted})["token"]
+    forge("repoCreate", {"input": {"name": "recipes", "description": "What to cook", "visibility": "private"}}, hers)
+    forge("repoCreate", {"input": {"name": "house-rules", "description": "For everyone here", "visibility": "internal"}}, owner)
+
+# What Jana is shown: every repository she may open, and the Invited page.
+LISTS = [("repositories", "/repos"), ("invited", "/repos/invited")]
+TOURED = {"storage": {"losos-tour:jana": "seen"}}
+
 if os.environ.get("LOSOS_REPOS_OLD_UI", ""):
     with subtest("the page before this change"):
         teambox.succeed(f"mount --bind {os.environ['LOSOS_REPOS_OLD_UI']} {UI}", "systemctl restart nginx")
         teambox.wait_for_open_port(443)
         shoot("before", [{"name": "settings", "path": PAGE, "waitFor": {"text": "Delete this repository"}, "settle": 1500}])
+        shoot("before-jana", [{**TOURED, "name": name, "path": path, "waitFor": {"selector": "main"}, "settle": 6000} for name, path in LISTS], "jana")
         teambox.succeed(f"umount {UI}", "systemctl restart nginx")
         teambox.wait_for_open_port(443)
+
+with subtest("in the browser, Jana's Invited page lists Matus's private repository alone"):
+    row = {"waitFor": {"selector": "[data-repos] a[href='/repos/notshared/garden']"}}
+    alone = {"waitFor": {"selector": "[data-invited]:has([data-repos] tbody tr:only-child a[href='/repos/notshared/garden'])"}}
+    shoot("after-jana", [
+        {**TOURED, "name": name, "path": path, "waitFor": {"selector": "main"}, "steps": [row, *([alone] if name == "invited" else [])], "settle": 3000}
+        for name, path in LISTS
+    ], "jana")
 
 with subtest("in the browser, Matus finds Eva by name and adds her"):
     ready = {"selector": "[data-collaborator=jana]"}

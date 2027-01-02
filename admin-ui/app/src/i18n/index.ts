@@ -40,6 +40,7 @@ import git from "./repos";
 import tracker from "./tracker";
 import trackerForm from "./tracker-form";
 import gitReview from "./repos-more";
+import gitInvited from "./repos-invited";
 import home from "./home";
 import homeDesk from "./home-desk";
 import inference from "./inference";
@@ -125,6 +126,7 @@ export const MESSAGES = {
   ...git,
   ...tracker, ...trackerForm,
   ...gitReview,
+  ...gitInvited,
   ...install,
   ...installWatch,
   ...look,
