@@ -12,6 +12,7 @@ import { FlawFeed } from "./flaw-feed.ts";
 import { FlawReport } from "./flaw-report.ts";
 import { GitHub, type NixpkgsPull } from "./github.ts";
 import { IssuePlan } from "./issue-plan.ts";
+import { NixpkgsTitle } from "./nixpkgs-title.ts";
 import { PublicCache } from "./public-cache.ts";
 import { type Derivation, type Package, RunningPackages } from "./running-packages.ts";
 
@@ -61,9 +62,11 @@ class KnownFlaws {
     for (const flaw of flaws.slice(0, 5)) {
       for (const pull of await this.github.nixpkgs(flaw.id())) found.set(pull.number, pull);
     }
-    // The search ignores the colon, so the title is read again here.
-    for (const pull of await this.github.nixpkgs(`in:title "${name}:" created:>=${first}`)) {
-      if (pull.title.startsWith(`${name}:`)) found.set(pull.number, pull);
+    const title = new NixpkgsTitle(name);
+    for (const words of title.words()) {
+      for (const pull of await this.github.nixpkgs(`${words} created:>=${first}`)) {
+        if (title.fits(pull.title)) found.set(pull.number, pull);
+      }
     }
     return [...found.values()].sort((a, b) => b.number - a.number).slice(0, 10);
   }

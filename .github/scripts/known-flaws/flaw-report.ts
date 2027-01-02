@@ -67,10 +67,10 @@ export class FlawReport {
 
   /** What nixpkgs is doing about it, as lines. */
   nixpkgs(): string[] {
-    if (this.pulls.length === 0) return ["No pull request there names these flaws or updates the package since they were published."];
+    if (this.pulls.length === 0) return ["No pull request found that names these flaws, or whose title starts with the package's name, since they were published. nixpkgs may have updated it under another name."];
     // GitHub would note a direct link on their pull request, every day.
     const list = this.pulls.map(({ number, title, state }) => `- [${number}](https://redirect.github.com/NixOS/nixpkgs/pull/${number}), ${state}: ${FlawReport.plain(title)}`);
-    return [...list, "", "A merged fix reaches LosOS with the next nixpkgs that has it."];
+    return [...list, "", "Not each of these is a fix. A merged one reaches LosOS with the next nixpkgs that has it."];
   }
 
   /** Strangers write these texts: no links, mentions or markup from them. */
