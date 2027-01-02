@@ -54,6 +54,7 @@ import { GitAccount, useGitChrome } from "@/repos/account";
 import { underGateway } from "@/components/sidebar-managed";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import type { IconComponent } from "@/lib/icon";
+import { onlyShowIn, type Tag } from "@/lib/only-show-in";
 import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
@@ -136,6 +137,8 @@ export interface LinkEntry {
   adminOnly?: boolean;
   /** Apps-store category: current when `/apps?view=` matches. */
   view?: StoreView;
+  /** The first release that shows it (lib/only-show-in.ts). */
+  onlyShowIn?: Tag;
   children?: readonly Entry[];
 }
 
@@ -157,13 +160,7 @@ const settingsLeaf = (pane: SettingsPaneId): LinkEntry => {
 };
 
 const TREE: readonly Entry[] = [
-  {
-    kind: "link",
-    key: "overview",
-    to: "/",
-    label: "shell.nav.overview",
-    icon: Home,
-  },
+  { kind: "link", key: "overview", to: "/", label: "shell.nav.overview", icon: Home },
   {
     kind: "link",
     key: "apps",
@@ -292,7 +289,7 @@ const TREE: readonly Entry[] = [
  * own children that stay visible move up a level, so someone in the market
  * section sees Market without Mesh. A fold left empty goes. */
 function allowed(entry: LinkEntry, office: boolean, shared: (app: string) => boolean, admin: boolean): boolean {
-  if (entry.view !== undefined && !paneOpen("apps")) return false;
+  if (!onlyShowIn(entry.onlyShowIn) || (entry.view !== undefined && !paneOpen("apps"))) return false;
   if (entry.adminOnly === true) return admin;
   if (entry.pane !== undefined) return paneOpen(entry.pane);
   if (entry.key === "lab") return canUse("lab");

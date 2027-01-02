@@ -14,15 +14,22 @@ This page is for the people who run gateways and the tools around them:
 
 CI builds `losos-registrar` for the dev machine, linked statically so it
 runs on any x86_64 Linux with nothing installed, and pushes it to GitHub's
-own registry, which [`oras`](https://oras.land) reads without a sign-in.
-One line fetches the newest build of `main`, checks it against the sums CI
-wrote beside it, and makes it executable:
+own registry, which needs no account to read. With `curl`, `jq` and
+[aria2](https://aria2.github.io) installed, this fetches the newest build of
+`main`, checks it against the sums CI wrote beside it, and makes it
+executable:
 
 ```sh
-oras pull ghcr.io/dasmatus/losos/images:main-x86_64 && sha256sum -c --ignore-missing SHA256SUMS && chmod +x losos-registrar
+repo=dasmatus/losos/images
+token=$(curl -fsS "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token)
+curl -fsS -H "Authorization: Bearer $token" -H "Accept: application/vnd.oci.image.manifest.v1+json" \
+  "https://ghcr.io/v2/$repo/manifests/main-x86_64" |
+  jq -r --arg repo "$repo" '.layers[] | "https://ghcr.io/v2/\($repo)/blobs/\(.digest)\n  out=\(.annotations["org.opencontainers.image.title"])"' |
+  aria2c --header "Authorization: Bearer $token" --allow-overwrite=true -i -
+sha256sum -c --ignore-missing SHA256SUMS && chmod +x losos-registrar
 ```
 
-Put a release tag in place of `main` for that release, or `stable` for the
+Put a release tag in place of `main` in `main-x86_64` for that release, or `stable` for the
 newest one. Or build it yourself: `nix build .#losos-registrar-static` (the
 same binary), `nix build .#losos-registrar` (for a machine with Nix), or
 `cargo build` in `edge/registrar/`.

@@ -82,7 +82,7 @@ jobs:
         with:
           installables: >-
             .#losos-ctl .#losos-registrar .#losos-plugins
-            .#losos-registrar-static .#losos-static
+            .#losos-registrar-static .#losos-static .#aria2-static
             .#losos-admin-ui .#losos-admin-ui.nodeModules .#losos-basic-classes
             .#losos-segmenter-model .#losos-nudity-model .#losos-ringtone .#losos-slop-sans
             .#losos-lab-core .#losos-mdx-wasm .#losos-sheets-wasm .#losos-tui-wasm

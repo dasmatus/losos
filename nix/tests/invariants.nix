@@ -179,6 +179,7 @@ assert must
   ])
   "lososd's audit.log or moderation.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
 assert import ./invariants/hardening.nix { inherit lib config must; };
+assert import ./invariants/setuid-environment.nix { inherit lib pkgs must; };
 assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs; };
 assert import ./invariants/machines.nix { inherit lib mesh must self; };
 assert import ./invariants/storage.nix { inherit lib mesh must; };

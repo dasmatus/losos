@@ -44,6 +44,7 @@ impl PrintAll for str {
     }
 }
 
+mod bundle;
 mod cache;
 mod checkrun;
 mod cmd;

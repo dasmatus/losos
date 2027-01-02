@@ -13,20 +13,7 @@ let
       })
     else
       pkgs.openssh;
-
-  freshLinuxFirmware =
-    if lib.versionOlder pkgs.linux-firmware.version "20261224" then
-      pkgs.linux-firmware.overrideAttrs (old: {
-        version = "20261224";
-        src = pkgs.fetchurl {
-          url = builtins.replaceStrings [ old.version ] [ "20261224" ] (builtins.head old.src.urls);
-          hash = "sha256-E3/XghycnT/hNkhaD2XfCoOmJfvAKDJYmCCHsOPRDZY=";
-        };
-      })
-    else
-      pkgs.linux-firmware;
 in
 {
   programs.ssh.package = freshOpenssh;
-  hardware.firmware = lib.mkForce [ freshLinuxFirmware ];
 }

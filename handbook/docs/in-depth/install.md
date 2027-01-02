@@ -201,10 +201,12 @@ nix build .#losos-disk-iso          # or: devenv shell build-media iso
 ```
 
 The normal ISO makes the target download and build the whole system, about 5.8
-GiB. This ISO contains the built closure, a bare git mirror of this tree, and
-every flake input the mirror evaluates against, so install can run with no
-network: `nixos-install` copies the closure from the stick and clones
-`file://…` instead of the public repository.
+GiB. This ISO contains the built closure, this tree as one
+[speedrun](https://github.com/dasmatus/losos/blob/main/tools/speedrun/README.md)
+bundle, and every flake input the tree evaluates against, so install can run
+with no network: `nixos-install` copies the closure from the stick, and the
+installer unpacks the bundle instead of cloning the public repository. The
+pull request screenshots are left out of the bundle.
 
 - Build it from the commit you mean to install. A stick built from one revision
   and a clone of another evaluate to different store paths; the included copies

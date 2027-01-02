@@ -34,11 +34,7 @@
 #     next rebuild fail with "conflicting definition values". They say so.
 #   * package, path and attribute-set options are shown read-only. A package
 #     is chosen by the flake, not typed into a form.
-{
-  lib,
-  options,
-  config,
-}:
+{ lib, options, config }:
 
 let
   # Prefixes left out of the document entirely, with the reason.
@@ -291,8 +287,9 @@ let
       fixed = fixed.${name} or null;
       inherit readOnly;
       # `visible = false`: still in the document, so /api/apply and a push to
-      # LosOS Repos accept it, but the pane does not draw a row for it.
-      hidden = (opt.visible or true) == false;
+      # LosOS Repos accept it, but the pane does not draw a row for it. So is
+      # one that waits for a later release (nix/only-show-in.nix).
+      hidden = (opt.visible or true) == false || config.lososInternal.onlyShowIn.hides name;
     }
     // managed.row { inherit name editor readOnly; }
     // lib.optionalAttrs (needs ? ${name}) { needs = needs.${name}; }

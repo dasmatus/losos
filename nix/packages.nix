@@ -45,8 +45,7 @@
 #                salmon from admin-ui/, so the source is those files too.
 #                losos-static is the same crate linked against musl for
 #                machines without a Nix store; CI publishes it beside the
-#                bundled installer (install.mjs, from admin-ui/tui/
-#                install.ts).
+#                bundled installer (install.mjs, from admin-ui/tui/install.ts).
 #   losos-tui-wasm — the same crate compiled to wasm32 and bound to the
 #                browser (labWasm): the TUI's panes a page draws with no
 #                binary to install.
@@ -519,16 +518,17 @@ images
     # admin-ui/tui/src/tui/panes.rs); without it they would lack the tag's v.
     env.LOSOS_VERSION = version;
     doCheck = false;
-    # `bfs` is `losos bfs` (admin-ui/tui/src/main.rs reads the name it was
-    # started under): build the installer from source, with or without the
-    # edge.
+    # `bfs` is `losos bfs` (admin-ui/tui/src/main.rs reads the name it was started
+    # under): build the installer from source, with or without the edge.
     postInstall = ''
       ln -s losos $out/bin/bfs
     '';
   };
 
-  # The same client for any x86_64 Linux machine, which is where the curl
-  # install line puts it: musl, no dynamic library.
+  # aria2c for a demo script on a machine without it, kept with the two static tools in GHCR's `images`.
+  aria2-static = pkgs.pkgsStatic.aria2.bin;
+
+  # The same client for any x86_64 Linux machine (the curl install line): musl, no dynamic library.
   losos-static = rust.staticRustPlatform.buildRustPackage {
     pname = "losos-static";
     inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;

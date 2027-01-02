@@ -723,7 +723,7 @@
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
-        losos-iso-install = import ./nix/tests/iso-install.nix { inherit pkgs self; };
+        inherit (import ./nix/tests/iso-installs.nix { inherit pkgs self; }) losos-iso-install losos-iso-install-medium;
         losos-tpm-unlock = import ./nix/tests/tpm.nix { inherit pkgs common; };
         # losos.tpm.tang: the TPM2 and a Tang server on the network, the
         # recovery code at the console without one.
@@ -932,13 +932,13 @@
           inherit pkgs;
           # The check fails on an option the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
-          # The check is the shipped package with its browser checks added.
-          ui = self.packages.${system}.losos-admin-ui;
+          ui = self.packages.${system}.losos-admin-ui; # the shipped package, its browser checks added
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
         losos-managed-options = import ./nix/tests/managed-options.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-needs = import ./nix/tests/options-needs.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
+        losos-only-show-in = import ./nix/tests/only-show-in.nix { inherit pkgs; inherit (self.nixosConfigurations) install; };
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };

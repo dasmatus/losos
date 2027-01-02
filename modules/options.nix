@@ -551,7 +551,7 @@ in
       description = ''
         Extra Nix substituters, added to the appliance *and* to the installer
         medium. The local `http://127.0.0.1:8787` service pulls signed
-        per-store-path artifacts from GHCR with `oras`. `trustedPublicKeys`
+        per-store-path artifacts from GHCR with `aria2c`. `trustedPublicKeys`
         carries the key used to sign those paths. Set this to `[ ]` to use
         cache.nixos.org alone.
 
@@ -3162,11 +3162,11 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       description = ''
-        When set, `losos-install` clones this URL instead of the public
-        repository. The closure-carrying installer ISO
-        (`nix build .#losos-disk-iso`) sets this to a `file://` mirror of the
-        tree it was built from, with that tree and every flake input already on
-        the medium, so install can run with no network.
+        When set, `losos-install` takes the repository from this URL instead of
+        the public one. The closure-carrying installer ISO (`nix build
+        .#losos-disk-iso`) sets it to a `speedrun+file://` bundle of the tree
+        it was built from, with every flake input on the medium too, so install
+        can run with no network. Any other URL is cloned with Git.
       '';
     };
 

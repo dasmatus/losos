@@ -27,7 +27,7 @@ A release that lacks a file holds back every minor release after it. Re-run its 
 
 To release a version the tree does not name yet, run `bun .github/scripts/stamp-version.ts v1.1.0`, which writes it to `nix/version.nix` and every file that repeats it, and merge that first.
 
-The workflow makes the draft, then an annotated tag at the current `main` commit, or at the older one given as `commit`. It pushes the tag with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key, because GitHub starts no workflows for a tag pushed with a workflow's own token. The tag starts the box's installer, the edge gateway's, the apps and the terminal client, and each puts its files on the draft.
+The workflow makes the draft, then an annotated tag at the current `main` commit, or at the older one given as `commit`. The history scrub must have passed on that commit or a later one of `main`; merges made meanwhile do not stop the release of an older commit. It pushes the tag with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key, because GitHub starts no workflows for a tag pushed with a workflow's own token. The tag starts the box's installer, the edge gateway's, the apps and the terminal client, and each puts its files on the draft.
 
 **Publish release** runs each time one of those builds ends. It publishes the draft once every file in `.github/scripts/release-files.ts` is there, signatures included, and every file matches the checksum beside it. `GITHUB_REPOSITORY=dasmatus/losos bun .github/scripts/publish-release.ts --check v1.0.0` says what a release still lacks and changes nothing.
 

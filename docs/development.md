@@ -71,6 +71,9 @@ boot path) add `losos-iso-install`, which runs the real installer offline
 onto an empty disk and boots it. That check builds the full appliance first
 and needs about 20 GB of free disk; under TCG without KVM, its two VMs take
 about 40 minutes for the install and another 40 minutes for the first boot.
+`losos-iso-install-medium` is the same install from a medium that carries the
+tree as a speedrun bundle, as `losos-disk-iso` does; no hook adds it, so run it
+by hand after a change to `nix/offline-flake.nix`.
 
 Every check writes its log to `.git/losos-hooks/logs/<time>-<hook>/`, and a
 failing one prints its last 40 lines. A check that passed is recorded with the
@@ -319,6 +322,49 @@ cp "$(nix build --no-link --print-out-paths .#checks.x86_64-linux.losos-options-
 `nix flake check` and `nix/tests/admin-ui.nix` use a freshly generated
 document. `losos lsp` is built with the fixture, so with a stale one it
 suggests the options of an older LosOS.
+
+## Hiding a feature until its release
+
+"Only show in" lets the code of a feature land on `main` before the release
+it is for. The feature names that release and shows from it on. A release
+candidate counts as its release.
+
+For settings, add a line to `nix/only-show-in.nix`, naming an option or a
+group of `losos.*`:
+
+```nix
+"t3code" = "v1.2.0";
+```
+
+Until `nix/version.nix` reaches v1.2.0, Settings draws no row for it and its
+switch stays off, whatever `modules/overrides.nix` says. A module that reads
+the switch needs no change. `losos-only-show-in` (part of the flake check)
+fails on a name that is no option.
+
+For the web pages, name it where the thing is declared:
+
+| What | How |
+|---|---|
+| A page of Settings | the last argument of `pane(…)` in `screens/settings/panes.ts` |
+| A sidebar entry | `onlyShowIn: "v1.2.0"` in `components/app-sidebar.tsx` |
+| An action in the search | `onlyShowIn: "v1.2.0"` in `palette/tasks.ts` |
+| A route, or part of a page | `<OnlyShowIn release="v1.2.0">` |
+
+A sidebar entry hides only the link, so give its route `<OnlyShowIn>` as well,
+with `otherwise={<NotFound />}`.
+
+To see a hidden feature early, run `LOSOS_VERSION=v1.2.0 bun run dev`, and in
+a VM test set `lososInternal.onlyShowIn.release = "v1.2.0"`.
+
+- `main` carries the next release's number before the tag exists. A box that
+  follows `main`, or a channel cut from it, shows the feature as soon as
+  `main` has that number.
+- Only the pages and the switch wait. A route of lososd answers as soon as
+  its code is there, so a feature with no switch has to refuse calls itself.
+- The terminal client and the pages without JavaScript list their own panes
+  (`admin-ui/tui/src/tui/panes.rs`, `backend/plugins/page/src/nav.rs`) and do
+  not read the release. Add the pane there once its release is out.
+- After the release the line does nothing. Remove it in a later change.
 
 ## VM tests
 

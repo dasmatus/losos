@@ -351,9 +351,9 @@ let
   #   and is cheaper whenever a cache is reachable.
   #
   # What it does carry for offline install (nix/offline-flake.nix,
-  # nix/tests/iso-install.nix): a bare git mirror of this tree, every flake
+  # nix/tests/iso-install.nix): this tree as a speedrun bundle, every flake
   # input's source, and the install system's closure (make-squashfs packs each
-  # storeContents path's closure). The installer then clones
+  # storeContents path's closure). The installer then unpacks
   # `losos.installer.bundledFlakeUrl` instead of the public repo and evaluates
   # without fetching inputs.
   isoSystem = self.nixosConfigurations.iso.extendModules {
@@ -379,11 +379,10 @@ let
           # the foot of this file is the gate.
           isoImage.storeContents = [
             self.nixosConfigurations.install.config.system.build.toplevel
-            offlineFlake.repo
           ]
           ++ offlineFlake.inputSources;
 
-          losos.installer.bundledFlakeUrl = offlineFlake.flakeUrl;
+          losos.installer = { inherit (offlineFlake.installer) bundledFlakeUrl speedrun; };
 
           # A distinct volume label and file name, so a closure-carrying medium
           # cannot be mistaken for the plain one after it has been written to a
