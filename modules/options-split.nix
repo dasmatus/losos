@@ -7,6 +7,7 @@
     ./options-ai.nix
     ./options-app-pool.nix
     ./options-docker.nix
+    ./only-show-in.nix
     ./options-installer.nix
     ./options-chat-gifs.nix
     ./options-identity-rqlite.nix
