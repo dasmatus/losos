@@ -3,16 +3,20 @@
 //! (`POST /api/edge/path` with no URL) is what ends it.
 
 use super::Losos;
-use crate::edge::{EdgeStatus, ManagedByEdge, Manager, NotManageable};
+use crate::edge::{EdgeAnswer, EdgeStatus, Joining, ManagedByEdge, Manager, NotManageable};
 use serde_json::{json, Value};
 
 /// The gateway the box joined, as `GET /api/edge` shows it: which edge could
-/// manage the box now (or why none can), the one it joined, and whether that
-/// one is the edge in use.
+/// manage the box now (or why none can), the one it joined, whether that one
+/// is the edge in use, and how far a box on its way into one is.
 pub(crate) struct Managed;
 
 impl Managed {
-    pub(super) fn json(managed_by: Option<&str>, status: &EdgeStatus) -> Value {
+    pub(super) fn json<L: Losos>(
+        appliance: &L,
+        managed_by: Option<&str>,
+        status: &EdgeStatus,
+    ) -> Value {
         let (candidate, refused) = match Manager::candidate(status) {
             Ok(path) => (
                 json!({ "name": path.name(), "url": path.url() }),
@@ -25,11 +29,30 @@ impl Managed {
             "refused": refused,
             "managedBy": managed_by,
             "active": Manager::active(managed_by, status),
+            "joining": Self::joining(appliance, managed_by, status),
         })
     }
 
-    /// Write down that the box joined the gateway in use, when it is one an
-    /// administrator `picked` and the box has an owner. Runs after every scan.
+    /// The gateway an administrator connected the box to and that does not
+    /// manage it yet, with the word for what it waits for.
+    fn joining<L: Losos>(appliance: &L, managed_by: Option<&str>, status: &EdgeStatus) -> Value {
+        let picked: Vec<String> = appliance.edge_preferred().into_iter().collect();
+        let Some(url) = Manager::joined(&picked, status) else {
+            return Value::Null;
+        };
+        if managed_by == Some(url.as_str()) {
+            return Value::Null;
+        }
+        // Taken, and written down with the next look at the answer.
+        let word = match EdgeAnswer::joining(appliance.edge_answer().as_ref(), &url) {
+            Joining::Done => Joining::Waiting,
+            other => other,
+        };
+        json!({ "url": url, "state": word.word() })
+    }
+
+    /// Write down that the box joined the gateway in use: an administrator
+    /// `picked` it, it took the box, and the box has an owner.
     ///
     /// # Errors
     /// When the state cannot be read or written.
@@ -50,10 +73,14 @@ impl Managed {
         };
         let mut state = appliance.load_state()?;
         let settled = state.managed_by().as_ref() == Some(&url);
-        if settled || !state.claimed() || state.erase().is_some() {
+        // A box that only thinks it joined would lock its settings with
+        // nobody to change them.
+        let answer = appliance.edge_answer();
+        let taken = EdgeAnswer::joining(answer.as_ref(), &url) == Joining::Done;
+        if settled || !taken || !state.claimed() || state.erase().is_some() {
             return Ok(());
         }
-        tracing::info!(edge = %url, "this box joined a local edge gateway, which manages it");
+        tracing::info!(edge = %url, "a local edge gateway took this box and manages it");
         state.set_managed_by(Some(url));
         appliance.save_state(&state)
     }

@@ -24,6 +24,7 @@ import {
   type UsdcChain,
   type UsdcPublic,
 } from "@/lib/api";
+import { heldWhy } from "./held-link";
 import type { LlmData, LlmState } from "./llm-read";
 import { intlTag, t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -979,8 +980,7 @@ export function LendSection({
   const needsProxy = !on && !(form.draft?.proxyEnable ?? false);
   const shownAmount = amount ?? String(Math.round((savedMib / MIB_PER_GIB) * 10) / 10);
 
-  const setLine = (name: string, defaultRaw: string | null, next: string) =>
-    form.setExtra(name, next === defaultRaw ? null : next);
+  const setLine = (name: string, defaultRaw: string | null, next: string) => form.setExtra(name, next === defaultRaw ? null : next);
 
   const onAmount = (text: string) => {
     setAmount(text);
@@ -1009,7 +1009,7 @@ export function LendSection({
           id={switchId}
           option={LEND_ENABLE}
           title={t("panes.market.lend.switch")}
-          description={needsProxy && !form.locked ? t("panes.mesh.needsProxy") : undefined}
+          why={heldWhy(form.fixed, LEND_ENABLE, needsProxy && !form.locked ? t("panes.mesh.needsProxy") : undefined)}
           checked={on}
           disabled={disabled || needsProxy}
           onCheckedChange={(next) => setLine(LEND_ENABLE, enable.defaultRaw, next ? "true" : "false")}

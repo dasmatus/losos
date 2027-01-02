@@ -18,9 +18,10 @@
 # files live on /run and are gone at boot. With no override, the units wait
 # for lososd's first scan rather than dial a baked-in host. With an
 # override, they dial that edge until the scan, which is also what they do
-# on a box that runs no lososd (nix/tests/edge-vm.nix). The daemon only
-# writes the files when losos.edgeGateway.tunnel.enable is on; see
-# modules/daemon.nix.
+# on a box that runs no lososd (nix/tests/edge-vm.nix).
+#
+# With losos.edgeGateway.tunnel.enable off the units run only for the gateway
+# the box is connected to, and publish nothing (modules/proxy/link.nix).
 #
 # See handbook/docs/in-depth/master-proxy.md, the edge side in
 # modules/edge.nix, and handbook/docs/in-depth/edge-federation.md for the
@@ -39,16 +40,25 @@
 
 let
   cfg = config.losos.edgeGateway;
-  enabled = cfg.tunnel.enable;
+  link = config.lososInternal.edgeLink;
   registrar = cfg.registrar.package;
-  lend = config.losos.inference.lend.enable && !config.losos.ai.disable;
+  lend = link.public && config.losos.inference.lend.enable && !config.losos.ai.disable;
 
   # The box ends TLS for its public names itself (modules/public-tls.nix):
   # the tunnel delivers to nginx's stream splitter instead of port 80.
   publicTls = import ./public-tls-lib.nix { inherit lib; };
-  passthrough = cfg.tlsPassthrough.enable && config.services.nginx.enable;
-  hive = config.lososInternal.swarmSide.hivemind;
-  tunnelLocal = if passthrough then "127.0.0.1:${toString publicTls.splitPort}" else "127.0.0.1:80";
+  passthrough = link.public && cfg.tlsPassthrough.enable && config.services.nginx.enable;
+  tunnelPort =
+    if link.joined then
+      link.managePort
+    else if passthrough then
+      publicTls.splitPort
+    else
+      80;
+  tunnelLocal = "127.0.0.1:${toString tunnelPort}";
+  # A configured edge is dialled before lososd's first scan, but never by a
+  # box that only links to the gateway it is connected to.
+  waits = cfg.registrarUrl == null || link.joined;
 
   # Runtime, 0700, root. Holds the generated client.json (with the token).
   confDir = "/run/losos-tunnel";
@@ -59,7 +69,6 @@ let
   # certificate is pinned). The marker means "no edge in reach".
   pathEnv = "/run/losos/edge-path.env";
   noneMarker = "/run/losos/edge-none";
-  managedMarker = "/run/losos/edge-managed";
 
   # Generates client.json at start. The endpoint and the services are
   # templated in; the token is read from its 0600 file so it never lands in
@@ -121,79 +130,17 @@ let
       }' > ${confDir}/client.json.new
     mv ${confDir}/client.json.new ${confDir}/client.json
   '';
-
-  # announce flags. --token-file is a path (read at runtime), not the secret,
-  # so it's safe to put on the command line / in the store. The registrar URL
-  # is systemd's own `${VAR}` expansion of the path lososd wrote, with the
-  # configured edge as the unit's Environment= default (EnvironmentFile=
-  # overrides Environment=, in that order, by systemd.exec(5)).
-  announceArgs = lib.concatStringsSep " " (
-    [
-      "announce"
-      "--registrar-url"
-      "\${LOSOS_EDGE_PATH_URL}"
-      "--appliance-id"
-      (lib.escapeShellArg cfg.applianceId)
-      "--hostname"
-      (lib.escapeShellArg cfg.hostname)
-      "--token-file"
-      (lib.escapeShellArg cfg.tokenFile)
-      "--heartbeat-interval"
-      (lib.escapeShellArg cfg.heartbeatInterval)
-      # The mesh's idle signal rides on the announce loop, the box's only
-      # regular call to the edge. With the mesh off nothing reads it.
-      "--idle-load-threshold"
-      (lib.escapeShellArg (toString config.losos.cluster.idleLoadThreshold))
-      # The relay pass lososd got from the official edge (record_view), for a
-      # local edge to forward. Read on every heartbeat; no file sends none.
-      "--relay-pass-file"
-      "/run/losos/relay-pass"
-      # lososd's marker that the owner let this edge manage the box
-      # (publish_managed), read on every heartbeat.
-      "--managed-file"
-      managedMarker
-      # The Tor and I2P addresses the edge made for this box, when it makes
-      # any (modules/edge-hidden.nix): kept for LosOS Login and the Network
-      # page (modules/hidden-lib.nix), removed when the edge makes none.
-      "--hidden-file"
-      (import ./hidden-lib.nix { inherit lib pkgs; }).edgeFile
-      # Where announce leaves the hostname an edge refuses as another box's
-      # (409). lososd draws the box a new name when its own was picked
-      # (backend/src/host_name/clash.rs, LOSOS_HOST_NAME_REFUSED_FILE).
-      "--refused-file"
-      "/run/losos/host-name-refused"
-      # This box's accounts and name, for an edge with a sign-in address
-      # (edge/registrar/src/sign_in.rs), which gets the names as keyed hashes.
-      "--people-file"
-      "/var/lib/losos-identity/users.yml"
-      "--lan-name"
-      (lib.escapeShellArg config.networking.hostName)
-    ]
-    # The names this box holds its own certificate for, and where to keep
-    # the names the edge routes here (modules/public-tls.nix).
-    ++ lib.optionals passthrough [
-      "--tls-ready-file"
-      publicTls.readyFile
-      "--tls-names-file"
-      publicTls.namesFile
-    ]
-  );
-
-  # What the box lends to models split across boxes, written by
-  # losos-llm-rpc while it runs (modules/inference-lend.nix). Read on every
-  # heartbeat; no file lends nothing.
-  lendArgs = lib.optionalString lend " --llm-lend-file /run/losos-llm/lend";
-  # hivemind's key and pairings out, the edge's standbys back (edge failover).
-  hiveArgs = lib.optionalString hive " --hive-file /run/losos-hivemind/edge.json --candidates-file /run/losos-hivemind/candidates";
 in
 {
   # Wherever the tunnel goes, the box's own TLS for it goes too.
   imports = [
     ./public-tls.nix
+    ./proxy/announce.nix
+    ./proxy/link.nix
     ./proxy/manage.nix
   ];
 
-  config = lib.mkIf enabled {
+  config = lib.mkIf link.live {
     # The registrar binary must exist (file contents can't be asserted at eval).
     assertions = [
       {
@@ -214,7 +161,7 @@ in
       unitConfig.ConditionPathExists = [
         "!${noneMarker}"
       ]
-      ++ lib.optional (cfg.registrarUrl == null) pathEnv;
+      ++ lib.optional waits pathEnv;
       path = [
         pkgs.curl
         pkgs.coreutils
@@ -239,30 +186,6 @@ in
         ];
         RuntimeDirectory = "losos-tunnel";
         RuntimeDirectoryMode = "0700";
-      };
-    };
-
-    # ── losos-registrar announce (register + heartbeat) ─────────────────
-    systemd.services.losos-registrar-announce = {
-      description = "losos registrar announce — register + heartbeat with the edge";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      unitConfig.ConditionPathExists = [
-        "!${noneMarker}"
-      ]
-      ++ lib.optional (cfg.registrarUrl == null) pathEnv;
-      environment = lib.optionalAttrs (cfg.registrarUrl != null) {
-        LOSOS_EDGE_PATH_URL = cfg.registrarUrl;
-      };
-      # No hard dependency on the tunnel: announce retries forever.
-      serviceConfig = {
-        EnvironmentFile = "-${pathEnv}";
-        ExecStart = "${registrar}/bin/losos-registrar ${announceArgs}${lendArgs}${hiveArgs}";
-        Restart = "always";
-        RestartSec = 5;
-        PrivateTmp = true;
-        NoNewPrivileges = true;
       };
     };
   };

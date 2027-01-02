@@ -111,6 +111,14 @@ export interface EdgeManage {
   managedBy: string | null;
   /** That edge is the one in use, so it manages the box now. */
   active: boolean;
+  /** The gateway an administrator connected the box to that does not manage it yet, or null. */
+  joining: EdgeJoining | null;
+}
+
+export interface EdgeJoining {
+  url: string;
+  /** `waiting` for its answer, `silent`, `nameTaken`, `refused` or `managesNone`. */
+  state: string;
 }
 
 export interface EdgeManageCandidate {

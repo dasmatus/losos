@@ -1,28 +1,26 @@
 import * as React from "react";
-import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
-import { FieldError, Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { HelpLink } from "@/components/ui/help-link";
-import { KeylineIcon } from "@/lib/icon";
-
-import { cn } from "@/lib/utils";
 import { Rich, useT } from "@/lib/i18n-react";
-import { loadMe, postEdgeCluster, postEdgePath, useMe, type EdgeDiscoveryState, type EdgePath, type EdgeProxy, type EdgeResponse, type EdgeTier, type PublicTls } from "@/lib/api";
+import { loadMe, postEdgeCluster, postEdgePath, useMe, type EdgeDiscoveryState, type EdgePath, type EdgeProxy, type EdgeResponse } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
+import { heldWhy } from "./held-link";
 import { LocalShareGroup } from "./local-share";
 import { isStockName } from "./mesh-names";
 import { TogetherSections } from "./mesh-together";
-import { HourStrip } from "./hour-strip";
+import { SpareTime } from "./spare-time";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
-import { describeWindow } from "./window";
 import { fmt } from "@/widgets/format";
 import { useEdge, type EdgeView } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
 import { JoinedGateway } from "./joined-gateway";
-import { Alert, BadgeCheck, Check, Info, X } from "@keyline-icons/react";
+import { GatewayDetail } from "./gateway-detail";
+import { GatewayRow } from "./gateway-row";
+import { NeedsNameRow } from "./needs-name-row";
+import { TlsRow } from "./tls-row";
+import { joinable, tierWord, type Standing } from "./edge-link";
 
 /* Joining the mesh, and the hours this box lends while nobody is using it.
  *
@@ -56,8 +54,10 @@ import { Alert, BadgeCheck, Check, Info, X } from "@keyline-icons/react";
  * The connected gateway sits at the top with a checkmark. Below it,
  * "Available on this network" lists every other gateway found over mDNS,
  * each with a signal (from the last /health), its tier, and whether it
- * proved trusted. An info button opens the address, version, latency, and
- * Connect or Forget. A spinner next to the section title is the browse
+ * proved trusted. Connect is on the row while the box has not joined that
+ * gateway, and opens the dialog that says what joining changes. An info
+ * button opens the same dialog: address, version, latency. A spinner next
+ * to the section title is the browse
  * still running. The list follows GET /api/edge/watch, so a gateway
  * appearing or vanishing does not need a reload.
  *
@@ -71,88 +71,6 @@ import { Alert, BadgeCheck, Check, Info, X } from "@keyline-icons/react";
  * The sign is a button so the same words are its accessible name — Base UI
  * shows no tooltip on touch, and a settings row must not hide half its
  * meaning in a hover. */
-
-type SignKind = "trusted" | "warning" | "disabled";
-
-function signOf(edge: EdgeProxy): SignKind {
-  if (edge.gateway?.state === "disabled") return "disabled";
-  return edge.official ? "trusted" : "warning";
-}
-
-function EdgeSign({ edge }: { edge: EdgeProxy }) {
-  const t = useT();
-  const kind = signOf(edge);
-  const g = edge.gateway;
-  const label =
-    g?.state === "trusted"
-      ? t("panes.mesh.edge.officialTip", { owner: g.owner, image: g.image })
-      : g?.state === "disabled"
-        ? t("panes.mesh.edge.disabledTip", { reason: g.reason })
-        : g?.state === "refused"
-          ? t("panes.mesh.edge.refusedTip", { reason: g.reason })
-          : t("panes.mesh.edge.companyTip");
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label={label}
-            data-edge-sign={kind === "trusted" ? "official" : kind}
-            className={cn(
-              "inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              kind === "trusted" ? "text-ok" : kind === "disabled" ? "text-danger" : "text-warn",
-            )}
-          />
-        }
-      >
-        <KeylineIcon
-          icon={kind === "trusted" ? BadgeCheck : kind === "disabled" ? X : Alert}
-          size={16}
-          strokeWidth={2}
-        />
-      </TooltipTrigger>
-      <TooltipContent side="top" align="start" className="max-w-[22rem] whitespace-pre-line">
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function signalBars(ms: number | undefined): number {
-  if (ms === undefined) return 0;
-  if (ms < 20) return 4;
-  if (ms < 50) return 3;
-  if (ms < 150) return 2;
-  return 1;
-}
-
-function Signal({ ms }: { ms: number | null | undefined }) {
-  const n = signalBars(ms ?? undefined);
-  const bars = ["h-1", "h-1.5", "h-2.5", "h-3.5"] as const;
-  return (
-    <span data-signal={String(n)} className="inline-flex h-3.5 items-end gap-px" aria-hidden>
-      {bars.map((h, i) => (
-        <span key={h} className={cn("w-0.5 rounded-sm", h, i < n ? "bg-ink" : "bg-hair")} />
-      ))}
-    </span>
-  );
-}
-
-function trustedWord(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
-  return t(signOf(edge) === "trusted" ? "panes.mesh.edge.trusted" : "panes.mesh.edge.unverified");
-}
-
-/* Every link is one of three tiers (handbook in-depth/edge-federation,
- * "Three tiers"). Edges join edges in the main cluster: primary, which a box
- * never holds itself. A box joins a local edge gateway of its secondary cluster:
- * secondary. Only when no gateway of its own cluster answers does it go
- * straight to an official edge: tertiary. The first row says which one the
- * box is on now, each edge row which one that edge would be. */
-function tierWord(t: ReturnType<typeof useT>, tier: EdgeTier | null | undefined): string {
-  return t(tier === "tertiary" ? "panes.mesh.tier.tertiary" : tier === "primary" ? "panes.mesh.tier.primary" : "panes.mesh.tier.secondary");
-}
 
 function LinkRow({
   path,
@@ -212,53 +130,6 @@ function PausedRow({ at, reachable }: { at: number; reachable: boolean }) {
   );
 }
 
-/* Whether the edge can read what passes through it: the box ends TLS for its
- * public names itself once it holds a certificate for them, and looks at
- * each from outside every hour (modules/public-tls.nix). */
-function TlsRow({ tls }: { tls: PublicTls }) {
-  const t = useT();
-  const seen = Object.entries(tls.seen);
-  const foreign = seen.find(([, v]) => v === "foreign")?.[0];
-  const unreachable = seen.filter(([, v]) => v === "unreachable").map(([n]) => n);
-  let title: string;
-  let detail: string;
-  let value: string;
-  let tone: string;
-  if (tls.own === null) {
-    title = t("panes.mesh.tls.edgeReads");
-    detail = t("panes.mesh.tls.edgeReadsDetail");
-    value = t("panes.mesh.tls.readable");
-    tone = "text-warn";
-  } else if (foreign !== undefined) {
-    title = t("panes.mesh.tls.foreign", { name: foreign });
-    detail = t("panes.mesh.tls.foreignDetail", { name: foreign });
-    value = t("panes.mesh.tls.intercepted");
-    tone = "text-danger";
-  } else if (tls.own.length === 0) {
-    title = t("panes.mesh.tls.lapsed");
-    detail = t("panes.mesh.tls.lapsedDetail");
-    value = t("panes.mesh.tls.renewing");
-    tone = "text-warn";
-  } else {
-    title = t("panes.mesh.tls.sealed");
-    const notes = [t("panes.mesh.tls.sealedDetail", { names: tls.own.join(", ") })];
-    if (tls.checkedAt !== null) {
-      const at = Date.parse(tls.checkedAt);
-      if (!Number.isNaN(at)) notes.push(t("panes.mesh.tls.checked", { time: fmt.time(at) }));
-    }
-    if (unreachable.length > 0) notes.push(t("panes.mesh.tls.unreachable", { names: unreachable.join(", ") }));
-    detail = notes.join(" ");
-    value = t("panes.mesh.tls.encrypted");
-    tone = "text-ok";
-  }
-  return (
-    <Row data-public-tls={tls.own === null ? "edge" : foreign !== undefined ? "foreign" : "box"}>
-      <RowText title={title} detail={detail} />
-      <RowValue className={tone}>{value}</RowValue>
-    </Row>
-  );
-}
-
 function discoveryOf(edge: EdgeResponse): EdgeDiscoveryState {
   if (edge.edgeless) return "none";
   if (edge.discovery?.state !== undefined) return edge.discovery.state;
@@ -269,150 +140,6 @@ function discoveryOf(edge: EdgeResponse): EdgeDiscoveryState {
 
 function lastLookedAt(edge: EdgeResponse): number | null {
   return edge.discovery?.lastLookedAt ?? edge.checkedAt;
-}
-
-function edgeDetail(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
-  const via = t(edge.source === "configured" ? "panes.mesh.edge.viaInternet" : "panes.mesh.edge.viaLan");
-  const cluster = edge.cluster ?? edge.officialCluster;
-  return cluster != null
-    ? t("panes.mesh.edge.inCluster", { via, cluster, url: edge.url })
-    : t("panes.mesh.edge.where", { via, url: edge.url });
-}
-
-function GatewayRow({
-  edge,
-  inUse,
-  last,
-  onInfo,
-}: {
-  edge: EdgeProxy;
-  inUse: boolean;
-  last: boolean;
-  onInfo: () => void;
-}) {
-  const t = useT();
-  const detail = edgeDetail(t, edge);
-  const name = edge.member ?? edge.name;
-  return (
-    <Row
-      last={last}
-      data-edge="found"
-      data-edge-official={edge.official ? "yes" : "no"}
-      data-edge-gateway={edge.gateway?.state ?? "none"}
-      data-edge-tier={edge.tier ?? "secondary"}
-      data-edge-in-use={inUse ? "yes" : "no"}
-      data-edge-url={edge.url}
-    >
-      <RowText
-        title={
-          <span className="inline-flex items-center gap-1.5">
-            {inUse ? (
-              <KeylineIcon icon={Check} size={16} strokeWidth={2} className="text-ok" />
-            ) : (
-              <Signal ms={edge.latencyMs} />
-            )}
-            <span>{name}</span>
-            <EdgeSign edge={edge} />
-          </span>
-        }
-        detail={
-          edge.gateway?.state === "trusted"
-            ? t("panes.mesh.edge.ownedBy", { url: detail, owner: edge.gateway.owner })
-            : `${detail} · ${trustedWord(t, edge)}`
-        }
-      />
-      <div className="flex shrink-0 items-center gap-2">
-        {edge.gateway?.state === "disabled" ? (
-          <RowValue className="text-danger">{t("panes.mesh.edge.disabled")}</RowValue>
-        ) : (
-          <RowValue className={inUse ? "text-ok" : undefined}>
-            {inUse
-              ? t("panes.mesh.edge.inUse", { tier: tierWord(t, edge.tier) })
-              : tierWord(t, edge.tier)}
-          </RowValue>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          data-edge-info={edge.url}
-          aria-label={t("panes.mesh.edge.info")}
-          onClick={onInfo}
-        >
-          <KeylineIcon icon={Info} size={16} strokeWidth={2} />
-        </Button>
-      </div>
-    </Row>
-  );
-}
-
-function GatewayDetail({
-  edge,
-  inUse,
-  preferred,
-  joined,
-  admin,
-  busy,
-  onClose,
-  onConnect,
-  onForget,
-}: {
-  edge: EdgeProxy;
-  inUse: boolean;
-  preferred: boolean;
-  /** This box joined it: a gateway that sets its options. */
-  joined: boolean;
-  admin: boolean;
-  busy: boolean;
-  onClose: () => void;
-  onConnect: () => void;
-  onForget: () => void;
-}) {
-  const t = useT();
-  const titleId = React.useId();
-  // The box may use a gateway it only found; connecting is what joins it.
-  const joinable = !joined && edge.tier === "secondary" && edge.onNetwork !== false;
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} labelledBy={titleId} data-edge-detail={edge.url}>
-      <DialogHeader>
-        <DialogTitle id={titleId}>{edge.member ?? edge.name}</DialogTitle>
-        <DialogDescription>{t("panes.mesh.edge.info")}</DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          <dt className="text-ink">{t("panes.mesh.edge.address")}</dt>
-          <dd className="min-w-0 break-all">{edge.url}</dd>
-          <dt className="text-ink">{t("panes.mesh.edge.version")}</dt>
-          <dd>{edge.version ?? t("panes.mesh.edge.versionUnknown")}</dd>
-          <dt className="text-ink">{t("panes.mesh.edge.latency")}</dt>
-          <dd>
-            {edge.latencyMs != null
-              ? t("panes.mesh.edge.latencyMs", { ms: edge.latencyMs })
-              : t("panes.mesh.edge.versionUnknown")}
-          </dd>
-          <dt className="text-ink">{tierWord(t, edge.tier)}</dt>
-          <dd>{trustedWord(t, edge)}</dd>
-          {joinable ? <dt className="text-ink">{t("managed.connect.what")}</dt> : null}
-          {joinable ? <dd>{t("managed.connect.answer")}</dd> : null}
-        </dl>
-      </DialogBody>
-      <DialogFooter>
-        <Button type="button" variant="secondary" onClick={onClose}>
-          {t("panes.mesh.edge.close")}
-        </Button>
-        {admin && (preferred || joined) ? (
-          <Button type="button" variant="destructive" disabled={busy} onClick={onForget}>
-            {t("managed.joined.leave")}
-          </Button>
-        ) : null}
-        {admin && (!inUse || joinable) ? (
-          <Button type="button" disabled={busy} onClick={onConnect}>
-            {t("panes.mesh.edge.connect")}
-          </Button>
-        ) : null}
-      </DialogFooter>
-    </Dialog>
-  );
 }
 
 export function EdgeGroup({ view }: { view: EdgeView }) {
@@ -431,12 +158,22 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
     const connected = connectedUrl !== null ? (edges.find((e) => e.url === connectedUrl) ?? null) : null;
     const available = edges.filter((e) => e.url !== connectedUrl);
     const looking = discoveryOf(state.edge) === "searching";
-    const connect = async (url: string, name: string): Promise<void> => {
+    const managedBy = state.edge.manage?.managedBy ?? null;
+    const joining = state.edge.manage?.joining?.url ?? null;
+    const standingOf = (edge: EdgeProxy): Standing => ({
+      inUse: edge.url === connectedUrl,
+      joined: edge.url === managedBy,
+      joining: edge.url === joining,
+      admin: admin === true,
+    });
+    const connect = async (edge: EdgeProxy): Promise<void> => {
+      const name = edge.member ?? edge.name;
+      const joins = joinable(edge, standingOf(edge));
       setBusy(true);
       try {
-        await postEdgePath(url);
+        await postEdgePath(edge.url);
         await loadMe();
-        toast.done(t("panes.mesh.edge.connectedToast", { name }));
+        toast.done(t(joins ? "managed.joining.asked" : "panes.mesh.edge.connectedToast", { name }));
         setPicked(null);
         view.refresh();
       } catch (error) {
@@ -481,7 +218,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
             {connected !== null ? (
               <GatewayRow
                 edge={connected}
-                inUse
+                standing={standingOf(connected)}
                 last={available.length === 0}
                 onInfo={() => setPicked(connected)}
               />
@@ -502,7 +239,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
                 <GatewayRow
                   key={edge.url}
                   edge={edge}
-                  inUse={false}
+                  standing={standingOf(edge)}
                   last={i === available.length - 1}
                   onInfo={() => setPicked(edge)}
                 />
@@ -516,13 +253,11 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
         {picked !== null ? (
           <GatewayDetail
             edge={picked}
-            inUse={connectedUrl === picked.url}
+            standing={standingOf(picked)}
             preferred={preferred === picked.url}
-            joined={state.edge.manage?.managedBy === picked.url}
-            admin={admin === true}
             busy={busy}
             onClose={() => setPicked(null)}
-            onConnect={() => void connect(picked.url, picked.member ?? picked.name)}
+            onConnect={() => void connect(picked)}
             onForget={() => void forget(picked.member ?? picked.name)}
           />
         ) : null}
@@ -668,16 +403,9 @@ export function MeshPane({ form }: { form: SettingsForm }) {
   const edge = useEdge();
   const edgeless = edge.edge?.edgeless === true;
   const joinId = React.useId();
-  const shareId = React.useId();
-  const startId = React.useId();
-  const endId = React.useId();
-  const windowErrorId = React.useId();
 
   const draft = form.draft;
   const joined = draft?.clusterEnable ?? false;
-  const sharing = draft?.shareCompute ?? false;
-  const start = draft?.computeWindowStart ?? "";
-  const end = draft?.computeWindowEnd ?? "";
 
   const disabled = form.locked || !form.ready || form.fixed;
   /* modules/cluster.nix asserts a name of the box's own before it may join,
@@ -692,11 +420,6 @@ export function MeshPane({ form }: { form: SettingsForm }) {
         ? t("panes.mesh.needsName")
         : null;
   const joinDisabled = disabled || needs !== null;
-  /* The window only means anything once this box has joined. Greyed rather
-   * than hidden, because the shape of what joining gets you is half the
-   * decision — and both halves go out in the same apply, so turning join on
-   * and setting the hours is still one trip. */
-  const windowDisabled = disabled || !joined;
 
   return (
     <>
@@ -708,10 +431,12 @@ export function MeshPane({ form }: { form: SettingsForm }) {
 
       <PaneSection title={t("panes.mesh.otherBoxes")}>
         <Group>
+          {needs !== null && form.ready && <NeedsNameRow why={needs} />}
           <SwitchRow
             id={joinId}
+            option="cluster.enable"
             title={t("panes.mesh.join")}
-            description={disabled ? undefined : (needs ?? undefined)}
+            why={heldWhy(form.fixed, "cluster.enable", form.locked ? undefined : needs)}
             checked={joined}
             disabled={joinDisabled}
             onCheckedChange={(next) => form.set("clusterEnable", next)}
@@ -721,75 +446,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
         <GroupCaption>{t("panes.mesh.joinCaption")}</GroupCaption>
       </PaneSection>
 
-      <PaneSection title={t("panes.mesh.spareTime")}>
-        <Group>
-          <SwitchRow
-            id={shareId}
-            title={t("panes.mesh.lend")}
-            description={windowDisabled && !disabled ? t("panes.mesh.joinFirst") : undefined}
-            checked={sharing}
-            disabled={windowDisabled}
-            onCheckedChange={(next) => form.set("shareCompute", next)}
-          />
-
-          <StackRow>
-            <HourStrip start={start} end={end} muted={!sharing || windowDisabled} />
-            <p className="text-[12.5px] leading-snug text-ink" aria-hidden="true">
-              {describeWindow(start, end)}
-            </p>
-          </StackRow>
-
-          <Row last className="flex-wrap gap-y-2">
-            {/* No `htmlFor` here: the row heads a PAIR of fields, and each
-                carries its own name below. Pointing this one at the start
-                field would name it "Hours Lend from" to a screen reader. */}
-            <RowText title={t("panes.mesh.hours")} />
-            {/* A shadcn Button Group: from, the word between, until — one
-                control with shared edges, not three widgets in a row. */}
-            <ButtonGroup aria-label={t("panes.mesh.hours")} className="w-full sm:w-fit">
-              <label htmlFor={startId} className="sr-only">
-                {t("panes.mesh.lendFrom")}
-              </label>
-              <Input
-                id={startId}
-                type="time"
-                className="numeric sm:w-[9rem]"
-                value={start}
-                disabled={windowDisabled}
-                aria-invalid={form.problems.computeWindow !== null}
-                aria-describedby={
-                  form.problems.computeWindow === null ? undefined : windowErrorId
-                }
-                onChange={(event) => form.set("computeWindowStart", event.target.value)}
-              />
-              <ButtonGroupText>{t("panes.mesh.until")}</ButtonGroupText>
-              <label htmlFor={endId} className="sr-only">
-                {t("panes.mesh.lendUntil")}
-              </label>
-              <Input
-                id={endId}
-                type="time"
-                className="numeric sm:w-[9rem]"
-                value={end}
-                disabled={windowDisabled}
-                aria-invalid={form.problems.computeWindow !== null}
-                aria-describedby={
-                  form.problems.computeWindow === null ? undefined : windowErrorId
-                }
-                onChange={(event) => form.set("computeWindowEnd", event.target.value)}
-              />
-            </ButtonGroup>
-          </Row>
-        </Group>
-
-        <FieldError id={windowErrorId} className="px-1.5 pt-2">
-          {form.problems.computeWindow}
-        </FieldError>
-
-        <GroupCaption>
-          <Rich k="panes.mesh.windowCaption" vars={{ your: <em>{t("panes.mesh.your")}</em> }} />
-        </GroupCaption>
-      </PaneSection>
+      <SpareTime form={form} />
     </>
   );
 }

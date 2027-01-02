@@ -957,8 +957,10 @@ async fn heartbeat(
     st.note_load(&req).await;
     if st.reg.heartbeat(req.appliance_id()).await {
         st.remember_pass(req.appliance_id(), req.relay_pass().as_deref());
-        if let Some(manage) = &st.manage {
-            manage.record(req.appliance_id(), req.managed());
+        let mut answer = serde_json::Map::new();
+        match &st.manage {
+            Some(manage) => manage.record(req.appliance_id(), req.managed()),
+            None => _ = answer.insert("manages".into(), false.into()),
         }
         // A box that ends TLS itself: its routes change with what it holds,
         // so the reconciler runs now rather than at its next tick.
@@ -975,7 +977,6 @@ async fn heartbeat(
                 req.appliance_id(),
             ),
         }
-        let mut answer = serde_json::Map::new();
         // The box's Tor and I2P addresses on this edge, when it has any
         // (crate::hidden); the box shows them and lets LosOS Login answer
         // on them. An older box reads any 2xx as a heartbeat taken.
@@ -1001,10 +1002,7 @@ async fn heartbeat(
         if st.asks_people(req.appliance_id()) {
             answer.insert("signIn".into(), true.into());
         }
-        if answer.is_empty() {
-            return Ok(StatusCode::NO_CONTENT.into_response());
-        }
-        Ok((StatusCode::OK, Json(serde_json::Value::Object(answer))).into_response())
+        Ok(HeartbeatReq::taken(answer))
     } else {
         // Unknown id mid-run: tell the appliance to re-register. (It will, on
         // the next announce loop, because 404 triggers re-enroll.)

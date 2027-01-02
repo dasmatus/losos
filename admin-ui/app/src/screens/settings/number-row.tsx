@@ -1,5 +1,6 @@
 import * as React from "react";
 import { FieldError, Input } from "@/components/ui/input";
+import { heldWhy } from "./held-link";
 import { Row, RowText } from "./rows";
 import type { Slot } from "./site-settings";
 
@@ -47,7 +48,7 @@ export function NumberRow({
       data-option={slot.option.name}
       className={unit === undefined ? undefined : "max-sm:flex-col max-sm:items-stretch"}
     >
-      <RowText htmlFor={id} title={title} hint={hint} />
+      <RowText htmlFor={id} title={title} hint={hint} why={heldWhy(slot.held, slot.option.name)} />
       <div className="flex shrink-0 flex-col items-end gap-1 max-sm:items-stretch">
         <span className="flex items-center gap-2">
           <Input

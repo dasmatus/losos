@@ -10,6 +10,12 @@ export default defineMessages({
     sk: "Najprv v Sieti dajte zariadeniu vlastný názov. Každé zariadenie začína ako „losos“ a zariadenia v sieti sa rozlišujú podľa názvu.",
     de: "Gib der Box zuerst unter Netzwerk einen eigenen Namen. Jede Box heißt anfangs „losos“, und die Boxen eines Netzwerks unterscheiden sich am Namen.",
   },
+  "localShare.nameFirst": {
+    en: "This box needs a name of its own first",
+    sk: "Zariadenie najprv potrebuje vlastný názov",
+    de: "Die Box braucht zuerst einen eigenen Namen",
+  },
+  "localShare.rename": { en: "Rename", sk: "Premenovať", de: "Umbenennen" },
   "localShare.off.title": {
     en: "Stop sharing with this network?",
     sk: "Prestať zdieľať s touto sieťou?",

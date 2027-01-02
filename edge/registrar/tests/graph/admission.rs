@@ -76,7 +76,7 @@ async fn open_enrolment_takes_a_new_box_and_no_second_one_of_its_name() {
     let (status, port) = newbox.graph("/register", &named).await;
     assert_eq!(status, 200, "{port}");
     assert_eq!(newbox.same("/register", named.clone()).await.1, port);
-    assert_eq!(newbox.same("/heartbeat", json!({})).await.0, 204);
+    assert_eq!(newbox.same("/heartbeat", json!({})).await.0, 200);
 
     // A known name with another token, enrolled or on the whitelist.
     for id in ["newbox", "mattbox"] {
@@ -122,7 +122,7 @@ async fn a_field_cannot_name_another_box() {
     assert_eq!(send(&edge, &body.to_string()).await.0, 400);
     // The victim is still on the edge.
     let victim = Twin::new(&edge, "victim", OTHER_TOKEN);
-    assert_eq!(victim.same("/heartbeat", json!({})).await.0, 204);
+    assert_eq!(victim.same("/heartbeat", json!({})).await.0, 200);
     edge.shutdown().await;
 }
 

@@ -243,8 +243,9 @@ picks one path by this rule:
 `GET /api/edge` reports the chosen route as `path` (`{name, url, tunnel,
 source, tier}`, plus `cluster` and `member` on a secondary link or
 `officialCluster` on a tertiary one, or `null`), alongside every edge's
-`tunnel` endpoint, reachable clusters and the box's own `cluster`. When
-`losos.edgeGateway.tunnel.enable` is on, `lososd` writes the active path to
+`tunnel` endpoint, reachable clusters and the box's own `cluster`. While
+`losos.edgeGateway.tunnel.enable` is on, or an administrator connected the box
+to the gateway it uses, `lososd` writes the active path to
 `/run/losos/edge-path.env` (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`,
 `_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`). Path changes
 restart `losos-tunnel-client` and `losos-registrar-announce`, and moving to

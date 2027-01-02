@@ -90,7 +90,9 @@ gleichzeitig erreichbar sein, etwa die Edge einer Firma im LAN und die
 und der Bereich Mesh zeigt sie als Liste: das verbundene Edge-Gateway oben mit
 Häkchen, darunter **Verfügbar in diesem Netzwerk** für die übrigen, oder "Suche
 nach Edge-Gateways…" samt dem, wann zuletzt gesucht wurde. Die Liste ändert
-sich, wenn Gateways erscheinen oder verschwinden. Teilen ist erlaubt, solange
+sich, wenn Gateways erscheinen oder verschwinden. Eine Box kann auch ein
+Gateway nutzen, das sie nur gefunden hat. **Verbinden** in dessen Zeile tritt
+ihm bei, und von da an legt das Gateway die Optionen der Box fest. Teilen ist erlaubt, solange
 irgendeine davon antwortet. Die eigene Festplatte einer Box zu vergrößern
 braucht überhaupt keine Edge, ein LAN-Swarm auch nicht. Eine Edge braucht es
 weiterhin für den Internet-Tunnel und edge-geführtes Teilen. In einem LAN ohne

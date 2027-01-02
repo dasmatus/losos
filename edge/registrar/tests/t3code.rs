@@ -43,7 +43,7 @@ async fn a_listed_box_hears_of_the_sign_in_and_its_own_share() {
     let edge = edge().await;
     // No hivemind in the heartbeat, which failover needs and this does not.
     let beat = json!({ "appliance_id": "den", "token": GOOD_TOKEN, "load": 42 });
-    assert_eq!(edge.post("/heartbeat", beat).await.0, 204);
+    assert_eq!(edge.post("/heartbeat", beat).await.0, 200);
     let waiting = r#"{"state":"waiting","code":"ABCD-1234"}"#;
     std::fs::write(edge.dir().join("status.json"), waiting).expect("write");
 
