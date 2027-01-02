@@ -38,3 +38,9 @@ test("an SSH server is refused, a newer client is not", () => {
   expect(PatchGuard.sshIn("+  users.users.root.openssh.authorizedKeys.keys = [ ];")).toHaveLength(1);
   expect(PatchGuard.sshIn("+  programs.ssh.package = new;\n+  services.openssh.package = new;\n-  systemd.services.sshd = { };")).toEqual([]);
 });
+
+test("a list forced over the other modules' is refused, a single value is not", () => {
+  expect(PatchGuard.forcedIn("+  hardware.firmware = lib.mkForce [ fresh ];")).toHaveLength(1);
+  expect(PatchGuard.forcedIn("+  hardware.firmware = lib.mkForce\n+    [ fresh ];")).toHaveLength(1);
+  expect(PatchGuard.forcedIn("+  systemd.package = lib.mkForce fresh;\n-  hardware.firmware = lib.mkForce [ ];")).toEqual([]);
+});
