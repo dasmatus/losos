@@ -30,7 +30,7 @@ impl EdgeApproval {
     ) -> HttpResponse {
         Guard::guarded_as(&api, &req, "/api/edge/approval", true, |who| {
             let person = who.person().map(|person| person.name().as_str());
-            Self::answer(&api, &req, person, &body).unwrap_or_else(|refused| refused)
+            Self::answer(&api, &req, person, &body).unwrap_or_else(|refused| *refused)
         })
         .await
     }
@@ -40,7 +40,7 @@ impl EdgeApproval {
         req: &HttpRequest,
         person: Option<&str>,
         body: &[u8],
-    ) -> Result<HttpResponse, HttpResponse> {
+    ) -> Result<HttpResponse, Box<HttpResponse>> {
         let asked: Option<Asked> = serde_json::from_slice(body).ok();
         let ask = asked
             .and_then(|asked| Token::parse(&asked.ask))
